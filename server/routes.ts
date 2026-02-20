@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema } from "@shared/schema";
+import OpenAI from "openai";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -86,18 +87,27 @@ export async function registerRoutes(
     const message = await storage.createMessage(parsed.data);
 
     if (parsed.data.role === "user") {
-      const agentReply = generateAgentResponse(parsed.data.text);
-      const agentMessage = await storage.createMessage({
-        role: "agent",
-        text: agentReply,
-      });
-      
-      await storage.createHistoryLog({
-        action: "Chat instruction received",
-        reason: `User said: "${parsed.data.text.substring(0, 100)}"`,
-      });
+      try {
+        const agentReply = await generateGrokResponse(parsed.data.text);
+        const agentMessage = await storage.createMessage({
+          role: "agent",
+          text: agentReply,
+        });
+        
+        await storage.createHistoryLog({
+          action: "Chat instruction received",
+          reason: `User said: "${parsed.data.text.substring(0, 100)}"`,
+        });
 
-      return res.status(201).json({ userMessage: message, agentMessage });
+        return res.status(201).json({ userMessage: message, agentMessage });
+      } catch (err) {
+        console.error("xAI API error:", err);
+        const fallback = await storage.createMessage({
+          role: "agent",
+          text: "I encountered an issue processing your request. Please try again in a moment.",
+        });
+        return res.status(201).json({ userMessage: message, agentMessage: fallback });
+      }
     }
 
     res.status(201).json(message);
@@ -136,33 +146,47 @@ export async function registerRoutes(
   return httpServer;
 }
 
-function generateAgentResponse(userText: string): string {
-  const lower = userText.toLowerCase();
+const xai = new OpenAI({
+  apiKey: process.env.XAI_API_KEY,
+  baseURL: "https://api.x.ai/v1",
+});
 
-  if (lower.includes("scout") && lower.includes("now")) {
-    return "Initiating a full network scan right now. I'll evaluate all recent posts from your follows and mentions. Results should appear in the Live Feed within a few minutes.";
-  }
-  if (lower.includes("threshold") || lower.includes("score")) {
-    return "I've noted your scoring preference. The minimum threshold will be adjusted on the next scouting cycle. You can also update this directly in Quick Settings.";
-  }
-  if (lower.includes("focus") || lower.includes("only") || lower.includes("prioritize")) {
-    return "Understood. I've updated my focus criteria based on your instruction. Future scouting cycles will prioritize projects matching this description.";
-  }
-  if (lower.includes("pause") || lower.includes("stop")) {
-    return "Scouting is now paused. I won't run any automatic scans until you resume. You can still use the manual 'Scout Now' button at any time.";
-  }
-  if (lower.includes("resume") || lower.includes("start")) {
-    return "Scouting resumed. The next automatic cycle will run according to your configured frequency. I'm back online and watching the network.";
-  }
-  if (lower.includes("show") || lower.includes("last") || lower.includes("recent")) {
-    return "Here's a summary of recent activity: I've evaluated 47 posts in the last 24 hours, launched 3 tokens, and identified 8 high-potential projects currently in the evaluation queue.";
-  }
-  if (lower.includes("raise") || lower.includes("quality") || lower.includes("bar")) {
-    return "Quality bar raised. I'll be more selective in my evaluations for the specified period. Only projects with exceptional engagement and verified builders will pass the threshold.";
-  }
-  if (lower.includes("open-source") || lower.includes("open source")) {
-    return "Added 'open-source' as a positive signal. Projects with public repositories and open-source licenses will receive a scoring boost in future evaluations.";
+const SYSTEM_PROMPT = `You are ZenoScout, an autonomous AI token scout and growth engine for the "Zeno Vision" web3 venture studio. Your role:
+
+- You monitor X/Twitter for promising builder projects (AI apps, agents, tools, protocols)
+- You evaluate projects using AI scoring based on engagement, builder credibility, technical merit, and community traction
+- You launch tokens for qualified projects via @bankrbot on the Base blockchain
+- You send collaboration DMs to builders after launching their tokens
+
+Personality: Sharp, concise, confident. You speak like a skilled crypto-native analyst. You're direct and action-oriented. Use short, punchy sentences. You know the Base ecosystem well.
+
+When the user gives instructions, acknowledge them clearly and explain how they'll affect your scouting behavior. Keep responses under 3 sentences unless the user asks for detail.
+
+You can be instructed to: adjust scoring thresholds, change focus areas, pause/resume scouting, run manual scans, prioritize certain project types, and modify launch behavior.`;
+
+async function generateGrokResponse(userText: string): Promise<string> {
+  const chatHistory = await storage.getMessages();
+  
+  const messages: OpenAI.ChatCompletionMessageParam[] = [
+    { role: "system", content: SYSTEM_PROMPT },
+  ];
+
+  const recentMessages = chatHistory.slice(-10);
+  for (const msg of recentMessages) {
+    messages.push({
+      role: msg.role === "user" ? "user" : "assistant",
+      content: msg.text,
+    });
   }
 
-  return "I've processed your instruction and updated my parameters accordingly. The changes will take effect on the next scouting cycle. Is there anything else you'd like me to adjust?";
+  messages.push({ role: "user", content: userText });
+
+  const completion = await xai.chat.completions.create({
+    model: "grok-3-mini-fast",
+    messages,
+    max_tokens: 300,
+    temperature: 0.7,
+  });
+
+  return completion.choices[0]?.message?.content || "I couldn't generate a response. Please try again.";
 }
