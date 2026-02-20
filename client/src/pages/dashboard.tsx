@@ -4,12 +4,17 @@ import {
   MessageSquare, 
   Trophy, 
   Settings, 
-  BarChart3, 
   History,
   Search,
   Sparkles,
   Zap,
-  TrendingUp
+  ArrowUpRight,
+  ExternalLink,
+  BrainCircuit,
+  TerminalSquare,
+  CheckCircle2,
+  Circle,
+  ThumbsUp
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -20,6 +25,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 
 // Mock Data
 const MOCK_FEED = [
@@ -31,9 +37,10 @@ const MOCK_FEED = [
     ticker: "$SCLAW",
     score: 98,
     time: "2m ago",
-    status: "Live & Trading",
+    status: "Live",
     volume: "$42k",
-    description: "Autonomous coding agent specifically trained on Replit templates. Integrates deeply with the agent economy."
+    description: "Autonomous coding agent specifically trained on Replit templates. Integrates deeply with the agent economy.",
+    agentNote: "Perfect match for current parameters. High engagement, verified builder, open-source agent tool."
   },
   {
     id: 2,
@@ -43,7 +50,8 @@ const MOCK_FEED = [
     score: 85,
     time: "15m ago",
     status: "Evaluating",
-    description: "Just released the open source repo for our multi-agent communication standard on Base."
+    description: "Just released the open source repo for our multi-agent communication standard on Base.",
+    agentNote: "Strong technical merit but waiting to see initial community engagement before triggering launch."
   },
   {
     id: 3,
@@ -55,19 +63,33 @@ const MOCK_FEED = [
     time: "4h ago",
     status: "Collab DM Sent",
     volume: "$125k",
-    description: "Finally hit 1k active users on our decentralized data marketplace! Thanks for the support everyone."
+    description: "Finally hit 1k active users on our decentralized data marketplace! Thanks for the support everyone.",
+    agentNote: "Strong traction metrics identified. Launched and immediately followed up via DM."
   }
 ];
 
+const MOCK_WINNERS = [
+  { id: 1, name: "SelfClaw.ai", author: "@0xBuilder", ticker: "$SCLAW", tags: ["AI Agent", "Coding"] },
+  { id: 2, name: "OmniRouter", author: "@DeFiNinja", ticker: "$OMNI", tags: ["Base", "Infrastructure"] },
+  { id: 3, name: "ZenoBot", author: "@ZenoVision", ticker: "$ZBOT", tags: ["Internal", "Tooling"] },
+];
+
+const MOCK_HISTORY = [
+  { id: 1, action: "Launched $SCLAW", time: "2m ago", reason: "Matched 'AI Agent' and 'Base' criteria. Score: 98." },
+  { id: 2, action: "Updated parameters", time: "1h ago", reason: "User request: 'Focus only on verified creators'." },
+  { id: 3, action: "Skipped @meme_dev post", time: "3h ago", reason: "Fell below 85 minimum score threshold (Score: 62)." },
+];
+
 const MOCK_MESSAGES = [
-  { role: "agent", text: "ZenoScout online. I've found 3 high-potential projects in the last hour. Would you like me to review them?" },
+  { role: "agent", text: "ZenoScout is online. I'm actively scanning the network based on your latest parameters. How can I adjust my focus today?" },
   { role: "user", text: "Only scout projects with >500 likes and an AI/agent theme right now." },
-  { role: "agent", text: "Understood. I've updated the minimum engagement threshold and added 'AI' and 'agent' to the primary keyword filters. Scanning network now..." }
+  { role: "agent", text: "Understood. I've updated the minimum engagement threshold to 500 likes and added 'AI' and 'agent' to the primary keyword filters. Running a fresh scan now." }
 ];
 
 export default function Dashboard() {
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState(MOCK_MESSAGES);
+  const [activeTab, setActiveTab] = useState("feed");
   
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,358 +102,436 @@ export default function Dashboard() {
     setTimeout(() => {
       setMessages(prev => [...prev, { 
         role: "agent", 
-        text: "Criteria acknowledged. I am updating my scouting parameters immediately and will prioritize those traits in the next cycle." 
+        text: "I've processed your instructions. Parameters have been adjusted instantly." 
       }]);
-    }, 1000);
+    }, 800);
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex h-screen overflow-hidden bg-background text-foreground selection:bg-primary/20 selection:text-primary">
       
-      {/* Sidebar */}
-      <aside className="w-64 border-r border-border/50 bg-card/30 backdrop-blur-xl flex flex-col z-10">
-        <div className="p-6 flex items-center gap-3">
-          <div className="relative flex h-10 w-10 shrink-0 overflow-hidden rounded-lg neon-border">
-            <img src="/zeno-logo.png" alt="Zeno Vision" className="aspect-square h-full w-full object-cover" />
-          </div>
-          <div>
-            <h1 className="font-display font-bold text-lg leading-tight text-glow">ZenoScout</h1>
-            <p className="text-xs text-muted-foreground">Autonomous Growth Engine</p>
+      {/* Sidebar - Minimalist */}
+      <aside className="w-[280px] border-r border-border/40 bg-background/50 backdrop-blur-xl flex flex-col z-10">
+        <div className="p-6 pb-2">
+          <div className="flex items-center gap-3 mb-8">
+            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-sm">
+              <Zap className="h-4 w-4" />
+            </div>
+            <div>
+              <h1 className="font-semibold tracking-tight text-sm">ZenoScout</h1>
+              <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
+                </span>
+                System Active
+              </p>
+            </div>
           </div>
         </div>
         
-        <div className="px-4 py-2">
-          <div className="bg-primary/10 border border-primary/20 rounded-lg p-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
-              <span className="text-sm font-medium text-primary-foreground">System Active</span>
-            </div>
-            <Switch defaultChecked />
-          </div>
+        <div className="px-4 py-2 flex-1">
+          <nav className="space-y-1">
+            <Button 
+              variant={activeTab === "feed" ? "secondary" : "ghost"} 
+              className={`w-full justify-start gap-3 h-10 ${activeTab === "feed" ? "bg-secondary text-secondary-foreground font-medium" : "text-muted-foreground"}`}
+              onClick={() => setActiveTab("feed")}
+            >
+              <Activity className="h-4 w-4" />
+              Live Feed
+            </Button>
+            <Button 
+              variant={activeTab === "chat" ? "secondary" : "ghost"} 
+              className={`w-full justify-start gap-3 h-10 ${activeTab === "chat" ? "bg-secondary text-secondary-foreground font-medium" : "text-muted-foreground"}`}
+              onClick={() => setActiveTab("chat")}
+            >
+              <MessageSquare className="h-4 w-4" />
+              ZenoScout Chat
+            </Button>
+            <Button 
+              variant={activeTab === "gallery" ? "secondary" : "ghost"} 
+              className={`w-full justify-start gap-3 h-10 ${activeTab === "gallery" ? "bg-secondary text-secondary-foreground font-medium" : "text-muted-foreground"}`}
+              onClick={() => setActiveTab("gallery")}
+            >
+              <Trophy className="h-4 w-4" />
+              Winners Gallery
+            </Button>
+            <Button 
+              variant={activeTab === "history" ? "secondary" : "ghost"} 
+              className={`w-full justify-start gap-3 h-10 ${activeTab === "history" ? "bg-secondary text-secondary-foreground font-medium" : "text-muted-foreground"}`}
+              onClick={() => setActiveTab("history")}
+            >
+              <History className="h-4 w-4" />
+              History Log
+            </Button>
+          </nav>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1">
-          <Button variant="ghost" className="w-full justify-start gap-3 bg-secondary/50 text-foreground">
-            <Activity className="h-4 w-4 text-primary" />
-            Live Feed
-          </Button>
-          <Button variant="ghost" className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground">
-            <MessageSquare className="h-4 w-4" />
-            Agent Chat
-          </Button>
-          <Button variant="ghost" className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground">
-            <Trophy className="h-4 w-4" />
-            Winners Gallery
-          </Button>
-          <Button variant="ghost" className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground">
-            <BarChart3 className="h-4 w-4" />
-            Analytics
-          </Button>
-          <Button variant="ghost" className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground">
-            <History className="h-4 w-4" />
-            Decision Log
-          </Button>
-        </nav>
-
-        <div className="p-4 border-t border-border/50">
-          <Button variant="outline" className="w-full justify-start gap-3 border-border/50 hover:bg-secondary/50">
-            <Settings className="h-4 w-4 text-muted-foreground" />
-            Configuration
+        <div className="p-4 mt-auto">
+          <Separator className="mb-4 opacity-50" />
+          <Button 
+            variant={activeTab === "config" ? "secondary" : "ghost"} 
+            className={`w-full justify-start gap-3 h-10 ${activeTab === "config" ? "bg-secondary text-secondary-foreground font-medium" : "text-muted-foreground"}`}
+            onClick={() => setActiveTab("config")}
+          >
+            <Settings className="h-4 w-4" />
+            Quick Settings
           </Button>
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col relative overflow-hidden">
+      <main className="flex-1 flex flex-col relative overflow-hidden bg-muted/20">
+        
         {/* Top Header */}
-        <header className="h-16 border-b border-border/50 bg-background/50 backdrop-blur-md flex items-center justify-between px-6 z-10">
-          <div className="flex items-center gap-4">
-            <div className="relative w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+        <header className="h-16 flex items-center justify-between px-8 bg-background/40 backdrop-blur-md border-b border-border/40 z-10 shrink-0">
+          <div className="flex items-center gap-4 w-full max-w-md">
+            <div className="relative w-full">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input 
-                placeholder="Manual scout (paste URL)..." 
-                className="pl-9 bg-secondary/50 border-border/50 focus-visible:ring-primary/50"
+                placeholder="Paste X URL to scout instantly..." 
+                className="pl-9 h-9 bg-background/50 border-border/50 focus-visible:ring-1 focus-visible:ring-primary/30 text-sm shadow-sm"
               />
             </div>
-            <Button variant="default" size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-[0_0_15px_rgba(139,92,246,0.3)]">
-              <Sparkles className="h-4 w-4 mr-2" />
+            <Button size="sm" className="h-9 whitespace-nowrap shadow-sm">
+              <Sparkles className="h-3.5 w-3.5 mr-2" />
               Scout Now
             </Button>
           </div>
           
-          <div className="flex items-center gap-4 text-sm">
+          <div className="flex items-center gap-6 text-sm">
             <div className="flex flex-col items-end">
-              <span className="text-muted-foreground">Today's Launches</span>
-              <span className="font-mono font-bold text-foreground">3 / 5</span>
+              <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Launches Today</span>
+              <span className="font-mono font-medium">3 / 5</span>
             </div>
             <div className="h-8 w-px bg-border/50" />
             <div className="flex flex-col items-end">
-              <span className="text-muted-foreground">Network Scanned</span>
-              <span className="font-mono font-bold text-primary">12m ago</span>
+              <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Last Scan</span>
+              <span className="font-mono font-medium text-primary">12m ago</span>
             </div>
           </div>
         </header>
 
-        {/* Dashboard Area */}
-        <div className="flex-1 overflow-auto p-6">
-          <Tabs defaultValue="feed" className="w-full h-full flex flex-col">
-            <TabsList className="bg-secondary/30 border border-border/50 p-1 w-max">
-              <TabsTrigger value="feed" className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary-foreground">Live Feed</TabsTrigger>
-              <TabsTrigger value="chat" className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary-foreground">ZenoScout Chat</TabsTrigger>
-              <TabsTrigger value="config" className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary-foreground">Config</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="feed" className="flex-1 mt-6 m-0 outline-none">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                
-                {/* Feed Column (Spans 2) */}
-                <div className="md:col-span-2 space-y-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <h2 className="text-xl font-display font-semibold flex items-center gap-2">
-                      <Zap className="h-5 w-5 text-primary" /> 
-                      Recent Scouting Activity
-                    </h2>
-                    <Button variant="ghost" size="sm" className="text-muted-foreground">View All</Button>
+        {/* Dynamic Content Area */}
+        <div className="flex-1 overflow-auto p-8">
+          <div className="max-w-6xl mx-auto h-full flex flex-col">
+            
+            {activeTab === "feed" && (
+              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-xl font-semibold tracking-tight">Live Feed</h2>
+                    <p className="text-sm text-muted-foreground mt-1">Real-time scouting decisions and launches.</p>
                   </div>
+                </div>
 
+                <div className="grid gap-4">
                   {MOCK_FEED.map((item) => (
-                    <Card key={item.id} className="glass-card hover:border-primary/30 transition-colors cursor-pointer group">
-                      <CardContent className="p-5">
-                        <div className="flex justify-between items-start mb-3">
-                          <div className="flex items-center gap-3">
-                            <Avatar className="h-10 w-10 border border-border/50">
-                              <AvatarFallback className="bg-secondary font-mono text-xs">{item.author.substring(1, 3)}</AvatarFallback>
-                            </Avatar>
+                    <Card key={item.id} className="glass-card overflow-hidden transition-all duration-300 hover:shadow-md group border-border/40">
+                      <div className="flex items-stretch">
+                        {/* Status Indicator Bar */}
+                        <div className={`w-1 shrink-0 ${item.type === 'launch' ? 'bg-primary' : 'bg-muted-foreground/30'}`} />
+                        
+                        <div className="flex-1 p-5">
+                          <div className="flex justify-between items-start mb-4">
+                            <div className="flex items-center gap-3">
+                              <Avatar className="h-10 w-10 border border-border/50">
+                                <AvatarFallback className="bg-secondary text-secondary-foreground font-mono text-xs">{item.author.substring(1, 3)}</AvatarFallback>
+                              </Avatar>
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <h3 className="font-medium text-foreground">{item.project}</h3>
+                                  {item.type === 'launch' && (
+                                    <Badge variant="outline" className="h-5 px-1.5 font-mono text-[10px] bg-primary/5 text-primary border-primary/20">
+                                      {item.ticker}
+                                    </Badge>
+                                  )}
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-0.5">{item.author} • {item.time}</p>
+                              </div>
+                            </div>
+                            
+                            <div className="flex flex-col items-end gap-1.5">
+                              <Badge variant={item.type === 'launch' ? 'default' : 'secondary'} className="shadow-sm">
+                                {item.type === 'launch' ? 'Launched' : 'Evaluating'}
+                              </Badge>
+                              <span className="font-mono text-xs text-muted-foreground flex items-center gap-1">
+                                Score: <span className="font-medium text-foreground">{item.score}</span>
+                              </span>
+                            </div>
+                          </div>
+                          
+                          <p className="text-sm text-foreground/80 mb-4 pl-13 leading-relaxed">
+                            "{item.description}"
+                          </p>
+
+                          <div className="ml-13 p-3 bg-secondary/40 rounded-lg border border-border/40 flex items-start gap-3">
+                            <BrainCircuit className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                             <div>
-                              <h3 className="font-semibold text-foreground group-hover:text-primary transition-colors">{item.project}</h3>
-                              <p className="text-xs text-muted-foreground">{item.author} • {item.time}</p>
+                              <p className="text-xs font-medium text-primary mb-1">Agent Reasoning</p>
+                              <p className="text-xs text-muted-foreground leading-relaxed">{item.agentNote}</p>
                             </div>
                           </div>
-                          <div className="flex flex-col items-end gap-2">
-                            <Badge variant={item.type === 'launch' ? 'default' : 'secondary'} className={item.type === 'launch' ? 'bg-primary/20 text-primary-foreground border-primary/30' : ''}>
-                              {item.type === 'launch' ? 'Launched' : 'Evaluating'}
-                            </Badge>
-                            <span className="font-mono text-sm font-bold text-green-400">Score: {item.score}</span>
-                          </div>
+                          
+                          {item.type === 'launch' && (
+                            <div className="ml-13 mt-3 flex items-center justify-between border-t border-border/40 pt-3">
+                              <div className="flex items-center gap-6">
+                                <div>
+                                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Status</p>
+                                  <p className="text-xs font-medium flex items-center gap-1.5">
+                                    <span className="relative flex h-2 w-2">
+                                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                                    </span>
+                                    {item.status}
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">24h Vol</p>
+                                  <p className="font-mono text-xs font-medium">{item.volume}</p>
+                                </div>
+                              </div>
+                              <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground">
+                                View on X <ExternalLink className="h-3 w-3 ml-1.5" />
+                              </Button>
+                            </div>
+                          )}
                         </div>
-                        
-                        <p className="text-sm text-foreground/80 mb-4 pl-13">
-                          "{item.description}"
-                        </p>
-                        
-                        {item.type === 'launch' && (
-                          <div className="ml-13 p-3 bg-secondary/30 rounded-md border border-border/50 flex items-center justify-between">
-                            <div className="flex items-center gap-4">
-                              <div>
-                                <p className="text-xs text-muted-foreground mb-1">Ticker</p>
-                                <p className="font-mono font-medium text-primary">{item.ticker}</p>
-                              </div>
-                              <div>
-                                <p className="text-xs text-muted-foreground mb-1">Status</p>
-                                <p className="text-sm font-medium">{item.status}</p>
-                              </div>
-                              <div>
-                                <p className="text-xs text-muted-foreground mb-1">24h Vol</p>
-                                <p className="font-mono text-sm font-medium">{item.volume}</p>
-                              </div>
-                            </div>
-                            <Button variant="outline" size="sm" className="border-primary/20 hover:bg-primary/10">View Token</Button>
-                          </div>
-                        )}
-                      </CardContent>
+                      </div>
                     </Card>
                   ))}
                 </div>
-
-                {/* Right Sidebar Column */}
-                <div className="space-y-6">
-                  <Card className="glass-card bg-primary/5 border-primary/20">
-                    <CardHeader className="pb-3">
-                      <CardTitle className="text-lg font-display flex items-center gap-2">
-                        <TrendingUp className="h-5 w-5 text-primary" />
-                        Network Pulse
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div>
-                        <div className="flex justify-between text-sm mb-1">
-                          <span className="text-muted-foreground">Scout Saturation</span>
-                          <span className="font-mono">84%</span>
-                        </div>
-                        <div className="h-2 w-full bg-secondary rounded-full overflow-hidden">
-                          <div className="h-full bg-primary w-[84%] shadow-[0_0_10px_rgba(139,92,246,0.8)]" />
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4 pt-2">
-                        <div className="bg-secondary/40 p-3 rounded-lg border border-border/50">
-                          <p className="text-xs text-muted-foreground mb-1">Profiles Scanned</p>
-                          <p className="text-2xl font-mono font-light">1,204</p>
-                        </div>
-                        <div className="bg-secondary/40 p-3 rounded-lg border border-border/50">
-                          <p className="text-xs text-muted-foreground mb-1">High Potential</p>
-                          <p className="text-2xl font-mono font-light text-primary">12</p>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="glass-panel border-border/50">
-                    <CardHeader className="pb-3">
-                      <CardTitle className="text-lg font-display text-muted-foreground">Active Focus</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="flex flex-wrap gap-2">
-                        <Badge variant="outline" className="bg-primary/10 border-primary/30 text-primary-foreground">agent economy</Badge>
-                        <Badge variant="outline" className="bg-primary/10 border-primary/30 text-primary-foreground">AI apps</Badge>
-                        <Badge variant="outline" className="bg-secondary text-muted-foreground">base ecosystem</Badge>
-                        <Badge variant="outline" className="bg-secondary text-muted-foreground">open source</Badge>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
               </div>
-            </TabsContent>
+            )}
 
-            <TabsContent value="chat" className="flex-1 mt-6 m-0 outline-none h-[calc(100vh-200px)]">
-              <Card className="h-full glass-card flex flex-col overflow-hidden border-primary/10">
-                <CardHeader className="border-b border-border/50 bg-secondary/20 pb-4">
-                  <div className="flex items-center gap-3">
-                    <div className="relative">
-                      <Avatar className="h-12 w-12 border-2 border-primary/50 shadow-[0_0_15px_rgba(139,92,246,0.3)]">
-                        <AvatarImage src="/zeno-avatar.png" />
-                        <AvatarFallback>ZS</AvatarFallback>
-                      </Avatar>
-                      <div className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-green-500 border-2 border-background" />
-                    </div>
-                    <div>
-                      <CardTitle className="text-xl font-display text-glow">ZenoScout Core</CardTitle>
-                      <CardDescription className="text-primary/70 font-mono text-xs mt-1">xAI Grok API Connected • Learning Engine Active</CardDescription>
-                    </div>
-                  </div>
-                </CardHeader>
-                
-                <CardContent className="flex-1 overflow-auto p-6 space-y-6">
-                  {messages.map((msg, i) => (
-                    <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                      <div className={`max-w-[80%] rounded-2xl p-4 ${
-                        msg.role === 'user' 
-                          ? 'bg-primary text-primary-foreground rounded-tr-sm shadow-[0_4px_20px_rgba(139,92,246,0.2)]' 
-                          : 'bg-secondary/80 border border-border/50 text-foreground rounded-tl-sm'
-                      }`}>
-                        <p className="text-sm leading-relaxed">{msg.text}</p>
-                      </div>
-                    </div>
-                  ))}
-                </CardContent>
-                
-                <div className="p-4 bg-background/50 border-t border-border/50 backdrop-blur-xl">
-                  <form onSubmit={handleSendMessage} className="relative flex items-center">
-                    <Input 
-                      value={chatInput}
-                      onChange={(e) => setChatInput(e.target.value)}
-                      placeholder="Give ZenoScout high-level guidance or ask for analysis..." 
-                      className="pr-12 bg-secondary/30 border-primary/20 h-12 rounded-xl focus-visible:ring-primary focus-visible:border-primary transition-all"
-                    />
-                    <Button type="submit" size="icon" variant="ghost" className="absolute right-1 h-10 w-10 text-primary hover:bg-primary/20 rounded-lg">
-                      <Sparkles className="h-5 w-5" />
-                    </Button>
-                  </form>
-                  <div className="flex gap-2 mt-3 overflow-x-auto pb-1">
-                    <Badge variant="outline" className="cursor-pointer hover:bg-primary/10 whitespace-nowrap text-xs text-muted-foreground" onClick={() => setChatInput("Show me the last 10 launches and why you picked them")}>
-                      "Show recent reasoning"
-                    </Badge>
-                    <Badge variant="outline" className="cursor-pointer hover:bg-primary/10 whitespace-nowrap text-xs text-muted-foreground" onClick={() => setChatInput("Lower threshold to 65 for the next 24h")}>
-                      "Lower threshold to 65"
-                    </Badge>
-                    <Badge variant="outline" className="cursor-pointer hover:bg-primary/10 whitespace-nowrap text-xs text-muted-foreground" onClick={() => setChatInput("Run a full network scout right now")}>
-                      "Run full scout now"
-                    </Badge>
-                  </div>
+            {activeTab === "chat" && (
+              <div className="h-full flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="mb-6">
+                  <h2 className="text-xl font-semibold tracking-tight">Chat with ZenoScout</h2>
+                  <p className="text-sm text-muted-foreground mt-1">Guide the agent using natural language.</p>
                 </div>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="config" className="flex-1 mt-6 m-0 outline-none">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl">
-                <Card className="glass-card">
-                  <CardHeader>
-                    <CardTitle className="font-display">Scouting Parameters</CardTitle>
-                    <CardDescription>Adjust the core filters the agent uses to evaluate the network.</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-8">
-                    <div className="space-y-4">
-                      <div className="flex justify-between">
-                        <Label>Minimum Score Threshold</Label>
-                        <span className="font-mono text-primary">85 / 100</span>
+                
+                <Card className="flex-1 glass-card flex flex-col overflow-hidden border-border/40 shadow-sm">
+                  <CardContent className="flex-1 overflow-auto p-6 space-y-6">
+                    {messages.map((msg, i) => (
+                      <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                        <div className="flex items-end gap-2 max-w-[80%]">
+                          {msg.role === 'agent' && (
+                            <Avatar className="h-8 w-8 border border-border/50 shrink-0">
+                              <AvatarFallback className="bg-primary/10 text-primary">ZS</AvatarFallback>
+                            </Avatar>
+                          )}
+                          <div className={`rounded-2xl px-5 py-3 ${
+                            msg.role === 'user' 
+                              ? 'bg-foreground text-background rounded-br-sm' 
+                              : 'bg-secondary/60 border border-border/40 text-foreground rounded-bl-sm'
+                          }`}>
+                            <p className="text-sm leading-relaxed">{msg.text}</p>
+                          </div>
+                        </div>
                       </div>
-                      <Slider defaultValue={[85]} max={100} step={1} className="py-2" />
-                      <p className="text-xs text-muted-foreground">Only posts scoring above this will be considered for an automatic launch.</p>
-                    </div>
-
-                    <div className="space-y-4">
-                      <div className="flex justify-between">
-                        <Label>Max Daily Launches</Label>
-                        <span className="font-mono text-primary">5</span>
-                      </div>
-                      <Slider defaultValue={[5]} max={20} step={1} className="py-2" />
-                    </div>
-
-                    <div className="space-y-4">
-                      <Label>Scout Frequency</Label>
-                      <div className="flex gap-2">
-                        <Button variant="outline" className="flex-1 bg-primary/10 border-primary/30 text-primary">Every 6h</Button>
-                        <Button variant="outline" className="flex-1 border-border/50">Every 12h</Button>
-                        <Button variant="outline" className="flex-1 border-border/50">Daily</Button>
-                      </div>
-                    </div>
+                    ))}
                   </CardContent>
-                </Card>
-
-                <div className="space-y-8">
-                  <Card className="glass-card">
-                    <CardHeader>
-                      <CardTitle className="font-display">Agent Behavior</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                      <div className="flex items-center justify-between">
-                        <div className="space-y-0.5">
-                          <Label>Auto-Launch via @bankrbot</Label>
-                          <p className="text-xs text-muted-foreground">Reply directly to post with launch command</p>
-                        </div>
-                        <Switch defaultChecked />
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <div className="space-y-0.5">
-                          <Label>Auto-Collab DMs</Label>
-                          <p className="text-xs text-muted-foreground">Send private DM after successful launch</p>
-                        </div>
-                        <Switch defaultChecked />
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <div className="space-y-0.5">
-                          <Label>Require Manual Approval</Label>
-                          <p className="text-xs text-muted-foreground">Don't launch until I click approve</p>
-                        </div>
-                        <Switch />
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="glass-panel border-destructive/20 bg-destructive/5">
-                    <CardHeader className="pb-3">
-                      <CardTitle className="text-sm font-medium text-destructive">Danger Zone</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <Button variant="destructive" className="w-full bg-destructive/20 text-destructive border border-destructive/50 hover:bg-destructive hover:text-white">
-                        Halt All Agent Activity
+                  
+                  <div className="p-4 bg-background/60 border-t border-border/40 backdrop-blur-xl">
+                    <form onSubmit={handleSendMessage} className="relative flex items-center shadow-sm">
+                      <Input 
+                        value={chatInput}
+                        onChange={(e) => setChatInput(e.target.value)}
+                        placeholder="Instruct ZenoScout (e.g., 'Only scout Base AI agents with >400 likes')..." 
+                        className="pr-12 bg-background border-border/50 h-12 rounded-xl focus-visible:ring-1 focus-visible:ring-primary/50 shadow-sm transition-all"
+                      />
+                      <Button type="submit" size="icon" className="absolute right-1.5 h-9 w-9 rounded-lg">
+                        <ArrowUpRight className="h-4 w-4" />
                       </Button>
-                    </CardContent>
+                    </form>
+                    <div className="flex gap-2 mt-3 overflow-x-auto pb-1 no-scrollbar">
+                      <Badge variant="secondary" className="cursor-pointer font-normal text-xs hover:bg-secondary/80 transition-colors" onClick={() => setChatInput("From now on, focus on projects like SelfClaw")}>
+                        "Focus on projects like SelfClaw"
+                      </Badge>
+                      <Badge variant="secondary" className="cursor-pointer font-normal text-xs hover:bg-secondary/80 transition-colors" onClick={() => setChatInput("Raise quality bar for next 48 hours")}>
+                        "Raise quality bar for next 48h"
+                      </Badge>
+                      <Badge variant="secondary" className="cursor-pointer font-normal text-xs hover:bg-secondary/80 transition-colors" onClick={() => setChatInput("Add open-source tools to my favorites")}>
+                        "Favor open-source tools"
+                      </Badge>
+                    </div>
+                  </div>
+                </Card>
+              </div>
+            )}
+
+            {activeTab === "gallery" && (
+              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-xl font-semibold tracking-tight">Winners Gallery</h2>
+                    <p className="text-sm text-muted-foreground mt-1">Mark successful launches. ZenoScout learns from these examples.</p>
+                  </div>
+                  <Button variant="outline" size="sm">
+                    <Sparkles className="h-3.5 w-3.5 mr-2 text-primary" />
+                    Auto-Detect Winners
+                  </Button>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {MOCK_WINNERS.map(winner => (
+                    <Card key={winner.id} className="glass-card border-border/40 hover:border-primary/30 transition-all duration-300">
+                      <CardHeader className="pb-3">
+                        <div className="flex justify-between items-start">
+                          <CardTitle className="text-base font-medium">{winner.name}</CardTitle>
+                          <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 font-mono text-[10px]">
+                            {winner.ticker}
+                          </Badge>
+                        </div>
+                        <CardDescription>{winner.author}</CardDescription>
+                      </CardHeader>
+                      <CardContent className="pb-4">
+                        <div className="flex flex-wrap gap-1.5">
+                          {winner.tags.map(tag => (
+                            <Badge key={tag} variant="secondary" className="text-[10px] font-normal px-1.5">
+                              {tag}
+                            </Badge>
+                          ))}
+                        </div>
+                      </CardContent>
+                      <CardFooter className="pt-0 flex gap-2">
+                         <Button variant="default" size="sm" className="w-full text-xs h-8">
+                           <ThumbsUp className="h-3 w-3 mr-1.5" /> Reference Set
+                         </Button>
+                      </CardFooter>
+                    </Card>
+                  ))}
+                  <Card className="glass-card border-dashed border-2 border-border/60 flex flex-col items-center justify-center text-center p-6 text-muted-foreground hover:bg-secondary/20 hover:text-foreground transition-colors cursor-pointer">
+                    <div className="h-10 w-10 rounded-full bg-secondary flex items-center justify-center mb-3">
+                      <TerminalSquare className="h-5 w-5" />
+                    </div>
+                    <p className="text-sm font-medium">Add Example Manually</p>
+                    <p className="text-xs mt-1">Paste URL to train agent</p>
                   </Card>
                 </div>
               </div>
-            </TabsContent>
+            )}
 
-          </Tabs>
+            {activeTab === "history" && (
+              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div>
+                  <h2 className="text-xl font-semibold tracking-tight">History Log</h2>
+                  <p className="text-sm text-muted-foreground mt-1">Searchable record of every agent decision and parameter change.</p>
+                </div>
+                
+                <Card className="glass-card border-border/40">
+                  <div className="p-4 border-b border-border/40">
+                    <div className="relative max-w-sm">
+                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input placeholder="Search decisions..." className="pl-9 h-9 bg-background/50 text-sm" />
+                    </div>
+                  </div>
+                  <div className="p-0">
+                    <div className="divide-y divide-border/40">
+                      {MOCK_HISTORY.map(log => (
+                        <div key={log.id} className="p-4 flex gap-4 hover:bg-secondary/20 transition-colors">
+                          <div className="mt-1 shrink-0 text-muted-foreground">
+                            {log.action.includes("Launched") ? <Zap className="h-4 w-4 text-primary" /> : 
+                             log.action.includes("Updated") ? <Settings className="h-4 w-4" /> : 
+                             <Circle className="h-4 w-4" />}
+                          </div>
+                          <div className="flex-1">
+                            <div className="flex justify-between items-center mb-1">
+                              <p className="text-sm font-medium text-foreground">{log.action}</p>
+                              <span className="text-xs text-muted-foreground">{log.time}</span>
+                            </div>
+                            <p className="text-sm text-muted-foreground leading-relaxed">{log.reason}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </Card>
+              </div>
+            )}
+
+            {activeTab === "config" && (
+              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div>
+                  <h2 className="text-xl font-semibold tracking-tight">Quick Settings</h2>
+                  <p className="text-sm text-muted-foreground mt-1">Changes take effect on the next cycle immediately.</p>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
+                  <Card className="glass-card border-border/40 shadow-sm">
+                    <CardHeader className="pb-4 border-b border-border/40">
+                      <CardTitle className="text-base font-medium">Scouting Engine</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-6 pt-6">
+                      <div className="space-y-4">
+                        <div className="flex justify-between">
+                          <Label className="text-sm">Minimum Score Threshold</Label>
+                          <span className="font-mono text-sm font-medium">85</span>
+                        </div>
+                        <Slider defaultValue={[85]} max={100} step={1} className="py-2" />
+                      </div>
+
+                      <div className="space-y-4">
+                        <div className="flex justify-between">
+                          <Label className="text-sm">Max Daily Launches</Label>
+                          <span className="font-mono text-sm font-medium">5</span>
+                        </div>
+                        <Slider defaultValue={[5]} max={20} step={1} className="py-2" />
+                      </div>
+
+                      <div className="space-y-3">
+                        <Label className="text-sm">Scout Frequency</Label>
+                        <div className="flex gap-2">
+                          <Button variant="default" className="flex-1 h-9 bg-foreground text-background">Every 6h</Button>
+                          <Button variant="outline" className="flex-1 h-9 bg-background/50">Every 12h</Button>
+                          <Button variant="outline" className="flex-1 h-9 bg-background/50">Daily</Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <div className="space-y-6">
+                    <Card className="glass-card border-border/40 shadow-sm">
+                      <CardHeader className="pb-4 border-b border-border/40">
+                        <CardTitle className="text-base font-medium">Public Behavior</CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-5 pt-6">
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-0.5 mr-4">
+                            <Label className="text-sm">Auto-Launch Reply</Label>
+                            <p className="text-xs text-muted-foreground">Reply directly using @bankrbot</p>
+                          </div>
+                          <Switch defaultChecked />
+                        </div>
+                        <Separator className="opacity-50" />
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-0.5 mr-4">
+                            <Label className="text-sm">Auto-Collab DMs</Label>
+                            <p className="text-xs text-muted-foreground">Warm private DM after launch</p>
+                          </div>
+                          <Switch defaultChecked />
+                        </div>
+                        <Separator className="opacity-50" />
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-0.5 mr-4">
+                            <Label className="text-sm">Require Manual Approval</Label>
+                            <p className="text-xs text-muted-foreground">Review before launching</p>
+                          </div>
+                          <Switch />
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Button variant="outline" className="w-full text-xs text-muted-foreground hover:text-foreground h-9">
+                      Export Full Configuration Configuration
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+          </div>
         </div>
       </main>
     </div>
