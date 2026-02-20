@@ -14,7 +14,9 @@ import {
   TerminalSquare,
   CheckCircle2,
   Circle,
-  ThumbsUp
+  ThumbsUp,
+  Menu,
+  X
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -90,6 +92,7 @@ export default function Dashboard() {
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState(MOCK_MESSAGES);
   const [activeTab, setActiveTab] = useState("feed");
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,9 +113,20 @@ export default function Dashboard() {
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground selection:bg-primary/20 selection:text-primary">
       
+      {/* Mobile Menu Overlay */}
+      {isMobileMenuOpen && (
+        <div 
+          className="fixed inset-0 bg-background/80 backdrop-blur-sm z-40 md:hidden"
+          onClick={() => setIsMobileMenuOpen(false)}
+        />
+      )}
+
       {/* Sidebar - Minimalist */}
-      <aside className="w-[280px] border-r border-border/40 bg-background/50 backdrop-blur-xl flex flex-col z-10">
-        <div className="p-6 pb-2">
+      <aside className={`
+        fixed inset-y-0 left-0 w-[280px] border-r border-border/40 bg-background/95 backdrop-blur-xl flex flex-col z-50 transition-transform duration-300 ease-in-out md:relative md:translate-x-0
+        ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
+      `}>
+        <div className="p-6 pb-2 flex items-center justify-between">
           <div className="flex items-center gap-3 mb-8">
             <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-sm">
               <Zap className="h-4 w-4" />
@@ -128,6 +142,14 @@ export default function Dashboard() {
               </p>
             </div>
           </div>
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            className="md:hidden mb-8 -mr-2 text-muted-foreground hover:text-foreground"
+            onClick={() => setIsMobileMenuOpen(false)}
+          >
+            <X className="h-5 w-5" />
+          </Button>
         </div>
         
         <div className="px-4 py-2 flex-1">
@@ -135,7 +157,10 @@ export default function Dashboard() {
             <Button 
               variant={activeTab === "feed" ? "secondary" : "ghost"} 
               className={`w-full justify-start gap-3 h-10 ${activeTab === "feed" ? "bg-secondary text-secondary-foreground font-medium" : "text-muted-foreground"}`}
-              onClick={() => setActiveTab("feed")}
+              onClick={() => {
+                setActiveTab("feed");
+                setIsMobileMenuOpen(false);
+              }}
             >
               <Activity className="h-4 w-4" />
               Live Feed
@@ -143,7 +168,10 @@ export default function Dashboard() {
             <Button 
               variant={activeTab === "chat" ? "secondary" : "ghost"} 
               className={`w-full justify-start gap-3 h-10 ${activeTab === "chat" ? "bg-secondary text-secondary-foreground font-medium" : "text-muted-foreground"}`}
-              onClick={() => setActiveTab("chat")}
+              onClick={() => {
+                setActiveTab("chat");
+                setIsMobileMenuOpen(false);
+              }}
             >
               <MessageSquare className="h-4 w-4" />
               ZenoScout Chat
@@ -151,7 +179,10 @@ export default function Dashboard() {
             <Button 
               variant={activeTab === "gallery" ? "secondary" : "ghost"} 
               className={`w-full justify-start gap-3 h-10 ${activeTab === "gallery" ? "bg-secondary text-secondary-foreground font-medium" : "text-muted-foreground"}`}
-              onClick={() => setActiveTab("gallery")}
+              onClick={() => {
+                setActiveTab("gallery");
+                setIsMobileMenuOpen(false);
+              }}
             >
               <Trophy className="h-4 w-4" />
               Winners Gallery
@@ -159,7 +190,10 @@ export default function Dashboard() {
             <Button 
               variant={activeTab === "history" ? "secondary" : "ghost"} 
               className={`w-full justify-start gap-3 h-10 ${activeTab === "history" ? "bg-secondary text-secondary-foreground font-medium" : "text-muted-foreground"}`}
-              onClick={() => setActiveTab("history")}
+              onClick={() => {
+                setActiveTab("history");
+                setIsMobileMenuOpen(false);
+              }}
             >
               <History className="h-4 w-4" />
               History Log
@@ -172,7 +206,10 @@ export default function Dashboard() {
           <Button 
             variant={activeTab === "config" ? "secondary" : "ghost"} 
             className={`w-full justify-start gap-3 h-10 ${activeTab === "config" ? "bg-secondary text-secondary-foreground font-medium" : "text-muted-foreground"}`}
-            onClick={() => setActiveTab("config")}
+            onClick={() => {
+              setActiveTab("config");
+              setIsMobileMenuOpen(false);
+            }}
           >
             <Settings className="h-4 w-4" />
             Quick Settings
@@ -184,22 +221,31 @@ export default function Dashboard() {
       <main className="flex-1 flex flex-col relative overflow-hidden bg-muted/20">
         
         {/* Top Header */}
-        <header className="h-16 flex items-center justify-between px-8 bg-background/40 backdrop-blur-md border-b border-border/40 z-10 shrink-0">
-          <div className="flex items-center gap-4 w-full max-w-md">
+        <header className="h-16 flex items-center justify-between px-4 md:px-8 bg-background/40 backdrop-blur-md border-b border-border/40 z-10 shrink-0">
+          <div className="flex items-center gap-2 md:gap-4 w-full max-w-md">
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              className="md:hidden text-muted-foreground"
+              onClick={() => setIsMobileMenuOpen(true)}
+            >
+              <Menu className="h-5 w-5" />
+            </Button>
+            
             <div className="relative w-full">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground hidden md:block" />
               <Input 
-                placeholder="Paste X URL to scout instantly..." 
-                className="pl-9 h-9 bg-background/50 border-border/50 focus-visible:ring-1 focus-visible:ring-primary/30 text-sm shadow-sm"
+                placeholder="Paste X URL to scout..." 
+                className="md:pl-9 h-9 bg-background/50 border-border/50 focus-visible:ring-1 focus-visible:ring-primary/30 text-sm shadow-sm"
               />
             </div>
-            <Button size="sm" className="h-9 whitespace-nowrap shadow-sm">
-              <Sparkles className="h-3.5 w-3.5 mr-2" />
-              Scout Now
+            <Button size="sm" className="h-9 whitespace-nowrap shadow-sm px-2 md:px-4">
+              <Sparkles className="h-3.5 w-3.5 md:mr-2" />
+              <span className="hidden md:inline">Scout Now</span>
             </Button>
           </div>
           
-          <div className="flex items-center gap-6 text-sm">
+          <div className="hidden md:flex items-center gap-6 text-sm">
             <div className="flex flex-col items-end">
               <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Launches Today</span>
               <span className="font-mono font-medium">3 / 5</span>
@@ -213,7 +259,7 @@ export default function Dashboard() {
         </header>
 
         {/* Dynamic Content Area */}
-        <div className="flex-1 overflow-auto p-8">
+        <div className="flex-1 overflow-auto p-4 md:p-8">
           <div className="max-w-6xl mx-auto h-full flex flex-col">
             
             {activeTab === "feed" && (
@@ -232,40 +278,41 @@ export default function Dashboard() {
                         {/* Status Indicator Bar */}
                         <div className={`w-1 shrink-0 ${item.type === 'launch' ? 'bg-primary' : 'bg-muted-foreground/30'}`} />
                         
-                        <div className="flex-1 p-5">
-                          <div className="flex justify-between items-start mb-4">
-                            <div className="flex items-center gap-3">
-                              <Avatar className="h-10 w-10 border border-border/50">
-                                <AvatarFallback className="bg-secondary text-secondary-foreground font-mono text-xs">{item.author.substring(1, 3)}</AvatarFallback>
-                              </Avatar>
-                              <div>
-                                <div className="flex items-center gap-2">
-                                  <h3 className="font-medium text-foreground">{item.project}</h3>
-                                  {item.type === 'launch' && (
-                                    <Badge variant="outline" className="h-5 px-1.5 font-mono text-[10px] bg-primary/5 text-primary border-primary/20">
-                                      {item.ticker}
-                                    </Badge>
-                                  )}
+                          <div className="flex-1 p-4 md:p-5 min-w-0">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start mb-4 gap-2">
+                              <div className="flex items-center gap-3">
+                                <Avatar className="h-10 w-10 border border-border/50 shrink-0">
+                                  <AvatarFallback className="bg-secondary text-secondary-foreground font-mono text-xs">{item.author.substring(1, 3)}</AvatarFallback>
+                                </Avatar>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <h3 className="font-medium text-foreground truncate max-w-[120px] sm:max-w-[200px]">{item.project}</h3>
+                                    {item.type === 'launch' && (
+                                      <Badge variant="outline" className="h-5 px-1.5 font-mono text-[10px] bg-primary/5 text-primary border-primary/20 shrink-0">
+                                        {item.ticker}
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-muted-foreground mt-0.5 truncate">{item.author} • {item.time}</p>
                                 </div>
-                                <p className="text-xs text-muted-foreground mt-0.5">{item.author} • {item.time}</p>
+                              </div>
+                              
+                              <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-1.5 w-full sm:w-auto mt-2 sm:mt-0">
+                                <Badge variant={item.type === 'launch' ? 'default' : 'secondary'} className="shadow-sm shrink-0">
+                                  {item.type === 'launch' ? 'Launched' : 'Evaluating'}
+                                </Badge>
+                                <span className="font-mono text-xs text-muted-foreground flex items-center gap-1">
+                                  Score: <span className="font-medium text-foreground">{item.score}</span>
+                                </span>
                               </div>
                             </div>
                             
-                            <div className="flex flex-col items-end gap-1.5">
-                              <Badge variant={item.type === 'launch' ? 'default' : 'secondary'} className="shadow-sm">
-                                {item.type === 'launch' ? 'Launched' : 'Evaluating'}
-                              </Badge>
-                              <span className="font-mono text-xs text-muted-foreground flex items-center gap-1">
-                                Score: <span className="font-medium text-foreground">{item.score}</span>
-                              </span>
-                            </div>
-                          </div>
-                          
-                          <p className="text-sm text-foreground/80 mb-4 pl-13 leading-relaxed">
-                            "{item.description}"
-                          </p>
+                            <p className="text-sm text-foreground/80 mb-4 pl-0 md:pl-13 leading-relaxed break-words">
+                              "{item.description}"
+                            </p>
 
-                          <div className="ml-13 p-3 bg-secondary/40 rounded-lg border border-border/40 flex items-start gap-3">
+                          <div className="ml-0 md:ml-13 p-3 bg-secondary/40 rounded-lg border border-border/40 flex items-start gap-3">
                             <BrainCircuit className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                             <div>
                               <p className="text-xs font-medium text-primary mb-1">Agent Reasoning</p>
@@ -274,11 +321,11 @@ export default function Dashboard() {
                           </div>
                           
                           {item.type === 'launch' && (
-                            <div className="ml-13 mt-3 flex items-center justify-between border-t border-border/40 pt-3">
-                              <div className="flex items-center gap-6">
+                            <div className="ml-0 md:ml-13 mt-3 flex items-center justify-between border-t border-border/40 pt-3">
+                              <div className="flex items-center gap-4 md:gap-6">
                                 <div>
                                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Status</p>
-                                  <p className="text-xs font-medium flex items-center gap-1.5">
+                                  <p className="text-[11px] md:text-xs font-medium flex items-center gap-1.5">
                                     <span className="relative flex h-2 w-2">
                                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                                       <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
@@ -288,14 +335,15 @@ export default function Dashboard() {
                                 </div>
                                 <div>
                                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">24h Vol</p>
-                                  <p className="font-mono text-xs font-medium">{item.volume}</p>
+                                  <p className="font-mono text-[11px] md:text-xs font-medium">{item.volume}</p>
                                 </div>
                               </div>
-                              <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground">
-                                View on X <ExternalLink className="h-3 w-3 ml-1.5" />
+                              <Button variant="ghost" size="sm" className="h-7 text-[11px] md:text-xs text-muted-foreground hover:text-foreground px-2 md:px-3">
+                                View <ExternalLink className="h-3 w-3 ml-1.5 hidden md:block" />
                               </Button>
                             </div>
                           )}
+                        </div>
                         </div>
                       </div>
                     </Card>
