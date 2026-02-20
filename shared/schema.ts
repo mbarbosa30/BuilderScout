@@ -1,18 +1,69 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, jsonb, serial } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+export const scouts = pgTable("scouts", {
+  id: serial("id").primaryKey(),
+  type: text("type").notNull().default("scout"),
+  author: text("author").notNull(),
+  project: text("project").notNull(),
+  ticker: text("ticker"),
+  score: integer("score").notNull().default(0),
+  status: text("status").notNull().default("Evaluating"),
+  volume: text("volume"),
+  description: text("description").notNull(),
+  agentNote: text("agent_note"),
+  tweetUrl: text("tweet_url"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const insertScoutSchema = createInsertSchema(scouts).omit({ id: true, createdAt: true });
+export type InsertScout = z.infer<typeof insertScoutSchema>;
+export type Scout = typeof scouts.$inferSelect;
+
+export const winners = pgTable("winners", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  author: text("author").notNull(),
+  ticker: text("ticker").notNull(),
+  tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+  isReference: boolean("is_reference").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export const insertWinnerSchema = createInsertSchema(winners).omit({ id: true, createdAt: true });
+export type InsertWinner = z.infer<typeof insertWinnerSchema>;
+export type Winner = typeof winners.$inferSelect;
+
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  role: text("role").notNull(),
+  text: text("text").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertMessageSchema = createInsertSchema(messages).omit({ id: true, createdAt: true });
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+export type Message = typeof messages.$inferSelect;
+
+export const historyLogs = pgTable("history_logs", {
+  id: serial("id").primaryKey(),
+  action: text("action").notNull(),
+  reason: text("reason").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertHistoryLogSchema = createInsertSchema(historyLogs).omit({ id: true, createdAt: true });
+export type InsertHistoryLog = z.infer<typeof insertHistoryLogSchema>;
+export type HistoryLog = typeof historyLogs.$inferSelect;
+
+export const config = pgTable("config", {
+  id: serial("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  value: text("value").notNull(),
+});
+
+export const insertConfigSchema = createInsertSchema(config).omit({ id: true });
+export type InsertConfig = z.infer<typeof insertConfigSchema>;
+export type Config = typeof config.$inferSelect;
