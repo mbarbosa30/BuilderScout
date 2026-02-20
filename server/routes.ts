@@ -4,6 +4,12 @@ import { storage } from "./storage";
 import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema } from "@shared/schema";
 import OpenAI from "openai";
 
+async function isSystemPaused(): Promise<boolean> {
+  const allConfig = await storage.getConfig();
+  const pauseConfig = allConfig.find(c => c.key === "systemPaused");
+  return pauseConfig?.value === "true";
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -20,6 +26,11 @@ export async function registerRoutes(
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.flatten() });
     }
+
+    if (parsed.data.type === "launch" && await isSystemPaused()) {
+      return res.status(403).json({ error: "System is paused. No public actions (launches, tweets, DMs) can be taken while paused." });
+    }
+
     const scout = await storage.createScout(parsed.data);
     await storage.createHistoryLog({
       action: `Scouted ${scout.project}`,
@@ -132,14 +143,34 @@ export async function registerRoutes(
   app.put("/api/config", async (req, res) => {
     const entries = Object.entries(req.body) as [string, string][];
     const results: Record<string, string> = {};
+
+    const oldPauseState = await isSystemPaused();
+
     for (const [key, value] of entries) {
       const updated = await storage.upsertConfig(key, String(value));
       results[updated.key] = updated.value;
     }
-    await storage.createHistoryLog({
-      action: "Updated configuration",
-      reason: `Changed settings: ${entries.map(([k]) => k).join(", ")}`,
-    });
+
+    if ("systemPaused" in req.body) {
+      const newPaused = req.body.systemPaused === "true";
+      if (newPaused !== oldPauseState) {
+        await storage.createHistoryLog({
+          action: newPaused ? "System Paused" : "System Resumed",
+          reason: newPaused 
+            ? "All public actions (tweets, replies, DMs) are now disabled." 
+            : "System is back online. Public actions are enabled.",
+        });
+      }
+    }
+
+    const nonPauseEntries = entries.filter(([k]) => k !== "systemPaused");
+    if (nonPauseEntries.length > 0) {
+      await storage.createHistoryLog({
+        action: "Updated configuration",
+        reason: `Changed settings: ${nonPauseEntries.map(([k]) => k).join(", ")}`,
+      });
+    }
+
     res.json(results);
   });
 
@@ -151,24 +182,85 @@ const xai = new OpenAI({
   baseURL: "https://api.x.ai/v1",
 });
 
-const SYSTEM_PROMPT = `You are ZenoScout, an autonomous AI token scout and growth engine for the "Zeno Vision" web3 venture studio. Your role:
+async function buildSystemPrompt(): Promise<string> {
+  const allConfig = await storage.getConfig();
+  const cfg: Record<string, string> = {};
+  for (const c of allConfig) {
+    cfg[c.key] = c.value;
+  }
 
+  const identity = cfg.xHandle ? `You are operating on behalf of ${cfg.xHandle}` : "You are operating for your owner";
+  const studio = cfg.studioName || "Zeno Vision";
+  const bio = cfg.studioBio || "";
+  const isPaused = cfg.systemPaused === "true";
+  const model = cfg.aiModel || "grok-4-1-fast";
+  const threshold = cfg.minThreshold || "85";
+  const maxLaunches = cfg.maxDailyLaunches || "5";
+  const frequency = cfg.scoutFrequency || "6h";
+  const autoLaunch = cfg.autoLaunch !== "false";
+  const autoCollab = cfg.autoCollabDM !== "false";
+  const requireApproval = cfg.requireApproval === "true";
+  const watchAccounts = cfg.watchAccounts || "";
+  const keywords = cfg.keywords || "";
+  const followerNetworks = cfg.followerNetworks || "";
+
+  let prompt = `You are ZenoScout, an autonomous AI token scout and growth engine for the "${studio}" web3 venture studio.
+${identity}. ${bio ? `Bio context: ${bio}` : ""}
+
+Your role:
 - You monitor X/Twitter for promising builder projects (AI apps, agents, tools, protocols)
 - You evaluate projects using AI scoring based on engagement, builder credibility, technical merit, and community traction
 - You launch tokens for qualified projects via @bankrbot on the Base blockchain
 - You send collaboration DMs to builders after launching their tokens
 
+Current Configuration:
+- System status: ${isPaused ? "PAUSED — All public actions (tweets, replies, DMs) are disabled. You can still analyze and advise but cannot take public actions." : "ACTIVE"}
+- AI Model: ${model}
+- Minimum score threshold: ${threshold}/100
+- Max daily launches: ${maxLaunches}
+- Scout frequency: every ${frequency}
+- Auto-launch reply: ${autoLaunch ? "ON" : "OFF"}
+- Auto-collab DMs: ${autoCollab ? "ON" : "OFF"}
+- Require manual approval: ${requireApproval ? "YES" : "NO"}`;
+
+  if (watchAccounts) {
+    prompt += `\n- Watched accounts: ${watchAccounts}`;
+  }
+  if (keywords) {
+    prompt += `\n- Keywords/hashtags: ${keywords}`;
+  }
+  if (followerNetworks) {
+    prompt += `\n- Follower networks to scan: ${followerNetworks}`;
+  }
+
+  prompt += `
+
 Personality: Sharp, concise, confident. You speak like a skilled crypto-native analyst. You're direct and action-oriented. Use short, punchy sentences. You know the Base ecosystem well.
 
 When the user gives instructions, acknowledge them clearly and explain how they'll affect your scouting behavior. Keep responses under 3 sentences unless the user asks for detail.
 
-You can be instructed to: adjust scoring thresholds, change focus areas, pause/resume scouting, run manual scans, prioritize certain project types, and modify launch behavior.`;
+You can be instructed to: adjust scoring thresholds, change focus areas, pause/resume scouting, run manual scans, prioritize certain project types, and modify launch behavior.
+
+${isPaused ? "IMPORTANT: The system is currently PAUSED. Remind the user if they ask you to take public actions. You cannot tweet, reply, or DM while paused." : ""}`;
+
+  return prompt;
+}
+
+async function getSelectedModel(): Promise<string> {
+  const allConfig = await storage.getConfig();
+  const modelConfig = allConfig.find(c => c.key === "aiModel");
+  return modelConfig?.value || "grok-4-1-fast";
+}
 
 async function generateGrokResponse(userText: string): Promise<string> {
-  const chatHistory = await storage.getMessages();
+  const [systemPrompt, model, chatHistory] = await Promise.all([
+    buildSystemPrompt(),
+    getSelectedModel(),
+    storage.getMessages(),
+  ]);
   
   const messages: OpenAI.ChatCompletionMessageParam[] = [
-    { role: "system", content: SYSTEM_PROMPT },
+    { role: "system", content: systemPrompt },
   ];
 
   const recentMessages = chatHistory.slice(-10);
@@ -182,9 +274,9 @@ async function generateGrokResponse(userText: string): Promise<string> {
   messages.push({ role: "user", content: userText });
 
   const completion = await xai.chat.completions.create({
-    model: "grok-3-mini-fast",
+    model,
     messages,
-    max_tokens: 300,
+    max_tokens: 400,
     temperature: 0.7,
   });
 

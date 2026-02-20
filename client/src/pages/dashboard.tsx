@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { 
@@ -13,13 +13,20 @@ import {
   ArrowUpRight,
   ExternalLink,
   BrainCircuit,
-  TerminalSquare,
   Circle,
   ThumbsUp,
   Menu,
   X,
   Plus,
-  Loader2
+  Loader2,
+  Pause,
+  Play,
+  Power,
+  User,
+  Eye,
+  Hash,
+  Users,
+  Bot
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -30,6 +37,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import type { Scout, Winner, Message, HistoryLog } from "@shared/schema";
 
@@ -51,7 +59,6 @@ export default function Dashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // --- Queries ---
   const { data: scouts = [], isLoading: loadingScouts } = useQuery<Scout[]>({
     queryKey: ["/api/scouts"],
   });
@@ -68,7 +75,8 @@ export default function Dashboard() {
     queryKey: ["/api/config"],
   });
 
-  // --- Mutations ---
+  const isPaused = configData.systemPaused === "true";
+
   const sendMessage = useMutation({
     mutationFn: async (text: string) => {
       const res = await apiRequest("POST", "/api/messages", { role: "user", text });
@@ -126,6 +134,22 @@ export default function Dashboard() {
     },
   });
 
+  const togglePause = useMutation({
+    mutationFn: async () => {
+      const newVal = isPaused ? "false" : "true";
+      const res = await apiRequest("PUT", "/api/config", { systemPaused: newVal });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/config"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/history"] });
+      toast({ 
+        title: isPaused ? "System Resumed" : "System Paused", 
+        description: isPaused ? "ZenoScout is now active and can take public actions." : "All public actions (tweets, replies, DMs) are now disabled.",
+      });
+    },
+  });
+
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
     if (!chatInput.trim() || sendMessage.isPending) return;
@@ -175,23 +199,53 @@ export default function Dashboard() {
 
       <aside className={`fixed inset-y-0 left-0 w-[280px] border-r border-border/40 bg-background/95 backdrop-blur-xl flex flex-col z-50 transition-transform duration-300 ease-in-out md:relative md:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="p-6 pb-2 flex items-center justify-between">
-          <div className="flex items-center gap-3 mb-8">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-sm">
+          <div className="flex items-center gap-3 mb-4">
+            <div className={`flex h-8 w-8 items-center justify-center rounded-md shadow-sm ${isPaused ? 'bg-amber-500/20 text-amber-400' : 'bg-primary text-primary-foreground'}`}>
               <Zap className="h-4 w-4" />
             </div>
             <div>
               <h1 className="font-semibold tracking-tight text-sm" data-testid="text-app-title">ZenoScout</h1>
               <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
-                </span>
-                <span data-testid="status-system">System Active</span>
+                {isPaused ? (
+                  <>
+                    <span className="relative flex h-1.5 w-1.5">
+                      <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-400"></span>
+                    </span>
+                    <span data-testid="status-system" className="text-amber-400">Paused</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="relative flex h-1.5 w-1.5">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
+                    </span>
+                    <span data-testid="status-system">System Active</span>
+                  </>
+                )}
               </p>
             </div>
           </div>
-          <Button variant="ghost" size="icon" className="md:hidden mb-8 -mr-2 text-muted-foreground" onClick={() => setIsMobileMenuOpen(false)} data-testid="button-close-menu">
+          <Button variant="ghost" size="icon" className="md:hidden mb-4 -mr-2 text-muted-foreground" onClick={() => setIsMobileMenuOpen(false)} data-testid="button-close-menu">
             <X className="h-5 w-5" />
+          </Button>
+        </div>
+
+        <div className="px-4 mb-4">
+          <Button 
+            variant={isPaused ? "default" : "outline"}
+            className={`w-full h-10 gap-2 text-sm font-medium ${isPaused ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'border-amber-500/40 text-amber-400 hover:bg-amber-500/10 hover:text-amber-300'}`}
+            onClick={() => togglePause.mutate()}
+            disabled={togglePause.isPending}
+            data-testid="button-toggle-pause"
+          >
+            {togglePause.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : isPaused ? (
+              <Play className="h-4 w-4" />
+            ) : (
+              <Pause className="h-4 w-4" />
+            )}
+            {isPaused ? "Resume System" : "Pause All Actions"}
           </Button>
         </div>
         
@@ -232,6 +286,14 @@ export default function Dashboard() {
             </Button>
           </div>
           <div className="hidden md:flex items-center gap-6 text-sm">
+            {isPaused && (
+              <>
+                <Badge variant="outline" className="border-amber-500/40 text-amber-400 bg-amber-500/10 gap-1.5 font-medium" data-testid="badge-paused">
+                  <Pause className="h-3 w-3" /> Paused
+                </Badge>
+                <div className="h-8 w-px bg-border/50" />
+              </>
+            )}
             <div className="flex flex-col items-end">
               <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Launches</span>
               <span className="font-mono font-medium" data-testid="text-launch-count">{launchCount} / {maxLaunches}</span>
@@ -256,6 +318,13 @@ export default function Dashboard() {
                     <p className="text-sm text-muted-foreground mt-1">Real-time scouting decisions and launches.</p>
                   </div>
                 </div>
+
+                {isPaused && (
+                  <div className="flex items-center gap-3 p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-amber-300 text-sm" data-testid="banner-paused-feed">
+                    <Pause className="h-4 w-4 shrink-0" />
+                    <span>System is paused. No new public actions will be taken. You can still scout manually and chat with ZenoScout.</span>
+                  </div>
+                )}
 
                 {loadingScouts ? (
                   <div className="flex items-center justify-center py-20 text-muted-foreground">
@@ -523,6 +592,7 @@ export default function Dashboard() {
                           <div className="mt-1 shrink-0 text-muted-foreground">
                             {log.action.includes("Scouted") || log.action.includes("Launched") ? <Zap className="h-4 w-4 text-primary" /> : 
                              log.action.includes("Updated") || log.action.includes("Changed") ? <Settings className="h-4 w-4" /> : 
+                             log.action.includes("Paused") || log.action.includes("Resumed") ? <Power className="h-4 w-4 text-amber-400" /> :
                              <Circle className="h-4 w-4" />}
                           </div>
                           <div className="flex-1 min-w-0">
@@ -608,6 +678,32 @@ function ConfigPanel({ configData, updateConfig }: { configData: Record<string, 
   const [autoCollab, setAutoCollab] = useState(configData.autoCollabDM !== "false");
   const [manualApproval, setManualApproval] = useState(configData.requireApproval === "true");
 
+  const [xHandle, setXHandle] = useState(configData.xHandle || "");
+  const [studioName, setStudioName] = useState(configData.studioName || "Zeno Vision");
+  const [studioBio, setStudioBio] = useState(configData.studioBio || "");
+
+  const [watchAccounts, setWatchAccounts] = useState(configData.watchAccounts || "");
+  const [keywords, setKeywords] = useState(configData.keywords || "");
+  const [followerNetworks, setFollowerNetworks] = useState(configData.followerNetworks || "");
+
+  const [aiModel, setAiModel] = useState(configData.aiModel || "grok-4-1-fast");
+
+  useEffect(() => {
+    setThreshold(parseInt(configData.minThreshold || "85"));
+    setMaxLaunches(parseInt(configData.maxDailyLaunches || "5"));
+    setFrequency(configData.scoutFrequency || "6h");
+    setAutoLaunch(configData.autoLaunch !== "false");
+    setAutoCollab(configData.autoCollabDM !== "false");
+    setManualApproval(configData.requireApproval === "true");
+    setXHandle(configData.xHandle || "");
+    setStudioName(configData.studioName || "Zeno Vision");
+    setStudioBio(configData.studioBio || "");
+    setWatchAccounts(configData.watchAccounts || "");
+    setKeywords(configData.keywords || "");
+    setFollowerNetworks(configData.followerNetworks || "");
+    setAiModel(configData.aiModel || "grok-4-1-fast");
+  }, [configData]);
+
   const handleSave = () => {
     updateConfig.mutate({
       minThreshold: String(threshold),
@@ -616,8 +712,22 @@ function ConfigPanel({ configData, updateConfig }: { configData: Record<string, 
       autoLaunch: String(autoLaunch),
       autoCollabDM: String(autoCollab),
       requireApproval: String(manualApproval),
+      xHandle,
+      studioName,
+      studioBio,
+      watchAccounts,
+      keywords,
+      followerNetworks,
+      aiModel,
     });
   };
+
+  const AI_MODELS = [
+    { value: "grok-4-1-fast", label: "Grok 4.1 Fast", desc: "Latest frontier model, 2M context" },
+    { value: "grok-4", label: "Grok 4", desc: "Flagship, most intelligent" },
+    { value: "grok-3", label: "Grok 3", desc: "Superior reasoning" },
+    { value: "grok-3-mini-fast", label: "Grok 3 Mini Fast", desc: "Budget-friendly, fast" },
+  ];
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -627,6 +737,108 @@ function ConfigPanel({ configData, updateConfig }: { configData: Record<string, 
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
+
+        {/* Identity Card */}
+        <Card className="glass-card border-border/40 shadow-sm md:col-span-2">
+          <CardHeader className="pb-4 border-b border-border/40">
+            <div className="flex items-center gap-2">
+              <User className="h-4 w-4 text-primary" />
+              <CardTitle className="text-base font-medium">Identity</CardTitle>
+            </div>
+            <CardDescription>Who ZenoScout represents when scouting and posting.</CardDescription>
+          </CardHeader>
+          <CardContent className="pt-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label className="text-sm">Your X Handle</Label>
+                <Input 
+                  value={xHandle} 
+                  onChange={(e) => setXHandle(e.target.value)} 
+                  placeholder="@yourhandle" 
+                  className="h-9 text-sm" 
+                  data-testid="input-x-handle" 
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm">Studio Name</Label>
+                <Input 
+                  value={studioName} 
+                  onChange={(e) => setStudioName(e.target.value)} 
+                  placeholder="Zeno Vision" 
+                  className="h-9 text-sm" 
+                  data-testid="input-studio-name" 
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm">Bio / Context</Label>
+                <Input 
+                  value={studioBio} 
+                  onChange={(e) => setStudioBio(e.target.value)} 
+                  placeholder="Web3 venture studio on Base" 
+                  className="h-9 text-sm" 
+                  data-testid="input-studio-bio" 
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Scouting Targets Card */}
+        <Card className="glass-card border-border/40 shadow-sm md:col-span-2">
+          <CardHeader className="pb-4 border-b border-border/40">
+            <div className="flex items-center gap-2">
+              <Eye className="h-4 w-4 text-primary" />
+              <CardTitle className="text-base font-medium">Scouting Targets</CardTitle>
+            </div>
+            <CardDescription>What and who ZenoScout monitors on X/Twitter.</CardDescription>
+          </CardHeader>
+          <CardContent className="pt-6 space-y-5">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                <Label className="text-sm">Accounts to Watch</Label>
+              </div>
+              <Textarea 
+                value={watchAccounts} 
+                onChange={(e) => setWatchAccounts(e.target.value)} 
+                placeholder="@account1, @account2, @account3..."
+                className="text-sm min-h-[60px] resize-none"
+                data-testid="input-watch-accounts"
+              />
+              <p className="text-xs text-muted-foreground">Comma-separated X handles to monitor for new projects.</p>
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Hash className="h-3.5 w-3.5 text-muted-foreground" />
+                <Label className="text-sm">Keywords & Hashtags</Label>
+              </div>
+              <Textarea 
+                value={keywords} 
+                onChange={(e) => setKeywords(e.target.value)} 
+                placeholder="#AI, #Base, #agents, open-source, launched..."
+                className="text-sm min-h-[60px] resize-none"
+                data-testid="input-keywords"
+              />
+              <p className="text-xs text-muted-foreground">Comma-separated keywords and hashtags to track in posts.</p>
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                <Label className="text-sm">Follower Networks</Label>
+              </div>
+              <Textarea 
+                value={followerNetworks} 
+                onChange={(e) => setFollowerNetworks(e.target.value)} 
+                placeholder="@influencer1, @influencer2..."
+                className="text-sm min-h-[60px] resize-none"
+                data-testid="input-follower-networks"
+              />
+              <p className="text-xs text-muted-foreground">Scan followers of these accounts for builder activity.</p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Scouting Engine Card */}
         <Card className="glass-card border-border/40 shadow-sm">
           <CardHeader className="pb-4 border-b border-border/40">
             <CardTitle className="text-base font-medium">Scouting Engine</CardTitle>
@@ -665,7 +877,41 @@ function ConfigPanel({ configData, updateConfig }: { configData: Record<string, 
           </CardContent>
         </Card>
 
+        {/* Right Column */}
         <div className="space-y-6">
+          {/* AI Model Card */}
+          <Card className="glass-card border-border/40 shadow-sm">
+            <CardHeader className="pb-4 border-b border-border/40">
+              <div className="flex items-center gap-2">
+                <Bot className="h-4 w-4 text-primary" />
+                <CardTitle className="text-base font-medium">AI Model</CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-4 space-y-2">
+              {AI_MODELS.map(m => (
+                <button
+                  key={m.value}
+                  onClick={() => setAiModel(m.value)}
+                  className={`w-full text-left p-3 rounded-lg border transition-all ${
+                    aiModel === m.value 
+                      ? 'border-primary/40 bg-primary/5' 
+                      : 'border-border/40 hover:border-border/60 hover:bg-secondary/20'
+                  }`}
+                  data-testid={`button-model-${m.value}`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">{m.label}</span>
+                    {aiModel === m.value && (
+                      <Badge variant="default" className="text-[10px] h-5 px-1.5">Active</Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-0.5">{m.desc}</p>
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+
+          {/* Public Behavior Card */}
           <Card className="glass-card border-border/40 shadow-sm">
             <CardHeader className="pb-4 border-b border-border/40">
               <CardTitle className="text-base font-medium">Public Behavior</CardTitle>
@@ -696,12 +942,14 @@ function ConfigPanel({ configData, updateConfig }: { configData: Record<string, 
               </div>
             </CardContent>
           </Card>
-
-          <Button className="w-full h-9 text-sm" onClick={handleSave} disabled={updateConfig.isPending} data-testid="button-save-config">
-            {updateConfig.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" /> : <Sparkles className="h-3.5 w-3.5 mr-2" />}
-            Save Configuration
-          </Button>
         </div>
+      </div>
+
+      <div className="max-w-4xl">
+        <Button className="w-full h-10 text-sm" onClick={handleSave} disabled={updateConfig.isPending} data-testid="button-save-config">
+          {updateConfig.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" /> : <Sparkles className="h-3.5 w-3.5 mr-2" />}
+          Save All Settings
+        </Button>
       </div>
     </div>
   );
