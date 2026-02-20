@@ -1,0 +1,97 @@
+# ZenoScout – AI Token Scout & Growth Engine
+
+## Overview
+
+ZenoScout is an autonomous AI agent dashboard for the "Zeno Vision" studio. It acts as a token scout that identifies promising builder projects (AI apps, agents, tools) from X (Twitter), launches tokens for them via @bankrbot on Base, and provides a web-based command center to monitor, control, and chat with the agent.
+
+The application is a full-stack TypeScript project with a React frontend and Express backend, backed by PostgreSQL. The dashboard provides five main sections: Live Feed (scouting activity), Chat with ZenoScout (natural language agent control), Winners Gallery (past successful launches), Quick Settings (agent configuration), and History Log (searchable decision log).
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend
+- **Framework**: React 18 with TypeScript, bundled via Vite
+- **Routing**: Wouter (lightweight client-side router) — single main route (`/` → Dashboard)
+- **State Management**: TanStack React Query for server state; local React state for UI
+- **UI Components**: shadcn/ui (new-york style) built on Radix UI primitives with Tailwind CSS v4
+- **Styling**: Tailwind CSS with CSS variables for theming, dark mode enabled by default (`class="dark"` on html), custom font (Geist / Geist Mono)
+- **Path aliases**: `@/` → `client/src/`, `@shared/` → `shared/`, `@assets/` → `attached_assets/`
+
+### Backend
+- **Runtime**: Node.js with Express 5, TypeScript compiled via tsx
+- **API Pattern**: RESTful JSON API under `/api/` prefix
+- **HTTP Server**: Node's `createServer` wrapping Express (supports both Vite dev middleware and static serving in production)
+- **Development**: Vite dev server with HMR served through Express middleware
+- **Production**: Client built to `dist/public/`, server bundled to `dist/index.cjs` via esbuild
+
+### API Endpoints
+- `GET/POST /api/scouts` — List and create scouting entries
+- `PATCH/DELETE /api/scouts/:id` — Update or remove a scout
+- `GET/POST /api/winners` — List and create winner entries
+- `PATCH/DELETE /api/winners/:id` — Update or remove a winner
+- `GET/POST /api/messages` — Chat message history
+- `GET/POST /api/history` — Agent decision history log
+- `GET/PUT /api/config/:key` — Key-value configuration store
+
+### Database
+- **Database**: PostgreSQL (required, via `DATABASE_URL` environment variable)
+- **ORM**: Drizzle ORM with `drizzle-zod` for schema validation
+- **Schema location**: `shared/schema.ts` (shared between client and server)
+- **Migration tool**: `drizzle-kit push` (schema push, no migration files needed)
+- **Connection**: `pg.Pool` in `server/db.ts`
+
+### Database Tables
+1. **scouts** — Scouting activity feed (author, project, ticker, score, status, volume, description, agent notes, tweet URL)
+2. **winners** — Marked successful launches (name, author, ticker, tags array, reference flag)
+3. **messages** — Chat conversation history (role, text)
+4. **history_logs** — Agent decision audit log (action, reason)
+5. **config** — Key-value settings store (key, value)
+
+### Storage Layer
+- `server/storage.ts` implements `IStorage` interface with `DatabaseStorage` class
+- All database operations use Drizzle query builder
+- Interface-based design allows swapping storage implementations
+
+### Build System
+- **Dev**: `tsx server/index.ts` runs the server with Vite middleware for HMR
+- **Build**: Custom `script/build.ts` runs Vite build for client, then esbuild for server
+- **Server bundling**: Allowlisted dependencies are bundled into the server output to reduce cold start times; others are kept external
+- **Output**: `dist/public/` (client static files), `dist/index.cjs` (server bundle)
+
+### Key Design Decisions
+- **Shared schema**: The `shared/` directory contains Drizzle schema and Zod validators used by both frontend and backend, ensuring type safety across the stack
+- **Dark-first UI**: The app defaults to dark mode, fitting the crypto/agent aesthetic
+- **Single-page dashboard**: All functionality lives on one page with tab-based navigation (feed, chat, winners, settings, history)
+- **No authentication yet**: The current implementation has no auth — it's designed as a personal dashboard
+
+## External Dependencies
+
+### Required Services
+- **PostgreSQL**: Primary database, connected via `DATABASE_URL` environment variable. Must be provisioned before the app can start.
+
+### Key npm Packages
+- **drizzle-orm / drizzle-kit**: Database ORM and migration tooling
+- **express v5**: HTTP server framework
+- **@tanstack/react-query**: Async state management for API calls
+- **wouter**: Client-side routing
+- **zod / drizzle-zod**: Runtime schema validation
+- **connect-pg-simple**: PostgreSQL session store (available but sessions not fully wired)
+- **Radix UI**: Headless UI primitives (accordion, dialog, dropdown, tabs, toast, tooltip, etc.)
+- **Tailwind CSS v4**: Utility-first CSS framework via Vite plugin
+- **Vite**: Frontend build tool and dev server
+- **esbuild**: Server bundling for production
+
+### Replit-Specific Integrations
+- **@replit/vite-plugin-runtime-error-modal**: Dev error overlay
+- **@replit/vite-plugin-cartographer**: Dev tooling (dev only)
+- **@replit/vite-plugin-dev-banner**: Dev environment banner (dev only)
+- **vite-plugin-meta-images**: Custom plugin for OpenGraph meta tag injection with Replit deployment URLs
+
+### Planned/Referenced Integrations (from PRD, not yet implemented)
+- **X (Twitter) API**: For autonomous scouting, posting replies, and DM management
+- **xAI Grok API**: For natural language chat with the agent
+- **@bankrbot**: Token launch commands on Base blockchain
+- **Telegram/Discord**: Future slash command triggers
