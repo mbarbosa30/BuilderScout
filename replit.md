@@ -92,7 +92,8 @@ Preferred communication style: Simple, everyday language.
 - **vite-plugin-meta-images**: Custom plugin for OpenGraph meta tag injection with Replit deployment URLs
 
 ### External API Integrations
-- **X (Twitter) API** (`server/services/twitter.ts`): Search tweets, post replies, send DMs, user lookup. Uses `twitter-api-v2` npm package. Read operations use Bearer Token (`X_BEARER_TOKEN`), write operations require full OAuth (`X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_SECRET`). X keys not yet configured.
+- **X (Twitter) API** (`server/services/twitter.ts`): Search tweets, post replies, send DMs, user lookup. Uses `twitter-api-v2` npm package. Read operations use Bearer Token (`X_BEARER_TOKEN`), write operations require full OAuth (`X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_SECRET`). Bearer Token configured, write keys pending.
+- **Automated Scouting** (`server/services/scout.ts`): Background service that periodically searches X using configured keywords/watched accounts, scores tweets with Grok AI, enriches with Talent Protocol scores, and adds qualifying projects to the feed. Supports start/stop, manual scan, and configurable frequency.
 - **Talent Protocol API** (`server/services/talent.ts`): Builder reputation scores, profile lookup, identity search. Uses new v3 endpoints at `https://api.talentprotocol.com/`. Auth via `X-API-KEY` header with `TALENT_API_KEY` secret. Configured and working.
 - **DexScreener API** (`server/services/dexscreener.ts`): Token pair search, price/volume/liquidity data. No auth required. Supports Base chain filtering. Configured and working.
 - **xAI Grok API**: For natural language chat with the agent. Using `grok-4-1-fast` model. Configured and working.
@@ -111,6 +112,10 @@ Preferred communication style: Simple, everyday language.
 - `GET /api/dex/token/:address` — Get pairs for a token address
 - `GET /api/dex/pair/:chainId/:pairAddress` — Get specific pair
 - `GET /api/dex/base/:symbol` — Get Base chain pairs for a symbol
+- `GET /api/scout/status` — Get scouting service status (running, scanning, last scan time)
+- `POST /api/scout/start` — Start automated scouting loop
+- `POST /api/scout/stop` — Stop automated scouting loop
+- `POST /api/scout/scan` — Trigger a manual scan cycle
 
 ### Planned Integrations (not yet implemented)
 - **@bankrbot**: Token launch commands on Base blockchain

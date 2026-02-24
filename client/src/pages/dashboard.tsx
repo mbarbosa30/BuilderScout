@@ -28,7 +28,9 @@ import {
   Hash,
   Users,
   Bot,
-  LogOut
+  LogOut,
+  Radar,
+  RefreshCw
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -153,6 +155,54 @@ export default function Dashboard() {
     },
   });
 
+  const { data: scoutStatus, refetch: refetchScoutStatus } = useQuery<{ isRunning: boolean; scanInProgress: boolean; lastScanTime: string | null }>({
+    queryKey: ["/api/scout/status"],
+    refetchInterval: 10000,
+  });
+
+  const startScouting = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/scout/start");
+      return res.json();
+    },
+    onSuccess: () => {
+      refetchScoutStatus();
+      queryClient.invalidateQueries({ queryKey: ["/api/history"] });
+      toast({ title: "Scouting started", description: "BuilderScout is now monitoring X for promising projects." });
+    },
+    onError: (err: any) => {
+      toast({ title: "Error", description: err.message || "Failed to start scouting", variant: "destructive" });
+    },
+  });
+
+  const stopScouting = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/scout/stop");
+      return res.json();
+    },
+    onSuccess: () => {
+      refetchScoutStatus();
+      queryClient.invalidateQueries({ queryKey: ["/api/history"] });
+      toast({ title: "Scouting stopped", description: "X monitoring has been paused." });
+    },
+  });
+
+  const triggerScan = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/scout/scan");
+      return res.json();
+    },
+    onSuccess: () => {
+      refetchScoutStatus();
+      queryClient.invalidateQueries({ queryKey: ["/api/scouts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/history"] });
+      toast({ title: "Scan complete", description: "Check the feed for new results." });
+    },
+    onError: (err: any) => {
+      toast({ title: "Scan error", description: err.message || "Failed to run scan", variant: "destructive" });
+    },
+  });
+
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
     if (!chatInput.trim() || sendMessage.isPending) return;
@@ -222,7 +272,9 @@ export default function Dashboard() {
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                       <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
                     </span>
-                    <span data-testid="status-system">System Active</span>
+                    <span data-testid="status-system">
+                      {scoutStatus?.isRunning ? "Scouting Active" : "System Active"}
+                    </span>
                   </>
                 )}
               </p>
@@ -324,10 +376,60 @@ export default function Dashboard() {
             {/* ========== LIVE FEED ========== */}
             {activeTab === "feed" && (
               <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div>
                     <h2 className="text-xl font-semibold tracking-tight">Live Feed</h2>
-                    <p className="text-sm text-muted-foreground mt-1">Real-time scouting decisions and launches.</p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Real-time scouting decisions and launches.
+                      {scoutStatus?.lastScanTime && (
+                        <span className="ml-2 text-xs">Last scan: {timeAgo(scoutStatus.lastScanTime)}</span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-2 text-xs"
+                      onClick={() => triggerScan.mutate()}
+                      disabled={triggerScan.isPending || scoutStatus?.scanInProgress}
+                      data-testid="button-manual-scan"
+                    >
+                      {triggerScan.isPending || scoutStatus?.scanInProgress ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      )}
+                      {scoutStatus?.scanInProgress ? "Scanning..." : "Scan Now"}
+                    </Button>
+                    {scoutStatus?.isRunning ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-2 text-xs border-red-500/40 text-red-400 hover:bg-red-500/10"
+                        onClick={() => stopScouting.mutate()}
+                        disabled={stopScouting.isPending}
+                        data-testid="button-stop-scouting"
+                      >
+                        <Pause className="h-3.5 w-3.5" />
+                        Stop Auto-Scout
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        className="gap-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                        onClick={() => startScouting.mutate()}
+                        disabled={startScouting.isPending}
+                        data-testid="button-start-scouting"
+                      >
+                        {startScouting.isPending ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Radar className="h-3.5 w-3.5" />
+                        )}
+                        Start Auto-Scout
+                      </Button>
+                    )}
                   </div>
                 </div>
 

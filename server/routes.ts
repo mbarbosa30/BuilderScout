@@ -7,6 +7,7 @@ import { isAuthenticated } from "./auth";
 import * as twitter from "./services/twitter";
 import * as talent from "./services/talent";
 import * as dexscreener from "./services/dexscreener";
+import * as scout from "./services/scout";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -351,6 +352,34 @@ export async function registerRoutes(
     } catch (err: any) {
       console.error("DexScreener base pairs error:", err);
       res.status(500).json({ error: err.message || "Failed to fetch Base pairs" });
+    }
+  });
+
+  // --- Scouting Service ---
+  app.get("/api/scout/status", isAuthenticated, async (_req, res) => {
+    res.json(scout.getScoutStatus());
+  });
+
+  app.post("/api/scout/start", isAuthenticated, async (_req, res) => {
+    try {
+      await scout.startScouting();
+      res.json({ message: "Scouting started", ...scout.getScoutStatus() });
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/scout/stop", isAuthenticated, async (_req, res) => {
+    await scout.stopScouting();
+    res.json({ message: "Scouting stopped", ...scout.getScoutStatus() });
+  });
+
+  app.post("/api/scout/scan", isAuthenticated, async (_req, res) => {
+    try {
+      const result = await scout.triggerManualScan();
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
     }
   });
 

@@ -1,6 +1,7 @@
-import TwitterApi from "twitter-api-v2";
+import TwitterApiModule, { type TwitterApi as TwitterApiType } from "twitter-api-v2";
+const TwitterApi = (TwitterApiModule as any).default || TwitterApiModule;
 
-function getClient(): TwitterApi {
+function getClient(): TwitterApiType {
   const bearerToken = process.env.X_BEARER_TOKEN;
   if (!bearerToken) {
     throw new Error("X_BEARER_TOKEN is not configured");
@@ -8,7 +9,7 @@ function getClient(): TwitterApi {
   return new TwitterApi(bearerToken);
 }
 
-function getUserClient(): TwitterApi {
+function getUserClient(): TwitterApiType {
   const appKey = process.env.X_API_KEY;
   const appSecret = process.env.X_API_SECRET;
   const accessToken = process.env.X_ACCESS_TOKEN;
