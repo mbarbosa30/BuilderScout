@@ -264,15 +264,22 @@ async function runScanCycle() {
       if (!tweet) continue;
 
       let talentScore: number | null = null;
+      let talentName: string | null = null;
       try {
-        const talentData = await talent.getScore(tweet.authorUsername);
-        if (talentData?.points) {
-          talentScore = talentData.points;
+        const talentData = await talent.getScoreByTwitterHandle(tweet.authorUsername);
+        if (talentData?.score?.points) {
+          talentScore = talentData.score.points;
+        }
+        if (talentData?.profile?.displayName) {
+          talentName = talentData.profile.displayName;
         }
       } catch {}
 
-      const finalNote = talentScore
-        ? `${scoreData.agentNote} | Talent Score: ${talentScore}`
+      const talentParts: string[] = [];
+      if (talentScore) talentParts.push(`Talent Score: ${talentScore}`);
+      if (talentName) talentParts.push(`Talent Profile: ${talentName}`);
+      const finalNote = talentParts.length > 0
+        ? `${scoreData.agentNote} | ${talentParts.join(" | ")}`
         : scoreData.agentNote;
 
       await storage.createScout({

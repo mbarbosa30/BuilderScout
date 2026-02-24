@@ -129,6 +129,33 @@ export async function searchByIdentity(identity: string, page = 1): Promise<{ pr
   return searchProfiles({ identity }, page);
 }
 
+export async function getScoreByTwitterHandle(handle: string): Promise<{ profile: TalentProfile | null; score: TalentScore | null }> {
+  const cleanHandle = handle.replace(/^@/, "");
+
+  let result = await searchProfiles({ identity: `twitter:${cleanHandle}`, exactMatch: true }, 1, 1);
+  if (result.profiles.length === 0) {
+    result = await searchProfiles({ identity: `twitter:${cleanHandle}` }, 1, 1);
+  }
+  if (result.profiles.length === 0) {
+    result = await searchProfiles({ identity: `x:${cleanHandle}` }, 1, 1);
+  }
+  if (result.profiles.length === 0) {
+    return { profile: null, score: null };
+  }
+
+  const profile = result.profiles[0];
+
+  let score: TalentScore | null = null;
+  if (profile.mainWallet) {
+    score = await getScore(profile.mainWallet);
+  }
+  if (!score && profile.id) {
+    score = await getScore(profile.id);
+  }
+
+  return { profile, score };
+}
+
 export async function getTopBuilders(page = 1, perPage = 25): Promise<{ profiles: TalentProfile[]; total: number }> {
   return searchProfiles({ humanCheckmark: true }, page, perPage);
 }
