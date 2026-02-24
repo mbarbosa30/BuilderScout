@@ -5,6 +5,7 @@ type SafeUser = {
   email: string;
   firstName: string | null;
   lastName: string | null;
+  isAdmin: boolean;
   createdAt: string | null;
   updatedAt: string | null;
 };

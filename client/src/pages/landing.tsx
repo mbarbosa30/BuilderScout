@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -6,7 +7,16 @@ import { useAuth } from "@/hooks/use-auth";
 import { Zap, BrainCircuit, Trophy, Shield, Loader2, AlertCircle } from "lucide-react";
 
 export default function Landing() {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const { data: regStatus } = useQuery<{ open: boolean }>({
+    queryKey: ["/api/auth/registration-open"],
+    queryFn: async () => {
+      const res = await fetch("/api/auth/registration-open");
+      return res.json();
+    },
+  });
+  const registrationOpen = regStatus?.open ?? false;
+
+  const [mode, setMode] = useState<"login" | "register">(registrationOpen ? "register" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -21,10 +31,10 @@ export default function Landing() {
     setError("");
 
     try {
-      if (mode === "login") {
-        await login({ email, password });
-      } else {
+      if (registrationOpen || mode === "register") {
         await register({ email, password, firstName: firstName || undefined, lastName: lastName || undefined });
+      } else {
+        await login({ email, password });
       }
     } catch (err: any) {
       setError(err.message || "Something went wrong");
@@ -89,10 +99,10 @@ export default function Landing() {
               <div className="w-full max-w-md mx-auto lg:mx-0">
                 <div className="p-8 rounded-2xl border border-border/40 bg-card/80 backdrop-blur-sm shadow-xl">
                   <h2 className="text-2xl font-bold mb-1" data-testid="text-auth-title">
-                    {mode === "login" ? "Welcome back" : "Create account"}
+                    {registrationOpen ? "Create your admin account" : mode === "login" ? "Welcome back" : "Create account"}
                   </h2>
                   <p className="text-sm text-muted-foreground mb-6">
-                    {mode === "login" ? "Sign in to your ZenoScout dashboard" : "Get started with ZenoScout"}
+                    {registrationOpen ? "Set up your ZenoScout admin credentials" : mode === "login" ? "Sign in to your ZenoScout dashboard" : "Get started with ZenoScout"}
                   </p>
 
                   {error && (
@@ -103,7 +113,7 @@ export default function Landing() {
                   )}
 
                   <form onSubmit={handleSubmit} className="space-y-4">
-                    {mode === "register" && (
+                    {(registrationOpen || mode === "register") && (
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-2">
                           <Label htmlFor="firstName">First name</Label>
@@ -164,23 +174,17 @@ export default function Landing() {
                       data-testid="button-submit-auth"
                     >
                       {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                      {mode === "login" ? "Sign In" : "Create Account"}
+                      {registrationOpen ? "Create Admin Account" : mode === "login" ? "Sign In" : "Create Account"}
                     </Button>
                   </form>
 
-                  <div className="mt-6 text-center text-sm">
-                    <span className="text-muted-foreground">
-                      {mode === "login" ? "Don't have an account?" : "Already have an account?"}
-                    </span>{" "}
-                    <button
-                      type="button"
-                      onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); }}
-                      className="text-emerald-400 hover:text-emerald-300 font-medium"
-                      data-testid="button-toggle-auth-mode"
-                    >
-                      {mode === "login" ? "Sign up" : "Sign in"}
-                    </button>
-                  </div>
+                  {!registrationOpen && (
+                    <div className="mt-6 text-center text-sm">
+                      <span className="text-muted-foreground">
+                        Registration is by invite only.
+                      </span>
+                    </div>
+                  )}
 
                   <div className="mt-4 text-center">
                     <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">

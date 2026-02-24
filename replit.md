@@ -66,6 +66,7 @@ Preferred communication style: Simple, everyday language.
 - **Dark-first UI**: The app defaults to dark mode, fitting the crypto/agent aesthetic
 - **Single-page dashboard**: All functionality lives on one page with tab-based navigation (feed, chat, winners, settings, history)
 - **Authentication**: Custom email/password auth with bcrypt password hashing (`server/auth.ts`). Sessions stored in PostgreSQL via `connect-pg-simple`. All API routes protected with `isAuthenticated` middleware. Landing page with login/register forms shown for unauthenticated users.
+- **Admin system**: First registered user is automatically admin. Public registration is closed after that. Admins can create/delete users and toggle admin status via `/api/admin/users` endpoints and the User Management UI in the Settings tab.
 
 ## External Dependencies
 

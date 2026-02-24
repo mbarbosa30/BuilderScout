@@ -60,7 +60,7 @@ export default function Dashboard() {
   const [scoutUrl, setScoutUrl] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
 
   const { data: scouts = [], isLoading: loadingScouts } = useQuery<Scout[]>({
     queryKey: ["/api/scouts"],
@@ -624,7 +624,7 @@ export default function Dashboard() {
 
             {/* ========== CONFIG ========== */}
             {activeTab === "config" && (
-              <ConfigPanel configData={configData} updateConfig={updateConfig} />
+              <ConfigPanel configData={configData} updateConfig={updateConfig} isAdmin={user?.isAdmin} />
             )}
 
           </div>
@@ -682,7 +682,7 @@ function AddWinnerCard({ onAdd, isPending }: { onAdd: (data: any) => void; isPen
   );
 }
 
-function ConfigPanel({ configData, updateConfig }: { configData: Record<string, string>; updateConfig: any }) {
+function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record<string, string>; updateConfig: any; isAdmin?: boolean }) {
   const [threshold, setThreshold] = useState(parseInt(configData.minThreshold || "85"));
   const [maxLaunches, setMaxLaunches] = useState(parseInt(configData.maxDailyLaunches || "5"));
   const [frequency, setFrequency] = useState(configData.scoutFrequency || "6h");
@@ -963,6 +963,182 @@ function ConfigPanel({ configData, updateConfig }: { configData: Record<string, 
           Save All Settings
         </Button>
       </div>
+
+      {isAdmin && <UserManagement />}
+    </div>
+  );
+}
+
+function UserManagement() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [makeAdmin, setMakeAdmin] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  type ManagedUser = {
+    id: string;
+    email: string;
+    firstName: string | null;
+    lastName: string | null;
+    isAdmin: boolean;
+    createdAt: string | null;
+  };
+
+  const { data: managedUsers = [], isLoading } = useQuery<ManagedUser[]>({
+    queryKey: ["/api/admin/users"],
+  });
+
+  const createUser = useMutation({
+    mutationFn: async (data: { email: string; password: string; firstName?: string; lastName?: string; isAdmin?: boolean }) => {
+      const res = await apiRequest("POST", "/api/admin/users", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      setEmail(""); setPassword(""); setFirstName(""); setLastName(""); setMakeAdmin(false); setShowForm(false);
+      toast({ title: "User created" });
+    },
+    onError: (err: any) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const toggleAdmin = useMutation({
+    mutationFn: async ({ id, isAdmin }: { id: string; isAdmin: boolean }) => {
+      const res = await apiRequest("PATCH", `/api/admin/users/${id}`, { isAdmin });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      toast({ title: "User updated" });
+    },
+    onError: (err: any) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const deleteUser = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/admin/users/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      toast({ title: "User deleted" });
+    },
+    onError: (err: any) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  return (
+    <div className="max-w-4xl mt-8">
+      <Card className="glass-card border-border/40 shadow-sm">
+        <CardHeader className="pb-4 border-b border-border/40">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-primary" />
+              <CardTitle className="text-base font-medium">User Management</CardTitle>
+            </div>
+            <Button
+              size="sm"
+              variant={showForm ? "secondary" : "default"}
+              onClick={() => setShowForm(!showForm)}
+              data-testid="button-toggle-add-user"
+            >
+              {showForm ? "Cancel" : "Add User"}
+            </Button>
+          </div>
+          <CardDescription>Manage who can access the ZenoScout dashboard.</CardDescription>
+        </CardHeader>
+        <CardContent className="pt-6 space-y-4">
+          {showForm && (
+            <div className="p-4 rounded-xl border border-border/40 bg-secondary/20 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-sm">First name</Label>
+                  <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="John" className="h-9 text-sm" data-testid="input-new-user-first" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-sm">Last name</Label>
+                  <Input value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Doe" className="h-9 text-sm" data-testid="input-new-user-last" />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-sm">Email</Label>
+                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="user@example.com" className="h-9 text-sm" required data-testid="input-new-user-email" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-sm">Password</Label>
+                <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" className="h-9 text-sm" required data-testid="input-new-user-password" />
+              </div>
+              <div className="flex items-center justify-between pt-1">
+                <div className="flex items-center gap-2">
+                  <Switch checked={makeAdmin} onCheckedChange={setMakeAdmin} data-testid="switch-new-user-admin" />
+                  <Label className="text-sm">Make admin</Label>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => createUser.mutate({ email, password, firstName: firstName || undefined, lastName: lastName || undefined, isAdmin: makeAdmin })}
+                  disabled={!email || !password || createUser.isPending}
+                  data-testid="button-create-user"
+                >
+                  {createUser.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+                  Create User
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {isLoading ? (
+            <div className="flex justify-center py-8">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {managedUsers.map((u) => (
+                <div key={u.id} className="flex items-center justify-between p-3 rounded-lg border border-border/40 bg-card/50" data-testid={`row-user-${u.id}`}>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium truncate">{u.email}</span>
+                      {u.isAdmin && <Badge variant="default" className="text-[10px] h-5 px-1.5">Admin</Badge>}
+                    </div>
+                    {(u.firstName || u.lastName) && (
+                      <p className="text-xs text-muted-foreground truncate">{[u.firstName, u.lastName].filter(Boolean).join(" ")}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 ml-3 shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 text-xs"
+                      onClick={() => toggleAdmin.mutate({ id: u.id, isAdmin: !u.isAdmin })}
+                      data-testid={`button-toggle-admin-${u.id}`}
+                    >
+                      {u.isAdmin ? "Remove Admin" : "Make Admin"}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 text-xs text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                      onClick={() => deleteUser.mutate(u.id)}
+                      data-testid={`button-delete-user-${u.id}`}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </div>
+              ))}
+              {managedUsers.length === 0 && (
+                <p className="text-sm text-muted-foreground text-center py-4">No users found.</p>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
