@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema } from "@shared/schema";
 import OpenAI from "openai";
+import { isAuthenticated } from "./replit_integrations/auth";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -16,12 +17,12 @@ export async function registerRoutes(
 ): Promise<Server> {
 
   // --- Scouts / Feed ---
-  app.get("/api/scouts", async (_req, res) => {
+  app.get("/api/scouts", isAuthenticated, async (_req, res) => {
     const scouts = await storage.getScouts();
     res.json(scouts);
   });
 
-  app.post("/api/scouts", async (req, res) => {
+  app.post("/api/scouts", isAuthenticated, async (req, res) => {
     const parsed = insertScoutSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.flatten() });
@@ -39,26 +40,26 @@ export async function registerRoutes(
     res.status(201).json(scout);
   });
 
-  app.patch("/api/scouts/:id", async (req, res) => {
-    const id = parseInt(req.params.id);
+  app.patch("/api/scouts/:id", isAuthenticated, async (req, res) => {
+    const id = parseInt(req.params.id as string);
     const updated = await storage.updateScout(id, req.body);
     if (!updated) return res.status(404).json({ error: "Scout not found" });
     res.json(updated);
   });
 
-  app.delete("/api/scouts/:id", async (req, res) => {
-    const id = parseInt(req.params.id);
+  app.delete("/api/scouts/:id", isAuthenticated, async (req, res) => {
+    const id = parseInt(req.params.id as string);
     await storage.deleteScout(id);
     res.status(204).send();
   });
 
   // --- Winners ---
-  app.get("/api/winners", async (_req, res) => {
+  app.get("/api/winners", isAuthenticated, async (_req, res) => {
     const allWinners = await storage.getWinners();
     res.json(allWinners);
   });
 
-  app.post("/api/winners", async (req, res) => {
+  app.post("/api/winners", isAuthenticated, async (req, res) => {
     const parsed = insertWinnerSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.flatten() });
@@ -71,26 +72,26 @@ export async function registerRoutes(
     res.status(201).json(winner);
   });
 
-  app.patch("/api/winners/:id", async (req, res) => {
-    const id = parseInt(req.params.id);
+  app.patch("/api/winners/:id", isAuthenticated, async (req, res) => {
+    const id = parseInt(req.params.id as string);
     const updated = await storage.updateWinner(id, req.body);
     if (!updated) return res.status(404).json({ error: "Winner not found" });
     res.json(updated);
   });
 
-  app.delete("/api/winners/:id", async (req, res) => {
-    const id = parseInt(req.params.id);
+  app.delete("/api/winners/:id", isAuthenticated, async (req, res) => {
+    const id = parseInt(req.params.id as string);
     await storage.deleteWinner(id);
     res.status(204).send();
   });
 
   // --- Chat Messages ---
-  app.get("/api/messages", async (_req, res) => {
+  app.get("/api/messages", isAuthenticated, async (_req, res) => {
     const msgs = await storage.getMessages();
     res.json(msgs);
   });
 
-  app.post("/api/messages", async (req, res) => {
+  app.post("/api/messages", isAuthenticated, async (req, res) => {
     const parsed = insertMessageSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.flatten() });
@@ -125,13 +126,13 @@ export async function registerRoutes(
   });
 
   // --- History Logs ---
-  app.get("/api/history", async (_req, res) => {
+  app.get("/api/history", isAuthenticated, async (_req, res) => {
     const logs = await storage.getHistoryLogs();
     res.json(logs);
   });
 
   // --- Config ---
-  app.get("/api/config", async (_req, res) => {
+  app.get("/api/config", isAuthenticated, async (_req, res) => {
     const allConfig = await storage.getConfig();
     const configMap: Record<string, string> = {};
     for (const c of allConfig) {
@@ -140,7 +141,7 @@ export async function registerRoutes(
     res.json(configMap);
   });
 
-  app.put("/api/config", async (req, res) => {
+  app.put("/api/config", isAuthenticated, async (req, res) => {
     const entries = Object.entries(req.body) as [string, string][];
     const results: Record<string, string> = {};
 

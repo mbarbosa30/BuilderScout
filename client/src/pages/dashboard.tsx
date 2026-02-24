@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/use-auth";
 import { 
   Activity, 
   MessageSquare, 
@@ -26,7 +27,8 @@ import {
   Eye,
   Hash,
   Users,
-  Bot
+  Bot,
+  LogOut
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -260,6 +262,12 @@ export default function Dashboard() {
         <div className="p-4 mt-auto">
           <Separator className="mb-4 opacity-50" />
           <NavButton tab="config" icon={Settings} label="Quick Settings" />
+          <a href="/api/logout" className="block mt-2" data-testid="link-logout">
+            <Button variant="ghost" className="w-full justify-start gap-3 h-10 px-3 text-sm text-muted-foreground hover:text-foreground">
+              <LogOut className="h-4 w-4" />
+              Sign Out
+            </Button>
+          </a>
         </div>
       </aside>
 

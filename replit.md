@@ -65,7 +65,7 @@ Preferred communication style: Simple, everyday language.
 - **Shared schema**: The `shared/` directory contains Drizzle schema and Zod validators used by both frontend and backend, ensuring type safety across the stack
 - **Dark-first UI**: The app defaults to dark mode, fitting the crypto/agent aesthetic
 - **Single-page dashboard**: All functionality lives on one page with tab-based navigation (feed, chat, winners, settings, history)
-- **No authentication yet**: The current implementation has no auth — it's designed as a personal dashboard
+- **Authentication**: Replit Auth (OIDC) with email/password and social logins (Google, GitHub, X, Apple). Sessions stored in PostgreSQL. All API routes protected with `isAuthenticated` middleware. Landing page shown for unauthenticated users.
 
 ## External Dependencies
 
