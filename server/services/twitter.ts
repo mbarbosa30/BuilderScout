@@ -157,6 +157,47 @@ export async function getFollowing(username: string, maxResults = 100): Promise<
   }
 }
 
+export async function getTweetById(tweetId: string): Promise<TweetResult | null> {
+  const client = getClient();
+  try {
+    const result = await client.v2.singleTweet(tweetId, {
+      "tweet.fields": ["created_at", "public_metrics", "author_id"],
+      expansions: ["author_id"],
+      "user.fields": ["username", "name"],
+    });
+
+    if (!result.data) return null;
+
+    const tweet = result.data;
+    let author = { username: "unknown", name: "Unknown" };
+    if (result.includes?.users?.[0]) {
+      author = {
+        username: result.includes.users[0].username,
+        name: result.includes.users[0].name,
+      };
+    }
+
+    return {
+      id: tweet.id,
+      text: tweet.text,
+      authorId: tweet.author_id || "",
+      authorUsername: author.username,
+      authorName: author.name,
+      createdAt: tweet.created_at || new Date().toISOString(),
+      metrics: {
+        likeCount: tweet.public_metrics?.like_count || 0,
+        retweetCount: tweet.public_metrics?.retweet_count || 0,
+        replyCount: tweet.public_metrics?.reply_count || 0,
+        quoteCount: tweet.public_metrics?.quote_count || 0,
+      },
+      url: `https://x.com/${author.username}/status/${tweet.id}`,
+    };
+  } catch (err: any) {
+    console.error(`[Twitter] Error fetching tweet ${tweetId}:`, err.message);
+    return null;
+  }
+}
+
 export function isConfigured(): { read: boolean; write: boolean } {
   return {
     read: !!process.env.X_BEARER_TOKEN,

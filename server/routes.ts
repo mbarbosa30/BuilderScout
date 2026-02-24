@@ -385,6 +385,19 @@ export async function registerRoutes(
     res.json({ message: "Scouting stopped", ...scout.getScoutStatus() });
   });
 
+  app.post("/api/scout/evaluate-url", isAuthenticated, async (req, res) => {
+    try {
+      const { url } = req.body;
+      if (!url || typeof url !== "string") {
+        return res.status(400).json({ error: "A tweet URL is required." });
+      }
+      const result = await scout.evaluateTweetUrl(url);
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
   app.post("/api/scout/scan", isAuthenticated, async (_req, res) => {
     try {
       const result = await scout.triggerManualScan();

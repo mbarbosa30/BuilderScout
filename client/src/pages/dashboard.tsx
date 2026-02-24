@@ -218,18 +218,25 @@ export default function Dashboard() {
     setChatInput("");
   };
 
+  const evaluateUrl = useMutation({
+    mutationFn: async (url: string) => {
+      const res = await apiRequest("POST", "/api/scout/evaluate-url", { url });
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/scouts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/history"] });
+      const scoreMsg = data.score > 0 ? `Score: ${data.score}/100` : "Below threshold — added for manual review";
+      toast({ title: `Scouted: ${data.project || "Tweet evaluated"}`, description: scoreMsg });
+    },
+    onError: (err: any) => {
+      toast({ title: "Scout failed", description: err.message || "Could not evaluate tweet", variant: "destructive" });
+    },
+  });
+
   const handleManualScout = () => {
     if (!scoutUrl.trim()) return;
-    createScout.mutate({
-      type: "scout",
-      author: "@manual",
-      project: "Manual Scout",
-      score: 0,
-      status: "Evaluating",
-      description: `Manual scout triggered for: ${scoutUrl}`,
-      agentNote: "Manually submitted via dashboard. Awaiting evaluation.",
-      tweetUrl: scoutUrl,
-    });
+    evaluateUrl.mutate(scoutUrl);
     setScoutUrl("");
   };
 
@@ -353,8 +360,8 @@ export default function Dashboard() {
                 onKeyDown={(e) => { if (e.key === "Enter") handleManualScout(); }}
               />
             </div>
-            <Button size="sm" className="h-9 whitespace-nowrap shadow-sm px-2 md:px-4" onClick={handleManualScout} disabled={createScout.isPending} data-testid="button-scout-now">
-              {createScout.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 md:mr-2" />}
+            <Button size="sm" className="h-9 whitespace-nowrap shadow-sm px-2 md:px-4" onClick={handleManualScout} disabled={evaluateUrl.isPending} data-testid="button-scout-now">
+              {evaluateUrl.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 md:mr-2" />}
               <span className="hidden md:inline">Scout Now</span>
             </Button>
           </div>

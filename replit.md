@@ -117,6 +117,7 @@ Preferred communication style: Simple, everyday language.
 - `POST /api/scout/start` — Start automated scouting loop
 - `POST /api/scout/stop` — Stop automated scouting loop
 - `POST /api/scout/scan` — Trigger a manual scan cycle
+- `POST /api/scout/evaluate-url` — Evaluate a single tweet URL (fetch, AI score, Talent Protocol enrichment)
 
 ### Planned Integrations (not yet implemented)
 - **@bankrbot**: Token launch commands on Base blockchain

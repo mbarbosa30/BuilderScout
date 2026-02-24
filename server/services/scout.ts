@@ -361,6 +361,85 @@ async function runScanCycle() {
   }
 }
 
+export async function evaluateTweetUrl(url: string) {
+  const tweetIdMatch = url.match(/status\/(\d+)/);
+  if (!tweetIdMatch) {
+    throw new Error("Invalid tweet URL. Expected a URL like https://x.com/user/status/123456789");
+  }
+
+  const tweetId = tweetIdMatch[1];
+  log(`Evaluating single tweet: ${url}`, "scout");
+
+  const tweet = await twitter.getTweetById(tweetId);
+  if (!tweet) {
+    throw new Error("Could not fetch tweet. It may have been deleted or the URL is invalid.");
+  }
+
+  const existingUrls = await getExistingTweetUrls();
+  if (existingUrls.has(tweet.url)) {
+    throw new Error("This tweet has already been scouted.");
+  }
+
+  const cfg = await getConfigMap();
+  const scored = await scoreTweetsWithAI([tweet], cfg);
+
+  let scoreData = scored.get(tweet.id);
+
+  if (!scoreData) {
+    scoreData = {
+      project: "Manual Review",
+      ticker: null,
+      score: 0,
+      description: tweet.text.substring(0, 200),
+      agentNote: "This tweet did not meet the AI scoring threshold. Added for manual review.",
+      status: "Below Threshold",
+    };
+  }
+
+  let talentScore: number | null = null;
+  let talentName: string | null = null;
+  try {
+    const talentData = await talent.getScoreByTwitterHandle(tweet.authorUsername);
+    if (talentData?.score?.points) {
+      talentScore = talentData.score.points;
+    }
+    if (talentData?.profile?.displayName) {
+      talentName = talentData.profile.displayName;
+    }
+  } catch (err) {
+    log(`Talent lookup failed for @${tweet.authorUsername}`, "scout");
+  }
+
+  const talentParts: string[] = [];
+  if (talentScore) talentParts.push(`Talent Score: ${talentScore}`);
+  if (talentName) talentParts.push(`Talent Profile: ${talentName}`);
+  const finalNote = talentParts.length > 0
+    ? `${scoreData.agentNote} | ${talentParts.join(" | ")}`
+    : scoreData.agentNote;
+
+  const saved = await storage.createScout({
+    type: "scout",
+    author: `@${tweet.authorUsername}`,
+    project: scoreData.project,
+    ticker: scoreData.ticker,
+    score: scoreData.score,
+    status: scoreData.status,
+    volume: null,
+    description: scoreData.description,
+    agentNote: finalNote,
+    tweetUrl: tweet.url,
+  });
+
+  await storage.createHistoryLog({
+    action: "Manual tweet evaluated",
+    reason: `Evaluated tweet from @${tweet.authorUsername}: score ${scoreData.score}/100. ${scoreData.score >= parseInt(cfg.minThreshold || "85") ? "Above" : "Below"} threshold.`,
+  });
+
+  log(`Tweet evaluated: @${tweet.authorUsername} scored ${scoreData.score}/100`, "scout");
+
+  return saved;
+}
+
 export async function triggerManualScan() {
   if (scanInProgress) {
     throw new Error("A scan is already in progress. Please wait.");
