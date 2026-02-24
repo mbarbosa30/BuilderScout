@@ -254,6 +254,17 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/twitter/following/:username", isAuthenticated, async (req, res) => {
+    try {
+      const username = req.params.username as string;
+      const following = await twitter.getFollowing(username, 200);
+      res.json({ accounts: following, count: following.length });
+    } catch (err: any) {
+      console.error("Twitter following error:", err);
+      res.status(500).json({ error: err.message || "Failed to get following list" });
+    }
+  });
+
   // --- Talent Protocol API ---
   app.get("/api/talent/profile", isAuthenticated, async (req, res) => {
     try {

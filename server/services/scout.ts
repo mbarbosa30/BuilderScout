@@ -88,6 +88,27 @@ async function getConfigMap(): Promise<Record<string, string>> {
   return cfg;
 }
 
+let cachedFollowing: string[] = [];
+let followingLastFetched: Date | null = null;
+const FOLLOWING_CACHE_TTL = 30 * 60 * 1000;
+
+async function getFollowedAccounts(xHandle: string): Promise<string[]> {
+  if (cachedFollowing.length > 0 && followingLastFetched && (Date.now() - followingLastFetched.getTime()) < FOLLOWING_CACHE_TTL) {
+    return cachedFollowing;
+  }
+
+  try {
+    const following = await twitter.getFollowing(xHandle, 200);
+    cachedFollowing = following.map(u => u.username);
+    followingLastFetched = new Date();
+    log(`Fetched ${cachedFollowing.length} followed accounts from @${xHandle.replace(/^@/, "")}`, "scout");
+    return cachedFollowing;
+  } catch (err: any) {
+    log(`Failed to fetch following list: ${err.message}`, "scout");
+    return cachedFollowing;
+  }
+}
+
 async function buildSearchQueries(cfg: Record<string, string>): Promise<string[]> {
   const queries: string[] = [];
 
@@ -99,17 +120,36 @@ async function buildSearchQueries(cfg: Record<string, string>): Promise<string[]
     }
   }
 
+  const manualWatchAccounts: string[] = [];
   const watchAccounts = cfg.watchAccounts || "";
   if (watchAccounts) {
     const accounts = watchAccounts.split(",").map(a => a.trim().replace(/^@/, "")).filter(Boolean);
-    for (const account of accounts) {
-      queries.push(`from:${account} -is:retweet`);
+    manualWatchAccounts.push(...accounts);
+  }
+
+  const xHandle = cfg.xHandle || cfg.xProfileUsername || "";
+  let followedAccounts: string[] = [];
+  if (xHandle) {
+    followedAccounts = await getFollowedAccounts(xHandle);
+  }
+
+  const allAccounts = new Set([...manualWatchAccounts, ...followedAccounts]);
+
+  if (allAccounts.size > 0) {
+    const accountList = Array.from(allAccounts);
+    const batchSize = 10;
+    for (let i = 0; i < accountList.length; i += batchSize) {
+      const batch = accountList.slice(i, i + batchSize);
+      const fromParts = batch.map(a => `from:${a}`).join(" OR ");
+      queries.push(`(${fromParts}) -is:retweet`);
     }
+    log(`Watching ${allAccounts.size} accounts (${manualWatchAccounts.length} manual + ${followedAccounts.length} from following list)`, "scout");
   }
 
   if (queries.length === 0) {
     queries.push("AI agent builder crypto -is:retweet");
     queries.push("web3 AI tool launch Base -is:retweet");
+    log("No watched accounts or keywords configured, using default queries", "scout");
   }
 
   return queries;
@@ -255,7 +295,9 @@ async function runScanCycle() {
       return;
     }
 
+    log(`Evaluating tweets from: ${Array.from(new Set(newTweets.map(t => `@${t.authorUsername}`))).join(", ")}`, "scout");
     const scored = await scoreTweetsWithAI(newTweets, cfg);
+    log(`AI scored ${scored.size}/${newTweets.length} tweets above threshold`, "scout");
     let addedCount = 0;
 
     for (const tweetId of Array.from(scored.keys())) {

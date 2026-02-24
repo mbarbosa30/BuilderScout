@@ -120,6 +120,43 @@ export async function getUserByUsername(username: string): Promise<{ id: string;
   }
 }
 
+export async function getFollowing(username: string, maxResults = 100): Promise<Array<{ id: string; username: string; name: string }>> {
+  const client = getClient();
+  const handle = username.replace(/^@/, "");
+
+  try {
+    const userResult = await client.v2.userByUsername(handle);
+    if (!userResult.data) {
+      console.log(`[Twitter] User @${handle} not found`);
+      return [];
+    }
+
+    const userId = userResult.data.id;
+    const following: Array<{ id: string; username: string; name: string }> = [];
+
+    const result = await client.v2.following(userId, {
+      max_results: Math.min(maxResults, 1000),
+      "user.fields": ["username", "name"],
+    });
+
+    if (result.data) {
+      for (const user of result.data) {
+        following.push({
+          id: user.id,
+          username: user.username,
+          name: user.name,
+        });
+      }
+    }
+
+    console.log(`[Twitter] Found ${following.length} accounts that @${handle} follows`);
+    return following;
+  } catch (err: any) {
+    console.error(`[Twitter] Error fetching following for @${handle}:`, err.message);
+    return [];
+  }
+}
+
 export function isConfigured(): { read: boolean; write: boolean } {
   return {
     read: !!process.env.X_BEARER_TOKEN,

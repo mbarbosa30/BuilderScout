@@ -93,7 +93,7 @@ Preferred communication style: Simple, everyday language.
 
 ### External API Integrations
 - **X (Twitter) API** (`server/services/twitter.ts`): Search tweets, post replies, send DMs, user lookup. Uses `twitter-api-v2` npm package. Read operations use Bearer Token (`X_BEARER_TOKEN`), write operations require full OAuth (`X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_SECRET`). Bearer Token configured, write keys pending.
-- **Automated Scouting** (`server/services/scout.ts`): Background service that periodically searches X using configured keywords/watched accounts, scores tweets with Grok AI, enriches with Talent Protocol scores, and adds qualifying projects to the feed. Supports start/stop, manual scan, and configurable frequency.
+- **Automated Scouting** (`server/services/scout.ts`): Background service that periodically searches X using configured keywords/watched accounts, scores tweets with Grok AI, enriches with Talent Protocol scores, and adds qualifying projects to the feed. Supports start/stop, manual scan, and configurable frequency. Auto-fetches the list of accounts @BuilderScout follows on X and includes their tweets in scans (cached for 30 minutes).
 - **Talent Protocol API** (`server/services/talent.ts`): Builder reputation scores, profile lookup, identity search. Uses new v3 endpoints at `https://api.talentprotocol.com/`. Auth via `X-API-KEY` header with `TALENT_API_KEY` secret. Configured and working.
 - **DexScreener API** (`server/services/dexscreener.ts`): Token pair search, price/volume/liquidity data. No auth required. Supports Base chain filtering. Configured and working.
 - **xAI Grok API**: For natural language chat with the agent. Using `grok-4-1-fast` model. Configured and working.
@@ -104,6 +104,7 @@ Preferred communication style: Simple, everyday language.
 - `POST /api/twitter/reply` — Post a reply (blocked when paused)
 - `POST /api/twitter/dm` — Send a DM (blocked when paused)
 - `GET /api/twitter/user/:username` — Look up a user
+- `GET /api/twitter/following/:username` — Get list of accounts a user follows
 - `GET /api/talent/profile?id=` — Get a builder profile
 - `GET /api/talent/score?id=` — Get a builder score
 - `GET /api/talent/search?q=` — Search profiles by identity
