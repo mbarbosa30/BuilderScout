@@ -66,9 +66,9 @@ export async function getPairByChain(chainId: string, pairAddress: string): Prom
     const res = await fetch(`${DEX_API_BASE}/latest/dex/pairs/${chainId}/${pairAddress}`);
     if (!res.ok) return null;
     const data = await res.json();
-    const pairs = data.pairs || data.pair ? [data.pair || data.pairs?.[0]] : [];
-    if (pairs.length === 0) return null;
-    return mapPair(pairs[0]);
+    const pair = data.pairs?.[0] || data.pair;
+    if (!pair) return null;
+    return mapPair(pair);
   } catch {
     return null;
   }

@@ -1,4 +1,4 @@
-const TALENT_API_BASE = "https://api.talentprotocol.com/api/v2";
+const TALENT_API_BASE = "https://api.talentprotocol.com";
 
 function getApiKey(): string {
   const key = process.env.TALENT_API_KEY;
@@ -8,82 +8,145 @@ function getApiKey(): string {
   return key;
 }
 
-export interface TalentPassport {
-  passportId: number;
-  score: number;
-  activityScore: number;
-  identityScore: number;
-  skillsScore: number;
-  humanCheckmark: boolean;
-  lastCalculatedAt: string;
-  mainWallet: string;
+export interface TalentProfile {
+  id: string;
   displayName: string;
+  name: string;
   bio: string;
   location: string;
+  imageUrl: string;
+  mainWallet: string;
+  humanCheckmark: boolean;
+  ens: string;
+  rankPosition: number | null;
   tags: string[];
+  mainRole: string;
 }
 
-export async function getPassportByWallet(walletAddress: string): Promise<TalentPassport | null> {
+export interface TalentScore {
+  slug: string;
+  points: number;
+  rankPosition: number | null;
+  lastCalculatedAt: string | null;
+}
+
+export async function getProfile(id: string, accountSource?: string): Promise<TalentProfile | null> {
   const apiKey = getApiKey();
   try {
-    const res = await fetch(`${TALENT_API_BASE}/passports/${walletAddress}`, {
+    const params = new URLSearchParams({ id });
+    if (accountSource && ["wallet", "github", "farcaster"].includes(accountSource)) {
+      params.set("account_source", accountSource);
+    }
+    const res = await fetch(`${TALENT_API_BASE}/profile?${params}`, {
       headers: { "X-API-KEY": apiKey },
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status === 404 && !accountSource) {
+        const searchResult = await searchByIdentity(id, 1);
+        if (searchResult.profiles.length > 0) return searchResult.profiles[0];
+      }
+      return null;
+    }
     const data = await res.json();
-    const p = data.passport;
-    if (!p) return null;
-    return mapPassport(p);
+    if (!data.profile) return null;
+    return mapProfile(data.profile);
   } catch {
     return null;
   }
 }
 
-export async function searchPassports(query: string): Promise<TalentPassport[]> {
+export async function getScore(id: string, accountSource?: string, scorerSlug?: string): Promise<TalentScore | null> {
   const apiKey = getApiKey();
   try {
-    const res = await fetch(`${TALENT_API_BASE}/passports?keyword=${encodeURIComponent(query)}`, {
+    const params = new URLSearchParams({ id });
+    if (accountSource && ["wallet", "github", "farcaster"].includes(accountSource)) {
+      params.set("account_source", accountSource);
+    }
+    if (scorerSlug) params.set("scorer_slug", scorerSlug);
+    const res = await fetch(`${TALENT_API_BASE}/score?${params}`, {
       headers: { "X-API-KEY": apiKey },
     });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      if (res.status === 404 && !accountSource) {
+        const searchResult = await searchByIdentity(id, 1);
+        if (searchResult.profiles.length > 0 && searchResult.profiles[0].mainWallet) {
+          const retryParams = new URLSearchParams({ id: searchResult.profiles[0].mainWallet });
+          if (scorerSlug) retryParams.set("scorer_slug", scorerSlug);
+          const retryRes = await fetch(`${TALENT_API_BASE}/score?${retryParams}`, {
+            headers: { "X-API-KEY": apiKey },
+          });
+          if (retryRes.ok) {
+            const retryData = await retryRes.json();
+            if (retryData.score) {
+              return {
+                slug: retryData.score.slug || "builder_score",
+                points: retryData.score.points || 0,
+                rankPosition: retryData.score.rank_position ?? null,
+                lastCalculatedAt: retryData.score.last_calculated_at ?? null,
+              };
+            }
+          }
+        }
+      }
+      return null;
+    }
     const data = await res.json();
-    return (data.passports || []).map(mapPassport);
+    if (!data.score) return null;
+    return {
+      slug: data.score.slug || "builder_score",
+      points: data.score.points || 0,
+      rankPosition: data.score.rank_position ?? null,
+      lastCalculatedAt: data.score.last_calculated_at ?? null,
+    };
   } catch {
-    return [];
+    return null;
   }
 }
 
-export async function getTopBuilders(page = 1, perPage = 20): Promise<{ passports: TalentPassport[]; total: number }> {
+export async function searchProfiles(query: Record<string, any>, page = 1, perPage = 25): Promise<{ profiles: TalentProfile[]; total: number }> {
   const apiKey = getApiKey();
   try {
-    const res = await fetch(`${TALENT_API_BASE}/passports?page=${page}&per_page=${perPage}`, {
+    const params = new URLSearchParams({
+      query: JSON.stringify(query),
+      page: String(page),
+      per_page: String(perPage),
+    });
+    const res = await fetch(`${TALENT_API_BASE}/search/advanced/profiles?${params}`, {
       headers: { "X-API-KEY": apiKey },
     });
-    if (!res.ok) return { passports: [], total: 0 };
+    if (!res.ok) return { profiles: [], total: 0 };
     const data = await res.json();
     return {
-      passports: (data.passports || []).map(mapPassport),
+      profiles: (data.profiles || []).map(mapProfile),
       total: data.pagination?.total || 0,
     };
   } catch {
-    return { passports: [], total: 0 };
+    return { profiles: [], total: 0 };
   }
 }
 
-function mapPassport(p: any): TalentPassport {
+export async function searchByIdentity(identity: string, page = 1): Promise<{ profiles: TalentProfile[]; total: number }> {
+  return searchProfiles({ identity }, page);
+}
+
+export async function getTopBuilders(page = 1, perPage = 25): Promise<{ profiles: TalentProfile[]; total: number }> {
+  return searchProfiles({ humanCheckmark: true }, page, perPage);
+}
+
+function mapProfile(p: any): TalentProfile {
   return {
-    passportId: p.passport_id,
-    score: p.score || 0,
-    activityScore: p.activity_score || 0,
-    identityScore: p.identity_score || 0,
-    skillsScore: p.skills_score || 0,
+    id: p.id || "",
+    displayName: p.display_name || "",
+    name: p.name || "",
+    bio: p.bio || "",
+    location: p.location || "",
+    imageUrl: p.image_url || "",
+    mainWallet: p.main_wallet_address || "",
     humanCheckmark: p.human_checkmark || false,
-    lastCalculatedAt: p.last_calculated_at || "",
-    mainWallet: p.main_wallet || "",
-    displayName: p.passport_profile?.display_name || "",
-    bio: p.passport_profile?.bio || "",
-    location: p.passport_profile?.location || "",
-    tags: p.passport_profile?.tags || [],
+    ens: p.ens || "",
+    rankPosition: p.rank_position ?? null,
+    tags: p.tags || [],
+    mainRole: p.main_role || "",
   };
 }
 

@@ -254,15 +254,31 @@ export async function registerRoutes(
   });
 
   // --- Talent Protocol API ---
-  app.get("/api/talent/passport/:walletOrId", isAuthenticated, async (req, res) => {
+  app.get("/api/talent/profile", isAuthenticated, async (req, res) => {
     try {
-      const walletOrId = req.params.walletOrId as string;
-      const passport = await talent.getPassportByWallet(walletOrId);
-      if (!passport) return res.status(404).json({ error: "Passport not found" });
-      res.json(passport);
+      const id = req.query.id as string;
+      const accountSource = req.query.account_source as string | undefined;
+      if (!id) return res.status(400).json({ error: "Query parameter 'id' is required" });
+      const profile = await talent.getProfile(id, accountSource);
+      if (!profile) return res.status(404).json({ error: "Profile not found" });
+      res.json(profile);
     } catch (err: any) {
-      console.error("Talent passport error:", err);
-      res.status(500).json({ error: err.message || "Failed to fetch passport" });
+      console.error("Talent profile error:", err);
+      res.status(500).json({ error: err.message || "Failed to fetch profile" });
+    }
+  });
+
+  app.get("/api/talent/score", isAuthenticated, async (req, res) => {
+    try {
+      const id = req.query.id as string;
+      const accountSource = req.query.account_source as string | undefined;
+      if (!id) return res.status(400).json({ error: "Query parameter 'id' is required" });
+      const score = await talent.getScore(id, accountSource);
+      if (!score) return res.status(404).json({ error: "Score not found" });
+      res.json(score);
+    } catch (err: any) {
+      console.error("Talent score error:", err);
+      res.status(500).json({ error: err.message || "Failed to fetch score" });
     }
   });
 
@@ -270,11 +286,12 @@ export async function registerRoutes(
     try {
       const query = req.query.q as string;
       if (!query) return res.status(400).json({ error: "Query parameter 'q' is required" });
-      const passports = await talent.searchPassports(query);
-      res.json(passports);
+      const page = parseInt(req.query.page as string) || 1;
+      const result = await talent.searchByIdentity(query, page);
+      res.json(result);
     } catch (err: any) {
       console.error("Talent search error:", err);
-      res.status(500).json({ error: err.message || "Failed to search passports" });
+      res.status(500).json({ error: err.message || "Failed to search profiles" });
     }
   });
 

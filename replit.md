@@ -90,8 +90,27 @@ Preferred communication style: Simple, everyday language.
 - **@replit/vite-plugin-dev-banner**: Dev environment banner (dev only)
 - **vite-plugin-meta-images**: Custom plugin for OpenGraph meta tag injection with Replit deployment URLs
 
-### Planned/Referenced Integrations (from PRD, not yet implemented)
-- **X (Twitter) API**: For autonomous scouting, posting replies, and DM management
-- **xAI Grok API**: For natural language chat with the agent
+### External API Integrations
+- **X (Twitter) API** (`server/services/twitter.ts`): Search tweets, post replies, send DMs, user lookup. Uses `twitter-api-v2` npm package. Read operations use Bearer Token (`X_BEARER_TOKEN`), write operations require full OAuth (`X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_SECRET`). X keys not yet configured.
+- **Talent Protocol API** (`server/services/talent.ts`): Builder reputation scores, profile lookup, identity search. Uses new v3 endpoints at `https://api.talentprotocol.com/`. Auth via `X-API-KEY` header with `TALENT_API_KEY` secret. Configured and working.
+- **DexScreener API** (`server/services/dexscreener.ts`): Token pair search, price/volume/liquidity data. No auth required. Supports Base chain filtering. Configured and working.
+- **xAI Grok API**: For natural language chat with the agent. Using `grok-4-1-fast` model. Configured and working.
+
+### API Routes for Integrations
+- `GET /api/integrations/status` — Check which integrations are configured
+- `GET /api/twitter/search?q=` — Search tweets
+- `POST /api/twitter/reply` — Post a reply (blocked when paused)
+- `POST /api/twitter/dm` — Send a DM (blocked when paused)
+- `GET /api/twitter/user/:username` — Look up a user
+- `GET /api/talent/profile?id=` — Get a builder profile
+- `GET /api/talent/score?id=` — Get a builder score
+- `GET /api/talent/search?q=` — Search profiles by identity
+- `GET /api/talent/top` — Get top builders
+- `GET /api/dex/search?q=` — Search token pairs
+- `GET /api/dex/token/:address` — Get pairs for a token address
+- `GET /api/dex/pair/:chainId/:pairAddress` — Get specific pair
+- `GET /api/dex/base/:symbol` — Get Base chain pairs for a symbol
+
+### Planned Integrations (not yet implemented)
 - **@bankrbot**: Token launch commands on Base blockchain
 - **Telegram/Discord**: Future slash command triggers
