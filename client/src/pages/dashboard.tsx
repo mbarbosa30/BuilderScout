@@ -44,7 +44,12 @@ import {
   DollarSign,
   BarChart3,
   Coins,
-  Copy
+  Copy,
+  MoreVertical,
+  Pencil,
+  Trash2,
+  Save,
+  XCircle
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -57,6 +62,22 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { Scout, Winner, Message, HistoryLog } from "@shared/schema";
 
 function timeAgo(date: string | Date): string {
@@ -119,6 +140,39 @@ export default function Dashboard() {
       toast({ title: "Scout created", description: "New project has been added to the feed." });
     },
   });
+
+  const updateScout = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<Scout> }) => {
+      const res = await apiRequest("PATCH", `/api/scouts/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/scouts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dex/tokens-bulk"] });
+      toast({ title: "Updated", description: "Project has been updated." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update project.", variant: "destructive" });
+    },
+  });
+
+  const deleteScout = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/scouts/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/scouts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dex/tokens-bulk"] });
+      toast({ title: "Removed", description: "Project has been removed from the feed." });
+    },
+    onError: () => {
+      setDeletingScout(null);
+      toast({ title: "Error", description: "Failed to remove project.", variant: "destructive" });
+    },
+  });
+
+  const [editingScoutId, setEditingScoutId] = useState<number | null>(null);
+  const [deletingScout, setDeletingScout] = useState<Scout | null>(null);
 
   const createWinner = useMutation({
     mutationFn: async (data: any) => {
@@ -506,78 +560,109 @@ export default function Dashboard() {
                 ) : (
                   <div className="grid gap-4">
                     {scouts.map((item) => (
-                      <Card key={item.id} className="glass-card overflow-hidden transition-all duration-300 hover:shadow-md group border-border/40" data-testid={`card-scout-${item.id}`}>
-                        <div className="flex items-stretch">
-                          <div className={`w-1 shrink-0 ${item.type === 'launch' ? 'bg-primary' : 'bg-muted-foreground/30'}`} />
-                          <div className="flex-1 p-4 md:p-5 min-w-0">
-                            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start mb-4 gap-2">
-                              <div className="flex items-center gap-3">
-                                <Avatar className="h-10 w-10 border border-border/50 shrink-0">
-                                  <AvatarFallback className="bg-secondary text-secondary-foreground font-mono text-xs">{item.author.substring(1, 3)}</AvatarFallback>
-                                </Avatar>
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <h3 className="font-medium text-foreground" data-testid={`text-project-${item.id}`}>{item.project}</h3>
-                                    {item.ticker && (
-                                      <Badge variant="outline" className="h-5 px-1.5 font-mono text-[10px] bg-primary/5 text-primary border-primary/20 shrink-0">
-                                        {item.ticker}
-                                      </Badge>
+                      editingScoutId === item.id ? (
+                        <EditScoutForm
+                          key={item.id}
+                          scout={item}
+                          onSave={(data) => {
+                            updateScout.mutate({ id: item.id, data }, {
+                              onSuccess: () => setEditingScoutId(null),
+                            });
+                          }}
+                          isPending={updateScout.isPending}
+                          onCancel={() => setEditingScoutId(null)}
+                        />
+                      ) : (
+                        <Card key={item.id} className="glass-card overflow-hidden transition-all duration-300 hover:shadow-md group border-border/40" data-testid={`card-scout-${item.id}`}>
+                          <div className="flex items-stretch">
+                            <div className={`w-1 shrink-0 ${item.type === 'launch' ? 'bg-primary' : 'bg-muted-foreground/30'}`} />
+                            <div className="flex-1 p-4 md:p-5 min-w-0">
+                              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start mb-4 gap-2">
+                                <div className="flex items-center gap-3">
+                                  <Avatar className="h-10 w-10 border border-border/50 shrink-0">
+                                    <AvatarFallback className="bg-secondary text-secondary-foreground font-mono text-xs">{item.author.substring(1, 3)}</AvatarFallback>
+                                  </Avatar>
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <h3 className="font-medium text-foreground" data-testid={`text-project-${item.id}`}>{item.project}</h3>
+                                      {item.ticker && (
+                                        <Badge variant="outline" className="h-5 px-1.5 font-mono text-[10px] bg-primary/5 text-primary border-primary/20 shrink-0">
+                                          {item.ticker}
+                                        </Badge>
+                                      )}
+                                    </div>
+                                    <p className="text-xs text-muted-foreground mt-0.5 truncate">{item.author} • {timeAgo(item.createdAt)}</p>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2 sm:gap-1.5 w-full sm:w-auto mt-2 sm:mt-0 justify-between sm:justify-end">
+                                  <div className="flex flex-row sm:flex-col items-center sm:items-end gap-1.5">
+                                    <Badge variant={item.type === 'launch' ? 'default' : 'secondary'} className="shadow-sm shrink-0">
+                                      {item.type === 'launch' ? 'Launched' : item.status}
+                                    </Badge>
+                                    <span className="font-mono text-xs text-muted-foreground flex items-center gap-1">
+                                      Score: <span className="font-medium text-foreground">{item.score}</span>
+                                    </span>
+                                  </div>
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity" data-testid={`button-actions-${item.id}`}>
+                                        <MoreVertical className="h-4 w-4" />
+                                      </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                      <DropdownMenuItem onClick={() => setEditingScoutId(item.id)} data-testid={`button-edit-${item.id}`}>
+                                        <Pencil className="h-3.5 w-3.5 mr-2" /> Edit
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem onClick={() => setDeletingScout(item)} className="text-red-400 focus:text-red-400" data-testid={`button-delete-${item.id}`}>
+                                        <Trash2 className="h-3.5 w-3.5 mr-2" /> Remove
+                                      </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                </div>
+                              </div>
+                              <p className="text-sm text-foreground/80 mb-4 leading-relaxed break-words">"{item.description}"</p>
+                              {item.agentNote && (
+                                <div className="p-3 bg-secondary/40 rounded-lg border border-border/40 flex items-start gap-3">
+                                  <BrainCircuit className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                                  <div>
+                                    <p className="text-xs font-medium text-primary mb-1">Agent Reasoning</p>
+                                    <p className="text-xs text-muted-foreground leading-relaxed">{item.agentNote}</p>
+                                  </div>
+                                </div>
+                              )}
+                              {item.type === 'launch' && (
+                                <div className="mt-3 flex items-center justify-between border-t border-border/40 pt-3">
+                                  <div className="flex items-center gap-4 md:gap-6">
+                                    <div>
+                                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Status</p>
+                                      <p className="text-[11px] md:text-xs font-medium flex items-center gap-1.5">
+                                        <span className="relative flex h-2 w-2">
+                                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                                        </span>
+                                        {item.status}
+                                      </p>
+                                    </div>
+                                    {item.volume && (
+                                      <div>
+                                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">24h Vol</p>
+                                        <p className="font-mono text-[11px] md:text-xs font-medium">{item.volume}</p>
+                                      </div>
                                     )}
                                   </div>
-                                  <p className="text-xs text-muted-foreground mt-0.5 truncate">{item.author} • {timeAgo(item.createdAt)}</p>
-                                </div>
-                              </div>
-                              <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-1.5 w-full sm:w-auto mt-2 sm:mt-0">
-                                <Badge variant={item.type === 'launch' ? 'default' : 'secondary'} className="shadow-sm shrink-0">
-                                  {item.type === 'launch' ? 'Launched' : item.status}
-                                </Badge>
-                                <span className="font-mono text-xs text-muted-foreground flex items-center gap-1">
-                                  Score: <span className="font-medium text-foreground">{item.score}</span>
-                                </span>
-                              </div>
-                            </div>
-                            <p className="text-sm text-foreground/80 mb-4 leading-relaxed break-words">"{item.description}"</p>
-                            {item.agentNote && (
-                              <div className="p-3 bg-secondary/40 rounded-lg border border-border/40 flex items-start gap-3">
-                                <BrainCircuit className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                                <div>
-                                  <p className="text-xs font-medium text-primary mb-1">Agent Reasoning</p>
-                                  <p className="text-xs text-muted-foreground leading-relaxed">{item.agentNote}</p>
-                                </div>
-                              </div>
-                            )}
-                            {item.type === 'launch' && (
-                              <div className="mt-3 flex items-center justify-between border-t border-border/40 pt-3">
-                                <div className="flex items-center gap-4 md:gap-6">
-                                  <div>
-                                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Status</p>
-                                    <p className="text-[11px] md:text-xs font-medium flex items-center gap-1.5">
-                                      <span className="relative flex h-2 w-2">
-                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                                      </span>
-                                      {item.status}
-                                    </p>
-                                  </div>
-                                  {item.volume && (
-                                    <div>
-                                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">24h Vol</p>
-                                      <p className="font-mono text-[11px] md:text-xs font-medium">{item.volume}</p>
-                                    </div>
+                                  {item.tweetUrl && (
+                                    <a href={item.tweetUrl} target="_blank" rel="noopener noreferrer">
+                                      <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground px-2 md:px-3">
+                                        View <ExternalLink className="h-3 w-3 ml-1.5" />
+                                      </Button>
+                                    </a>
                                   )}
                                 </div>
-                                {item.tweetUrl && (
-                                  <a href={item.tweetUrl} target="_blank" rel="noopener noreferrer">
-                                    <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground px-2 md:px-3">
-                                      View <ExternalLink className="h-3 w-3 ml-1.5" />
-                                    </Button>
-                                  </a>
-                                )}
-                              </div>
-                            )}
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      </Card>
+                        </Card>
+                      )
                     ))}
                   </div>
                 )}
@@ -789,7 +874,127 @@ export default function Dashboard() {
           </div>
         </div>
       </main>
+
+      <AlertDialog open={!!deletingScout} onOpenChange={(open) => !open && setDeletingScout(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove this project?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove <strong>{deletingScout?.project}</strong> by {deletingScout?.author} from the feed. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (deletingScout) {
+                  deleteScout.mutate(deletingScout.id, {
+                    onSuccess: () => setDeletingScout(null),
+                  });
+                }
+              }}
+              className="bg-red-600 hover:bg-red-700 text-white"
+              data-testid="button-confirm-delete"
+            >
+              {deleteScout.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Trash2 className="h-4 w-4 mr-2" />}
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+  );
+}
+
+function EditScoutForm({ scout, onSave, isPending, onCancel }: { scout: Scout; onSave: (data: Partial<Scout>) => void; isPending: boolean; onCancel: () => void }) {
+  const [author, setAuthor] = useState(scout.author);
+  const [project, setProject] = useState(scout.project);
+  const [ticker, setTicker] = useState(scout.ticker || "");
+  const [tokenAddress, setTokenAddress] = useState(scout.tokenAddress || "");
+  const [status, setStatus] = useState(scout.status);
+  const [volume, setVolume] = useState(scout.volume || "");
+  const [description, setDescription] = useState(scout.description);
+  const [agentNote, setAgentNote] = useState(scout.agentNote || "");
+  const [tweetUrl, setTweetUrl] = useState(scout.tweetUrl || "");
+  const [score, setScore] = useState(String(scout.score));
+
+  const handleSubmit = () => {
+    onSave({
+      author: author.startsWith("@") ? author : `@${author}`,
+      project,
+      ticker: ticker || null,
+      tokenAddress: tokenAddress || null,
+      score: parseInt(score) || 0,
+      status,
+      volume: volume || null,
+      description,
+      agentNote: agentNote || null,
+      tweetUrl: tweetUrl || null,
+    });
+  };
+
+  return (
+    <Card className="border-primary/30 bg-card" data-testid={`form-edit-scout-${scout.id}`}>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <Pencil className="h-4 w-4 text-primary" />
+          Edit: {scout.project}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label className="text-xs">Author / X Handle</Label>
+            <Input value={author} onChange={(e) => setAuthor(e.target.value)} className="h-9 text-sm" data-testid={`input-edit-author-${scout.id}`} />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Project Name</Label>
+            <Input value={project} onChange={(e) => setProject(e.target.value)} className="h-9 text-sm" data-testid={`input-edit-project-${scout.id}`} />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Ticker</Label>
+            <Input value={ticker} onChange={(e) => setTicker(e.target.value)} placeholder="$TICKER" className="h-9 text-sm" data-testid={`input-edit-ticker-${scout.id}`} />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Token Address</Label>
+            <Input value={tokenAddress} onChange={(e) => setTokenAddress(e.target.value)} placeholder="0x..." className="h-9 text-sm font-mono" data-testid={`input-edit-token-address-${scout.id}`} />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Status</Label>
+            <Input value={status} onChange={(e) => setStatus(e.target.value)} className="h-9 text-sm" data-testid={`input-edit-status-${scout.id}`} />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Volume</Label>
+            <Input value={volume} onChange={(e) => setVolume(e.target.value)} placeholder="$125k" className="h-9 text-sm" data-testid={`input-edit-volume-${scout.id}`} />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Score (0-100)</Label>
+            <Input type="number" value={score} onChange={(e) => setScore(e.target.value)} className="h-9 text-sm" min="0" max="100" data-testid={`input-edit-score-${scout.id}`} />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Tweet URL</Label>
+            <Input value={tweetUrl} onChange={(e) => setTweetUrl(e.target.value)} placeholder="https://x.com/..." className="h-9 text-sm" data-testid={`input-edit-tweet-url-${scout.id}`} />
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Description</Label>
+          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} className="text-sm min-h-[60px]" data-testid={`input-edit-description-${scout.id}`} />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Notes</Label>
+          <Textarea value={agentNote} onChange={(e) => setAgentNote(e.target.value)} className="text-sm min-h-[60px]" data-testid={`input-edit-notes-${scout.id}`} />
+        </div>
+        <div className="flex items-center gap-2 pt-1">
+          <Button onClick={handleSubmit} disabled={isPending || !project || !description} size="sm" className="gap-2" data-testid={`button-save-edit-${scout.id}`}>
+            {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            Save Changes
+          </Button>
+          <Button onClick={onCancel} variant="ghost" size="sm" data-testid={`button-cancel-edit-${scout.id}`}>
+            <XCircle className="h-3.5 w-3.5 mr-1.5" /> Cancel
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -1445,9 +1650,47 @@ function PriceChange({ value }: { value: number | null }) {
 
 function TokenDashboard() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const { data: tokens = [], isLoading } = useQuery<TokenData[]>({
     queryKey: ["/api/dex/tokens-bulk"],
     refetchInterval: 60000,
+  });
+
+  const [editingTokenId, setEditingTokenId] = useState<number | null>(null);
+  const [deletingToken, setDeletingToken] = useState<TokenData | null>(null);
+
+  const { data: scouts = [] } = useQuery<Scout[]>({
+    queryKey: ["/api/scouts"],
+  });
+
+  const updateScout = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      const res = await apiRequest("PATCH", `/api/scouts/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/scouts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dex/tokens-bulk"] });
+      toast({ title: "Updated", description: "Token has been updated." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update token.", variant: "destructive" });
+    },
+  });
+
+  const deleteScout = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/scouts/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/scouts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dex/tokens-bulk"] });
+      toast({ title: "Removed", description: "Token has been removed." });
+    },
+    onError: () => {
+      setDeletingToken(null);
+      toast({ title: "Error", description: "Failed to remove token.", variant: "destructive" });
+    },
   });
 
   const copyAddress = (address: string) => {
@@ -1518,8 +1761,25 @@ function TokenDashboard() {
           </div>
 
           <div className="grid gap-4">
-            {tokensWithPairs.map((token) => (
-              <Card key={token.scoutId} className="border-border/40 overflow-hidden hover:shadow-md transition-all" data-testid={`card-token-${token.scoutId}`}>
+            {tokensWithPairs.map((token) => {
+              const scoutData = scouts.find(s => s.id === token.scoutId);
+              if (editingTokenId === token.scoutId && scoutData) {
+                return (
+                  <EditScoutForm
+                    key={token.scoutId}
+                    scout={scoutData}
+                    onSave={(data) => {
+                      updateScout.mutate({ id: token.scoutId, data }, {
+                        onSuccess: () => setEditingTokenId(null),
+                      });
+                    }}
+                    isPending={updateScout.isPending}
+                    onCancel={() => setEditingTokenId(null)}
+                  />
+                );
+              }
+              return (
+              <Card key={token.scoutId} className="border-border/40 overflow-hidden hover:shadow-md transition-all group" data-testid={`card-token-${token.scoutId}`}>
                 <div className="flex items-stretch">
                   <div className="w-1 shrink-0 bg-primary" />
                   <div className="flex-1 p-4 md:p-5">
@@ -1545,6 +1805,21 @@ function TokenDashboard() {
                           <p className="text-xs text-muted-foreground">Price</p>
                           <p className="text-lg font-bold font-mono" data-testid={`text-price-${token.scoutId}`}>{formatPrice(token.pair!.priceUsd)}</p>
                         </div>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity" data-testid={`button-token-actions-${token.scoutId}`}>
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => setEditingTokenId(token.scoutId)} data-testid={`button-token-edit-${token.scoutId}`}>
+                              <Pencil className="h-3.5 w-3.5 mr-2" /> Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setDeletingToken(token)} className="text-red-400 focus:text-red-400" data-testid={`button-token-delete-${token.scoutId}`}>
+                              <Trash2 className="h-3.5 w-3.5 mr-2" /> Remove
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </div>
 
@@ -1591,28 +1866,91 @@ function TokenDashboard() {
                   </div>
                 </div>
               </Card>
-            ))}
+              );
+            })}
 
             {tokensWithoutPairs.length > 0 && (
               <div className="space-y-2">
                 <h3 className="text-sm font-medium text-muted-foreground">No DexScreener data found</h3>
-                {tokensWithoutPairs.map((token) => (
-                  <Card key={token.scoutId} className="border-border/30 border-dashed" data-testid={`card-token-nodata-${token.scoutId}`}>
+                {tokensWithoutPairs.map((token) => {
+                  const scoutData = scouts.find(s => s.id === token.scoutId);
+                  if (editingTokenId === token.scoutId && scoutData) {
+                    return (
+                      <EditScoutForm
+                        key={token.scoutId}
+                        scout={scoutData}
+                        onSave={(data) => {
+                          updateScout.mutate({ id: token.scoutId, data }, {
+                            onSuccess: () => setEditingTokenId(null),
+                          });
+                        }}
+                        isPending={updateScout.isPending}
+                        onCancel={() => setEditingTokenId(null)}
+                      />
+                    );
+                  }
+                  return (
+                  <Card key={token.scoutId} className="border-border/30 border-dashed group" data-testid={`card-token-nodata-${token.scoutId}`}>
                     <CardContent className="py-3 px-4 flex items-center justify-between">
                       <div>
                         <span className="text-sm font-medium">{token.project}</span>
                         {token.ticker && <span className="text-xs text-muted-foreground ml-2">{token.ticker}</span>}
                         <p className="text-xs text-muted-foreground font-mono mt-0.5">{token.tokenAddress}</p>
                       </div>
-                      <Badge variant="outline" className="text-xs text-muted-foreground">No pair found</Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-xs text-muted-foreground">No pair found</Badge>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity" data-testid={`button-nodata-actions-${token.scoutId}`}>
+                              <MoreVertical className="h-3.5 w-3.5" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => setEditingTokenId(token.scoutId)} data-testid={`button-nodata-edit-${token.scoutId}`}>
+                              <Pencil className="h-3.5 w-3.5 mr-2" /> Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setDeletingToken(token)} className="text-red-400 focus:text-red-400" data-testid={`button-nodata-delete-${token.scoutId}`}>
+                              <Trash2 className="h-3.5 w-3.5 mr-2" /> Remove
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </CardContent>
                   </Card>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
         </>
       )}
+
+      <AlertDialog open={!!deletingToken} onOpenChange={(open) => !open && setDeletingToken(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove this token?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will remove <strong>{deletingToken?.project}</strong> ({deletingToken?.ticker}) from tracking. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (deletingToken) {
+                  deleteScout.mutate(deletingToken.scoutId, {
+                    onSuccess: () => setDeletingToken(null),
+                  });
+                }
+              }}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {deleteScout.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Trash2 className="h-4 w-4 mr-2" />}
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
