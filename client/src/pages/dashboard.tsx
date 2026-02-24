@@ -30,7 +30,15 @@ import {
   Bot,
   LogOut,
   Radar,
-  RefreshCw
+  RefreshCw,
+  BookOpen,
+  ArrowRight,
+  Filter,
+  Brain,
+  Target,
+  Layers,
+  CheckCircle2,
+  Clock
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -310,6 +318,7 @@ export default function Dashboard() {
             <NavButton tab="chat" icon={MessageSquare} label="BuilderScout Chat" />
             <NavButton tab="gallery" icon={Trophy} label="Winners Gallery" />
             <NavButton tab="history" icon={History} label="History Log" />
+            <NavButton tab="how-it-works" icon={BookOpen} label="How It Works" />
           </nav>
         </div>
         <div className="p-4 mt-auto">
@@ -727,6 +736,10 @@ export default function Dashboard() {
             {/* ========== CONFIG ========== */}
             {activeTab === "config" && (
               <ConfigPanel configData={configData} updateConfig={updateConfig} isAdmin={user?.isAdmin} />
+            )}
+
+            {activeTab === "how-it-works" && (
+              <HowItWorksPanel />
             )}
 
           </div>
@@ -1239,6 +1252,277 @@ function UserManagement() {
               )}
             </div>
           )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function PipelineStep({ step, title, icon: Icon, children }: { step: number; title: string; icon: any; children: React.ReactNode }) {
+  return (
+    <div className="relative" data-testid={`pipeline-step-${step}`}>
+      <div className="flex items-start gap-4">
+        <div className="flex-shrink-0 w-10 h-10 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-bold text-sm">
+          {step}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-2">
+            <Icon className="h-5 w-5 text-primary" />
+            <h3 className="text-lg font-semibold text-foreground">{title}</h3>
+          </div>
+          <div className="text-sm text-muted-foreground leading-relaxed space-y-3">
+            {children}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HowItWorksPanel() {
+  return (
+    <div className="space-y-6" data-testid="panel-how-it-works">
+      <div>
+        <h2 className="text-2xl font-bold text-foreground mb-1">How BuilderScout Works</h2>
+        <p className="text-muted-foreground">A detailed look at how the autonomous scouting engine discovers, evaluates, and selects builder projects from X.</p>
+      </div>
+
+      <Card className="border-primary/20 bg-primary/5">
+        <CardContent className="pt-6">
+          <div className="flex items-start gap-3">
+            <Radar className="h-6 w-6 text-primary flex-shrink-0 mt-0.5" />
+            <div>
+              <h3 className="font-semibold text-foreground mb-1">Overview</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                BuilderScout runs an automated loop that searches X/Twitter for tweets from builders, scores them using AI (xAI Grok), enriches high-scoring results with reputation data from Talent Protocol, and adds qualifying projects to your Live Feed. The entire pipeline runs on a configurable schedule (default: every 6 hours) or can be triggered manually.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="space-y-8">
+        <PipelineStep step={1} title="Tweet Discovery" icon={Search}>
+          <p>The scout builds search queries from three sources, then runs them against the X/Twitter API:</p>
+
+          <div className="grid gap-3 mt-2">
+            <div className="rounded-lg border border-border/50 bg-card p-3">
+              <div className="flex items-center gap-2 mb-1">
+                <Users className="h-4 w-4 text-blue-400" />
+                <span className="font-medium text-foreground text-sm">Auto-Followed Accounts</span>
+                <Badge variant="secondary" className="text-xs">Primary</Badge>
+              </div>
+              <p>The scout automatically fetches every account that @BuilderScout follows on X (currently ~26 accounts). Their tweets are always included in every scan. This list is cached for 30 minutes to avoid hitting API rate limits.</p>
+            </div>
+
+            <div className="rounded-lg border border-border/50 bg-card p-3">
+              <div className="flex items-center gap-2 mb-1">
+                <Eye className="h-4 w-4 text-green-400" />
+                <span className="font-medium text-foreground text-sm">Manual Watch List</span>
+              </div>
+              <p>Additional X handles can be added in Quick Settings under "Watch Accounts." These are combined with the auto-followed list. Useful for monitoring specific builders not yet followed.</p>
+            </div>
+
+            <div className="rounded-lg border border-border/50 bg-card p-3">
+              <div className="flex items-center gap-2 mb-1">
+                <Hash className="h-4 w-4 text-purple-400" />
+                <span className="font-medium text-foreground text-sm">Keyword Queries</span>
+              </div>
+              <p>Configured keywords (e.g., "AI agent builder crypto") generate separate search queries. Each keyword becomes its own search. If no accounts or keywords are configured, default queries like "AI agent builder crypto" and "web3 AI tool launch Base" are used.</p>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-dashed border-border/50 bg-muted/30 p-3 mt-2">
+            <p className="text-xs font-medium text-muted-foreground mb-1">How queries are built:</p>
+            <p className="text-xs font-mono text-muted-foreground">
+              Accounts are batched into groups of 10 and formed into queries like:<br/>
+              <span className="text-primary">(from:user1 OR from:user2 OR ... from:user10) -is:retweet</span><br/>
+              Each keyword becomes: <span className="text-primary">keyword -is:retweet</span><br/>
+              Retweets are always excluded. Up to 10 results are fetched per query.
+            </p>
+          </div>
+        </PipelineStep>
+
+        <div className="flex justify-center">
+          <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
+        </div>
+
+        <PipelineStep step={2} title="Deduplication" icon={Filter}>
+          <p>Before evaluation, the scout removes tweets that have already been processed:</p>
+          <ul className="list-disc list-inside space-y-1 ml-1">
+            <li>Every tweet URL already in the Live Feed is tracked. If a tweet's URL matches an existing entry, it's skipped.</li>
+            <li>Duplicate tweets within the same scan (same tweet ID appearing across multiple queries) are also removed.</li>
+            <li>Only truly new, unique tweets proceed to AI evaluation.</li>
+          </ul>
+        </PipelineStep>
+
+        <div className="flex justify-center">
+          <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
+        </div>
+
+        <PipelineStep step={3} title="AI Scoring with Grok" icon={Brain}>
+          <p>All new tweets are sent to the xAI Grok model for evaluation. The AI acts as a token scout, analyzing each tweet to determine if it represents a real builder project.</p>
+
+          <div className="rounded-lg border border-border/50 bg-card p-4 mt-2">
+            <h4 className="font-medium text-foreground text-sm mb-3">Scoring Criteria (0–100 scale)</h4>
+            <div className="space-y-3">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-medium text-foreground">Project Substance & Technical Merit</span>
+                  <Badge variant="outline" className="text-xs">30%</Badge>
+                </div>
+                <div className="w-full bg-muted rounded-full h-2">
+                  <div className="bg-blue-500 h-2 rounded-full" style={{ width: "30%" }}></div>
+                </div>
+                <p className="text-xs mt-1">Does the tweet describe a real product, protocol, or tool? How technically sound is the project?</p>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-medium text-foreground">Builder Credibility & Engagement</span>
+                  <Badge variant="outline" className="text-xs">25%</Badge>
+                </div>
+                <div className="w-full bg-muted rounded-full h-2">
+                  <div className="bg-green-500 h-2 rounded-full" style={{ width: "25%" }}></div>
+                </div>
+                <p className="text-xs mt-1">Is the builder known, verified, or associated with credible teams? Do they have a track record?</p>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-medium text-foreground">Community Traction</span>
+                  <Badge variant="outline" className="text-xs">20%</Badge>
+                </div>
+                <div className="w-full bg-muted rounded-full h-2">
+                  <div className="bg-yellow-500 h-2 rounded-full" style={{ width: "20%" }}></div>
+                </div>
+                <p className="text-xs mt-1">How many likes, retweets, and replies does the tweet have? Higher engagement signals real interest.</p>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-medium text-foreground">AI / Crypto / Web3 Relevance</span>
+                  <Badge variant="outline" className="text-xs">25%</Badge>
+                </div>
+                <div className="w-full bg-muted rounded-full h-2">
+                  <div className="bg-purple-500 h-2 rounded-full" style={{ width: "25%" }}></div>
+                </div>
+                <p className="text-xs mt-1">Is the project related to AI agents, crypto infrastructure, DeFi, or the broader web3 ecosystem?</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+            <div className="rounded-lg border border-border/50 bg-card p-3">
+              <div className="flex items-center gap-2 mb-1">
+                <Target className="h-4 w-4 text-red-400" />
+                <span className="font-medium text-foreground text-sm">Minimum Threshold</span>
+              </div>
+              <p>Default is <span className="font-mono text-primary">85/100</span>. Only tweets scoring at or above this threshold are kept. Configurable in Quick Settings.</p>
+            </div>
+            <div className="rounded-lg border border-border/50 bg-card p-3">
+              <div className="flex items-center gap-2 mb-1">
+                <Bot className="h-4 w-4 text-cyan-400" />
+                <span className="font-medium text-foreground text-sm">AI Model</span>
+              </div>
+              <p>Currently uses <span className="font-mono text-primary">grok-4-1-fast</span> from xAI. Low temperature (0.3) for consistent, reliable scoring. Configurable in settings.</p>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-dashed border-border/50 bg-muted/30 p-3 mt-2">
+            <p className="text-xs font-medium text-muted-foreground mb-1">What the AI ignores:</p>
+            <p className="text-xs text-muted-foreground">Promotions, memes, general commentary, price speculation, and tweets that don't describe an actual project or tool. Only tweets about real builder work pass through.</p>
+          </div>
+        </PipelineStep>
+
+        <div className="flex justify-center">
+          <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
+        </div>
+
+        <PipelineStep step={4} title="Talent Protocol Enrichment" icon={Sparkles}>
+          <p>For every tweet that passes the AI threshold, the scout looks up the builder's reputation on Talent Protocol:</p>
+          <ul className="list-disc list-inside space-y-1 ml-1">
+            <li>The builder's X handle is searched using Talent Protocol's identity API (scoped to <span className="font-mono text-xs">twitter:</span> identities).</li>
+            <li>If a profile is found, their <span className="font-medium text-foreground">Builder Score</span> (a reputation metric) and display name are fetched.</li>
+            <li>This data is appended to the AI's agent notes, giving you additional context about the builder's credibility.</li>
+            <li>If no Talent Protocol profile exists, the project still proceeds — it just won't have a reputation score.</li>
+          </ul>
+        </PipelineStep>
+
+        <div className="flex justify-center">
+          <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
+        </div>
+
+        <PipelineStep step={5} title="Feed Entry Creation" icon={Layers}>
+          <p>Qualifying projects are saved to the Live Feed with all the collected data:</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
+            {[
+              { label: "Author", desc: "X handle of the builder" },
+              { label: "Project Name", desc: "Extracted by AI from tweet" },
+              { label: "Ticker", desc: "Token symbol if mentioned" },
+              { label: "Score", desc: "AI evaluation score (0-100)" },
+              { label: "Status", desc: "Initially set to 'Evaluating'" },
+              { label: "Agent Note", desc: "AI reasoning + Talent data" },
+              { label: "Description", desc: "AI summary of the project" },
+              { label: "Tweet URL", desc: "Direct link to original tweet" },
+            ].map((item) => (
+              <div key={item.label} className="rounded border border-border/50 bg-card p-2">
+                <p className="text-xs font-medium text-foreground">{item.label}</p>
+                <p className="text-xs text-muted-foreground">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </PipelineStep>
+
+        <div className="flex justify-center">
+          <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
+        </div>
+
+        <PipelineStep step={6} title="Logging & History" icon={History}>
+          <p>Every scan cycle is logged to the History Log with details about what happened:</p>
+          <ul className="list-disc list-inside space-y-1 ml-1">
+            <li>Number of tweets scanned and queries executed</li>
+            <li>Number of projects that passed the threshold</li>
+            <li>Any errors encountered during the scan</li>
+            <li>Start/stop events for the scouting service</li>
+          </ul>
+          <p className="mt-2">Server-side logs also record detailed information about each step, including which accounts were fetched, which tweets were evaluated, and individual AI scoring results.</p>
+        </PipelineStep>
+      </div>
+
+      <Card className="border-border/50">
+        <CardContent className="pt-6">
+          <div className="flex items-start gap-3">
+            <Clock className="h-6 w-6 text-muted-foreground flex-shrink-0 mt-0.5" />
+            <div>
+              <h3 className="font-semibold text-foreground mb-1">Scan Schedule</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                When scouting is active, scans run automatically at the configured frequency (default: every 6 hours). You can also trigger a manual scan at any time from the Live Feed tab using the "Scan Now" button. If the system is paused, scheduled scans are skipped until you resume.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-border/50">
+        <CardContent className="pt-6">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="h-6 w-6 text-muted-foreground flex-shrink-0 mt-0.5" />
+            <div>
+              <h3 className="font-semibold text-foreground mb-1">What You Can Configure</h3>
+              <div className="text-sm text-muted-foreground leading-relaxed space-y-2">
+                <p>Head to Quick Settings to adjust these parameters:</p>
+                <ul className="list-disc list-inside space-y-1 ml-1">
+                  <li><span className="font-medium text-foreground">Keywords</span> — Comma-separated search terms for tweet discovery</li>
+                  <li><span className="font-medium text-foreground">Watch Accounts</span> — Additional X handles to monitor (on top of auto-followed accounts)</li>
+                  <li><span className="font-medium text-foreground">Minimum Score Threshold</span> — The AI score cutoff for inclusion (default: 85)</li>
+                  <li><span className="font-medium text-foreground">Scan Frequency</span> — How often automatic scans run (e.g., 30m, 1h, 6h)</li>
+                  <li><span className="font-medium text-foreground">AI Model</span> — Which Grok model variant to use for scoring</li>
+                  <li><span className="font-medium text-foreground">System Pause</span> — Stops all automated actions including scans</li>
+                </ul>
+              </div>
+            </div>
+          </div>
         </CardContent>
       </Card>
     </div>
