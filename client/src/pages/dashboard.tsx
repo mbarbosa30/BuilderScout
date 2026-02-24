@@ -60,6 +60,7 @@ export default function Dashboard() {
   const [scoutUrl, setScoutUrl] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { logout } = useAuth();
 
   const { data: scouts = [], isLoading: loadingScouts } = useQuery<Scout[]>({
     queryKey: ["/api/scouts"],
@@ -262,12 +263,15 @@ export default function Dashboard() {
         <div className="p-4 mt-auto">
           <Separator className="mb-4 opacity-50" />
           <NavButton tab="config" icon={Settings} label="Quick Settings" />
-          <a href="/api/logout" className="block mt-2" data-testid="link-logout">
-            <Button variant="ghost" className="w-full justify-start gap-3 h-10 px-3 text-sm text-muted-foreground hover:text-foreground">
-              <LogOut className="h-4 w-4" />
-              Sign Out
-            </Button>
-          </a>
+          <Button
+            variant="ghost"
+            className="w-full justify-start gap-3 h-10 px-3 text-sm text-muted-foreground hover:text-foreground mt-2"
+            onClick={() => logout()}
+            data-testid="button-logout"
+          >
+            <LogOut className="h-4 w-4" />
+            Sign Out
+          </Button>
         </div>
       </aside>
 

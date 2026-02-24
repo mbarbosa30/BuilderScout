@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema } from "@shared/schema";
 import OpenAI from "openai";
-import { isAuthenticated } from "./replit_integrations/auth";
+import { isAuthenticated } from "./auth";
 import * as twitter from "./services/twitter";
 import * as talent from "./services/talent";
 import * as dexscreener from "./services/dexscreener";
