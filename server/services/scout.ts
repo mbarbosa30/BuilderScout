@@ -273,7 +273,9 @@ async function runScanCycle() {
         if (talentData?.profile?.displayName) {
           talentName = talentData.profile.displayName;
         }
-      } catch {}
+      } catch (err) {
+        console.error(`[Scout] Talent lookup failed for @${tweet.authorUsername}:`, err);
+      }
 
       const talentParts: string[] = [];
       if (talentScore) talentParts.push(`Talent Score: ${talentScore}`);

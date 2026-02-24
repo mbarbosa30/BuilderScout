@@ -129,8 +129,31 @@ export async function searchByIdentity(identity: string, page = 1): Promise<{ pr
   return searchProfiles({ identity }, page);
 }
 
+async function getScoreDirect(id: string, scorerSlug?: string): Promise<TalentScore | null> {
+  const apiKey = getApiKey();
+  try {
+    const params = new URLSearchParams({ id });
+    if (scorerSlug) params.set("scorer_slug", scorerSlug);
+    const res = await fetch(`${TALENT_API_BASE}/score?${params}`, {
+      headers: { "X-API-KEY": apiKey },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data.score) return null;
+    return {
+      slug: data.score.slug || "builder_score",
+      points: data.score.points || 0,
+      rankPosition: data.score.rank_position ?? null,
+      lastCalculatedAt: data.score.last_calculated_at ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function getScoreByTwitterHandle(handle: string): Promise<{ profile: TalentProfile | null; score: TalentScore | null }> {
   const cleanHandle = handle.replace(/^@/, "");
+  console.log(`[Talent] Looking up X handle: @${cleanHandle}`);
 
   let result = await searchProfiles({ identity: `twitter:${cleanHandle}`, exactMatch: true }, 1, 1);
   if (result.profiles.length === 0) {
@@ -140,17 +163,25 @@ export async function getScoreByTwitterHandle(handle: string): Promise<{ profile
     result = await searchProfiles({ identity: `x:${cleanHandle}` }, 1, 1);
   }
   if (result.profiles.length === 0) {
+    console.log(`[Talent] No profile found for @${cleanHandle}`);
     return { profile: null, score: null };
   }
 
   const profile = result.profiles[0];
+  console.log(`[Talent] Found profile for @${cleanHandle}: "${profile.displayName}" (id: ${profile.id}, wallet: ${profile.mainWallet || "none"})`);
 
   let score: TalentScore | null = null;
-  if (profile.mainWallet) {
-    score = await getScore(profile.mainWallet);
+  if (profile.id) {
+    score = await getScoreDirect(profile.id);
   }
-  if (!score && profile.id) {
-    score = await getScore(profile.id);
+  if (!score && profile.mainWallet) {
+    score = await getScoreDirect(profile.mainWallet);
+  }
+
+  if (score) {
+    console.log(`[Talent] Score for @${cleanHandle}: ${score.points} points (rank: ${score.rankPosition ?? "unranked"})`);
+  } else {
+    console.log(`[Talent] No score found for @${cleanHandle}`);
   }
 
   return { profile, score };
