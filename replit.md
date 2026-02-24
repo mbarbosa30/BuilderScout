@@ -1,10 +1,10 @@
-# ZenoScout – AI Token Scout & Growth Engine
+# BuilderScout – AI Token Scout & Growth Engine
 
 ## Overview
 
-ZenoScout is an autonomous AI agent dashboard for the "Zeno Vision" studio. It acts as a token scout that identifies promising builder projects (AI apps, agents, tools) from X (Twitter), launches tokens for them via @bankrbot on Base, and provides a web-based command center to monitor, control, and chat with the agent.
+BuilderScout is an autonomous AI agent dashboard for the "Zeno Vision" studio. It acts as a token scout that identifies promising builder projects (AI apps, agents, tools) from X (Twitter), launches tokens for them via @bankrbot on Base, and provides a web-based command center to monitor, control, and chat with the agent.
 
-The application is a full-stack TypeScript project with a React frontend and Express backend, backed by PostgreSQL. The dashboard provides five main sections: Live Feed (scouting activity), Chat with ZenoScout (natural language agent control), Winners Gallery (past successful launches), Quick Settings (agent configuration), and History Log (searchable decision log).
+The application is a full-stack TypeScript project with a React frontend and Express backend, backed by PostgreSQL. The dashboard provides five main sections: Live Feed (scouting activity), Chat with BuilderScout (natural language agent control), Winners Gallery (past successful launches), Quick Settings (agent configuration), and History Log (searchable decision log).
 
 ## User Preferences
 

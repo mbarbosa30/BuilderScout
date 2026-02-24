@@ -111,7 +111,7 @@ export default function Dashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/winners"] });
       queryClient.invalidateQueries({ queryKey: ["/api/history"] });
-      toast({ title: "Winner added", description: "ZenoScout will learn from this example." });
+      toast({ title: "Winner added", description: "BuilderScout will learn from this example." });
     },
   });
 
@@ -148,7 +148,7 @@ export default function Dashboard() {
       queryClient.invalidateQueries({ queryKey: ["/api/history"] });
       toast({ 
         title: isPaused ? "System Resumed" : "System Paused", 
-        description: isPaused ? "ZenoScout is now active and can take public actions." : "All public actions (tweets, replies, DMs) are now disabled.",
+        description: isPaused ? "BuilderScout is now active and can take public actions." : "All public actions (tweets, replies, DMs) are now disabled.",
       });
     },
   });
@@ -207,7 +207,7 @@ export default function Dashboard() {
               <Zap className="h-4 w-4" />
             </div>
             <div>
-              <h1 className="font-semibold tracking-tight text-sm" data-testid="text-app-title">ZenoScout</h1>
+              <h1 className="font-semibold tracking-tight text-sm" data-testid="text-app-title">BuilderScout</h1>
               <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
                 {isPaused ? (
                   <>
@@ -255,7 +255,7 @@ export default function Dashboard() {
         <div className="px-4 py-2 flex-1">
           <nav className="space-y-1">
             <NavButton tab="feed" icon={Activity} label="Live Feed" />
-            <NavButton tab="chat" icon={MessageSquare} label="ZenoScout Chat" />
+            <NavButton tab="chat" icon={MessageSquare} label="BuilderScout Chat" />
             <NavButton tab="gallery" icon={Trophy} label="Winners Gallery" />
             <NavButton tab="history" icon={History} label="History Log" />
           </nav>
@@ -334,7 +334,7 @@ export default function Dashboard() {
                 {isPaused && (
                   <div className="flex items-center gap-3 p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-amber-300 text-sm" data-testid="banner-paused-feed">
                     <Pause className="h-4 w-4 shrink-0" />
-                    <span>System is paused. No new public actions will be taken. You can still scout manually and chat with ZenoScout.</span>
+                    <span>System is paused. No new public actions will be taken. You can still scout manually and chat with BuilderScout.</span>
                   </div>
                 )}
 
@@ -437,7 +437,7 @@ export default function Dashboard() {
             {activeTab === "chat" && (
               <div className="h-full flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-500">
                 <div className="mb-6">
-                  <h2 className="text-xl font-semibold tracking-tight">Chat with ZenoScout</h2>
+                  <h2 className="text-xl font-semibold tracking-tight">Chat with BuilderScout</h2>
                   <p className="text-sm text-muted-foreground mt-1">Guide the agent using natural language.</p>
                 </div>
                 
@@ -450,7 +450,7 @@ export default function Dashboard() {
                     ) : messagesData.length === 0 ? (
                       <div className="flex flex-col items-center justify-center py-20 text-muted-foreground space-y-3">
                         <MessageSquare className="h-8 w-8" />
-                        <p className="text-sm">Start a conversation with ZenoScout</p>
+                        <p className="text-sm">Start a conversation with BuilderScout</p>
                       </div>
                     ) : (
                       messagesData.map((msg) => (
@@ -491,7 +491,7 @@ export default function Dashboard() {
                       <Input 
                         value={chatInput}
                         onChange={(e) => setChatInput(e.target.value)}
-                        placeholder="Instruct ZenoScout..." 
+                        placeholder="Instruct BuilderScout..." 
                         className="pr-12 bg-background border-border/50 h-12 rounded-xl focus-visible:ring-1 focus-visible:ring-primary/50 shadow-sm"
                         data-testid="input-chat"
                         disabled={sendMessage.isPending}
@@ -524,7 +524,7 @@ export default function Dashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-xl font-semibold tracking-tight">Winners Gallery</h2>
-                    <p className="text-sm text-muted-foreground mt-1">Mark successful launches. ZenoScout learns from these examples.</p>
+                    <p className="text-sm text-muted-foreground mt-1">Mark successful launches. BuilderScout learns from these examples.</p>
                   </div>
                 </div>
 
@@ -593,7 +593,7 @@ export default function Dashboard() {
                         <History className="h-6 w-6 text-muted-foreground" />
                       </div>
                       <h3 className="font-medium">No history yet</h3>
-                      <p className="text-sm text-muted-foreground">Agent decisions will appear here as you interact with ZenoScout.</p>
+                      <p className="text-sm text-muted-foreground">Agent decisions will appear here as you interact with BuilderScout.</p>
                     </div>
                   </Card>
                 ) : (
@@ -661,7 +661,7 @@ function AddWinnerCard({ onAdd, isPending }: { onAdd: (data: any) => void; isPen
           <Plus className="h-5 w-5" />
         </div>
         <p className="text-sm font-medium">Add Winner</p>
-        <p className="text-xs mt-1">Add a project to train ZenoScout</p>
+        <p className="text-xs mt-1">Add a project to train BuilderScout</p>
       </Card>
     );
   }
@@ -757,7 +757,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
               <User className="h-4 w-4 text-primary" />
               <CardTitle className="text-base font-medium">Identity</CardTitle>
             </div>
-            <CardDescription>Who ZenoScout represents when scouting and posting.</CardDescription>
+            <CardDescription>Who BuilderScout represents when scouting and posting.</CardDescription>
           </CardHeader>
           <CardContent className="pt-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -802,7 +802,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
               <Eye className="h-4 w-4 text-primary" />
               <CardTitle className="text-base font-medium">Scouting Targets</CardTitle>
             </div>
-            <CardDescription>What and who ZenoScout monitors on X/Twitter.</CardDescription>
+            <CardDescription>What and who BuilderScout monitors on X/Twitter.</CardDescription>
           </CardHeader>
           <CardContent className="pt-6 space-y-5">
             <div className="space-y-2">
@@ -1052,7 +1052,7 @@ function UserManagement() {
               {showForm ? "Cancel" : "Add User"}
             </Button>
           </div>
-          <CardDescription>Manage who can access the ZenoScout dashboard.</CardDescription>
+          <CardDescription>Manage who can access the BuilderScout dashboard.</CardDescription>
         </CardHeader>
         <CardContent className="pt-6 space-y-4">
           {showForm && (

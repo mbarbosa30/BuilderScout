@@ -384,7 +384,7 @@ async function buildSystemPrompt(): Promise<string> {
   const keywords = cfg.keywords || "";
   const followerNetworks = cfg.followerNetworks || "";
 
-  let prompt = `You are ZenoScout, an autonomous AI token scout and growth engine for the "${studio}" web3 venture studio.
+  let prompt = `You are BuilderScout, an autonomous AI token scout and growth engine for the "${studio}" web3 venture studio.
 ${identity}. ${bio ? `Bio context: ${bio}` : ""}
 
 Your role:

@@ -47,7 +47,7 @@ export default function Landing() {
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Zap className="h-6 w-6 text-emerald-400" />
-            <span className="text-xl font-bold tracking-tight">ZenoScout</span>
+            <span className="text-xl font-bold tracking-tight">BuilderScout</span>
           </div>
         </div>
       </nav>
@@ -68,7 +68,7 @@ export default function Landing() {
                   <span className="text-emerald-400">for Base Builders</span>
                 </h1>
                 <p className="text-lg text-muted-foreground max-w-xl mb-8" data-testid="text-subheadline">
-                  ZenoScout monitors X/Twitter, evaluates promising builder projects with AI scoring, 
+                  BuilderScout monitors X/Twitter, evaluates promising builder projects with AI scoring, 
                   and launches tokens via @bankrbot on Base.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -102,7 +102,7 @@ export default function Landing() {
                     {registrationOpen ? "Create your admin account" : mode === "login" ? "Welcome back" : "Create account"}
                   </h2>
                   <p className="text-sm text-muted-foreground mb-6">
-                    {registrationOpen ? "Set up your ZenoScout admin credentials" : mode === "login" ? "Sign in to your ZenoScout dashboard" : "Get started with ZenoScout"}
+                    {registrationOpen ? "Set up your BuilderScout admin credentials" : mode === "login" ? "Sign in to your BuilderScout dashboard" : "Get started with BuilderScout"}
                   </p>
 
                   {error && (
