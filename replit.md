@@ -44,7 +44,7 @@ Preferred communication style: Simple, everyday language.
 - **Connection**: `pg.Pool` in `server/db.ts`
 
 ### Database Tables
-1. **scouts** — Scouting activity feed (author, project, ticker, score, status, volume, description, agent notes, tweet URL)
+1. **scouts** — Scouting activity feed (author, project, ticker, tokenAddress, score, status, volume, description, agent notes, tweet URL)
 2. **winners** — Marked successful launches (name, author, ticker, tags array, reference flag)
 3. **messages** — Chat conversation history (role, text)
 4. **history_logs** — Agent decision audit log (action, reason)
@@ -118,6 +118,7 @@ Preferred communication style: Simple, everyday language.
 - `POST /api/scout/stop` — Stop automated scouting loop
 - `POST /api/scout/scan` — Trigger a manual scan cycle
 - `POST /api/scout/evaluate-url` — Evaluate a single tweet URL (fetch, AI score, Talent Protocol enrichment)
+- `GET /api/dex/tokens-bulk` — Get DexScreener data for all scouts with token addresses
 
 ### Planned Integrations (not yet implemented)
 - **@bankrbot**: Token launch commands on Base blockchain

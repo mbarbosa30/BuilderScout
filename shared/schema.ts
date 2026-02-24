@@ -11,6 +11,7 @@ export const scouts = pgTable("scouts", {
   author: text("author").notNull(),
   project: text("project").notNull(),
   ticker: text("ticker"),
+  tokenAddress: text("token_address"),
   score: integer("score").notNull().default(0),
   status: text("status").notNull().default("Evaluating"),
   volume: text("volume"),

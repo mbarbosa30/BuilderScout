@@ -366,6 +366,44 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/dex/tokens-bulk", isAuthenticated, async (_req, res) => {
+    try {
+      const allScouts = await storage.getScouts();
+      const withTokens = allScouts.filter(s => s.tokenAddress);
+      if (withTokens.length === 0) return res.json([]);
+
+      const results: Array<{ scoutId: number; project: string; ticker: string | null; tokenAddress: string; author: string; pair: any | null }> = [];
+
+      for (const s of withTokens) {
+        try {
+          const pairs = await dexscreener.getTokenPairs(s.tokenAddress!);
+          const basePair = pairs.find(p => p.chainId === "base") || pairs[0] || null;
+          results.push({
+            scoutId: s.id,
+            project: s.project,
+            ticker: s.ticker,
+            tokenAddress: s.tokenAddress!,
+            author: s.author,
+            pair: basePair,
+          });
+        } catch {
+          results.push({
+            scoutId: s.id,
+            project: s.project,
+            ticker: s.ticker,
+            tokenAddress: s.tokenAddress!,
+            author: s.author,
+            pair: null,
+          });
+        }
+      }
+
+      res.json(results);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to fetch token data" });
+    }
+  });
+
   // --- Scouting Service ---
   app.get("/api/scout/status", isAuthenticated, async (_req, res) => {
     res.json(scout.getScoutStatus());

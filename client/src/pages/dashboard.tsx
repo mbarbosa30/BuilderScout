@@ -38,7 +38,13 @@ import {
   Target,
   Layers,
   CheckCircle2,
-  Clock
+  Clock,
+  TrendingUp,
+  TrendingDown,
+  DollarSign,
+  BarChart3,
+  Coins,
+  Copy
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -68,6 +74,7 @@ export default function Dashboard() {
   const [activeTab, setActiveTab] = useState("feed");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [scoutUrl, setScoutUrl] = useState("");
+  const [showAddProject, setShowAddProject] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { user, logout } = useAuth();
@@ -324,6 +331,7 @@ export default function Dashboard() {
             <NavButton tab="feed" icon={Activity} label="Live Feed" />
             <NavButton tab="chat" icon={MessageSquare} label="BuilderScout Chat" />
             <NavButton tab="gallery" icon={Trophy} label="Winners Gallery" />
+            <NavButton tab="tokens" icon={Layers} label="Token Dashboard" />
             <NavButton tab="history" icon={History} label="History Log" />
             <NavButton tab="how-it-works" icon={BookOpen} label="How It Works" />
           </nav>
@@ -446,8 +454,33 @@ export default function Dashboard() {
                         Start Auto-Scout
                       </Button>
                     )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-2 text-xs"
+                      onClick={() => setShowAddProject(!showAddProject)}
+                      data-testid="button-add-project"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add Project
+                    </Button>
                   </div>
                 </div>
+
+                {showAddProject && (
+                  <AddProjectForm
+                    onAdd={(data) => {
+                      createScout.mutate(data, {
+                        onSuccess: () => {
+                          setShowAddProject(false);
+                          toast({ title: "Project added", description: "The project has been added to the feed." });
+                        },
+                      });
+                    }}
+                    isPending={createScout.isPending}
+                    onCancel={() => setShowAddProject(false)}
+                  />
+                )}
 
                 {isPaused && (
                   <div className="flex items-center gap-3 p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-amber-300 text-sm" data-testid="banner-paused-feed">
@@ -743,6 +776,10 @@ export default function Dashboard() {
             {/* ========== CONFIG ========== */}
             {activeTab === "config" && (
               <ConfigPanel configData={configData} updateConfig={updateConfig} isAdmin={user?.isAdmin} />
+            )}
+
+            {activeTab === "tokens" && (
+              <TokenDashboard />
             )}
 
             {activeTab === "how-it-works" && (
@@ -1261,6 +1298,321 @@ function UserManagement() {
           )}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function AddProjectForm({ onAdd, isPending, onCancel }: { onAdd: (data: any) => void; isPending: boolean; onCancel: () => void }) {
+  const [author, setAuthor] = useState("");
+  const [project, setProject] = useState("");
+  const [ticker, setTicker] = useState("");
+  const [tokenAddress, setTokenAddress] = useState("");
+  const [status, setStatus] = useState("Live");
+  const [volume, setVolume] = useState("");
+  const [description, setDescription] = useState("");
+  const [agentNote, setAgentNote] = useState("");
+  const [tweetUrl, setTweetUrl] = useState("");
+  const [score, setScore] = useState("0");
+
+  const handleSubmit = () => {
+    if (!author || !project || !description) return;
+    onAdd({
+      type: "launch",
+      author: author.startsWith("@") ? author : `@${author}`,
+      project,
+      ticker: ticker || null,
+      tokenAddress: tokenAddress || null,
+      score: parseInt(score) || 0,
+      status,
+      volume: volume || null,
+      description,
+      agentNote: agentNote || null,
+      tweetUrl: tweetUrl || null,
+    });
+  };
+
+  return (
+    <Card className="border-primary/20 bg-card" data-testid="form-add-project">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <Plus className="h-4 w-4 text-primary" />
+          Add Launched Project
+        </CardTitle>
+        <CardDescription>Add a project that already has a token launched.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label className="text-xs">Author / X Handle *</Label>
+            <Input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="@builder" className="h-9 text-sm" data-testid="input-add-author" />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Project Name *</Label>
+            <Input value={project} onChange={(e) => setProject(e.target.value)} placeholder="Project Name" className="h-9 text-sm" data-testid="input-add-project" />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Ticker</Label>
+            <Input value={ticker} onChange={(e) => setTicker(e.target.value)} placeholder="$TICKER" className="h-9 text-sm" data-testid="input-add-ticker" />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Token Address</Label>
+            <Input value={tokenAddress} onChange={(e) => setTokenAddress(e.target.value)} placeholder="0x..." className="h-9 text-sm font-mono" data-testid="input-add-token-address" />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Status</Label>
+            <Input value={status} onChange={(e) => setStatus(e.target.value)} placeholder="Live" className="h-9 text-sm" data-testid="input-add-status" />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Volume</Label>
+            <Input value={volume} onChange={(e) => setVolume(e.target.value)} placeholder="$125k" className="h-9 text-sm" data-testid="input-add-volume" />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Score (0-100)</Label>
+            <Input type="number" value={score} onChange={(e) => setScore(e.target.value)} placeholder="0" className="h-9 text-sm" min="0" max="100" data-testid="input-add-score" />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Tweet URL</Label>
+            <Input value={tweetUrl} onChange={(e) => setTweetUrl(e.target.value)} placeholder="https://x.com/..." className="h-9 text-sm" data-testid="input-add-tweet-url" />
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Description *</Label>
+          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What does this project do?" className="text-sm min-h-[60px]" data-testid="input-add-description" />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Notes</Label>
+          <Textarea value={agentNote} onChange={(e) => setAgentNote(e.target.value)} placeholder="Any additional notes..." className="text-sm min-h-[60px]" data-testid="input-add-notes" />
+        </div>
+        <div className="flex items-center gap-2 pt-1">
+          <Button onClick={handleSubmit} disabled={isPending || !author || !project || !description} size="sm" className="gap-2" data-testid="button-submit-project">
+            {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+            Add to Feed
+          </Button>
+          <Button onClick={onCancel} variant="ghost" size="sm" data-testid="button-cancel-add-project">Cancel</Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+interface TokenData {
+  scoutId: number;
+  project: string;
+  ticker: string | null;
+  tokenAddress: string;
+  author: string;
+  pair: {
+    chainId: string;
+    dexId: string;
+    pairAddress: string;
+    url: string;
+    baseToken: { address: string; name: string; symbol: string };
+    priceUsd: string | null;
+    volume: { h1: number | null; h6: number | null; h24: number | null };
+    priceChange: { h1: number | null; h6: number | null; h24: number | null };
+    liquidity: { usd: number | null };
+    fdv: number | null;
+    marketCap: number | null;
+    txns: { h1: { buys: number; sells: number }; h24: { buys: number; sells: number } };
+  } | null;
+}
+
+function formatUsd(val: number | null | undefined): string {
+  if (val == null) return "—";
+  if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(2)}M`;
+  if (val >= 1_000) return `$${(val / 1_000).toFixed(1)}K`;
+  return `$${val.toFixed(2)}`;
+}
+
+function formatPrice(val: string | null | undefined): string {
+  if (!val) return "—";
+  const num = parseFloat(val);
+  if (num < 0.0001) return `$${num.toExponential(2)}`;
+  if (num < 1) return `$${num.toFixed(6)}`;
+  return `$${num.toFixed(2)}`;
+}
+
+function PriceChange({ value }: { value: number | null }) {
+  if (value == null) return <span className="text-muted-foreground text-xs">—</span>;
+  const isPositive = value >= 0;
+  return (
+    <span className={`text-xs font-medium flex items-center gap-0.5 ${isPositive ? "text-emerald-400" : "text-red-400"}`}>
+      {isPositive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+      {isPositive ? "+" : ""}{value.toFixed(1)}%
+    </span>
+  );
+}
+
+function TokenDashboard() {
+  const { toast } = useToast();
+  const { data: tokens = [], isLoading } = useQuery<TokenData[]>({
+    queryKey: ["/api/dex/tokens-bulk"],
+    refetchInterval: 60000,
+  });
+
+  const copyAddress = (address: string) => {
+    navigator.clipboard.writeText(address);
+    toast({ title: "Copied", description: "Token address copied to clipboard." });
+  };
+
+  const tokensWithPairs = tokens.filter(t => t.pair);
+  const tokensWithoutPairs = tokens.filter(t => !t.pair);
+
+  const totalMarketCap = tokensWithPairs.reduce((sum, t) => sum + (t.pair?.marketCap || 0), 0);
+  const totalVolume24h = tokensWithPairs.reduce((sum, t) => sum + (t.pair?.volume?.h24 || 0), 0);
+  const totalLiquidity = tokensWithPairs.reduce((sum, t) => sum + (t.pair?.liquidity?.usd || 0), 0);
+
+  return (
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500" data-testid="panel-token-dashboard">
+      <div>
+        <h2 className="text-xl font-semibold tracking-tight">Token Dashboard</h2>
+        <p className="text-sm text-muted-foreground mt-1">
+          Live price and volume data for all tracked tokens. Data from DexScreener, refreshes every 60s.
+        </p>
+      </div>
+
+      {isLoading ? (
+        <div className="flex items-center justify-center py-20 text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading token data...
+        </div>
+      ) : tokens.length === 0 ? (
+        <Card className="border-border/40 p-12 text-center">
+          <div className="mx-auto max-w-sm space-y-4">
+            <div className="h-12 w-12 rounded-full bg-secondary flex items-center justify-center mx-auto">
+              <Coins className="h-6 w-6 text-muted-foreground" />
+            </div>
+            <h3 className="font-medium">No tokens tracked yet</h3>
+            <p className="text-sm text-muted-foreground">Add projects with token addresses from the Live Feed to start tracking their performance here.</p>
+          </div>
+        </Card>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Card className="border-border/40">
+              <CardContent className="pt-4 pb-3">
+                <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                  <BarChart3 className="h-4 w-4" />
+                  <span className="text-xs uppercase tracking-wider">Total Market Cap</span>
+                </div>
+                <p className="text-2xl font-bold font-mono" data-testid="text-total-mcap">{formatUsd(totalMarketCap)}</p>
+              </CardContent>
+            </Card>
+            <Card className="border-border/40">
+              <CardContent className="pt-4 pb-3">
+                <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                  <DollarSign className="h-4 w-4" />
+                  <span className="text-xs uppercase tracking-wider">24h Volume</span>
+                </div>
+                <p className="text-2xl font-bold font-mono" data-testid="text-total-volume">{formatUsd(totalVolume24h)}</p>
+              </CardContent>
+            </Card>
+            <Card className="border-border/40">
+              <CardContent className="pt-4 pb-3">
+                <div className="flex items-center gap-2 text-muted-foreground mb-1">
+                  <Layers className="h-4 w-4" />
+                  <span className="text-xs uppercase tracking-wider">Total Liquidity</span>
+                </div>
+                <p className="text-2xl font-bold font-mono" data-testid="text-total-liquidity">{formatUsd(totalLiquidity)}</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid gap-4">
+            {tokensWithPairs.map((token) => (
+              <Card key={token.scoutId} className="border-border/40 overflow-hidden hover:shadow-md transition-all" data-testid={`card-token-${token.scoutId}`}>
+                <div className="flex items-stretch">
+                  <div className="w-1 shrink-0 bg-primary" />
+                  <div className="flex-1 p-4 md:p-5">
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-semibold text-foreground">{token.project}</h3>
+                          {token.ticker && (
+                            <Badge variant="outline" className="font-mono text-xs bg-primary/5 text-primary border-primary/20">{token.ticker}</Badge>
+                          )}
+                          <Badge variant="secondary" className="text-xs">{token.pair!.chainId}</Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">{token.author}</p>
+                        <div className="flex items-center gap-1 mt-1">
+                          <span className="text-xs font-mono text-muted-foreground truncate max-w-[200px]">{token.tokenAddress}</span>
+                          <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => copyAddress(token.tokenAddress)} data-testid={`button-copy-address-${token.scoutId}`}>
+                            <Copy className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className="text-right">
+                          <p className="text-xs text-muted-foreground">Price</p>
+                          <p className="text-lg font-bold font-mono" data-testid={`text-price-${token.scoutId}`}>{formatPrice(token.pair!.priceUsd)}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+                      <div className="rounded-lg bg-muted/30 p-2.5">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Market Cap</p>
+                        <p className="text-sm font-mono font-medium">{formatUsd(token.pair!.marketCap)}</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/30 p-2.5">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">24h Volume</p>
+                        <p className="text-sm font-mono font-medium">{formatUsd(token.pair!.volume.h24)}</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/30 p-2.5">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Liquidity</p>
+                        <p className="text-sm font-mono font-medium">{formatUsd(token.pair!.liquidity.usd)}</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/30 p-2.5">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">1h Change</p>
+                        <PriceChange value={token.pair!.priceChange.h1} />
+                      </div>
+                      <div className="rounded-lg bg-muted/30 p-2.5">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">24h Change</p>
+                        <PriceChange value={token.pair!.priceChange.h24} />
+                      </div>
+                      <div className="rounded-lg bg-muted/30 p-2.5">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">24h Txns</p>
+                        <p className="text-xs font-mono">
+                          <span className="text-emerald-400">{token.pair!.txns.h24.buys}B</span>
+                          {" / "}
+                          <span className="text-red-400">{token.pair!.txns.h24.sells}S</span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center gap-3 pt-2 border-t border-border/30">
+                      {token.pair!.url && (
+                        <a href={token.pair!.url} target="_blank" rel="noopener noreferrer">
+                          <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1.5" data-testid={`button-dex-${token.scoutId}`}>
+                            DexScreener <ExternalLink className="h-3 w-3" />
+                          </Button>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            ))}
+
+            {tokensWithoutPairs.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-medium text-muted-foreground">No DexScreener data found</h3>
+                {tokensWithoutPairs.map((token) => (
+                  <Card key={token.scoutId} className="border-border/30 border-dashed" data-testid={`card-token-nodata-${token.scoutId}`}>
+                    <CardContent className="py-3 px-4 flex items-center justify-between">
+                      <div>
+                        <span className="text-sm font-medium">{token.project}</span>
+                        {token.ticker && <span className="text-xs text-muted-foreground ml-2">{token.ticker}</span>}
+                        <p className="text-xs text-muted-foreground font-mono mt-0.5">{token.tokenAddress}</p>
+                      </div>
+                      <Badge variant="outline" className="text-xs text-muted-foreground">No pair found</Badge>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }
