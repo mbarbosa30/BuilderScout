@@ -4,6 +4,9 @@ import { storage } from "./storage";
 import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema } from "@shared/schema";
 import OpenAI from "openai";
 import { isAuthenticated } from "./replit_integrations/auth";
+import * as twitter from "./services/twitter";
+import * as talent from "./services/talent";
+import * as dexscreener from "./services/dexscreener";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -173,6 +176,165 @@ export async function registerRoutes(
     }
 
     res.json(results);
+  });
+
+  // --- Integration Status ---
+  app.get("/api/integrations/status", isAuthenticated, async (_req, res) => {
+    const xStatus = twitter.isConfigured();
+    const talentStatus = talent.isConfigured();
+    res.json({
+      twitter: { read: xStatus.read, write: xStatus.write },
+      talent: talentStatus,
+      dexscreener: true,
+    });
+  });
+
+  // --- X/Twitter API ---
+  app.get("/api/twitter/search", isAuthenticated, async (req, res) => {
+    try {
+      const query = req.query.q as string;
+      const maxResults = parseInt(req.query.max as string) || 10;
+      if (!query) return res.status(400).json({ error: "Query parameter 'q' is required" });
+      const tweets = await twitter.searchTweets(query, maxResults);
+      res.json(tweets);
+    } catch (err: any) {
+      console.error("Twitter search error:", err);
+      res.status(500).json({ error: err.message || "Failed to search tweets" });
+    }
+  });
+
+  app.post("/api/twitter/reply", isAuthenticated, async (req, res) => {
+    try {
+      if (await isSystemPaused()) {
+        return res.status(403).json({ error: "System is paused. Cannot post replies." });
+      }
+      const { tweetId, text } = req.body;
+      if (!tweetId || !text) return res.status(400).json({ error: "tweetId and text are required" });
+      const result = await twitter.postReply(tweetId, text);
+      await storage.createHistoryLog({
+        action: "Posted reply on X",
+        reason: `Replied to tweet ${tweetId}: "${text.substring(0, 80)}"`,
+      });
+      res.json(result);
+    } catch (err: any) {
+      console.error("Twitter reply error:", err);
+      res.status(500).json({ error: err.message || "Failed to post reply" });
+    }
+  });
+
+  app.post("/api/twitter/dm", isAuthenticated, async (req, res) => {
+    try {
+      if (await isSystemPaused()) {
+        return res.status(403).json({ error: "System is paused. Cannot send DMs." });
+      }
+      const { userId, text } = req.body;
+      if (!userId || !text) return res.status(400).json({ error: "userId and text are required" });
+      const result = await twitter.sendDM(userId, text);
+      await storage.createHistoryLog({
+        action: "Sent DM on X",
+        reason: `DM to user ${userId}: "${text.substring(0, 80)}"`,
+      });
+      res.json(result);
+    } catch (err: any) {
+      console.error("Twitter DM error:", err);
+      res.status(500).json({ error: err.message || "Failed to send DM" });
+    }
+  });
+
+  app.get("/api/twitter/user/:username", isAuthenticated, async (req, res) => {
+    try {
+      const username = req.params.username as string;
+      const user = await twitter.getUserByUsername(username);
+      if (!user) return res.status(404).json({ error: "User not found" });
+      res.json(user);
+    } catch (err: any) {
+      console.error("Twitter user lookup error:", err);
+      res.status(500).json({ error: err.message || "Failed to look up user" });
+    }
+  });
+
+  // --- Talent Protocol API ---
+  app.get("/api/talent/passport/:walletOrId", isAuthenticated, async (req, res) => {
+    try {
+      const walletOrId = req.params.walletOrId as string;
+      const passport = await talent.getPassportByWallet(walletOrId);
+      if (!passport) return res.status(404).json({ error: "Passport not found" });
+      res.json(passport);
+    } catch (err: any) {
+      console.error("Talent passport error:", err);
+      res.status(500).json({ error: err.message || "Failed to fetch passport" });
+    }
+  });
+
+  app.get("/api/talent/search", isAuthenticated, async (req, res) => {
+    try {
+      const query = req.query.q as string;
+      if (!query) return res.status(400).json({ error: "Query parameter 'q' is required" });
+      const passports = await talent.searchPassports(query);
+      res.json(passports);
+    } catch (err: any) {
+      console.error("Talent search error:", err);
+      res.status(500).json({ error: err.message || "Failed to search passports" });
+    }
+  });
+
+  app.get("/api/talent/top", isAuthenticated, async (req, res) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const perPage = parseInt(req.query.per_page as string) || 20;
+      const result = await talent.getTopBuilders(page, perPage);
+      res.json(result);
+    } catch (err: any) {
+      console.error("Talent top builders error:", err);
+      res.status(500).json({ error: err.message || "Failed to fetch top builders" });
+    }
+  });
+
+  // --- DexScreener API ---
+  app.get("/api/dex/search", isAuthenticated, async (req, res) => {
+    try {
+      const query = req.query.q as string;
+      if (!query) return res.status(400).json({ error: "Query parameter 'q' is required" });
+      const pairs = await dexscreener.searchPairs(query);
+      res.json(pairs);
+    } catch (err: any) {
+      console.error("DexScreener search error:", err);
+      res.status(500).json({ error: err.message || "Failed to search pairs" });
+    }
+  });
+
+  app.get("/api/dex/token/:address", isAuthenticated, async (req, res) => {
+    try {
+      const address = req.params.address as string;
+      const pairs = await dexscreener.getTokenPairs(address);
+      res.json(pairs);
+    } catch (err: any) {
+      console.error("DexScreener token pairs error:", err);
+      res.status(500).json({ error: err.message || "Failed to fetch token pairs" });
+    }
+  });
+
+  app.get("/api/dex/pair/:chainId/:pairAddress", isAuthenticated, async (req, res) => {
+    try {
+      const { chainId, pairAddress } = req.params as { chainId: string; pairAddress: string };
+      const pair = await dexscreener.getPairByChain(chainId, pairAddress);
+      if (!pair) return res.status(404).json({ error: "Pair not found" });
+      res.json(pair);
+    } catch (err: any) {
+      console.error("DexScreener pair error:", err);
+      res.status(500).json({ error: err.message || "Failed to fetch pair" });
+    }
+  });
+
+  app.get("/api/dex/base/:symbol", isAuthenticated, async (req, res) => {
+    try {
+      const symbol = req.params.symbol as string;
+      const pairs = await dexscreener.getBasePairs(symbol);
+      res.json(pairs);
+    } catch (err: any) {
+      console.error("DexScreener base pairs error:", err);
+      res.status(500).json({ error: err.message || "Failed to fetch Base pairs" });
+    }
   });
 
   return httpServer;
