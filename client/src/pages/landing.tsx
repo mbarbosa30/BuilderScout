@@ -14,19 +14,16 @@ import {
   Shield,
   Loader2,
   AlertCircle,
-  Search,
-  BarChart3,
-  MessageSquare,
-  Users,
   ArrowRight,
   Radar,
-  Rocket,
   TrendingUp,
   Eye,
   ChevronRight,
   Activity,
   Star,
-  Globe,
+  MessageSquare,
+  BarChart3,
+  Filter,
 } from "lucide-react";
 
 function scrollTo(id: string) {
@@ -79,7 +76,6 @@ export default function Landing() {
           <div className="hidden md:flex items-center gap-6 text-sm text-muted-foreground">
             <button onClick={() => scrollTo("how-it-works")} className="hover:text-foreground transition-colors" data-testid="link-how-it-works">How It Works</button>
             <button onClick={() => scrollTo("features")} className="hover:text-foreground transition-colors" data-testid="link-features">Features</button>
-            <button onClick={() => scrollTo("integrations")} className="hover:text-foreground transition-colors" data-testid="link-integrations">Integrations</button>
             <Button size="sm" variant="outline" onClick={() => scrollTo("auth")} className="border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10" data-testid="button-nav-signin">
               Sign In
             </Button>
@@ -100,17 +96,17 @@ export default function Landing() {
             <div className="max-w-3xl mx-auto text-center">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-sm font-medium mb-8" data-testid="text-badge">
                 <Activity className="h-3.5 w-3.5" />
-                Autonomous Token Scout for Base
+                AI-Powered Builder Discovery
               </div>
               <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-tight mb-6" data-testid="text-headline">
-                Find promising builders.
+                Discover the best builders
                 <br />
-                <span className="text-emerald-400">Launch tokens before anyone else.</span>
+                <span className="text-emerald-400">before the rest of the market.</span>
               </h1>
               <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10" data-testid="text-subheadline">
-                BuilderScout is an AI agent that monitors X for high-quality builder projects, 
-                scores them with Grok AI and Talent Protocol reputation data, and tracks launched 
-                tokens with live market data from DexScreener — all on autopilot.
+                BuilderScout is an autonomous AI agent that monitors X around the clock, 
+                evaluates builder projects using AI scoring and on-chain reputation data, 
+                and gives you a real-time command center to act on what it finds.
               </p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
                 <Button size="lg" onClick={() => scrollTo("auth")} className="bg-emerald-500 hover:bg-emerald-600 text-black font-semibold h-12 px-8" data-testid="button-hero-cta">
@@ -132,7 +128,7 @@ export default function Landing() {
                 </div>
                 <div className="text-center" data-testid="stat-tracking">
                   <div className="text-2xl font-bold text-amber-400">Live</div>
-                  <div className="text-xs text-muted-foreground mt-1">Token Tracking</div>
+                  <div className="text-xs text-muted-foreground mt-1">Performance Data</div>
                 </div>
               </div>
             </div>
@@ -146,10 +142,10 @@ export default function Landing() {
             <div className="text-center mb-16">
               <Badge variant="outline" className="mb-4 text-emerald-400 border-emerald-500/30" data-testid="badge-how-it-works">How It Works</Badge>
               <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4" data-testid="text-how-title">
-                From tweet to token in four steps
+                From noise to signal in four steps
               </h2>
-              <p className="text-muted-foreground max-w-xl mx-auto">
-                BuilderScout runs an automated pipeline that turns promising builder activity on X into tracked token launches on Base.
+              <p className="text-muted-foreground max-w-xl mx-auto" data-testid="text-how-description">
+                BuilderScout automates the entire pipeline — from finding builder activity on X to giving you a scored, enriched feed you can act on.
               </p>
             </div>
 
@@ -158,8 +154,8 @@ export default function Landing() {
                 {
                   step: "01",
                   icon: Radar,
-                  title: "Monitor X",
-                  description: "Continuously scans tweets from followed accounts and keyword searches to surface builder projects in AI, crypto, and web3.",
+                  title: "Monitor",
+                  description: "Continuously scans X for builder activity — tracking followed accounts, keyword searches, and trending projects across AI, crypto, and web3.",
                   color: "text-emerald-400",
                   bg: "bg-emerald-500/10",
                   border: "border-emerald-500/20",
@@ -167,17 +163,17 @@ export default function Landing() {
                 {
                   step: "02",
                   icon: BrainCircuit,
-                  title: "AI Scoring",
-                  description: "Each project is evaluated by Grok AI on substance, credibility, traction, and relevance. Only high-scoring projects make the cut.",
+                  title: "Evaluate",
+                  description: "Each project is scored by AI across four dimensions: technical substance, builder credibility, community traction, and ecosystem relevance.",
                   color: "text-cyan-400",
                   bg: "bg-cyan-500/10",
                   border: "border-cyan-500/20",
                 },
                 {
                   step: "03",
-                  icon: Rocket,
-                  title: "Token Launch",
-                  description: "Qualifying projects get tokens launched via @bankrbot on Base — the fastest path from discovery to on-chain representation.",
+                  icon: Filter,
+                  title: "Curate",
+                  description: "Only projects that pass the scoring threshold make it to your feed. Reputation data and on-chain credentials are layered in for additional context.",
                   color: "text-violet-400",
                   bg: "bg-violet-500/10",
                   border: "border-violet-500/20",
@@ -185,8 +181,8 @@ export default function Landing() {
                 {
                   step: "04",
                   icon: TrendingUp,
-                  title: "Track Performance",
-                  description: "Live price, volume, liquidity, and market cap data from DexScreener. Monitor every launched token from one dashboard.",
+                  title: "Track",
+                  description: "Monitor scouted projects over time with live market data, performance metrics, and a decision log so you can see exactly why each project was flagged.",
                   color: "text-amber-400",
                   bg: "bg-amber-500/10",
                   border: "border-amber-500/20",
@@ -222,10 +218,10 @@ export default function Landing() {
             <div className="text-center mb-16">
               <Badge variant="outline" className="mb-4 text-cyan-400 border-cyan-500/30" data-testid="badge-features">Features</Badge>
               <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4" data-testid="text-features-title">
-                Everything you need to scout and launch
+                Your scouting command center
               </h2>
-              <p className="text-muted-foreground max-w-xl mx-auto">
-                A complete command center for discovering, evaluating, and tracking builder projects across the Base ecosystem.
+              <p className="text-muted-foreground max-w-xl mx-auto" data-testid="text-features-description">
+                Everything you need to discover, evaluate, and keep track of promising builder projects — in one dashboard.
               </p>
             </div>
 
@@ -233,38 +229,38 @@ export default function Landing() {
               {[
                 {
                   icon: BrainCircuit,
-                  title: "Grok AI Evaluation",
-                  description: "Every scouted project is scored across four dimensions: technical substance, builder credibility, community traction, and crypto relevance. The AI provides a 0–100 score with detailed reasoning.",
+                  title: "AI-Powered Scoring",
+                  description: "Every scouted project gets a 0–100 score with detailed reasoning across technical substance, builder credibility, community traction, and ecosystem relevance.",
                   color: "text-emerald-400",
                 },
                 {
                   icon: Star,
-                  title: "Talent Protocol Scores",
-                  description: "Builder reputation is enriched with Talent Protocol data — on-chain credentials, builder scores, and identity verification add a trust layer beyond what's visible on X.",
+                  title: "Builder Reputation",
+                  description: "Projects are enriched with on-chain reputation data — builder scores, credentials, and identity verification add a trust layer beyond social metrics.",
                   color: "text-cyan-400",
                 },
                 {
                   icon: BarChart3,
-                  title: "Live Token Dashboard",
-                  description: "Track every launched token with real-time data from DexScreener: price, 24h volume, liquidity, market cap, and price change percentages — refreshed every 60 seconds.",
+                  title: "Live Market Dashboard",
+                  description: "Track tokens with real-time price, volume, liquidity, and market cap data. See performance at a glance with auto-refreshing metrics.",
                   color: "text-amber-400",
                 },
                 {
                   icon: Eye,
                   title: "Auto-Follow Scanning",
-                  description: "BuilderScout automatically monitors tweets from every account it follows on X. Follow new builders, and they're instantly added to the scanning pipeline.",
+                  description: "BuilderScout monitors tweets from every account it follows on X. Follow new builders, and they're instantly added to the scanning pipeline.",
                   color: "text-violet-400",
                 },
                 {
                   icon: MessageSquare,
                   title: "Chat With Your Agent",
-                  description: "Ask BuilderScout questions in natural language. Adjust strategy, request scans, review scouted projects, or get explanations of scoring decisions — all through conversation.",
+                  description: "Control BuilderScout in natural language. Adjust strategy, trigger scans, review projects, or ask for explanations of scoring decisions — all through conversation.",
                   color: "text-rose-400",
                 },
                 {
                   icon: Trophy,
                   title: "Winners Gallery",
-                  description: "Mark successful launches and build a reference library of winning projects. Use past winners to refine the AI's understanding of what makes a great builder project.",
+                  description: "Bookmark standout projects and build a reference library of what success looks like. Use past winners to sharpen the AI's judgment over time.",
                   color: "text-orange-400",
                 },
               ].map((feature, i) => (
@@ -282,40 +278,6 @@ export default function Landing() {
 
         <Separator className="opacity-30" />
 
-        <section id="integrations" className="py-20 md:py-28" data-testid="section-integrations">
-          <div className="max-w-6xl mx-auto px-6">
-            <div className="text-center mb-16">
-              <Badge variant="outline" className="mb-4 text-violet-400 border-violet-500/30" data-testid="badge-integrations">Integrations</Badge>
-              <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4" data-testid="text-integrations-title">
-                Built on proven infrastructure
-              </h2>
-              <p className="text-muted-foreground max-w-xl mx-auto">
-                BuilderScout connects to the tools and protocols that matter — no custom pipelines or manual data entry required.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 max-w-3xl mx-auto">
-              {[
-                { name: "xAI Grok", desc: "AI Scoring", icon: BrainCircuit, color: "text-emerald-400" },
-                { name: "X / Twitter", desc: "Social Monitoring", icon: Search, color: "text-sky-400" },
-                { name: "Talent Protocol", desc: "Builder Reputation", icon: Users, color: "text-cyan-400" },
-                { name: "DexScreener", desc: "Market Data", icon: BarChart3, color: "text-amber-400" },
-                { name: "Base Chain", desc: "Token Launches", icon: Globe, color: "text-violet-400" },
-              ].map((item, i) => (
-                <div key={i} className="flex flex-col items-center text-center p-5 rounded-xl border border-border/40 bg-card/30 hover:bg-card/60 transition-colors" data-testid={`card-integration-${i}`}>
-                  <div className="w-10 h-10 rounded-lg bg-secondary/50 flex items-center justify-center mb-3">
-                    <item.icon className={`h-5 w-5 ${item.color}`} />
-                  </div>
-                  <div className="text-sm font-medium">{item.name}</div>
-                  <div className="text-xs text-muted-foreground mt-0.5">{item.desc}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <Separator className="opacity-30" />
-
         <section id="auth" className="py-20 md:py-28 relative" data-testid="section-auth">
           <div className="absolute inset-0 bg-gradient-to-t from-emerald-500/5 via-transparent to-transparent" />
           <div className="max-w-6xl mx-auto px-6 relative">
@@ -324,7 +286,7 @@ export default function Landing() {
                 <h2 className="text-3xl font-bold tracking-tight mb-3" data-testid="text-auth-heading">
                   {registrationOpen ? "Set up your dashboard" : "Sign in to your dashboard"}
                 </h2>
-                <p className="text-muted-foreground">
+                <p className="text-muted-foreground" data-testid="text-auth-subtitle">
                   {registrationOpen
                     ? "Create your admin account to start scouting."
                     : "Access your BuilderScout command center."}
