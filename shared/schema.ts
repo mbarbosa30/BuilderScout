@@ -93,3 +93,18 @@ export const builders = pgTable("builders", {
 export const insertBuilderSchema = createInsertSchema(builders).omit({ id: true, discoveredAt: true, updatedAt: true });
 export type InsertBuilder = z.infer<typeof insertBuilderSchema>;
 export type Builder = typeof builders.$inferSelect;
+
+export const builderReviews = pgTable("builder_reviews", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").notNull(),
+  reviewText: text("review_text").notNull(),
+  overallScore: integer("overall_score").notNull(),
+  twitterScore: integer("twitter_score"),
+  githubScore: integer("github_score"),
+  builderProfileScore: integer("builder_profile_score"),
+  reviewedAt: timestamp("reviewed_at").defaultNow().notNull(),
+});
+
+export const insertBuilderReviewSchema = createInsertSchema(builderReviews).omit({ id: true, reviewedAt: true });
+export type InsertBuilderReview = z.infer<typeof insertBuilderReviewSchema>;
+export type BuilderReview = typeof builderReviews.$inferSelect;

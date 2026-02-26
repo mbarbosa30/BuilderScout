@@ -54,6 +54,7 @@ import {
   Globe,
   Database,
   Github,
+  FileSearch,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -83,7 +84,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { Scout, Winner, Message, HistoryLog } from "@shared/schema";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Progress } from "@/components/ui/progress";
+import type { Scout, Winner, Message, HistoryLog, BuilderReview } from "@shared/schema";
 
 function timeAgo(date: string | Date): string {
   const now = new Date();
@@ -2015,6 +2024,150 @@ interface BuilderStats {
   withGithub: number;
 }
 
+function ReviewScoreBar({ label, score, color }: { label: string; score: number; color: string }) {
+  return (
+    <div className="space-y-1">
+      <div className="flex justify-between text-xs">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-mono font-medium" style={{ color }}>{score}/100</span>
+      </div>
+      <Progress value={score} className="h-2" />
+    </div>
+  );
+}
+
+function scoreColor(score: number): string {
+  if (score >= 80) return "#22c55e";
+  if (score >= 60) return "#eab308";
+  if (score >= 40) return "#f97316";
+  return "#ef4444";
+}
+
+function BuilderReviewDialog({ builderId, builderName, open, onOpenChange }: { builderId: number; builderName: string; open: boolean; onOpenChange: (v: boolean) => void }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: existingReview, isLoading: loadingExisting } = useQuery<BuilderReview>({
+    queryKey: ["/api/builders", builderId, "review"],
+    queryFn: async () => {
+      const res = await fetch(`/api/builders/${builderId}/review`, { credentials: "include" });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error("Failed to fetch review");
+      return res.json();
+    },
+    enabled: open,
+  });
+
+  const reviewMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/builders/${builderId}/review`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Review failed");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/builders", builderId, "review"] });
+      toast({ title: "Review Complete", description: `Deep review for ${builderName} finished.` });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Review Failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const review = reviewMutation.data || existingReview;
+  const isReviewing = reviewMutation.isPending;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-hidden flex flex-col" data-testid={`dialog-review-${builderId}`}>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <FileSearch className="h-5 w-5" />
+            Deep Review: {builderName}
+          </DialogTitle>
+        </DialogHeader>
+
+        {isReviewing && (
+          <div className="flex flex-col items-center justify-center py-12 gap-4">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground">Analyzing X posts, GitHub repos, and builder profile...</p>
+            <p className="text-xs text-muted-foreground/60">This may take 15-30 seconds</p>
+          </div>
+        )}
+
+        {!isReviewing && !review && !loadingExisting && (
+          <div className="flex flex-col items-center justify-center py-12 gap-4">
+            <FileSearch className="h-12 w-12 text-muted-foreground/30" />
+            <p className="text-sm text-muted-foreground">No review yet for this builder.</p>
+            <Button onClick={() => reviewMutation.mutate()} data-testid={`button-start-review-${builderId}`}>
+              <Brain className="h-4 w-4 mr-2" />
+              Start Deep Review
+            </Button>
+          </div>
+        )}
+
+        {!isReviewing && review && (
+          <ScrollArea className="flex-1 overflow-auto pr-4">
+            <div className="space-y-4 pb-4">
+              <div className="flex items-center gap-4">
+                <div className="flex flex-col items-center justify-center w-20 h-20 rounded-xl border-2 shrink-0" style={{ borderColor: scoreColor(review.overallScore) }}>
+                  <span className="text-2xl font-bold font-mono" style={{ color: scoreColor(review.overallScore) }} data-testid={`text-overall-score-${builderId}`}>
+                    {review.overallScore}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">Overall</span>
+                </div>
+                <div className="flex-1 space-y-2">
+                  {review.twitterScore != null && (
+                    <ReviewScoreBar label="X / Twitter" score={review.twitterScore} color={scoreColor(review.twitterScore)} />
+                  )}
+                  {review.githubScore != null && (
+                    <ReviewScoreBar label="GitHub" score={review.githubScore} color={scoreColor(review.githubScore)} />
+                  )}
+                  {review.builderProfileScore != null && (
+                    <ReviewScoreBar label="Builder Profile" score={review.builderProfileScore} color={scoreColor(review.builderProfileScore)} />
+                  )}
+                </div>
+              </div>
+
+              <Separator />
+
+              <div className="prose prose-sm prose-invert max-w-none">
+                {review.reviewText.split("\n").map((line: string, i: number) => {
+                  if (line.startsWith("### ")) {
+                    return <h3 key={i} className="text-sm font-semibold text-foreground mt-4 mb-1">{line.replace("### ", "")}</h3>;
+                  }
+                  if (line.startsWith("- ")) {
+                    return <li key={i} className="text-xs text-muted-foreground ml-4 list-disc">{line.replace("- ", "")}</li>;
+                  }
+                  if (line.trim() === "") return <div key={i} className="h-1" />;
+                  return <p key={i} className="text-xs text-muted-foreground leading-relaxed">{line}</p>;
+                })}
+              </div>
+
+              <Separator />
+
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-muted-foreground/50">
+                  Reviewed {review.reviewedAt ? timeAgo(review.reviewedAt) : "just now"}
+                </span>
+                <Button variant="outline" size="sm" onClick={() => reviewMutation.mutate()} data-testid={`button-re-review-${builderId}`}>
+                  <RefreshCw className="h-3 w-3 mr-1.5" />
+                  Re-review
+                </Button>
+              </div>
+            </div>
+          </ScrollArea>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function DiscoverBuildersPanel() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -2023,6 +2176,7 @@ function DiscoverBuildersPanel() {
   const [filterGithub, setFilterGithub] = useState(false);
   const [page, setPage] = useState(0);
   const [addHandle, setAddHandle] = useState("");
+  const [reviewBuilder, setReviewBuilder] = useState<{ id: number; name: string } | null>(null);
   const pageSize = 50;
 
   const { data: stats } = useQuery<BuilderStats>({
@@ -2384,6 +2538,15 @@ function DiscoverBuildersPanel() {
                     </div>
 
                     <div className="flex flex-col items-end gap-1.5 shrink-0">
+                      <button
+                        onClick={() => setReviewBuilder({ id: builder.id, name: builder.displayName || builder.name || "Builder" })}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 transition-colors"
+                        data-testid={`button-review-${builder.id}`}
+                      >
+                        <FileSearch className="h-3 w-3" />
+                        Review
+                      </button>
+
                       {builder.twitterHandle ? (
                         <a
                           href={`https://x.com/${builder.twitterHandle}`}
@@ -2446,6 +2609,15 @@ function DiscoverBuildersPanel() {
             </div>
           </div>
         </div>
+      )}
+
+      {reviewBuilder && (
+        <BuilderReviewDialog
+          builderId={reviewBuilder.id}
+          builderName={reviewBuilder.name}
+          open={!!reviewBuilder}
+          onOpenChange={(open) => { if (!open) setReviewBuilder(null); }}
+        />
       )}
     </div>
   );

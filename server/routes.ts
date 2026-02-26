@@ -8,6 +8,7 @@ import * as twitter from "./services/twitter";
 import * as talent from "./services/talent";
 import * as dexscreener from "./services/dexscreener";
 import * as scout from "./services/scout";
+import * as review from "./services/review";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -443,6 +444,33 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (err: any) {
       res.status(500).json({ error: err.message || "Failed to delete builder" });
+    }
+  });
+
+  app.get("/api/builders/:id/review", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const existing = await storage.getBuilderReview(id);
+      if (!existing) return res.status(404).json({ error: "No review found for this builder" });
+      res.json(existing);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to fetch review" });
+    }
+  });
+
+  app.post("/api/builders/:id/review", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const builders = await storage.getBuilders();
+      const builder = builders.find(b => b.id === id);
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+      const result = await review.deepReviewBuilder(builder);
+      res.json(result);
+    } catch (err: any) {
+      console.error("Deep review error:", err);
+      res.status(500).json({ error: err.message || "Failed to perform deep review" });
     }
   });
 

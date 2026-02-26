@@ -4,7 +4,8 @@ import {
   type Message, type InsertMessage, messages,
   type HistoryLog, type InsertHistoryLog, historyLogs,
   type Config, type InsertConfig, config,
-  type Builder, type InsertBuilder, builders
+  type Builder, type InsertBuilder, builders,
+  type BuilderReview, type InsertBuilderReview, builderReviews
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, gte, isNotNull, ilike, or, sql, count as drizzleCount } from "drizzle-orm";
@@ -46,6 +47,10 @@ export interface IStorage {
   getBuildersStats(): Promise<{ total: number; withTwitter: number; withGithub: number }>;
   deleteBuilder(id: number): Promise<void>;
   clearAllBuilders(): Promise<number>;
+
+  createBuilderReview(review: InsertBuilderReview): Promise<BuilderReview>;
+  getBuilderReview(builderId: number): Promise<BuilderReview | undefined>;
+  getBuilderReviews(builderId: number): Promise<BuilderReview[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -236,6 +241,25 @@ export class DatabaseStorage implements IStorage {
     const [{ count }] = await db.select({ count: drizzleCount() }).from(builders);
     await db.delete(builders);
     return count;
+  }
+
+  async createBuilderReview(review: InsertBuilderReview): Promise<BuilderReview> {
+    const [created] = await db.insert(builderReviews).values(review).returning();
+    return created;
+  }
+
+  async getBuilderReview(builderId: number): Promise<BuilderReview | undefined> {
+    const [found] = await db.select().from(builderReviews)
+      .where(eq(builderReviews.builderId, builderId))
+      .orderBy(desc(builderReviews.reviewedAt))
+      .limit(1);
+    return found;
+  }
+
+  async getBuilderReviews(builderId: number): Promise<BuilderReview[]> {
+    return db.select().from(builderReviews)
+      .where(eq(builderReviews.builderId, builderId))
+      .orderBy(desc(builderReviews.reviewedAt));
   }
 }
 

@@ -50,6 +50,7 @@ Preferred communication style: Simple, everyday language.
 4. **history_logs** — Agent decision audit log (action, reason)
 5. **config** — Key-value settings store (key, value)
 6. **builders** — Persistent builder profiles from Talent Protocol (talentId unique, displayName, bio, imageUrl, mainWallet, humanCheckmark, tags, mainRole, rankPosition, score, twitterHandle, githubHandle, discoveredAt, updatedAt)
+7. **builder_reviews** — AI deep review results (builderId, reviewText, overallScore, twitterScore, githubScore, builderProfileScore, reviewedAt)
 
 ### Storage Layer
 - `server/storage.ts` implements `IStorage` interface with `DatabaseStorage` class
@@ -117,6 +118,8 @@ Preferred communication style: Simple, everyday language.
 - `POST /api/builders/add` — Add a builder by X username (looks up Talent Protocol profile, fetches socials, saves to DB)
 - `DELETE /api/builders/clear` — Clear all builders from the database
 - `DELETE /api/builders/:id` — Remove a builder
+- `GET /api/builders/:id/review` — Get latest AI deep review for a builder
+- `POST /api/builders/:id/review` — Trigger a new AI deep review (fetches X tweets, GitHub data, analyzes with Grok)
 - `GET /api/dex/search?q=` — Search token pairs
 - `GET /api/dex/token/:address` — Get pairs for a token address
 - `GET /api/dex/pair/:chainId/:pairAddress` — Get specific pair
