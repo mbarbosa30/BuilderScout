@@ -491,6 +491,56 @@ function mapProfile(p: any): TalentProfile {
   };
 }
 
+export async function lookupAndSaveBuilder(twitterHandle: string): Promise<any> {
+  const cleanHandle = twitterHandle.replace(/^@/, "");
+  console.log(`[Talent] Looking up builder by X handle: @${cleanHandle}`);
+
+  const result = await searchProfiles({ identity: `twitter:${cleanHandle}` }, 1, 1);
+  let profile: TalentProfile | null = result.profiles.length > 0 ? result.profiles[0] : null;
+
+  if (!profile) {
+    const altResult = await searchProfiles({ identity: `x:${cleanHandle}` }, 1, 1);
+    profile = altResult.profiles.length > 0 ? altResult.profiles[0] : null;
+  }
+
+  let twitterHandleResolved: string | null = cleanHandle;
+  let githubHandle: string | null = null;
+  let score: number | null = null;
+
+  if (profile) {
+    const lookupId = profile.id || profile.mainWallet;
+    if (lookupId) {
+      const socials = await getSocials(lookupId);
+      twitterHandleResolved = extractTwitterHandle(socials) || cleanHandle;
+      githubHandle = extractGithubHandle(socials) || null;
+    }
+
+    const scoreData = await getScore(profile.id || profile.mainWallet);
+    score = scoreData?.points ?? profile.score ?? null;
+  }
+
+  const builderData: InsertBuilder = {
+    talentId: profile?.id || `manual_${cleanHandle}`,
+    displayName: profile?.displayName || cleanHandle,
+    name: profile?.name || null,
+    bio: profile?.bio || null,
+    imageUrl: profile?.imageUrl || null,
+    mainWallet: profile?.mainWallet || null,
+    humanCheckmark: profile?.humanCheckmark || false,
+    tags: profile?.tags || [],
+    mainRole: profile?.mainRole || null,
+    rankPosition: profile?.rankPosition ?? null,
+    score: score,
+    twitterHandle: twitterHandleResolved,
+    githubHandle: githubHandle,
+  };
+
+  const saved = await storage.upsertBuilder(builderData);
+  console.log(`[Talent] Builder saved: @${cleanHandle} (talentId: ${builderData.talentId}, github: ${githubHandle || "none"})`);
+
+  return saved;
+}
+
 export function isConfigured(): boolean {
   return !!process.env.TALENT_API_KEY;
 }

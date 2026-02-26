@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import * as twitter from "./twitter";
 import * as talent from "./talent";
+import * as github from "./github";
 import { storage } from "../storage";
 import { log } from "../index";
 
@@ -188,14 +189,37 @@ async function scoreTweetsWithAI(
     })
   );
 
+  const githubSummaries: (string | null)[] = new Array(builderLookups.length).fill(null);
+  const ghQueue = builderLookups
+    .map((builder, i) => ({ builder, i }))
+    .filter(({ builder }) => builder?.githubHandle);
+
+  for (let j = 0; j < ghQueue.length; j += 3) {
+    const batch = ghQueue.slice(j, j + 3);
+    const results = await Promise.all(
+      batch.map(async ({ builder, i }) => {
+        try {
+          const result = await github.getGithubSummary(builder!.githubHandle!);
+          return { i, summary: result.summary || null };
+        } catch { return { i, summary: null }; }
+      })
+    );
+    for (const { i, summary } of results) {
+      githubSummaries[i] = summary;
+    }
+  }
+
   const tweetSummaries = tweets.map((t, i) => {
     const builder = builderLookups[i];
+    const ghSummary = githubSummaries[i];
     let summary = `[${i}] @${t.authorUsername}: "${t.text}" (Likes: ${t.metrics.likeCount}, RTs: ${t.metrics.retweetCount}, Replies: ${t.metrics.replyCount})`;
-    if (builder?.githubHandle) {
-      summary += ` [Known builder with GitHub: github.com/${builder.githubHandle}]`;
-    }
     if (builder?.score) {
       summary += ` [Builder Score: ${builder.score}]`;
+    }
+    if (ghSummary) {
+      summary += ` [GitHub: ${ghSummary}]`;
+    } else if (builder?.githubHandle) {
+      summary += ` [Has GitHub: github.com/${builder.githubHandle}]`;
     }
     return summary;
   }).join("\n");
@@ -205,7 +229,7 @@ async function scoreTweetsWithAI(
 Analyze these tweets and identify which ones are about real builder projects (AI apps, agents, tools, protocols, dApps). 
 For each relevant tweet, provide a score (0-100) based on:
 - Project substance and technical merit (30%)
-- Builder credibility and engagement (25%) — if a builder has a known GitHub profile or Builder Score, consider this a positive signal
+- Builder credibility and engagement (25%) — if GitHub activity data is provided (repos, stars, recent commits, languages), factor code quality and activity into credibility. A builder with many repos, stars, and recent commits is more credible. Builder Score from Talent Protocol is also a positive signal.
 - Community traction (likes, RTs, replies) (20%)
 - Relevance to AI/crypto/web3 (25%)
 
@@ -343,10 +367,22 @@ async function runScanCycle() {
         }
       } catch {}
 
+      let githubSummaryText: string | null = null;
+      if (githubHandle) {
+        try {
+          const ghResult = await github.getGithubSummary(githubHandle);
+          githubSummaryText = ghResult.summary || null;
+        } catch {}
+      }
+
       const talentParts: string[] = [];
       if (talentScore) talentParts.push(`Talent Score: ${talentScore}`);
       if (talentName) talentParts.push(`Talent Profile: ${talentName}`);
-      if (githubHandle) talentParts.push(`GitHub: github.com/${githubHandle}`);
+      if (githubSummaryText) {
+        talentParts.push(`GitHub (${githubHandle}): ${githubSummaryText}`);
+      } else if (githubHandle) {
+        talentParts.push(`GitHub: github.com/${githubHandle}`);
+      }
       const finalNote = talentParts.length > 0
         ? `${scoreData.agentNote} | ${talentParts.join(" | ")}`
         : scoreData.agentNote;
@@ -443,10 +479,22 @@ export async function evaluateTweetUrl(url: string) {
     }
   } catch {}
 
+  let evalGithubSummary: string | null = null;
+  if (evalGithubHandle) {
+    try {
+      const ghResult = await github.getGithubSummary(evalGithubHandle);
+      evalGithubSummary = ghResult.summary || null;
+    } catch {}
+  }
+
   const talentParts: string[] = [];
   if (talentScore) talentParts.push(`Talent Score: ${talentScore}`);
   if (talentName) talentParts.push(`Talent Profile: ${talentName}`);
-  if (evalGithubHandle) talentParts.push(`GitHub: github.com/${evalGithubHandle}`);
+  if (evalGithubSummary) {
+    talentParts.push(`GitHub (${evalGithubHandle}): ${evalGithubSummary}`);
+  } else if (evalGithubHandle) {
+    talentParts.push(`GitHub: github.com/${evalGithubHandle}`);
+  }
   const finalNote = talentParts.length > 0
     ? `${scoreData.agentNote} | ${talentParts.join(" | ")}`
     : scoreData.agentNote;

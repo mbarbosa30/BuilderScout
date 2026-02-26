@@ -2021,6 +2021,7 @@ function DiscoverBuildersPanel() {
   const [filterTwitter, setFilterTwitter] = useState(false);
   const [filterGithub, setFilterGithub] = useState(false);
   const [page, setPage] = useState(0);
+  const [addHandle, setAddHandle] = useState("");
   const pageSize = 50;
 
   const { data: stats } = useQuery<BuilderStats>({
@@ -2064,6 +2065,37 @@ function DiscoverBuildersPanel() {
     },
     onError: () => {
       toast({ title: "Sync Failed", description: "Could not sync builders. Please try again.", variant: "destructive" });
+    },
+  });
+
+  const addBuilderMutation = useMutation({
+    mutationFn: async (handle: string) => {
+      const res = await fetch("/api/builders/add", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ twitterHandle: handle }),
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Lookup failed");
+      }
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      const parts = [data.displayName || data.twitterHandle];
+      if (data.score) parts.push(`Score: ${data.score}`);
+      if (data.githubHandle) parts.push(`GitHub: ${data.githubHandle}`);
+      toast({
+        title: "Builder Added",
+        description: parts.join(" · "),
+      });
+      setAddHandle("");
+      queryClient.invalidateQueries({ queryKey: ["/api/builders"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/builders/stats"] });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Add Failed", description: err.message, variant: "destructive" });
     },
   });
 
@@ -2139,6 +2171,37 @@ function DiscoverBuildersPanel() {
                 />
                 <Label className="text-[11px] text-muted-foreground">Has GitHub</Label>
               </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Input
+                placeholder="@username"
+                value={addHandle}
+                onChange={(e) => setAddHandle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && addHandle.trim() && !addBuilderMutation.isPending) {
+                    addBuilderMutation.mutate(addHandle.trim());
+                  }
+                }}
+                className="h-8 w-32 text-xs"
+                data-testid="input-add-builder"
+              />
+              <Button
+                onClick={() => addHandle.trim() && addBuilderMutation.mutate(addHandle.trim())}
+                disabled={addBuilderMutation.isPending || !addHandle.trim()}
+                variant="outline"
+                className="h-8 px-3 text-xs"
+                data-testid="button-add-builder"
+              >
+                {addBuilderMutation.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <>
+                    <Plus className="h-3.5 w-3.5 mr-1" />
+                    Add
+                  </>
+                )}
+              </Button>
             </div>
 
             <Button

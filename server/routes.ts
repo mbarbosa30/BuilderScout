@@ -397,6 +397,31 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/builders/add", isAuthenticated, async (req, res) => {
+    try {
+      const { twitterHandle } = req.body;
+      if (!twitterHandle || typeof twitterHandle !== "string") {
+        return res.status(400).json({ error: "A Twitter/X handle is required" });
+      }
+      const cleaned = twitterHandle.trim().replace(/^@/, "");
+      if (!cleaned || cleaned.length > 50 || !/^[a-zA-Z0-9_]+$/.test(cleaned)) {
+        return res.status(400).json({ error: "Invalid X handle. Use only letters, numbers, and underscores." });
+      }
+      if (!talent.isConfigured()) {
+        return res.status(503).json({ error: "Talent Protocol API is not configured. Cannot look up builders." });
+      }
+      const builder = await talent.lookupAndSaveBuilder(cleaned);
+      await storage.createHistoryLog({
+        action: "Builder added manually",
+        reason: `Added @${twitterHandle.replace(/^@/, "")} to builder database${builder.githubHandle ? ` (GitHub: ${builder.githubHandle})` : ""}.`,
+      });
+      res.status(201).json(builder);
+    } catch (err: any) {
+      console.error("Builder add error:", err);
+      res.status(500).json({ error: err.message || "Failed to add builder" });
+    }
+  });
+
   app.delete("/api/builders/:id", isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id as string);

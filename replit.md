@@ -96,6 +96,7 @@ Preferred communication style: Simple, everyday language.
 - **X (Twitter) API** (`server/services/twitter.ts`): Search tweets, post replies, send DMs, user lookup. Uses `twitter-api-v2` npm package. Read operations use Bearer Token (`X_BEARER_TOKEN`), write operations require full OAuth (`X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_SECRET`). Bearer Token configured, write keys pending.
 - **Automated Scouting** (`server/services/scout.ts`): Background service that periodically searches X using configured keywords/watched accounts, scores tweets with Grok AI, enriches with Talent Protocol scores, and adds qualifying projects to the feed. Supports start/stop, manual scan, and configurable frequency. Auto-fetches the list of accounts @BuilderScout follows on X and includes their tweets in scans (cached for 30 minutes).
 - **Talent Protocol API** (`server/services/talent.ts`): Builder reputation scores, profile lookup, identity search, builder discovery with socials lookup. Uses v3 endpoints at `https://api.talentprotocol.com/`. Auth via `X-API-KEY` header with `TALENT_API_KEY` secret. Includes `discoverTopBuilders()` which fetches top builders sorted by score, then enriches each with X handles via `/socials` endpoint (batched with concurrency=5, cached 30 min). Also `getCredentialsMeta()` for available credential filters. Configured and working.
+- **GitHub API** (`server/services/github.ts`): Public profile and repo data for builder credibility scoring. Fetches user profile (repos, followers, account age), top repos (stars, forks, languages, last push date), and generates a structured summary string for AI prompts. No auth required (60 req/hr rate limit). 1-hour in-memory cache per handle. Integrated into AI scoring pipeline.
 - **DexScreener API** (`server/services/dexscreener.ts`): Token pair search, price/volume/liquidity data. No auth required. Supports Base chain filtering. Configured and working.
 - **xAI Grok API**: For natural language chat with the agent. Using `grok-4-1-fast` model. Configured and working.
 
@@ -113,6 +114,7 @@ Preferred communication style: Simple, everyday language.
 - `GET /api/builders` — List stored builders from DB (with filters: hasTwitter, hasGithub, minScore, limit, offset, search)
 - `GET /api/builders/stats` — Return total count, count with twitter, count with github
 - `POST /api/builders/sync` — Trigger a sync cycle (fetches next batch from Talent API and saves to DB)
+- `POST /api/builders/add` — Add a builder by X username (looks up Talent Protocol profile, fetches socials, saves to DB)
 - `DELETE /api/builders/:id` — Remove a builder
 - `GET /api/dex/search?q=` — Search token pairs
 - `GET /api/dex/token/:address` — Get pairs for a token address
