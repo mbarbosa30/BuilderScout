@@ -17,13 +17,15 @@ import {
   ArrowRight,
   Radar,
   TrendingUp,
-  Eye,
   ChevronRight,
   Activity,
   Star,
   MessageSquare,
   BarChart3,
-  Filter,
+  FileSearch,
+  Users,
+  GitBranch,
+  Link,
 } from "lucide-react";
 
 function scrollTo(id: string) {
@@ -105,7 +107,7 @@ export default function Landing() {
               </h1>
               <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10" data-testid="text-subheadline">
                 BuilderScout is an autonomous AI agent that monitors X around the clock, 
-                evaluates builder projects using AI scoring and on-chain reputation data, 
+                discovers and ranks top builders, runs deep reviews of their code and content, 
                 and gives you a real-time command center to act on what it finds.
               </p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
@@ -145,7 +147,7 @@ export default function Landing() {
                 From noise to signal in four steps
               </h2>
               <p className="text-muted-foreground max-w-xl mx-auto" data-testid="text-how-description">
-                BuilderScout automates the entire pipeline — from finding builder activity on X to giving you a scored, enriched feed you can act on.
+                BuilderScout automates the entire pipeline — from discovering builders and scanning X to running deep AI reviews and tracking performance.
               </p>
             </div>
 
@@ -154,8 +156,8 @@ export default function Landing() {
                 {
                   step: "01",
                   icon: Radar,
-                  title: "Monitor",
-                  description: "Continuously scans X for builder activity — tracking followed accounts, keyword searches, and trending projects across AI, crypto, and web3.",
+                  title: "Scout & Discover",
+                  description: "Continuously scans X for builder activity and maintains a ranked database of verified builders. Add builders manually or let the system find them.",
                   color: "text-emerald-400",
                   bg: "bg-emerald-500/10",
                   border: "border-emerald-500/20",
@@ -164,16 +166,16 @@ export default function Landing() {
                   step: "02",
                   icon: BrainCircuit,
                   title: "Evaluate",
-                  description: "Each project is scored by AI across four dimensions: technical substance, builder credibility, community traction, and ecosystem relevance.",
+                  description: "Every project and builder is scored by AI across technical substance, code activity, community engagement, and ecosystem reputation.",
                   color: "text-cyan-400",
                   bg: "bg-cyan-500/10",
                   border: "border-cyan-500/20",
                 },
                 {
                   step: "03",
-                  icon: Filter,
-                  title: "Curate",
-                  description: "Only projects that pass the scoring threshold make it to your feed. Reputation data and on-chain credentials are layered in for additional context.",
+                  icon: FileSearch,
+                  title: "Deep Review",
+                  description: "Run comprehensive AI reviews on any builder — analyzing their X content, code repos, and reputation profile to produce scored assessments with detailed reasoning.",
                   color: "text-violet-400",
                   bg: "bg-violet-500/10",
                   border: "border-violet-500/20",
@@ -181,8 +183,8 @@ export default function Landing() {
                 {
                   step: "04",
                   icon: TrendingUp,
-                  title: "Track",
-                  description: "Monitor scouted projects over time with live market data, performance metrics, and a decision log so you can see exactly why each project was flagged.",
+                  title: "Track & Act",
+                  description: "Monitor scouted projects with live market data, review decision history, and use the chat interface to control your agent and refine strategy.",
                   color: "text-amber-400",
                   bg: "bg-amber-500/10",
                   border: "border-amber-500/20",
@@ -234,10 +236,28 @@ export default function Landing() {
                   color: "text-emerald-400",
                 },
                 {
-                  icon: Star,
-                  title: "Builder Reputation",
-                  description: "Projects are enriched with on-chain reputation data — builder scores, credentials, and identity verification add a trust layer beyond social metrics.",
+                  icon: Users,
+                  title: "Builder Discovery",
+                  description: "Search, filter, and manage a ranked database of verified builders. Sync top-ranked profiles automatically, or add any builder by their X handle for instant lookup.",
                   color: "text-cyan-400",
+                },
+                {
+                  icon: FileSearch,
+                  title: "Deep AI Reviews",
+                  description: "One-click comprehensive analysis of any builder — their X posts, engagement patterns, code repositories, and reputation profile — with scored breakdowns and detailed reasoning.",
+                  color: "text-violet-400",
+                },
+                {
+                  icon: GitBranch,
+                  title: "Code Activity Analysis",
+                  description: "Every evaluation factors in real code signals: repository quality, star counts, language breadth, contribution recency, and project diversity from public code profiles.",
+                  color: "text-teal-400",
+                },
+                {
+                  icon: Star,
+                  title: "Reputation Signals",
+                  description: "Builder profiles are enriched with reputation scores, rank positions, verification status, and credential data — adding a trust layer beyond social metrics alone.",
+                  color: "text-sky-400",
                 },
                 {
                   icon: BarChart3,
@@ -246,10 +266,10 @@ export default function Landing() {
                   color: "text-amber-400",
                 },
                 {
-                  icon: Eye,
-                  title: "Auto-Follow Scanning",
-                  description: "BuilderScout monitors tweets from every account it follows on X. Follow new builders, and they're instantly added to the scanning pipeline.",
-                  color: "text-violet-400",
+                  icon: Link,
+                  title: "Manual Tweet Evaluation",
+                  description: "Paste any tweet URL to get an instant AI evaluation. Useful for quick assessments of projects you find outside the automated pipeline.",
+                  color: "text-pink-400",
                 },
                 {
                   icon: MessageSquare,
