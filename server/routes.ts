@@ -323,16 +323,9 @@ export async function registerRoutes(
   app.get("/api/talent/discover", isAuthenticated, async (req, res) => {
     try {
       const count = Math.min(parseInt(req.query.count as string) || 50, 500);
-      const humanCheckmark = req.query.humanCheckmark === "true" ? true : undefined;
-      const minScore = req.query.minScore ? parseInt(req.query.minScore as string) : undefined;
-      const credentialSlugs = req.query.credentials ? (req.query.credentials as string).split(",").filter(Boolean) : undefined;
-      const credentials = credentialSlugs?.map((slug) => ({ slug, valueRange: { min: 1 } }));
 
       const profiles = await talent.discoverTopBuilders({
         count,
-        humanCheckmark,
-        minScore,
-        credentials,
       });
 
       res.json({

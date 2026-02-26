@@ -44,12 +44,9 @@ export interface TalentSocial {
 
 export interface DiscoverOptions {
   count?: number;
-  humanCheckmark?: boolean;
   minScore?: number;
   maxScore?: number;
-  credentials?: { slug: string; valueRange?: { min?: number; max?: number } }[];
   tags?: string[];
-  mainRole?: string[];
 }
 
 export interface CredentialMeta {
@@ -297,7 +294,7 @@ export async function discoverTopBuilders(
   options: DiscoverOptions = {},
   onProgress?: (current: number, total: number) => void
 ): Promise<TalentProfile[]> {
-  const { count = 50, humanCheckmark, minScore, maxScore, credentials, tags, mainRole } = options;
+  const { count = 50, minScore, maxScore, tags } = options;
 
   const cacheKey = JSON.stringify(options);
   if (discoverCache && discoverCache.key === cacheKey && Date.now() - discoverCache.timestamp < DISCOVER_CACHE_TTL) {
@@ -328,10 +325,8 @@ export async function discoverTopBuilders(
         seenIds.add(profile.id);
 
         const hasName = !!(profile.displayName || profile.name);
-        const hasRankOrScore = profile.rankPosition != null || profile.score != null;
-        if (hasName && hasRankOrScore) {
-          if (minScore !== undefined && (profile.score ?? 0) < minScore) { discoverSkipped++; continue; }
-          if (maxScore !== undefined && (profile.score ?? 0) > maxScore) { discoverSkipped++; continue; }
+        const hasRank = profile.rankPosition != null;
+        if (hasName && hasRank) {
           allProfiles.push(profile);
         } else {
           discoverSkipped++;
@@ -344,7 +339,7 @@ export async function discoverTopBuilders(
     }
   }
 
-  allProfiles.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  allProfiles.sort((a, b) => (a.rankPosition ?? Infinity) - (b.rankPosition ?? Infinity));
   const profiles = allProfiles.slice(0, count);
   console.log(`[Talent] Fetching socials for ${profiles.length} profiles...`);
 
@@ -417,22 +412,22 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
         seenIds.add(profile.id);
 
         const hasName = !!(profile.displayName || profile.name);
-        const hasRankOrScore = profile.rankPosition != null || profile.score != null;
-        if (hasName && hasRankOrScore) {
+        const hasRank = profile.rankPosition != null;
+        if (hasName && hasRank) {
           allProfiles.push(profile);
         } else {
           skipped++;
         }
       }
 
-      console.log(`[Talent] Sync [${tag}]: page ${page}, kept ${allProfiles.length} total (skipped ${skipped} low-quality)`);
+      console.log(`[Talent] Sync [${tag}]: page ${page}, kept ${allProfiles.length} total (skipped ${skipped} unranked)`);
 
       if (allProfiles.length >= batchSize) break;
       if (result.profiles.length < 25) break;
     }
   }
 
-  allProfiles.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  allProfiles.sort((a, b) => (a.rankPosition ?? Infinity) - (b.rankPosition ?? Infinity));
 
   if (allProfiles.length === 0) {
     console.log(`[Talent] Sync: no profiles with data found (skipped ${skipped} empty profiles)`);
