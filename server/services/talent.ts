@@ -154,7 +154,10 @@ export async function searchProfiles(
     const res = await fetch(`${TALENT_API_BASE}/search/advanced/profiles?${params}`, {
       headers: { "X-API-KEY": apiKey },
     });
-    if (!res.ok) return { profiles: [], total: 0 };
+    if (!res.ok) {
+      console.error(`[Talent] searchProfiles failed: HTTP ${res.status} ${res.statusText}`);
+      return { profiles: [], total: 0 };
+    }
     const data = await res.json();
     return {
       profiles: (data.profiles || []).map(mapProfile),
@@ -317,7 +320,7 @@ export async function discoverTopBuilders(
   if (tags && tags.length > 0) query.tags = tags;
   if (mainRole && mainRole.length > 0) query.mainRole = mainRole;
 
-  const sort = { score: { order: "desc" } };
+  const sort = { builder_score: { order: "desc" } };
   const perPage = 25;
   const maxPages = Math.ceil(count / perPage);
   const allProfiles: TalentProfile[] = [];
@@ -385,7 +388,7 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
 
   console.log(`[Talent] Syncing builders: ${currentCount} in DB, fetching from page ${startPage} (${batchSize} builders)...`);
 
-  const sort = { score: { order: "desc" } };
+  const sort = { builder_score: { order: "desc" } };
   const allProfiles: TalentProfile[] = [];
 
   for (let page = startPage; page < startPage + pagesToFetch; page++) {
@@ -474,6 +477,24 @@ export async function getCredentialsMeta(): Promise<CredentialMeta[]> {
 }
 
 function mapProfile(p: any): TalentProfile {
+  let score: number | undefined = undefined;
+  let rankPosition: number | null = null;
+
+  if (p.builder_score && typeof p.builder_score === "object") {
+    score = p.builder_score.points ?? undefined;
+    rankPosition = p.builder_score.rank_position ?? null;
+  } else if (Array.isArray(p.scores)) {
+    const bs = p.scores.find((s: any) => s.slug === "builder_score" || s.slug === "builder_score_2025");
+    if (bs) {
+      score = bs.points ?? undefined;
+      rankPosition = bs.rank_position ?? null;
+    }
+  }
+
+  if (score === undefined && p.score !== undefined) {
+    score = p.score;
+  }
+
   return {
     id: p.id || "",
     displayName: p.display_name || "",
@@ -484,10 +505,10 @@ function mapProfile(p: any): TalentProfile {
     mainWallet: p.main_wallet_address || "",
     humanCheckmark: p.human_checkmark || false,
     ens: p.ens || "",
-    rankPosition: p.rank_position ?? null,
+    rankPosition: rankPosition ?? p.rank_position ?? null,
     tags: p.tags || [],
     mainRole: p.main_role || "",
-    score: p.score ?? undefined,
+    score,
   };
 }
 
