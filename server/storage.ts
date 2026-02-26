@@ -45,6 +45,7 @@ export interface IStorage {
   upsertBuilders(data: InsertBuilder[]): Promise<{ created: number; updated: number }>;
   getBuildersStats(): Promise<{ total: number; withTwitter: number; withGithub: number }>;
   deleteBuilder(id: number): Promise<void>;
+  clearAllBuilders(): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -229,6 +230,12 @@ export class DatabaseStorage implements IStorage {
 
   async deleteBuilder(id: number): Promise<void> {
     await db.delete(builders).where(eq(builders.id, id));
+  }
+
+  async clearAllBuilders(): Promise<number> {
+    const [{ count }] = await db.select({ count: drizzleCount() }).from(builders);
+    await db.delete(builders);
+    return count;
   }
 }
 

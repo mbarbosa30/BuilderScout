@@ -115,6 +115,7 @@ Preferred communication style: Simple, everyday language.
 - `GET /api/builders/stats` — Return total count, count with twitter, count with github
 - `POST /api/builders/sync` — Trigger a sync cycle (fetches next batch from Talent API and saves to DB)
 - `POST /api/builders/add` — Add a builder by X username (looks up Talent Protocol profile, fetches socials, saves to DB)
+- `DELETE /api/builders/clear` — Clear all builders from the database
 - `DELETE /api/builders/:id` — Remove a builder
 - `GET /api/dex/search?q=` — Search token pairs
 - `GET /api/dex/token/:address` — Get pairs for a token address

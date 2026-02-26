@@ -422,6 +422,19 @@ export async function registerRoutes(
     }
   });
 
+  app.delete("/api/builders/clear", isAuthenticated, async (req, res) => {
+    try {
+      const deleted = await storage.clearAllBuilders();
+      await storage.createHistoryLog({
+        action: "Builders cleared",
+        reason: `Cleared all ${deleted} builders from the database.`,
+      });
+      res.json({ deleted });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to clear builders" });
+    }
+  });
+
   app.delete("/api/builders/:id", isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id as string);

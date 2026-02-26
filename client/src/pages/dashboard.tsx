@@ -75,6 +75,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
   DropdownMenu,
@@ -2068,6 +2069,28 @@ function DiscoverBuildersPanel() {
     },
   });
 
+  const clearMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/builders/clear", {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to clear builders");
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      toast({
+        title: "Builders Cleared",
+        description: `Removed ${data.deleted} builders. You can now sync fresh data.`,
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/builders"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/builders/stats"] });
+    },
+    onError: () => {
+      toast({ title: "Clear Failed", description: "Could not clear builders.", variant: "destructive" });
+    },
+  });
+
   const addBuilderMutation = useMutation({
     mutationFn: async (handle: string) => {
       const res = await fetch("/api/builders/add", {
@@ -2222,6 +2245,44 @@ function DiscoverBuildersPanel() {
                 </>
               )}
             </Button>
+
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant="outline"
+                  disabled={clearMutation.isPending || !stats?.total}
+                  className="h-8 px-3 text-xs border-destructive/50 text-destructive hover:bg-destructive/10"
+                  data-testid="button-clear-builders"
+                >
+                  {clearMutation.isPending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <>
+                      <Trash2 className="h-3.5 w-3.5 mr-1" />
+                      Clear All
+                    </>
+                  )}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Clear all builders?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This will remove all {stats?.total ?? 0} builders from the database. You can sync fresh data afterward using "Sync More Builders".
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => clearMutation.mutate()}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    data-testid="button-confirm-clear"
+                  >
+                    Clear All Builders
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         </CardContent>
       </Card>
