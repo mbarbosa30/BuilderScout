@@ -87,6 +87,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -2014,6 +2015,8 @@ interface BuilderRecord {
   score: number | null;
   twitterHandle: string | null;
   githubHandle: string | null;
+  traction: Record<string, any> | null;
+  credentials: Record<string, any> | null;
   discoveredAt: string;
   updatedAt: string;
 }
@@ -2508,6 +2511,7 @@ function DiscoverBuildersPanel() {
   const [addHandle, setAddHandle] = useState("");
   const [reviewBuilder, setReviewBuilder] = useState<{ id: number; name: string } | null>(null);
   const [tractionBuilder, setTractionBuilder] = useState<{ id: number; name: string; githubHandle: string } | null>(null);
+  const [activityBuilder, setActivityBuilder] = useState<{ id: number; name: string; hasTalent: boolean } | null>(null);
   const pageSize = 50;
 
   const { data: stats } = useQuery<BuilderStats>({
@@ -2970,6 +2974,17 @@ function DiscoverBuildersPanel() {
                         </button>
                       )}
 
+                      {builder.talentId && !builder.talentId.startsWith("manual_") && (
+                        <button
+                          onClick={() => setActivityBuilder({ id: builder.id, name: builder.displayName || builder.name || "Builder", hasTalent: true })}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-violet-500/10 border border-violet-500/30 text-violet-400 hover:bg-violet-500/20 transition-colors"
+                          data-testid={`button-activity-${builder.id}`}
+                        >
+                          <Activity className="h-3 w-3" />
+                          Activity
+                        </button>
+                      )}
+
                       {builder.twitterHandle ? (
                         <a
                           href={`https://x.com/${builder.twitterHandle}`}
@@ -3052,7 +3067,199 @@ function DiscoverBuildersPanel() {
           onOpenChange={(open) => { if (!open) setTractionBuilder(null); }}
         />
       )}
+
+      {activityBuilder && (
+        <BuilderActivityDialog
+          builderId={activityBuilder.id}
+          builderName={activityBuilder.name}
+          open={!!activityBuilder}
+          onOpenChange={(open) => { if (!open) setActivityBuilder(null); }}
+        />
+      )}
     </div>
+  );
+}
+
+const EVENT_TYPE_CONFIG: Record<string, { label: string; color: string; icon: string }> = {
+  basename_created: { label: "Basename Created", color: "text-purple-400 bg-purple-500/10 border-purple-500/30", icon: "🏷️" },
+  smart_contract_deployed: { label: "Contract Deployed", color: "text-blue-400 bg-blue-500/10 border-blue-500/30", icon: "📜" },
+  github_contribution: { label: "GitHub Contribution", color: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30", icon: "💻" },
+  wallet_created: { label: "Wallet Created", color: "text-yellow-400 bg-yellow-500/10 border-yellow-500/30", icon: "👛" },
+  token_transfer: { label: "Token Transfer", color: "text-orange-400 bg-orange-500/10 border-orange-500/30", icon: "💸" },
+  nft_mint: { label: "NFT Minted", color: "text-pink-400 bg-pink-500/10 border-pink-500/30", icon: "🎨" },
+};
+
+function getEventConfig(type: string) {
+  return EVENT_TYPE_CONFIG[type] || { label: type.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()), color: "text-muted-foreground bg-muted/30 border-border/50", icon: "⚡" };
+}
+
+function formatEventDate(dateStr: string) {
+  if (!dateStr) return "";
+  if (/^\d{8}$/.test(dateStr)) {
+    return `${dateStr.slice(0, 4)}-${dateStr.slice(4, 6)}-${dateStr.slice(6, 8)}`;
+  }
+  try {
+    return new Date(dateStr).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+  } catch {
+    return dateStr;
+  }
+}
+
+function BuilderActivityDialog({ builderId, builderName, open, onOpenChange }: {
+  builderId: number;
+  builderName: string;
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+}) {
+  const [eventsPage, setEventsPage] = useState(1);
+  const [typeFilter, setTypeFilter] = useState<string>("");
+
+  const { data, isLoading, error } = useQuery<{
+    events: Array<{ id: string; type: string; date: string; account?: any; data?: Record<string, any> }>;
+    pagination: { current_page: number; last_page: number; total: number };
+  }>({
+    queryKey: ["/api/builders", builderId, "events", eventsPage, typeFilter],
+    queryFn: async () => {
+      const params = new URLSearchParams({ page: String(eventsPage) });
+      if (typeFilter) params.set("type", typeFilter);
+      const res = await fetch(`/api/builders/${builderId}/events?${params}`, { credentials: "include" });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to fetch events");
+      }
+      return res.json();
+    },
+    enabled: open,
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg max-h-[80vh] overflow-hidden flex flex-col" data-testid="dialog-builder-activity">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Activity className="h-5 w-5 text-violet-400" />
+            Activity — {builderName}
+          </DialogTitle>
+          <DialogDescription>On-chain and platform events from Talent Protocol</DialogDescription>
+        </DialogHeader>
+
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-[11px] text-muted-foreground">Filter:</span>
+          <select
+            value={typeFilter}
+            onChange={(e) => { setTypeFilter(e.target.value); setEventsPage(1); }}
+            className="text-[11px] bg-card border border-border/50 rounded px-1.5 py-0.5 text-foreground"
+            data-testid="select-event-type-filter"
+          >
+            <option value="">All Types</option>
+            <option value="smart_contract_deployed">Contract Deployed</option>
+            <option value="basename_created">Basename Created</option>
+            <option value="github_contribution">GitHub</option>
+            <option value="wallet_created">Wallet Created</option>
+            <option value="token_transfer">Token Transfer</option>
+            <option value="nft_mint">NFT Minted</option>
+          </select>
+        </div>
+
+        <div className="flex-1 overflow-y-auto space-y-1 pr-1">
+          {isLoading && (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-violet-400" />
+            </div>
+          )}
+
+          {error && (
+            <div className="text-center py-8">
+              <p className="text-sm text-destructive">{(error as Error).message}</p>
+            </div>
+          )}
+
+          {!isLoading && !error && data && data.events.length === 0 && (
+            <div className="text-center py-12">
+              <Activity className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
+              <p className="text-sm text-muted-foreground">No events found{typeFilter ? " for this type" : ""}.</p>
+            </div>
+          )}
+
+          {!isLoading && data && data.events.length > 0 && (
+            <div className="relative pl-4">
+              <div className="absolute left-1.5 top-0 bottom-0 w-px bg-border/50" />
+              {data.events.map((event) => {
+                const config = getEventConfig(event.type);
+                return (
+                  <div key={event.id} className="relative pb-4 last:pb-0" data-testid={`event-${event.id}`}>
+                    <div className="absolute -left-2.5 top-1 w-2 h-2 rounded-full bg-violet-400 ring-2 ring-background" />
+                    <div className="ml-3">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className={`inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded border ${config.color}`}>
+                          <span>{config.icon}</span>
+                          {config.label}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground font-mono">
+                          {formatEventDate(event.date)}
+                        </span>
+                      </div>
+                      {event.account && (
+                        <div className="mt-1 text-[10px] text-muted-foreground">
+                          {event.account.source && <span className="capitalize">{event.account.source}</span>}
+                          {event.account.identifier && (
+                            <span className="ml-1 font-mono">
+                              {event.account.identifier.length > 20
+                                ? `${event.account.identifier.slice(0, 8)}...${event.account.identifier.slice(-6)}`
+                                : event.account.identifier}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {event.data && Object.keys(event.data).length > 0 && (
+                        <div className="mt-1 text-[10px] text-muted-foreground/80 space-y-0.5">
+                          {Object.entries(event.data).slice(0, 5).map(([key, val]) => (
+                            <div key={key} className="flex gap-1">
+                              <span className="text-muted-foreground/60">{key.replace(/_/g, " ")}:</span>
+                              <span className="font-mono truncate max-w-[200px]">{typeof val === "object" ? JSON.stringify(val) : String(val)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {data && data.pagination && data.pagination.last_page > 1 && (
+          <div className="flex items-center justify-between pt-2 border-t border-border/30">
+            <span className="text-[10px] text-muted-foreground">
+              Page {data.pagination.current_page} of {data.pagination.last_page} ({data.pagination.total} events)
+            </span>
+            <div className="flex gap-1">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 px-2 text-[10px]"
+                disabled={eventsPage <= 1}
+                onClick={() => setEventsPage((p) => Math.max(1, p - 1))}
+                data-testid="button-events-prev"
+              >
+                Prev
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 px-2 text-[10px]"
+                disabled={eventsPage >= (data?.pagination?.last_page || 1)}
+                onClick={() => setEventsPage((p) => p + 1)}
+                data-testid="button-events-next"
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -104,6 +104,39 @@ const CREDENTIAL_SLUGS_TO_FETCH = [
   "talent_builder_rewards_total_usd",
 ];
 
+export interface TalentEvent {
+  id: string;
+  type: string;
+  date: string;
+  account?: {
+    type?: string;
+    source?: string;
+    identifier?: string;
+  };
+  data?: Record<string, any>;
+}
+
+export interface EventSearchQuery {
+  type?: string;
+  dateRange?: { gte: string; lte: string };
+  date?: string;
+  account?: { type?: string; source?: string; identifier?: string };
+  profileUUID?: string;
+}
+
+export interface EventSearchResult {
+  events: TalentEvent[];
+  pagination: {
+    current_page: number;
+    last_page: number;
+    total: number;
+    total_for_page: number;
+  };
+}
+
+const eventCache = new Map<string, { data: EventSearchResult; timestamp: number }>();
+const EVENT_CACHE_TTL = 30 * 60 * 1000;
+
 let discoverCache: { data: TalentProfile[]; timestamp: number; key: string } | null = null;
 const DISCOVER_CACHE_TTL = 30 * 60 * 1000;
 
@@ -773,6 +806,83 @@ export async function lookupAndSaveBuilder(twitterHandle: string): Promise<any> 
   }
 
   return saved;
+}
+
+export async function searchEvents(
+  query: EventSearchQuery,
+  sort?: Record<string, { order: string }>,
+  page: number = 1,
+  perPage: number = 25,
+): Promise<EventSearchResult> {
+  const apiKey = getApiKey();
+  const cacheKey = JSON.stringify({ query, sort, page, perPage });
+  const cached = eventCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < EVENT_CACHE_TTL) {
+    return cached.data;
+  }
+
+  const params = new URLSearchParams();
+  params.set("query", JSON.stringify(query));
+  if (sort) params.set("sort", JSON.stringify(sort));
+  params.set("page", String(page));
+  params.set("per_page", String(perPage));
+
+  const res = await fetch(`${TALENT_API_BASE}/search/advanced/events?${params}`, {
+    headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Events search failed (${res.status}): ${text}`);
+  }
+
+  const data = await res.json();
+  const result: EventSearchResult = {
+    events: (data.events || []).map((e: any) => ({
+      id: e.id,
+      type: e.type,
+      date: e.date,
+      account: e.account || undefined,
+      data: e.data || undefined,
+    })),
+    pagination: {
+      current_page: data.pagination?.current_page || page,
+      last_page: data.pagination?.last_page || 1,
+      total: data.pagination?.total || 0,
+      total_for_page: data.pagination?.total_for_page || 0,
+    },
+  };
+
+  eventCache.set(cacheKey, { data: result, timestamp: Date.now() });
+  return result;
+}
+
+export async function getBuilderEvents(
+  profileUUID: string,
+  options?: { type?: string; from?: string; to?: string; page?: number; perPage?: number },
+): Promise<EventSearchResult> {
+  const query: EventSearchQuery = { profileUUID };
+  if (options?.type) query.type = options.type;
+  if (options?.from && options?.to) {
+    query.dateRange = { gte: options.from, lte: options.to };
+  }
+  return searchEvents(
+    query,
+    { id: { order: "desc" } },
+    options?.page || 1,
+    options?.perPage || 25,
+  );
+}
+
+export async function getRecentEventsByType(
+  type: string,
+  dateRange?: { gte: string; lte: string },
+  page: number = 1,
+  perPage: number = 25,
+): Promise<EventSearchResult> {
+  const query: EventSearchQuery = { type };
+  if (dateRange) query.dateRange = dateRange;
+  return searchEvents(query, { id: { order: "desc" } }, page, perPage);
 }
 
 export function isConfigured(): boolean {

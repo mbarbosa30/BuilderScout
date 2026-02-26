@@ -531,6 +531,54 @@ export async function registerRoutes(
     }
   });
 
+  // --- Events API ---
+  app.get("/api/builders/:id/events", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const builder = await storage.getBuilderById(id);
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+      if (!builder.talentId || builder.talentId.startsWith("manual_")) {
+        return res.status(400).json({ error: "Builder has no Talent Protocol profile" });
+      }
+      const from = req.query.from as string | undefined;
+      const to = req.query.to as string | undefined;
+      if ((from && !to) || (!from && to)) {
+        return res.status(400).json({ error: "Both 'from' and 'to' date params are required for date range filtering (CCYYMMDD format)" });
+      }
+      const result = await talent.getBuilderEvents(builder.talentId, {
+        type: (req.query.type as string) || undefined,
+        from: from || undefined,
+        to: to || undefined,
+        page: req.query.page ? parseInt(req.query.page as string) : 1,
+      });
+      res.json(result);
+    } catch (err: any) {
+      console.error("Builder events error:", err);
+      res.status(500).json({ error: "Failed to fetch builder events" });
+    }
+  });
+
+  app.get("/api/events/recent", isAuthenticated, async (req, res) => {
+    try {
+      const type = req.query.type as string;
+      if (!type) return res.status(400).json({ error: "Query parameter 'type' is required" });
+      const from = req.query.from as string | undefined;
+      const to = req.query.to as string | undefined;
+      if ((from && !to) || (!from && to)) {
+        return res.status(400).json({ error: "Both 'from' and 'to' date params are required (CCYYMMDD format)" });
+      }
+      const dateRange = (from && to) ? { gte: from, lte: to } : undefined;
+      const page = req.query.page ? parseInt(req.query.page as string) : 1;
+      const perPage = req.query.perPage ? parseInt(req.query.perPage as string) : 25;
+      const result = await talent.getRecentEventsByType(type, dateRange, page, perPage);
+      res.json(result);
+    } catch (err: any) {
+      console.error("Recent events error:", err);
+      res.status(500).json({ error: "Failed to fetch recent events" });
+    }
+  });
+
   // --- DexScreener API ---
   app.get("/api/dex/search", isAuthenticated, async (req, res) => {
     try {
