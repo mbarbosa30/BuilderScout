@@ -9,6 +9,7 @@ import * as talent from "./services/talent";
 import * as dexscreener from "./services/dexscreener";
 import * as scout from "./services/scout";
 import * as review from "./services/review";
+import * as traction from "./services/traction";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -465,6 +466,37 @@ export async function registerRoutes(
     } catch (err: any) {
       console.error("Deep review error:", err);
       res.status(500).json({ error: err.message || "Failed to perform deep review" });
+    }
+  });
+
+  app.get("/api/builders/:id/traction", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const allBuilders = await storage.getBuilders();
+      const builder = allBuilders.find(b => b.id === id);
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+      if (builder.traction) return res.json(builder.traction);
+      return res.status(404).json({ error: "No traction data found for this builder" });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to fetch traction data" });
+    }
+  });
+
+  app.post("/api/builders/:id/traction", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const allBuilders = await storage.getBuilders();
+      const builder = allBuilders.find(b => b.id === id);
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+      if (!builder.githubHandle) return res.status(400).json({ error: "Builder has no GitHub handle" });
+      const result = await traction.analyzeBuilderTraction(builder.githubHandle);
+      await storage.updateBuilderTraction(id, result);
+      res.json(result);
+    } catch (err: any) {
+      console.error("Traction analysis error:", err);
+      res.status(500).json({ error: err.message || "Failed to analyze traction" });
     }
   });
 

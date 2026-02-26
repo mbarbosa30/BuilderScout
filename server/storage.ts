@@ -49,6 +49,8 @@ export interface IStorage {
   deleteBuilder(id: number): Promise<void>;
   clearAllBuilders(): Promise<number>;
 
+  updateBuilderTraction(id: number, traction: any): Promise<Builder | undefined>;
+
   createBuilderReview(review: InsertBuilderReview): Promise<BuilderReview>;
   getBuilderReview(builderId: number): Promise<BuilderReview | undefined>;
   getBuilderReviews(builderId: number): Promise<BuilderReview[]>;
@@ -244,6 +246,14 @@ export class DatabaseStorage implements IStorage {
     const [{ count }] = await db.select({ count: drizzleCount() }).from(builders);
     await db.delete(builders);
     return count;
+  }
+
+  async updateBuilderTraction(id: number, traction: any): Promise<Builder | undefined> {
+    const [updated] = await db.update(builders)
+      .set({ traction, updatedAt: new Date() })
+      .where(eq(builders.id, id))
+      .returning();
+    return updated;
   }
 
   async createBuilderReview(review: InsertBuilderReview): Promise<BuilderReview> {

@@ -86,6 +86,7 @@ export const builders = pgTable("builders", {
   score: integer("score"),
   twitterHandle: text("twitter_handle"),
   githubHandle: text("github_handle"),
+  traction: jsonb("traction"),
   discoveredAt: timestamp("discovered_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

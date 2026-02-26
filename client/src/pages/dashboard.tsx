@@ -2168,6 +2168,226 @@ function BuilderReviewDialog({ builderId, builderName, open, onOpenChange }: { b
   );
 }
 
+function tractionLevelColor(level: string): string {
+  if (level === "High") return "#22c55e";
+  if (level === "Medium") return "#eab308";
+  if (level === "Low") return "#f97316";
+  return "#6b7280";
+}
+
+function formatNumber(n: number): string {
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + "M";
+  if (n >= 1000) return (n / 1000).toFixed(1) + "K";
+  return String(n);
+}
+
+function BuilderTractionDialog({ builderId, builderName, githubHandle, open, onOpenChange }: {
+  builderId: number;
+  builderName: string;
+  githubHandle: string;
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+}) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: existingTraction, isLoading: loadingExisting } = useQuery<any>({
+    queryKey: ["/api/builders", builderId, "traction"],
+    queryFn: async () => {
+      const res = await fetch(`/api/builders/${builderId}/traction`, { credentials: "include" });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error("Failed to fetch traction");
+      return res.json();
+    },
+    enabled: open,
+  });
+
+  const tractionMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/builders/${builderId}/traction`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Traction analysis failed");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/builders", builderId, "traction"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/builders"] });
+      toast({ title: "Traction Analysis Complete", description: `Traction data for ${builderName} is ready.` });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Traction Analysis Failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const data = tractionMutation.data || existingTraction;
+  const isAnalyzing = tractionMutation.isPending;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-hidden flex flex-col" data-testid={`dialog-traction-${builderId}`}>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <TrendingUp className="h-5 w-5" />
+            Traction Analysis: {builderName}
+          </DialogTitle>
+        </DialogHeader>
+
+        {isAnalyzing && (
+          <div className="flex flex-col items-center justify-center py-12 gap-4">
+            <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
+            <p className="text-sm text-muted-foreground">Analyzing repos, npm packages, website traffic...</p>
+            <p className="text-xs text-muted-foreground/60">This may take 10-20 seconds</p>
+          </div>
+        )}
+
+        {!isAnalyzing && !data && !loadingExisting && (
+          <div className="flex flex-col items-center justify-center py-12 gap-4">
+            <TrendingUp className="h-12 w-12 text-muted-foreground/30" />
+            <p className="text-sm text-muted-foreground">No traction data yet for this builder.</p>
+            <Button onClick={() => tractionMutation.mutate()} data-testid={`button-start-traction-${builderId}`}>
+              <BarChart3 className="h-4 w-4 mr-2" />
+              Analyze Traction
+            </Button>
+          </div>
+        )}
+
+        {!isAnalyzing && data && (
+          <ScrollArea className="flex-1 overflow-auto pr-4">
+            <div className="space-y-4 pb-4">
+              <div className="flex items-center gap-4">
+                <div className="flex flex-col items-center justify-center w-20 h-20 rounded-xl border-2 shrink-0" style={{ borderColor: tractionLevelColor(data.tractionLevel) }}>
+                  <span className="text-lg font-bold" style={{ color: tractionLevelColor(data.tractionLevel) }} data-testid={`text-traction-level-${builderId}`}>
+                    {data.tractionLevel}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">Traction</span>
+                </div>
+                <div className="flex-1 grid grid-cols-2 gap-2">
+                  <div className="rounded-lg border border-border/50 p-2 text-center">
+                    <div className="text-lg font-bold font-mono text-foreground">{data.totalStars}</div>
+                    <div className="text-[10px] text-muted-foreground">Total Stars</div>
+                  </div>
+                  <div className="rounded-lg border border-border/50 p-2 text-center">
+                    <div className="text-lg font-bold font-mono text-foreground">{data.totalOriginalRepos}</div>
+                    <div className="text-[10px] text-muted-foreground">Original Repos</div>
+                  </div>
+                  <div className="rounded-lg border border-border/50 p-2 text-center">
+                    <div className="text-lg font-bold font-mono text-foreground">{data.npmDownloads?.total ? formatNumber(data.npmDownloads.total) : "0"}</div>
+                    <div className="text-[10px] text-muted-foreground">npm Downloads/mo</div>
+                  </div>
+                  <div className="rounded-lg border border-border/50 p-2 text-center">
+                    <div className="text-lg font-bold font-mono text-foreground">
+                      {data.webTraffic?.bestTrancoRank ? `#${formatNumber(data.webTraffic.bestTrancoRank)}` : "N/A"}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground">Best Traffic Rank</div>
+                  </div>
+                </div>
+              </div>
+
+              {data.webTraffic?.bestSimilarwebVisits && (
+                <>
+                  <Separator />
+                  <div>
+                    <h4 className="text-xs font-semibold text-foreground mb-2">SimilarWeb Traffic</h4>
+                    <div className="rounded-lg border border-border/50 p-3">
+                      <div className="text-center">
+                        <div className="text-2xl font-bold font-mono text-emerald-400">{formatNumber(data.webTraffic.bestSimilarwebVisits)}</div>
+                        <div className="text-[10px] text-muted-foreground">Monthly Visits ({data.webTraffic.topDomain})</div>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {data.npmDownloads?.packages?.length > 0 && (
+                <>
+                  <Separator />
+                  <div>
+                    <h4 className="text-xs font-semibold text-foreground mb-2">npm Packages</h4>
+                    <div className="space-y-1.5">
+                      {data.npmDownloads.packages.map((pkg: any) => (
+                        <div key={pkg.name} className="flex items-center justify-between rounded-md border border-border/50 px-3 py-1.5">
+                          <span className="text-xs font-mono text-muted-foreground">{pkg.name}</span>
+                          <span className="text-xs font-bold font-mono text-foreground">{formatNumber(pkg.downloads)}/mo</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {data.webTraffic?.projects?.length > 0 && (
+                <>
+                  <Separator />
+                  <div>
+                    <h4 className="text-xs font-semibold text-foreground mb-2">Web Traffic</h4>
+                    <div className="space-y-1.5">
+                      {data.webTraffic.projects.map((proj: any) => (
+                        <div key={proj.domain} className="flex items-center justify-between rounded-md border border-border/50 px-3 py-1.5">
+                          <span className="text-xs text-muted-foreground">{proj.domain}</span>
+                          <div className="flex items-center gap-3">
+                            {proj.trancoRank && <span className="text-xs font-mono text-foreground">Tranco #{formatNumber(proj.trancoRank)}</span>}
+                            {proj.similarwebVisits && <span className="text-xs font-mono text-emerald-400">{formatNumber(proj.similarwebVisits)} visits</span>}
+                            {proj.waybackAvailable && <span className="text-[10px] text-muted-foreground/60">Archived</span>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {data.projects?.length > 0 && (
+                <>
+                  <Separator />
+                  <div>
+                    <h4 className="text-xs font-semibold text-foreground mb-2">Projects (non-fork)</h4>
+                    <div className="space-y-1.5">
+                      {data.projects.map((proj: any) => (
+                        <div key={proj.name} className="flex items-center justify-between rounded-md border border-border/50 px-3 py-1.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <a href={proj.url} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-primary hover:underline truncate">{proj.name}</a>
+                            {proj.homepage && (
+                              <a href={proj.homepage} target="_blank" rel="noopener noreferrer" className="text-[10px] text-muted-foreground hover:text-foreground">
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[10px] text-muted-foreground">{proj.stars} &#9733;</span>
+                            {proj.npmDownloads !== null && <span className="text-[10px] text-emerald-400">{formatNumber(proj.npmDownloads)} dl</span>}
+                            {proj.trancoRank && <span className="text-[10px] text-yellow-400">#{formatNumber(proj.trancoRank)}</span>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <Separator />
+
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-muted-foreground/50">
+                  Analyzed {data.analyzedAt ? timeAgo(data.analyzedAt) : "just now"} | {data.ecosystemRepos} ecosystem repos found
+                </span>
+                <Button variant="outline" size="sm" onClick={() => tractionMutation.mutate()} data-testid={`button-re-traction-${builderId}`}>
+                  <RefreshCw className="h-3 w-3 mr-1.5" />
+                  Re-analyze
+                </Button>
+              </div>
+            </div>
+          </ScrollArea>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function DiscoverBuildersPanel() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -2178,6 +2398,7 @@ function DiscoverBuildersPanel() {
   const [page, setPage] = useState(0);
   const [addHandle, setAddHandle] = useState("");
   const [reviewBuilder, setReviewBuilder] = useState<{ id: number; name: string } | null>(null);
+  const [tractionBuilder, setTractionBuilder] = useState<{ id: number; name: string; githubHandle: string } | null>(null);
   const pageSize = 50;
 
   const { data: stats } = useQuery<BuilderStats>({
@@ -2557,6 +2778,24 @@ function DiscoverBuildersPanel() {
                         Review
                       </button>
 
+                      {builder.githubHandle && (
+                        <button
+                          onClick={() => setTractionBuilder({ id: builder.id, name: builder.displayName || builder.name || "Builder", githubHandle: builder.githubHandle! })}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 transition-colors"
+                          data-testid={`button-traction-${builder.id}`}
+                        >
+                          <TrendingUp className="h-3 w-3" />
+                          Traction
+                          {(builder.traction as any)?.tractionLevel && (
+                            <span className={`ml-0.5 w-1.5 h-1.5 rounded-full inline-block ${
+                              (builder.traction as any).tractionLevel === "High" ? "bg-emerald-400" :
+                              (builder.traction as any).tractionLevel === "Medium" ? "bg-yellow-400" :
+                              (builder.traction as any).tractionLevel === "Low" ? "bg-orange-400" : "bg-muted-foreground/30"
+                            }`} />
+                          )}
+                        </button>
+                      )}
+
                       {builder.twitterHandle ? (
                         <a
                           href={`https://x.com/${builder.twitterHandle}`}
@@ -2627,6 +2866,16 @@ function DiscoverBuildersPanel() {
           builderName={reviewBuilder.name}
           open={!!reviewBuilder}
           onOpenChange={(open) => { if (!open) setReviewBuilder(null); }}
+        />
+      )}
+
+      {tractionBuilder && (
+        <BuilderTractionDialog
+          builderId={tractionBuilder.id}
+          builderName={tractionBuilder.name}
+          githubHandle={tractionBuilder.githubHandle}
+          open={!!tractionBuilder}
+          onOpenChange={(open) => { if (!open) setTractionBuilder(null); }}
         />
       )}
     </div>

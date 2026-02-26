@@ -19,7 +19,11 @@ interface GithubRepo {
   pushedAt: string;
   openIssues: number;
   url: string;
+  homepage: string | null;
+  isFork: boolean;
 }
+
+export type { GithubRepo, GithubProfile };
 
 interface GithubSummaryResult {
   profile: GithubProfile | null;
@@ -30,7 +34,7 @@ interface GithubSummaryResult {
 let summaryCache: Map<string, { data: GithubSummaryResult; timestamp: number }> = new Map();
 const CACHE_TTL = 60 * 60 * 1000;
 
-async function githubFetch(path: string): Promise<any> {
+export async function githubFetch(path: string): Promise<any> {
   const res = await fetch(`${GITHUB_API}${path}`, {
     headers: {
       "Accept": "application/vnd.github.v3+json",
@@ -74,6 +78,8 @@ export async function getTopRepos(handle: string, limit = 5): Promise<GithubRepo
     pushedAt: r.pushed_at || "",
     openIssues: r.open_issues_count || 0,
     url: r.html_url || "",
+    homepage: r.homepage || null,
+    isFork: r.fork || false,
   }));
 }
 
