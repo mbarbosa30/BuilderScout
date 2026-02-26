@@ -7,7 +7,7 @@ import {
   type Builder, type InsertBuilder, builders
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, gte, isNotNull, ilike, or, sql, count as drizzleCount } from "drizzle-orm";
+import { eq, desc, asc, and, gte, isNotNull, ilike, or, sql, count as drizzleCount } from "drizzle-orm";
 
 export interface IStorage {
   getScouts(): Promise<Scout[]>;
@@ -154,7 +154,7 @@ export class DatabaseStorage implements IStorage {
     if (conditions.length > 0) {
       query = query.where(and(...conditions)) as any;
     }
-    query = query.orderBy(desc(builders.score)) as any;
+    query = query.orderBy(sql`${builders.rankPosition} ASC NULLS LAST`, desc(builders.score)) as any;
     if (options.limit) query = (query as any).limit(options.limit);
     if (options.offset) query = (query as any).offset(options.offset);
     return query;

@@ -2319,55 +2319,84 @@ function DiscoverBuildersPanel() {
 
       {!isLoading && builders.length > 0 && (
         <div className="space-y-3">
+          <p className="text-[11px] text-muted-foreground mb-1">Sorted by Rank (best first)</p>
           <div className="space-y-2">
-            {builders.map((builder, index) => (
+            {builders.map((builder) => (
               <Card key={builder.id} className="border-border/30 bg-card/40 hover:bg-card/60 transition-colors" data-testid={`card-builder-${builder.id}`}>
                 <CardContent className="py-3 px-4">
-                  <div className="flex items-center gap-3">
-                    <div className="flex items-center justify-center w-7 h-7 rounded-full bg-secondary/50 text-xs font-mono text-muted-foreground shrink-0" data-testid={`text-rank-${builder.id}`}>
-                      {builder.rankPosition || page * pageSize + index + 1}
+                  <div className="flex gap-3">
+                    <div className="flex flex-col items-center gap-1 shrink-0 pt-0.5">
+                      {builder.imageUrl ? (
+                        <img
+                          src={builder.imageUrl}
+                          alt={builder.displayName}
+                          className="w-10 h-10 rounded-full object-cover"
+                        />
+                      ) : (
+                        <Avatar className="w-10 h-10">
+                          <AvatarFallback className="text-xs">
+                            {(builder.displayName || builder.name || "?").charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                      )}
+                      {builder.rankPosition && (
+                        <span className="text-[10px] font-mono text-muted-foreground" data-testid={`text-rank-${builder.id}`}>
+                          #{builder.rankPosition}
+                        </span>
+                      )}
                     </div>
 
-                    {builder.imageUrl ? (
-                      <img
-                        src={builder.imageUrl}
-                        alt={builder.displayName}
-                        className="w-9 h-9 rounded-full object-cover shrink-0"
-                      />
-                    ) : (
-                      <Avatar className="w-9 h-9 shrink-0">
-                        <AvatarFallback className="text-xs">
-                          {(builder.displayName || builder.name || "?").charAt(0).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                    )}
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-sm font-medium truncate" data-testid={`text-name-${builder.id}`}>{builder.displayName || builder.name}</span>
                         {builder.humanCheckmark && (
                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
                         )}
-                        {builder.score !== null && (
-                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 shrink-0" data-testid={`text-score-${builder.id}`}>
-                            {builder.score}
+                        {builder.mainRole && (
+                          <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 shrink-0">
+                            {builder.mainRole}
                           </Badge>
                         )}
+                        {builder.score !== null && (
+                          <span className="text-[10px] text-muted-foreground shrink-0" data-testid={`text-score-${builder.id}`}>
+                            Score: {builder.score}
+                          </span>
+                        )}
                       </div>
+
                       {builder.bio && (
-                        <p className="text-xs text-muted-foreground truncate mt-0.5" data-testid={`text-bio-${builder.id}`}>{builder.bio}</p>
+                        <p className="text-xs text-muted-foreground line-clamp-2" data-testid={`text-bio-${builder.id}`}>{builder.bio}</p>
                       )}
+
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {builder.tags?.length > 0 && builder.tags.map((tag) => (
+                          <Badge key={tag} variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-border/50">
+                            {tag}
+                          </Badge>
+                        ))}
+
+                        {builder.mainWallet && (
+                          <span className="text-[10px] font-mono text-muted-foreground/60">
+                            {builder.mainWallet.slice(0, 6)}...{builder.mainWallet.slice(-4)}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      {builder.tags?.length > 0 && (
-                        <div className="hidden md:flex items-center gap-1">
-                          {builder.tags.slice(0, 2).map((tag) => (
-                            <Badge key={tag} variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
-                              {tag}
-                            </Badge>
-                          ))}
-                        </div>
+                    <div className="flex flex-col items-end gap-1.5 shrink-0">
+                      {builder.twitterHandle ? (
+                        <a
+                          href={`https://x.com/${builder.twitterHandle}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-sky-500/10 border border-sky-500/30 text-sky-400 hover:bg-sky-500/20 transition-colors"
+                          data-testid={`link-twitter-${builder.id}`}
+                        >
+                          <Globe className="h-3 w-3" />
+                          @{builder.twitterHandle}
+                        </a>
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground/40 px-2" data-testid={`text-no-twitter-${builder.id}`}>No X</span>
                       )}
 
                       {builder.githubHandle && (
@@ -2381,21 +2410,6 @@ function DiscoverBuildersPanel() {
                           <Github className="h-3 w-3" />
                           {builder.githubHandle}
                         </a>
-                      )}
-
-                      {builder.twitterHandle ? (
-                        <a
-                          href={`https://x.com/${builder.twitterHandle}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-sky-500/10 border border-sky-500/30 text-sky-400 hover:bg-sky-500/20 transition-colors"
-                          data-testid={`link-twitter-${builder.id}`}
-                        >
-                          <Globe className="h-3 w-3" />
-                          @{builder.twitterHandle}
-                        </a>
-                      ) : (
-                        <span className="text-[11px] text-muted-foreground/50 px-2" data-testid={`text-no-twitter-${builder.id}`}>No X</span>
                       )}
                     </div>
                   </div>
