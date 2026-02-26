@@ -630,30 +630,34 @@ export default function Dashboard() {
                                   </div>
                                 </div>
                               )}
-                              {item.type === 'launch' && (
+                              {(item.type === 'launch' || item.tweetUrl) && (
                                 <div className="mt-3 flex items-center justify-between border-t border-border/40 pt-3">
                                   <div className="flex items-center gap-4 md:gap-6">
-                                    <div>
-                                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Status</p>
-                                      <p className="text-[11px] md:text-xs font-medium flex items-center gap-1.5">
-                                        <span className="relative flex h-2 w-2">
-                                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                                        </span>
-                                        {item.status}
-                                      </p>
-                                    </div>
-                                    {item.volume && (
-                                      <div>
-                                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">24h Vol</p>
-                                        <p className="font-mono text-[11px] md:text-xs font-medium">{item.volume}</p>
-                                      </div>
+                                    {item.type === 'launch' && (
+                                      <>
+                                        <div>
+                                          <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Status</p>
+                                          <p className="text-[11px] md:text-xs font-medium flex items-center gap-1.5">
+                                            <span className="relative flex h-2 w-2">
+                                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                                            </span>
+                                            {item.status}
+                                          </p>
+                                        </div>
+                                        {item.volume && (
+                                          <div>
+                                            <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">24h Vol</p>
+                                            <p className="font-mono text-[11px] md:text-xs font-medium">{item.volume}</p>
+                                          </div>
+                                        )}
+                                      </>
                                     )}
                                   </div>
                                   {item.tweetUrl && (
-                                    <a href={item.tweetUrl} target="_blank" rel="noopener noreferrer">
+                                    <a href={item.tweetUrl} target="_blank" rel="noopener noreferrer" data-testid={`link-tweet-${item.id}`}>
                                       <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground px-2 md:px-3">
-                                        View <ExternalLink className="h-3 w-3 ml-1.5" />
+                                        View Post <ExternalLink className="h-3 w-3 ml-1.5" />
                                       </Button>
                                     </a>
                                   )}
