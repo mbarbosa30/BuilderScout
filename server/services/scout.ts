@@ -180,16 +180,32 @@ async function scoreTweetsWithAI(
   const threshold = parseInt(cfg.minThreshold || "85");
   const model = cfg.aiModel || "grok-4-1-fast";
 
-  const tweetSummaries = tweets.map((t, i) =>
-    `[${i}] @${t.authorUsername}: "${t.text}" (Likes: ${t.metrics.likeCount}, RTs: ${t.metrics.retweetCount}, Replies: ${t.metrics.replyCount})`
-  ).join("\n");
+  const builderLookups = await Promise.all(
+    tweets.map(async (t) => {
+      try {
+        return await storage.getBuilderByTwitterHandle(t.authorUsername) || null;
+      } catch { return null; }
+    })
+  );
+
+  const tweetSummaries = tweets.map((t, i) => {
+    const builder = builderLookups[i];
+    let summary = `[${i}] @${t.authorUsername}: "${t.text}" (Likes: ${t.metrics.likeCount}, RTs: ${t.metrics.retweetCount}, Replies: ${t.metrics.replyCount})`;
+    if (builder?.githubHandle) {
+      summary += ` [Known builder with GitHub: github.com/${builder.githubHandle}]`;
+    }
+    if (builder?.score) {
+      summary += ` [Builder Score: ${builder.score}]`;
+    }
+    return summary;
+  }).join("\n");
 
   const prompt = `You are BuilderScout, an AI token scout analyzing tweets to find promising builder projects.
 
 Analyze these tweets and identify which ones are about real builder projects (AI apps, agents, tools, protocols, dApps). 
 For each relevant tweet, provide a score (0-100) based on:
 - Project substance and technical merit (30%)
-- Builder credibility and engagement (25%)
+- Builder credibility and engagement (25%) — if a builder has a known GitHub profile or Builder Score, consider this a positive signal
 - Community traction (likes, RTs, replies) (20%)
 - Relevance to AI/crypto/web3 (25%)
 
@@ -307,6 +323,7 @@ async function runScanCycle() {
 
       let talentScore: number | null = null;
       let talentName: string | null = null;
+      let githubHandle: string | null = null;
       try {
         const talentData = await talent.getScoreByTwitterHandle(tweet.authorUsername);
         if (talentData?.score?.points) {
@@ -319,9 +336,17 @@ async function runScanCycle() {
         console.error(`[Scout] Talent lookup failed for @${tweet.authorUsername}:`, err);
       }
 
+      try {
+        const builder = await storage.getBuilderByTwitterHandle(tweet.authorUsername);
+        if (builder?.githubHandle) {
+          githubHandle = builder.githubHandle;
+        }
+      } catch {}
+
       const talentParts: string[] = [];
       if (talentScore) talentParts.push(`Talent Score: ${talentScore}`);
       if (talentName) talentParts.push(`Talent Profile: ${talentName}`);
+      if (githubHandle) talentParts.push(`GitHub: github.com/${githubHandle}`);
       const finalNote = talentParts.length > 0
         ? `${scoreData.agentNote} | ${talentParts.join(" | ")}`
         : scoreData.agentNote;
@@ -398,6 +423,7 @@ export async function evaluateTweetUrl(url: string) {
 
   let talentScore: number | null = null;
   let talentName: string | null = null;
+  let evalGithubHandle: string | null = null;
   try {
     const talentData = await talent.getScoreByTwitterHandle(tweet.authorUsername);
     if (talentData?.score?.points) {
@@ -410,9 +436,17 @@ export async function evaluateTweetUrl(url: string) {
     log(`Talent lookup failed for @${tweet.authorUsername}`, "scout");
   }
 
+  try {
+    const builderMatch = await storage.getBuilderByTwitterHandle(tweet.authorUsername);
+    if (builderMatch?.githubHandle) {
+      evalGithubHandle = builderMatch.githubHandle;
+    }
+  } catch {}
+
   const talentParts: string[] = [];
   if (talentScore) talentParts.push(`Talent Score: ${talentScore}`);
   if (talentName) talentParts.push(`Talent Profile: ${talentName}`);
+  if (evalGithubHandle) talentParts.push(`GitHub: github.com/${evalGithubHandle}`);
   const finalNote = talentParts.length > 0
     ? `${scoreData.agentNote} | ${talentParts.join(" | ")}`
     : scoreData.agentNote;

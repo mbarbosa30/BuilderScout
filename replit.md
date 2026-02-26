@@ -49,6 +49,7 @@ Preferred communication style: Simple, everyday language.
 3. **messages** — Chat conversation history (role, text)
 4. **history_logs** — Agent decision audit log (action, reason)
 5. **config** — Key-value settings store (key, value)
+6. **builders** — Persistent builder profiles from Talent Protocol (talentId unique, displayName, bio, imageUrl, mainWallet, humanCheckmark, tags, mainRole, rankPosition, score, twitterHandle, githubHandle, discoveredAt, updatedAt)
 
 ### Storage Layer
 - `server/storage.ts` implements `IStorage` interface with `DatabaseStorage` class
@@ -109,6 +110,10 @@ Preferred communication style: Simple, everyday language.
 - `GET /api/talent/score?id=` — Get a builder score
 - `GET /api/talent/search?q=` — Search profiles by identity
 - `GET /api/talent/top` — Get top builders
+- `GET /api/builders` — List stored builders from DB (with filters: hasTwitter, hasGithub, minScore, limit, offset, search)
+- `GET /api/builders/stats` — Return total count, count with twitter, count with github
+- `POST /api/builders/sync` — Trigger a sync cycle (fetches next batch from Talent API and saves to DB)
+- `DELETE /api/builders/:id` — Remove a builder
 - `GET /api/dex/search?q=` — Search token pairs
 - `GET /api/dex/token/:address` — Get pairs for a token address
 - `GET /api/dex/pair/:chainId/:pairAddress` — Get specific pair

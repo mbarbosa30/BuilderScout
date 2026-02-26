@@ -1,3 +1,6 @@
+import { storage } from "../storage";
+import type { InsertBuilder } from "@shared/schema";
+
 const TALENT_API_BASE = "https://api.talentprotocol.com";
 
 function getApiKey(): string {
@@ -22,6 +25,7 @@ export interface TalentProfile {
   tags: string[];
   mainRole: string;
   twitterHandle?: string;
+  githubHandle?: string;
   score?: number;
 }
 
@@ -259,15 +263,28 @@ function extractTwitterHandle(socials: TalentSocial[]): string | undefined {
   return undefined;
 }
 
+function extractGithubHandle(socials: TalentSocial[]): string | undefined {
+  const github = socials.find(
+    (s) => s.source === "github" || s.source === "github_account"
+  );
+  if (!github) return undefined;
+  if (github.name) return github.name.replace(/^@/, "");
+  if (github.profileUrl) {
+    const match = github.profileUrl.match(/github\.com\/([^/?]+)/);
+    if (match) return match[1];
+  }
+  return undefined;
+}
+
 async function batchWithConcurrency<T, R>(
   items: T[],
-  fn: (item: T) => Promise<R>,
+  fn: (item: T, index: number) => Promise<R>,
   concurrency: number
 ): Promise<R[]> {
   const results: R[] = [];
   for (let i = 0; i < items.length; i += concurrency) {
     const batch = items.slice(i, i + concurrency);
-    const batchResults = await Promise.all(batch.map(fn));
+    const batchResults = await Promise.all(batch.map((item, batchIdx) => fn(item, i + batchIdx)));
     results.push(...batchResults);
   }
   return results;
@@ -318,23 +335,116 @@ export async function discoverTopBuilders(
 
   const enriched = await batchWithConcurrency(
     profiles,
-    async (profile, ) => {
+    async (profile, index) => {
       const lookupId = profile.id || profile.mainWallet;
-    if (!lookupId) return { ...profile, twitterHandle: undefined };
-    const socials = await getSocials(lookupId);
-      const handle = extractTwitterHandle(socials);
-      if (onProgress) onProgress(profiles.indexOf(profile) + 1, profiles.length);
-      return { ...profile, twitterHandle: handle };
+      if (!lookupId) return { ...profile, twitterHandle: undefined, githubHandle: undefined };
+      const socials = await getSocials(lookupId);
+      const twitterHandle = extractTwitterHandle(socials);
+      const githubHandle = extractGithubHandle(socials);
+      if (onProgress) onProgress(index + 1, profiles.length);
+      return { ...profile, twitterHandle, githubHandle };
     },
     5
   );
 
   const result = enriched;
 
+  try {
+    const builderData: InsertBuilder[] = result.map(p => ({
+      talentId: p.id,
+      displayName: p.displayName || p.name || "Unknown",
+      name: p.name || null,
+      bio: p.bio || null,
+      imageUrl: p.imageUrl || null,
+      mainWallet: p.mainWallet || null,
+      humanCheckmark: p.humanCheckmark || false,
+      tags: p.tags || [],
+      mainRole: p.mainRole || null,
+      rankPosition: p.rankPosition ?? null,
+      score: p.score ?? null,
+      twitterHandle: p.twitterHandle || null,
+      githubHandle: p.githubHandle || null,
+    }));
+    const stats = await storage.upsertBuilders(builderData);
+    console.log(`[Talent] Persisted builders to DB: ${stats.created} created, ${stats.updated} updated`);
+  } catch (err: any) {
+    console.error(`[Talent] Failed to persist builders: ${err.message}`);
+  }
+
   discoverCache = { data: result, timestamp: Date.now(), key: cacheKey };
-  console.log(`[Talent] Discovery complete: ${result.length} profiles, ${result.filter(p => p.twitterHandle).length} with X handles`);
+  console.log(`[Talent] Discovery complete: ${result.length} profiles, ${result.filter(p => p.twitterHandle).length} with X handles, ${result.filter(p => p.githubHandle).length} with GitHub`);
 
   return result;
+}
+
+export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; created: number; updated: number; total: number }> {
+  const currentStats = await storage.getBuildersStats();
+  const currentCount = currentStats.total;
+  const startPage = Math.floor(currentCount / 25) + 1;
+  const pagesToFetch = Math.ceil(batchSize / 25);
+
+  console.log(`[Talent] Syncing builders: ${currentCount} in DB, fetching from page ${startPage} (${batchSize} builders)...`);
+
+  const sort = { score: { order: "desc" } };
+  const allProfiles: TalentProfile[] = [];
+
+  for (let page = startPage; page < startPage + pagesToFetch; page++) {
+    const result = await searchProfiles({}, page, 25, sort);
+    if (result.profiles.length === 0) break;
+    allProfiles.push(...result.profiles);
+    console.log(`[Talent] Sync: fetched page ${page}, ${allProfiles.length} profiles so far`);
+    if (result.profiles.length < 25) break;
+  }
+
+  if (allProfiles.length === 0) {
+    console.log(`[Talent] Sync: no more profiles to fetch`);
+    return { fetched: 0, created: 0, updated: 0, total: currentCount };
+  }
+
+  console.log(`[Talent] Sync: enriching ${allProfiles.length} profiles with socials...`);
+
+  const enriched = await batchWithConcurrency(
+    allProfiles,
+    async (profile) => {
+      const lookupId = profile.id || profile.mainWallet;
+      if (!lookupId) return { ...profile, twitterHandle: undefined, githubHandle: undefined };
+      const socials = await getSocials(lookupId);
+      return {
+        ...profile,
+        twitterHandle: extractTwitterHandle(socials),
+        githubHandle: extractGithubHandle(socials),
+      };
+    },
+    5
+  );
+
+  const builderData: InsertBuilder[] = enriched.map(p => ({
+    talentId: p.id,
+    displayName: p.displayName || p.name || "Unknown",
+    name: p.name || null,
+    bio: p.bio || null,
+    imageUrl: p.imageUrl || null,
+    mainWallet: p.mainWallet || null,
+    humanCheckmark: p.humanCheckmark || false,
+    tags: p.tags || [],
+    mainRole: p.mainRole || null,
+    rankPosition: p.rankPosition ?? null,
+    score: p.score ?? null,
+    twitterHandle: p.twitterHandle || null,
+    githubHandle: p.githubHandle || null,
+  }));
+
+  const stats = await storage.upsertBuilders(builderData);
+  const newStats = await storage.getBuildersStats();
+
+  console.log(`[Talent] Sync complete: fetched ${enriched.length}, created ${stats.created}, updated ${stats.updated}, total now ${newStats.total}`);
+
+  return {
+    fetched: enriched.length,
+    created: stats.created,
+    updated: stats.updated,
+    total: newStats.total,
+  };
 }
 
 export async function getCredentialsMeta(): Promise<CredentialMeta[]> {

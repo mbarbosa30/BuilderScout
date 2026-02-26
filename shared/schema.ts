@@ -70,3 +70,26 @@ export const config = pgTable("config", {
 export const insertConfigSchema = createInsertSchema(config).omit({ id: true });
 export type InsertConfig = z.infer<typeof insertConfigSchema>;
 export type Config = typeof config.$inferSelect;
+
+export const builders = pgTable("builders", {
+  id: serial("id").primaryKey(),
+  talentId: text("talent_id").notNull().unique(),
+  displayName: text("display_name").notNull(),
+  name: text("name"),
+  bio: text("bio"),
+  imageUrl: text("image_url"),
+  mainWallet: text("main_wallet"),
+  humanCheckmark: boolean("human_checkmark").notNull().default(false),
+  tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+  mainRole: text("main_role"),
+  rankPosition: integer("rank_position"),
+  score: integer("score"),
+  twitterHandle: text("twitter_handle"),
+  githubHandle: text("github_handle"),
+  discoveredAt: timestamp("discovered_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertBuilderSchema = createInsertSchema(builders).omit({ id: true, discoveredAt: true, updatedAt: true });
+export type InsertBuilder = z.infer<typeof insertBuilderSchema>;
+export type Builder = typeof builders.$inferSelect;

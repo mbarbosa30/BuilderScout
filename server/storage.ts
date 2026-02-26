@@ -3,10 +3,11 @@ import {
   type Winner, type InsertWinner, winners,
   type Message, type InsertMessage, messages,
   type HistoryLog, type InsertHistoryLog, historyLogs,
-  type Config, type InsertConfig, config
+  type Config, type InsertConfig, config,
+  type Builder, type InsertBuilder, builders
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, gte, isNotNull, ilike, or, sql, count as drizzleCount } from "drizzle-orm";
 
 export interface IStorage {
   getScouts(): Promise<Scout[]>;
@@ -29,6 +30,21 @@ export interface IStorage {
   getConfig(): Promise<Config[]>;
   getConfigByKey(key: string): Promise<Config | undefined>;
   upsertConfig(key: string, value: string): Promise<Config>;
+
+  getBuilders(options?: {
+    hasTwitter?: boolean;
+    hasGithub?: boolean;
+    minScore?: number;
+    limit?: number;
+    offset?: number;
+    search?: string;
+  }): Promise<Builder[]>;
+  getBuilderByTalentId(talentId: string): Promise<Builder | undefined>;
+  getBuilderByTwitterHandle(handle: string): Promise<Builder | undefined>;
+  upsertBuilder(data: InsertBuilder): Promise<Builder>;
+  upsertBuilders(data: InsertBuilder[]): Promise<{ created: number; updated: number }>;
+  getBuildersStats(): Promise<{ total: number; withTwitter: number; withGithub: number }>;
+  deleteBuilder(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -108,6 +124,111 @@ export class DatabaseStorage implements IStorage {
     }
     const [created] = await db.insert(config).values({ key, value }).returning();
     return created;
+  }
+
+  async getBuilders(options: {
+    hasTwitter?: boolean;
+    hasGithub?: boolean;
+    minScore?: number;
+    limit?: number;
+    offset?: number;
+    search?: string;
+  } = {}): Promise<Builder[]> {
+    const conditions = [];
+    if (options.hasTwitter) conditions.push(isNotNull(builders.twitterHandle));
+    if (options.hasGithub) conditions.push(isNotNull(builders.githubHandle));
+    if (options.minScore !== undefined) conditions.push(gte(builders.score, options.minScore));
+    if (options.search) {
+      conditions.push(
+        or(
+          ilike(builders.displayName, `%${options.search}%`),
+          ilike(builders.name, `%${options.search}%`),
+          ilike(builders.twitterHandle, `%${options.search}%`),
+          ilike(builders.githubHandle, `%${options.search}%`)
+        )
+      );
+    }
+
+    let query = db.select().from(builders);
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    query = query.orderBy(desc(builders.score)) as any;
+    if (options.limit) query = (query as any).limit(options.limit);
+    if (options.offset) query = (query as any).offset(options.offset);
+    return query;
+  }
+
+  async getBuilderByTalentId(talentId: string): Promise<Builder | undefined> {
+    const [found] = await db.select().from(builders).where(eq(builders.talentId, talentId));
+    return found;
+  }
+
+  async getBuilderByTwitterHandle(handle: string): Promise<Builder | undefined> {
+    const clean = handle.replace(/^@/, "");
+    const [found] = await db.select().from(builders).where(eq(builders.twitterHandle, clean));
+    return found;
+  }
+
+  async upsertBuilder(data: InsertBuilder): Promise<Builder> {
+    const existing = await this.getBuilderByTalentId(data.talentId);
+    if (existing) {
+      const [updated] = await db.update(builders)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(builders.talentId, data.talentId))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(builders).values(data).returning();
+    return created;
+  }
+
+  async upsertBuilders(data: InsertBuilder[]): Promise<{ created: number; updated: number }> {
+    if (data.length === 0) return { created: 0, updated: 0 };
+
+    const statsBefore = await this.getBuildersStats();
+
+    for (const item of data) {
+      await db.insert(builders)
+        .values(item)
+        .onConflictDoUpdate({
+          target: builders.talentId,
+          set: {
+            displayName: item.displayName,
+            name: item.name,
+            bio: item.bio,
+            imageUrl: item.imageUrl,
+            mainWallet: item.mainWallet,
+            humanCheckmark: item.humanCheckmark,
+            tags: item.tags,
+            mainRole: item.mainRole,
+            rankPosition: item.rankPosition,
+            score: item.score,
+            twitterHandle: item.twitterHandle,
+            githubHandle: item.githubHandle,
+            updatedAt: new Date(),
+          },
+        });
+    }
+
+    const statsAfter = await this.getBuildersStats();
+    const created = statsAfter.total - statsBefore.total;
+    return { created, updated: data.length - created };
+  }
+
+  async getBuildersStats(): Promise<{ total: number; withTwitter: number; withGithub: number }> {
+    const [totalResult] = await db.select({ count: drizzleCount() }).from(builders);
+    const [twitterResult] = await db.select({ count: drizzleCount() }).from(builders).where(isNotNull(builders.twitterHandle));
+    const [githubResult] = await db.select({ count: drizzleCount() }).from(builders).where(isNotNull(builders.githubHandle));
+    return {
+      total: totalResult?.count || 0,
+      withTwitter: twitterResult?.count || 0,
+      withGithub: githubResult?.count || 0,
+    };
+  }
+
+  async deleteBuilder(id: number): Promise<void> {
+    await db.delete(builders).where(eq(builders.id, id));
   }
 }
 

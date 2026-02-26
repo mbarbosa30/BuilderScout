@@ -52,6 +52,8 @@ import {
   XCircle,
   Compass,
   Globe,
+  Database,
+  Github,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -1987,245 +1989,256 @@ function PipelineStep({ step, title, icon: Icon, children }: { step: number; tit
   );
 }
 
-interface DiscoverProfile {
-  id: string;
+interface BuilderRecord {
+  id: number;
+  talentId: string;
   displayName: string;
-  name: string;
-  bio: string;
-  imageUrl: string;
-  mainWallet: string;
+  name: string | null;
+  bio: string | null;
+  imageUrl: string | null;
+  mainWallet: string | null;
   humanCheckmark: boolean;
   tags: string[];
-  mainRole: string;
+  mainRole: string | null;
   rankPosition: number | null;
-  twitterHandle?: string;
-  score?: number;
+  score: number | null;
+  twitterHandle: string | null;
+  githubHandle: string | null;
+  discoveredAt: string;
+  updatedAt: string;
 }
 
-interface CredentialMeta {
-  slug: string;
-  name: string;
-  category: string;
-  dataIssuer: string;
+interface BuilderStats {
+  total: number;
+  withTwitter: number;
+  withGithub: number;
 }
 
 function DiscoverBuildersPanel() {
   const { toast } = useToast();
-  const [count, setCount] = useState(25);
-  const [humanCheckmark, setHumanCheckmark] = useState(true);
-  const [selectedCredentials, setSelectedCredentials] = useState<string[]>([]);
-  const [hasSearched, setHasSearched] = useState(false);
+  const queryClient = useQueryClient();
+  const [searchText, setSearchText] = useState("");
+  const [filterTwitter, setFilterTwitter] = useState(false);
+  const [filterGithub, setFilterGithub] = useState(false);
+  const [page, setPage] = useState(0);
+  const pageSize = 50;
 
-  const { data: credentialsMeta = [] } = useQuery<CredentialMeta[]>({
-    queryKey: ["/api/talent/credentials"],
+  const { data: stats } = useQuery<BuilderStats>({
+    queryKey: ["/api/builders/stats"],
   });
 
-  const groupedCredentials = credentialsMeta.reduce<Record<string, CredentialMeta[]>>((acc, cred) => {
-    const key = cred.dataIssuer || "Other";
-    if (!acc[key]) acc[key] = [];
-    acc[key].push(cred);
-    return acc;
-  }, {});
-
-  const { data: discoverResult, isFetching, refetch, error: discoverError } = useQuery<{
-    profiles: DiscoverProfile[];
-    total: number;
-    withTwitter: number;
-  }>({
-    queryKey: ["/api/talent/discover", count, humanCheckmark, selectedCredentials],
+  const { data: builders = [], isLoading } = useQuery<BuilderRecord[]>({
+    queryKey: ["/api/builders", searchText, filterTwitter, filterGithub, page],
     queryFn: async () => {
-      const params = new URLSearchParams({ count: String(count) });
-      if (humanCheckmark) params.set("humanCheckmark", "true");
-      if (selectedCredentials.length > 0) params.set("credentials", selectedCredentials.join(","));
-      const res = await fetch(`/api/talent/discover?${params}`, { credentials: "include" });
+      const params = new URLSearchParams({
+        limit: String(pageSize),
+        offset: String(page * pageSize),
+      });
+      if (searchText) params.set("search", searchText);
+      if (filterTwitter) params.set("hasTwitter", "true");
+      if (filterGithub) params.set("hasGithub", "true");
+      const res = await fetch(`/api/builders?${params}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch");
       return res.json();
     },
-    enabled: false,
-    retry: false,
   });
 
-  useEffect(() => {
-    if (discoverError) {
-      toast({ title: "Error", description: "Failed to discover builders. Please try again.", variant: "destructive" });
-    }
-  }, [discoverError]);
-
-  const profiles = discoverResult?.profiles || [];
-
-  function handleSearch() {
-    setHasSearched(true);
-    refetch();
-  }
-
-  function toggleCredential(slug: string) {
-    setSelectedCredentials((prev) =>
-      prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug]
-    );
-  }
+  const syncMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/builders/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ batchSize: 100 }),
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Sync failed");
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      toast({
+        title: "Sync Complete",
+        description: `Fetched ${data.fetched} builders (${data.created} new, ${data.updated} updated). Total: ${data.total}.`,
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/builders"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/builders/stats"] });
+    },
+    onError: () => {
+      toast({ title: "Sync Failed", description: "Could not sync builders. Please try again.", variant: "destructive" });
+    },
+  });
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500" data-testid="panel-discover">
       <div>
         <h2 className="text-2xl font-bold text-foreground mb-1" data-testid="text-discover-title">Discover Builders</h2>
         <p className="text-sm text-muted-foreground">
-          Find top-ranked builders from Talent Protocol and discover their X profiles for scouting.
+          Browse top-ranked builders saved from Talent Protocol. Sync more builders to expand your database over time.
         </p>
       </div>
 
+      {stats && (
+        <div className="grid grid-cols-3 gap-3">
+          <Card className="border-border/40 bg-card/50">
+            <CardContent className="py-3 px-4 flex items-center gap-3">
+              <Database className="h-5 w-5 text-emerald-400 shrink-0" />
+              <div>
+                <p className="text-lg font-bold" data-testid="text-stats-total">{stats.total}</p>
+                <p className="text-[11px] text-muted-foreground">Builders Tracked</p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="border-border/40 bg-card/50">
+            <CardContent className="py-3 px-4 flex items-center gap-3">
+              <Globe className="h-5 w-5 text-sky-400 shrink-0" />
+              <div>
+                <p className="text-lg font-bold" data-testid="text-stats-twitter">{stats.withTwitter}</p>
+                <p className="text-[11px] text-muted-foreground">With X Profile</p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="border-border/40 bg-card/50">
+            <CardContent className="py-3 px-4 flex items-center gap-3">
+              <Github className="h-5 w-5 text-purple-400 shrink-0" />
+              <div>
+                <p className="text-lg font-bold" data-testid="text-stats-github">{stats.withGithub}</p>
+                <p className="text-[11px] text-muted-foreground">With GitHub</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       <Card className="border-border/40 bg-card/50">
-        <CardContent className="pt-6 space-y-4">
-          <div className="flex flex-wrap items-end gap-4">
-            <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">Number of builders</Label>
-              <div className="flex items-center gap-2">
-                {[25, 50, 100].map((n) => (
-                  <Button
-                    key={n}
-                    variant={count === n ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setCount(n)}
-                    className="h-8 px-3 text-xs"
-                    data-testid={`button-count-${n}`}
-                  >
-                    Top {n}
-                  </Button>
-                ))}
+        <CardContent className="pt-5 pb-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                placeholder="Search builders by name, X handle, or GitHub..."
+                value={searchText}
+                onChange={(e) => { setSearchText(e.target.value); setPage(0); }}
+                className="pl-8 h-8 text-xs"
+                data-testid="input-search-builders"
+              />
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1.5">
+                <Switch
+                  checked={filterTwitter}
+                  onCheckedChange={(v) => { setFilterTwitter(v); setPage(0); }}
+                  data-testid="switch-filter-twitter"
+                />
+                <Label className="text-[11px] text-muted-foreground">Has X</Label>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Switch
+                  checked={filterGithub}
+                  onCheckedChange={(v) => { setFilterGithub(v); setPage(0); }}
+                  data-testid="switch-filter-github"
+                />
+                <Label className="text-[11px] text-muted-foreground">Has GitHub</Label>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Switch
-                checked={humanCheckmark}
-                onCheckedChange={setHumanCheckmark}
-                data-testid="switch-human-checkmark"
-              />
-              <Label className="text-xs text-muted-foreground">Verified humans only</Label>
-            </div>
-
             <Button
-              onClick={handleSearch}
-              disabled={isFetching}
+              onClick={() => syncMutation.mutate()}
+              disabled={syncMutation.isPending}
               className="bg-emerald-500 hover:bg-emerald-600 text-black font-medium h-8 px-4 text-xs"
-              data-testid="button-discover-search"
+              data-testid="button-sync-builders"
             >
-              {isFetching ? (
+              {syncMutation.isPending ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                  Searching...
+                  Syncing...
                 </>
               ) : (
                 <>
-                  <Search className="h-3.5 w-3.5 mr-1.5" />
-                  Discover
+                  <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+                  Sync More Builders
                 </>
               )}
             </Button>
           </div>
-
-          {Object.keys(groupedCredentials).length > 0 && (
-            <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">Filter by credentials (optional)</Label>
-              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
-                {Object.entries(groupedCredentials).map(([issuer, creds]) =>
-                  creds.slice(0, 10).map((cred) => (
-                    <button
-                      key={cred.slug}
-                      onClick={() => toggleCredential(cred.slug)}
-                      className={`inline-flex items-center px-2 py-1 rounded-md text-[11px] border transition-colors ${
-                        selectedCredentials.includes(cred.slug)
-                          ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400"
-                          : "bg-secondary/30 border-border/40 text-muted-foreground hover:text-foreground"
-                      }`}
-                      data-testid={`button-credential-${cred.slug}`}
-                    >
-                      {cred.name}
-                    </button>
-                  ))
-                )}
-              </div>
-              {selectedCredentials.length > 0 && (
-                <button
-                  onClick={() => setSelectedCredentials([])}
-                  className="text-[11px] text-muted-foreground hover:text-foreground"
-                  data-testid="button-clear-credentials"
-                >
-                  Clear filters
-                </button>
-              )}
-            </div>
-          )}
         </CardContent>
       </Card>
 
-      {isFetching && (
-        <div className="flex flex-col items-center justify-center py-16 gap-3">
+      {syncMutation.isPending && (
+        <div className="flex flex-col items-center justify-center py-8 gap-3">
           <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
-          <p className="text-sm text-muted-foreground">Fetching top builders and their X profiles...</p>
-          <p className="text-xs text-muted-foreground">This may take a moment as we look up each builder's socials.</p>
+          <p className="text-sm text-muted-foreground">Fetching and enriching the next batch of builders...</p>
+          <p className="text-xs text-muted-foreground">This may take a moment as we look up X and GitHub profiles.</p>
         </div>
       )}
 
-      {!isFetching && hasSearched && profiles.length === 0 && (
+      {isLoading && !syncMutation.isPending && (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      )}
+
+      {!isLoading && builders.length === 0 && stats?.total === 0 && (
         <div className="text-center py-16">
           <Compass className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
-          <p className="text-sm text-muted-foreground">No builders found matching your criteria.</p>
-          <p className="text-xs text-muted-foreground mt-1">Try adjusting your filters or increasing the count.</p>
+          <p className="text-sm text-muted-foreground">No builders in your database yet.</p>
+          <p className="text-xs text-muted-foreground mt-1">Click "Sync More Builders" to fetch your first batch of top builders.</p>
         </div>
       )}
 
-      {!isFetching && profiles.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground" data-testid="text-discover-stats">
-              {discoverResult?.total} builders found — {discoverResult?.withTwitter} with X profiles
-            </p>
-          </div>
+      {!isLoading && builders.length === 0 && stats && stats.total > 0 && (
+        <div className="text-center py-16">
+          <Filter className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground">No builders match your current filters.</p>
+          <p className="text-xs text-muted-foreground mt-1">Try adjusting your search or filters.</p>
+        </div>
+      )}
 
+      {!isLoading && builders.length > 0 && (
+        <div className="space-y-3">
           <div className="space-y-2">
-            {profiles.map((profile, index) => (
-              <Card key={profile.id || index} className="border-border/30 bg-card/40 hover:bg-card/60 transition-colors" data-testid={`card-discover-${index}`}>
+            {builders.map((builder, index) => (
+              <Card key={builder.id} className="border-border/30 bg-card/40 hover:bg-card/60 transition-colors" data-testid={`card-builder-${builder.id}`}>
                 <CardContent className="py-3 px-4">
                   <div className="flex items-center gap-3">
-                    <div className="flex items-center justify-center w-7 h-7 rounded-full bg-secondary/50 text-xs font-mono text-muted-foreground shrink-0">
-                      {profile.rankPosition || index + 1}
+                    <div className="flex items-center justify-center w-7 h-7 rounded-full bg-secondary/50 text-xs font-mono text-muted-foreground shrink-0" data-testid={`text-rank-${builder.id}`}>
+                      {builder.rankPosition || page * pageSize + index + 1}
                     </div>
 
-                    {profile.imageUrl ? (
+                    {builder.imageUrl ? (
                       <img
-                        src={profile.imageUrl}
-                        alt={profile.displayName}
+                        src={builder.imageUrl}
+                        alt={builder.displayName}
                         className="w-9 h-9 rounded-full object-cover shrink-0"
                       />
                     ) : (
                       <Avatar className="w-9 h-9 shrink-0">
                         <AvatarFallback className="text-xs">
-                          {(profile.displayName || profile.name || "?").charAt(0).toUpperCase()}
+                          {(builder.displayName || builder.name || "?").charAt(0).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
                     )}
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium truncate">{profile.displayName || profile.name}</span>
-                        {profile.humanCheckmark && (
+                        <span className="text-sm font-medium truncate" data-testid={`text-name-${builder.id}`}>{builder.displayName || builder.name}</span>
+                        {builder.humanCheckmark && (
                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
                         )}
-                        {profile.score !== undefined && (
-                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 shrink-0">
-                            {profile.score}
+                        {builder.score !== null && (
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 shrink-0" data-testid={`text-score-${builder.id}`}>
+                            {builder.score}
                           </Badge>
                         )}
                       </div>
-                      {profile.bio && (
-                        <p className="text-xs text-muted-foreground truncate mt-0.5">{profile.bio}</p>
+                      {builder.bio && (
+                        <p className="text-xs text-muted-foreground truncate mt-0.5" data-testid={`text-bio-${builder.id}`}>{builder.bio}</p>
                       )}
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      {profile.tags?.length > 0 && (
+                      {builder.tags?.length > 0 && (
                         <div className="hidden md:flex items-center gap-1">
-                          {profile.tags.slice(0, 2).map((tag) => (
+                          {builder.tags.slice(0, 2).map((tag) => (
                             <Badge key={tag} variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
                               {tag}
                             </Badge>
@@ -2233,25 +2246,66 @@ function DiscoverBuildersPanel() {
                         </div>
                       )}
 
-                      {profile.twitterHandle ? (
+                      {builder.githubHandle && (
                         <a
-                          href={`https://x.com/${profile.twitterHandle}`}
+                          href={`https://github.com/${builder.githubHandle}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-purple-500/10 border border-purple-500/30 text-purple-400 hover:bg-purple-500/20 transition-colors"
+                          data-testid={`link-github-${builder.id}`}
+                        >
+                          <Github className="h-3 w-3" />
+                          {builder.githubHandle}
+                        </a>
+                      )}
+
+                      {builder.twitterHandle ? (
+                        <a
+                          href={`https://x.com/${builder.twitterHandle}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-sky-500/10 border border-sky-500/30 text-sky-400 hover:bg-sky-500/20 transition-colors"
-                          data-testid={`link-twitter-${index}`}
+                          data-testid={`link-twitter-${builder.id}`}
                         >
                           <Globe className="h-3 w-3" />
-                          @{profile.twitterHandle}
+                          @{builder.twitterHandle}
                         </a>
                       ) : (
-                        <span className="text-[11px] text-muted-foreground/50 px-2">No X profile</span>
+                        <span className="text-[11px] text-muted-foreground/50 px-2" data-testid={`text-no-twitter-${builder.id}`}>No X</span>
                       )}
                     </div>
                   </div>
                 </CardContent>
               </Card>
             ))}
+          </div>
+
+          <div className="flex items-center justify-between pt-2">
+            <p className="text-xs text-muted-foreground" data-testid="text-page-info">
+              Showing {page * pageSize + 1}–{page * pageSize + builders.length} of {stats?.total || "?"}
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page === 0}
+                onClick={() => setPage(p => p - 1)}
+                className="h-7 text-xs"
+                data-testid="button-prev-page"
+              >
+                Previous
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={builders.length < pageSize}
+                onClick={() => setPage(p => p + 1)}
+                className="h-7 text-xs"
+                data-testid="button-next-page"
+              >
+                Next
+              </Button>
+            </div>
           </div>
         </div>
       )}

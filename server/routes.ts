@@ -355,6 +355,59 @@ export async function registerRoutes(
     }
   });
 
+  // --- Builders (persistent) ---
+  app.get("/api/builders", isAuthenticated, async (req, res) => {
+    try {
+      const options: any = {};
+      if (req.query.hasTwitter === "true") options.hasTwitter = true;
+      if (req.query.hasGithub === "true") options.hasGithub = true;
+      if (req.query.minScore) options.minScore = parseInt(req.query.minScore as string);
+      if (req.query.limit) options.limit = Math.min(parseInt(req.query.limit as string), 500);
+      if (req.query.offset) options.offset = parseInt(req.query.offset as string);
+      if (req.query.search) options.search = req.query.search as string;
+      if (!options.limit) options.limit = 100;
+      const builders = await storage.getBuilders(options);
+      res.json(builders);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to fetch builders" });
+    }
+  });
+
+  app.get("/api/builders/stats", isAuthenticated, async (_req, res) => {
+    try {
+      const stats = await storage.getBuildersStats();
+      res.json(stats);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to fetch builder stats" });
+    }
+  });
+
+  app.post("/api/builders/sync", isAuthenticated, async (req, res) => {
+    try {
+      const batchSize = Math.min(parseInt(req.body?.batchSize as string) || 100, 200);
+      const result = await talent.syncBuilders(batchSize);
+      await storage.createHistoryLog({
+        action: "Builder sync completed",
+        reason: `Fetched ${result.fetched} builders: ${result.created} new, ${result.updated} updated. Total: ${result.total}.`,
+      });
+      res.json(result);
+    } catch (err: any) {
+      console.error("Builder sync error:", err);
+      res.status(500).json({ error: err.message || "Failed to sync builders" });
+    }
+  });
+
+  app.delete("/api/builders/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      await storage.deleteBuilder(id);
+      res.status(204).send();
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to delete builder" });
+    }
+  });
+
   // --- DexScreener API ---
   app.get("/api/dex/search", isAuthenticated, async (req, res) => {
     try {
