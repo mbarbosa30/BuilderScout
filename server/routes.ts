@@ -458,8 +458,7 @@ export async function registerRoutes(
     try {
       const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
-      const builders = await storage.getBuilders();
-      const builder = builders.find(b => b.id === id);
+      const builder = await storage.getBuilderById(id);
       if (!builder) return res.status(404).json({ error: "Builder not found" });
       const result = await review.deepReviewBuilder(builder);
       res.json(result);
@@ -473,11 +472,10 @@ export async function registerRoutes(
     try {
       const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
-      const allBuilders = await storage.getBuilders();
-      const builder = allBuilders.find(b => b.id === id);
+      const builder = await storage.getBuilderById(id);
       if (!builder) return res.status(404).json({ error: "Builder not found" });
       if (builder.traction) return res.json(builder.traction);
-      return res.status(404).json({ error: "No traction data found for this builder" });
+      return res.json({});
     } catch (err: any) {
       res.status(500).json({ error: err.message || "Failed to fetch traction data" });
     }
@@ -487,8 +485,7 @@ export async function registerRoutes(
     try {
       const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
-      const allBuilders = await storage.getBuilders();
-      const builder = allBuilders.find(b => b.id === id);
+      const builder = await storage.getBuilderById(id);
       if (!builder) return res.status(404).json({ error: "Builder not found" });
       if (!builder.githubHandle) return res.status(400).json({ error: "Builder has no GitHub handle" });
       const result = await traction.analyzeBuilderTraction(builder.githubHandle);
@@ -497,6 +494,40 @@ export async function registerRoutes(
     } catch (err: any) {
       console.error("Traction analysis error:", err);
       res.status(500).json({ error: err.message || "Failed to analyze traction" });
+    }
+  });
+
+  app.get("/api/builders/:id/credentials", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const builder = await storage.getBuilderById(id);
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+      if (builder.credentials) return res.json(builder.credentials);
+      return res.json({});
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to fetch credentials" });
+    }
+  });
+
+  app.post("/api/builders/:id/credentials", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const builder = await storage.getBuilderById(id);
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+      if (!builder.talentId || builder.talentId.startsWith("manual_")) {
+        return res.status(400).json({ error: "Builder has no Talent Protocol profile" });
+      }
+      const result = await talent.getBuilderCredentials(builder.talentId);
+      if (!result || Object.keys(result).length === 0) {
+        return res.status(502).json({ error: "No credential data returned from Talent Protocol" });
+      }
+      await storage.updateBuilderCredentials(id, result);
+      res.json(result);
+    } catch (err: any) {
+      console.error("Credentials fetch error:", err);
+      res.status(500).json({ error: err.message || "Failed to fetch credentials" });
     }
   });
 

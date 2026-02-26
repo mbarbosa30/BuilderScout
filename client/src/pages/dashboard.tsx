@@ -2503,6 +2503,7 @@ function DiscoverBuildersPanel() {
   const [filterTwitter, setFilterTwitter] = useState(false);
   const [filterGithub, setFilterGithub] = useState(false);
   const [filterRanked, setFilterRanked] = useState(true);
+  const [builderSortBy, setBuilderSortBy] = useState<string>("rank");
   const [page, setPage] = useState(0);
   const [addHandle, setAddHandle] = useState("");
   const [reviewBuilder, setReviewBuilder] = useState<{ id: number; name: string } | null>(null);
@@ -2812,9 +2813,40 @@ function DiscoverBuildersPanel() {
 
       {!isLoading && builders.length > 0 && (
         <div className="space-y-3">
-          <p className="text-[11px] text-muted-foreground mb-1">Sorted by Rank (best first)</p>
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-[11px] text-muted-foreground">Sort by:</span>
+            <select
+              value={builderSortBy}
+              onChange={(e) => setBuilderSortBy(e.target.value)}
+              className="text-[11px] bg-card border border-border/50 rounded px-1.5 py-0.5 text-foreground"
+              data-testid="select-builder-sort"
+            >
+              <option value="rank">Rank</option>
+              <option value="score">Builder Score</option>
+              <option value="github">GitHub Contributions</option>
+              <option value="onchain">Onchain Transactions</option>
+              <option value="rewards">Builder Rewards</option>
+              <option value="recent">Recently Added</option>
+            </select>
+          </div>
           <div className="space-y-2">
-            {builders.map((builder) => (
+            {[...builders].sort((a, b) => {
+              const getCred = (builder: any, key: string) => (builder.credentials as any)?.[key] ?? 0;
+              switch (builderSortBy) {
+                case "score":
+                  return (b.score ?? 0) - (a.score ?? 0);
+                case "github":
+                  return getCred(b, "githubTotalContributions") - getCred(a, "githubTotalContributions");
+                case "onchain":
+                  return getCred(b, "onchainTotalContractTx") - getCred(a, "onchainTotalContractTx");
+                case "rewards":
+                  return getCred(b, "talentBuilderRewardsUsd") - getCred(a, "talentBuilderRewardsUsd");
+                case "recent":
+                  return new Date(b.discoveredAt ?? 0).getTime() - new Date(a.discoveredAt ?? 0).getTime();
+                default:
+                  return (a.rankPosition ?? 999999) - (b.rankPosition ?? 999999);
+              }
+            }).map((builder) => (
               <Card key={builder.id} className="border-border/30 bg-card/40 hover:bg-card/60 transition-colors" data-testid={`card-builder-${builder.id}`}>
                 <CardContent className="py-3 px-4">
                   <div className="flex gap-3">
@@ -2860,6 +2892,40 @@ function DiscoverBuildersPanel() {
                       {builder.bio && (
                         <p className="text-xs text-muted-foreground line-clamp-2" data-testid={`text-bio-${builder.id}`}>{builder.bio}</p>
                       )}
+
+                      {(() => {
+                        const creds = builder.credentials as any;
+                        if (!creds) return null;
+                        const items: { label: string; value: string; color: string }[] = [];
+                        if (creds.githubTotalContributions != null && creds.githubTotalContributions > 0) {
+                          items.push({ label: "GH Contribs", value: formatNumber(creds.githubTotalContributions), color: "text-emerald-400" });
+                        }
+                        if (creds.github30dContributions != null && creds.github30dContributions > 0) {
+                          items.push({ label: "30d", value: formatNumber(creds.github30dContributions), color: "text-emerald-400" });
+                        }
+                        if (creds.onchainTotalContractTx != null && creds.onchainTotalContractTx > 0) {
+                          items.push({ label: "Contract Tx", value: formatNumber(creds.onchainTotalContractTx), color: "text-blue-400" });
+                        }
+                        if (creds.onchainMainnetContractsDeployed != null && creds.onchainMainnetContractsDeployed > 0) {
+                          items.push({ label: "Deployed", value: String(creds.onchainMainnetContractsDeployed), color: "text-blue-400" });
+                        }
+                        if (creds.talentBuilderRewardsUsd != null && creds.talentBuilderRewardsUsd > 0) {
+                          items.push({ label: "Rewards", value: "$" + formatNumber(creds.talentBuilderRewardsUsd), color: "text-yellow-400" });
+                        }
+                        if (creds.builderScore != null && creds.builderScore > 0) {
+                          items.push({ label: "Score", value: String(creds.builderScore), color: "text-purple-400" });
+                        }
+                        if (items.length === 0) return null;
+                        return (
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {items.map((item) => (
+                              <span key={item.label} className="text-[10px] text-muted-foreground">
+                                {item.label}: <span className={`font-mono font-medium ${item.color}`}>{item.value}</span>
+                              </span>
+                            ))}
+                          </div>
+                        );
+                      })()}
 
                       <div className="flex items-center gap-2 flex-wrap">
                         {builder.tags?.length > 0 && builder.tags.map((tag) => (

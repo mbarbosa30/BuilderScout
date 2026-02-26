@@ -56,6 +56,54 @@ export interface CredentialMeta {
   dataIssuer: string;
 }
 
+export interface DataPoint {
+  credentialSlug: string;
+  readableValue: string;
+  recalculatedAt: string | null;
+  accountSource: string | null;
+}
+
+export interface BuilderCredentials {
+  fetchedAt: string;
+  githubTotalContributions: number | null;
+  github30dContributions: number | null;
+  github7dContributions: number | null;
+  githubStars: number | null;
+  githubFollowers: number | null;
+  githubRepositories: number | null;
+  githubCryptoRepoCommits: number | null;
+  githubBaseEcoCommits: number | null;
+  onchainTotalContractTx: number | null;
+  onchainMainnetContractsDeployed: number | null;
+  onchainActiveContracts: number | null;
+  onchainMonthlyContractTx: number | null;
+  baseTotalContractTx: number | null;
+  baseMainnetContractsDeployed: number | null;
+  baseActiveContracts: number | null;
+  talentBuilderRewardsUsd: number | null;
+  builderScore: number | null;
+  builderScoreRank: number | null;
+}
+
+const CREDENTIAL_SLUGS_TO_FETCH = [
+  "github_total_contributions",
+  "github_30d_contributions",
+  "github_7d_contributions",
+  "github_stars",
+  "github_followers",
+  "github_repositories",
+  "github_crypto_repositories_commits",
+  "github_base_eco_repositories_commits",
+  "onchain_total_contract_transactions",
+  "onchain_mainnet_contracts_deployed",
+  "onchain_mainnet_active_contracts",
+  "onchain_monthly_contract_transactions",
+  "base_total_contract_transactions",
+  "base_mainnet_contracts_deployed",
+  "base_mainnet_active_contracts",
+  "talent_builder_rewards_total_usd",
+];
+
 let discoverCache: { data: TalentProfile[]; timestamp: number; key: string } | null = null;
 const DISCOVER_CACHE_TTL = 30 * 60 * 1000;
 
@@ -250,6 +298,98 @@ export async function getSocials(id: string): Promise<TalentSocial[]> {
   }
 }
 
+export async function getDataPoints(id: string, credentialSlug: string): Promise<DataPoint[]> {
+  const apiKey = getApiKey();
+  try {
+    const params = new URLSearchParams({ id, credential_slug: credentialSlug });
+    const res = await fetch(`${TALENT_API_BASE}/data_points?${params}`, {
+      headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.data_points || []).map((dp: any) => ({
+      credentialSlug: dp.credential_slug || credentialSlug,
+      readableValue: dp.readable_value || "0",
+      recalculatedAt: dp.recalculated_at || null,
+      accountSource: dp.account_source || null,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function getBuilderCredentials(talentId: string): Promise<BuilderCredentials> {
+  console.log(`[Talent] Fetching credentials for ${talentId}...`);
+
+  const scorePromise = getScoreDirect(talentId, "builder_score");
+
+  const credPromises = CREDENTIAL_SLUGS_TO_FETCH.map(async (slug) => {
+    const dps = await getDataPoints(talentId, slug);
+    return { slug, dps };
+  });
+
+  const [scoreResult, ...credResults] = await Promise.all([scorePromise, ...credPromises]);
+
+  const credMap = new Map<string, string>();
+  for (const { slug, dps } of credResults) {
+    if (dps.length > 0) {
+      credMap.set(slug, dps[0].readableValue);
+    }
+  }
+
+  function parseNum(slug: string): number | null {
+    const val = credMap.get(slug);
+    if (!val) return null;
+    const cleaned = val.replace(/[^0-9.\-]/g, "");
+    const num = parseFloat(cleaned);
+    return isNaN(num) ? null : num;
+  }
+
+  const result: BuilderCredentials = {
+    fetchedAt: new Date().toISOString(),
+    githubTotalContributions: parseNum("github_total_contributions"),
+    github30dContributions: parseNum("github_30d_contributions"),
+    github7dContributions: parseNum("github_7d_contributions"),
+    githubStars: parseNum("github_stars"),
+    githubFollowers: parseNum("github_followers"),
+    githubRepositories: parseNum("github_repositories"),
+    githubCryptoRepoCommits: parseNum("github_crypto_repositories_commits"),
+    githubBaseEcoCommits: parseNum("github_base_eco_repositories_commits"),
+    onchainTotalContractTx: parseNum("onchain_total_contract_transactions"),
+    onchainMainnetContractsDeployed: parseNum("onchain_mainnet_contracts_deployed"),
+    onchainActiveContracts: parseNum("onchain_mainnet_active_contracts"),
+    onchainMonthlyContractTx: parseNum("onchain_monthly_contract_transactions"),
+    baseTotalContractTx: parseNum("base_total_contract_transactions"),
+    baseMainnetContractsDeployed: parseNum("base_mainnet_contracts_deployed"),
+    baseActiveContracts: parseNum("base_mainnet_active_contracts"),
+    talentBuilderRewardsUsd: parseNum("talent_builder_rewards_total_usd"),
+    builderScore: scoreResult?.points ?? null,
+    builderScoreRank: scoreResult?.rankPosition ?? null,
+  };
+
+  console.log(`[Talent] Credentials for ${talentId}: ghContribs=${result.githubTotalContributions}, onchainTx=${result.onchainTotalContractTx}, rewards=$${result.talentBuilderRewardsUsd}, score=${result.builderScore}`);
+  return result;
+}
+
+export async function getScorersMetadata(): Promise<{ slug: string; name: string; description: string; finalized: boolean }[]> {
+  const apiKey = getApiKey();
+  try {
+    const res = await fetch(`${TALENT_API_BASE}/scorers_meta`, {
+      headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.scorers || []).map((s: any) => ({
+      slug: s.slug || "",
+      name: s.name || "",
+      description: s.description || "",
+      finalized: !!s.finalized_at,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 function extractTwitterHandle(socials: TalentSocial[]): string | undefined {
   const twitter = socials.find(
     (s) => s.source === "twitter" || s.source === "x" || s.source === "twitter_account"
@@ -325,15 +465,14 @@ export async function discoverTopBuilders(
         seenIds.add(profile.id);
 
         const hasName = !!(profile.displayName || profile.name);
-        const hasRank = profile.rankPosition != null;
-        if (hasName && hasRank) {
+        if (hasName) {
           allProfiles.push(profile);
         } else {
           discoverSkipped++;
         }
       }
 
-      console.log(`[Talent] Discover [${tag}]: page ${page}, kept ${allProfiles.length} (skipped ${discoverSkipped} low-quality)`);
+      console.log(`[Talent] Discover [${tag}]: page ${page}, kept ${allProfiles.length} (skipped ${discoverSkipped} unnamed)`);
       if (allProfiles.length >= count) break;
       if (result.profiles.length < perPage) break;
     }
@@ -377,6 +516,24 @@ export async function discoverTopBuilders(
     }));
     const stats = await storage.upsertBuilders(builderData);
     console.log(`[Talent] Persisted builders to DB: ${stats.created} created, ${stats.updated} updated`);
+
+    console.log(`[Talent] Fetching credentials for ${result.length} profiles...`);
+    await batchWithConcurrency(
+      result,
+      async (profile) => {
+        try {
+          const creds = await getBuilderCredentials(profile.id);
+          const builder = await storage.getBuilderByTalentId(profile.id);
+          if (builder) {
+            await storage.updateBuilderCredentials(builder.id, creds);
+          }
+        } catch (err: any) {
+          console.log(`[Talent] Failed to fetch credentials for ${profile.displayName}: ${err.message}`);
+        }
+      },
+      3
+    );
+    console.log(`[Talent] Credentials fetch complete`);
   } catch (err: any) {
     console.error(`[Talent] Failed to persist builders: ${err.message}`);
   }
@@ -412,15 +569,14 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
         seenIds.add(profile.id);
 
         const hasName = !!(profile.displayName || profile.name);
-        const hasRank = profile.rankPosition != null;
-        if (hasName && hasRank) {
+        if (hasName) {
           allProfiles.push(profile);
         } else {
           skipped++;
         }
       }
 
-      console.log(`[Talent] Sync [${tag}]: page ${page}, kept ${allProfiles.length} total (skipped ${skipped} unranked)`);
+      console.log(`[Talent] Sync [${tag}]: page ${page}, kept ${allProfiles.length} total (skipped ${skipped} unnamed)`);
 
       if (allProfiles.length >= batchSize) break;
       if (result.profiles.length < 25) break;
@@ -469,6 +625,23 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
 
   const stats = await storage.upsertBuilders(builderData);
   const newStats = await storage.getBuildersStats();
+
+  console.log(`[Talent] Sync: fetching credentials for ${enriched.length} profiles...`);
+  await batchWithConcurrency(
+    enriched,
+    async (profile) => {
+      try {
+        const creds = await getBuilderCredentials(profile.id);
+        const builder = await storage.getBuilderByTalentId(profile.id);
+        if (builder) {
+          await storage.updateBuilderCredentials(builder.id, creds);
+        }
+      } catch (err: any) {
+        console.log(`[Talent] Credential fetch failed for ${profile.displayName}: ${err.message}`);
+      }
+    },
+    3
+  );
 
   console.log(`[Talent] Sync complete: fetched ${enriched.length}, created ${stats.created}, updated ${stats.updated}, total now ${newStats.total}`);
 
@@ -588,6 +761,16 @@ export async function lookupAndSaveBuilder(twitterHandle: string): Promise<any> 
 
   const saved = await storage.upsertBuilder(builderData);
   console.log(`[Talent] Builder saved: @${cleanHandle} (talentId: ${builderData.talentId}, github: ${githubHandle || "none"})`);
+
+  if (profile?.id && !profile.id.startsWith("manual_")) {
+    try {
+      const creds = await getBuilderCredentials(profile.id);
+      await storage.updateBuilderCredentials(saved.id, creds);
+      console.log(`[Talent] Credentials saved for @${cleanHandle}`);
+    } catch (err: any) {
+      console.log(`[Talent] Credential fetch failed for @${cleanHandle}: ${err.message}`);
+    }
+  }
 
   return saved;
 }

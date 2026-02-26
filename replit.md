@@ -122,7 +122,9 @@ Preferred communication style: Simple, everyday language.
 - `GET /api/builders/:id/review` — Get latest AI deep review for a builder
 - `POST /api/builders/:id/review` — Trigger a new AI deep review (fetches X tweets, GitHub data, analyzes with Grok)
 - `GET /api/builders/:id/traction` — Get stored traction analysis for a builder
-- `POST /api/builders/:id/traction` — Trigger fresh traction analysis (GitHub repos, npm, Tranco, SimilarWeb, Wayback)
+- `POST /api/builders/:id/traction` — Trigger fresh traction analysis (GitHub repos, npm, Tranco, Wayback)
+- `GET /api/builders/:id/credentials` — Get stored Talent Protocol credential data for a builder
+- `POST /api/builders/:id/credentials` — Fetch fresh credential data points from Talent Protocol (GitHub contributions, onchain tx, rewards)
 - `GET /api/dex/search?q=` — Search token pairs
 - `GET /api/dex/token/:address` — Get pairs for a token address
 - `GET /api/dex/pair/:chainId/:pairAddress` — Get specific pair

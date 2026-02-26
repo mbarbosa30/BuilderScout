@@ -42,6 +42,7 @@ export interface IStorage {
     search?: string;
   }): Promise<Builder[]>;
   getBuilderByTalentId(talentId: string): Promise<Builder | undefined>;
+  getBuilderById(id: number): Promise<Builder | undefined>;
   getBuilderByTwitterHandle(handle: string): Promise<Builder | undefined>;
   upsertBuilder(data: InsertBuilder): Promise<Builder>;
   upsertBuilders(data: InsertBuilder[]): Promise<{ created: number; updated: number }>;
@@ -50,6 +51,7 @@ export interface IStorage {
   clearAllBuilders(): Promise<number>;
 
   updateBuilderTraction(id: number, traction: any): Promise<Builder | undefined>;
+  updateBuilderCredentials(id: number, credentials: any): Promise<Builder | undefined>;
 
   createBuilderReview(review: InsertBuilderReview): Promise<BuilderReview>;
   getBuilderReview(builderId: number): Promise<BuilderReview | undefined>;
@@ -175,6 +177,11 @@ export class DatabaseStorage implements IStorage {
     return found;
   }
 
+  async getBuilderById(id: number): Promise<Builder | undefined> {
+    const [found] = await db.select().from(builders).where(eq(builders.id, id));
+    return found;
+  }
+
   async getBuilderByTwitterHandle(handle: string): Promise<Builder | undefined> {
     const clean = handle.replace(/^@/, "");
     const [found] = await db.select().from(builders).where(eq(builders.twitterHandle, clean));
@@ -251,6 +258,14 @@ export class DatabaseStorage implements IStorage {
   async updateBuilderTraction(id: number, traction: any): Promise<Builder | undefined> {
     const [updated] = await db.update(builders)
       .set({ traction, updatedAt: new Date() })
+      .where(eq(builders.id, id))
+      .returning();
+    return updated;
+  }
+
+  async updateBuilderCredentials(id: number, credentials: any): Promise<Builder | undefined> {
+    const [updated] = await db.update(builders)
+      .set({ credentials, updatedAt: new Date() })
       .where(eq(builders.id, id))
       .returning();
     return updated;
