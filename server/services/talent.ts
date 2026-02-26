@@ -21,6 +21,8 @@ export interface TalentProfile {
   rankPosition: number | null;
   tags: string[];
   mainRole: string;
+  twitterHandle?: string;
+  score?: number;
 }
 
 export interface TalentScore {
@@ -29,6 +31,32 @@ export interface TalentScore {
   rankPosition: number | null;
   lastCalculatedAt: string | null;
 }
+
+export interface TalentSocial {
+  source: string;
+  name: string;
+  profileUrl: string;
+}
+
+export interface DiscoverOptions {
+  count?: number;
+  humanCheckmark?: boolean;
+  minScore?: number;
+  maxScore?: number;
+  credentials?: { slug: string; valueRange?: { min?: number; max?: number } }[];
+  tags?: string[];
+  mainRole?: string[];
+}
+
+export interface CredentialMeta {
+  slug: string;
+  name: string;
+  category: string;
+  dataIssuer: string;
+}
+
+let discoverCache: { data: TalentProfile[]; timestamp: number; key: string } | null = null;
+const DISCOVER_CACHE_TTL = 30 * 60 * 1000;
 
 export async function getProfile(id: string, accountSource?: string): Promise<TalentProfile | null> {
   const apiKey = getApiKey();
@@ -103,7 +131,12 @@ export async function getScore(id: string, accountSource?: string, scorerSlug?: 
   }
 }
 
-export async function searchProfiles(query: Record<string, any>, page = 1, perPage = 25): Promise<{ profiles: TalentProfile[]; total: number }> {
+export async function searchProfiles(
+  query: Record<string, any>,
+  page = 1,
+  perPage = 25,
+  sort?: Record<string, any>
+): Promise<{ profiles: TalentProfile[]; total: number }> {
   const apiKey = getApiKey();
   try {
     const params = new URLSearchParams({
@@ -111,6 +144,9 @@ export async function searchProfiles(query: Record<string, any>, page = 1, perPa
       page: String(page),
       per_page: String(perPage),
     });
+    if (sort) {
+      params.set("sort", JSON.stringify(sort));
+    }
     const res = await fetch(`${TALENT_API_BASE}/search/advanced/profiles?${params}`, {
       headers: { "X-API-KEY": apiKey },
     });
@@ -191,6 +227,142 @@ export async function getTopBuilders(page = 1, perPage = 25): Promise<{ profiles
   return searchProfiles({ humanCheckmark: true }, page, perPage);
 }
 
+export async function getSocials(id: string): Promise<TalentSocial[]> {
+  const apiKey = getApiKey();
+  try {
+    const params = new URLSearchParams({ id });
+    const res = await fetch(`${TALENT_API_BASE}/socials?${params}`, {
+      headers: { "X-API-KEY": apiKey },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.socials || []).map((s: any) => ({
+      source: s.source || "",
+      name: s.name || s.username || s.display_name || "",
+      profileUrl: s.profile_url || "",
+    }));
+  } catch {
+    return [];
+  }
+}
+
+function extractTwitterHandle(socials: TalentSocial[]): string | undefined {
+  const twitter = socials.find(
+    (s) => s.source === "twitter" || s.source === "x" || s.source === "twitter_account"
+  );
+  if (!twitter) return undefined;
+  if (twitter.name) return twitter.name.replace(/^@/, "");
+  if (twitter.profileUrl) {
+    const match = twitter.profileUrl.match(/(?:twitter\.com|x\.com)\/([^/?]+)/);
+    if (match) return match[1];
+  }
+  return undefined;
+}
+
+async function batchWithConcurrency<T, R>(
+  items: T[],
+  fn: (item: T) => Promise<R>,
+  concurrency: number
+): Promise<R[]> {
+  const results: R[] = [];
+  for (let i = 0; i < items.length; i += concurrency) {
+    const batch = items.slice(i, i + concurrency);
+    const batchResults = await Promise.all(batch.map(fn));
+    results.push(...batchResults);
+  }
+  return results;
+}
+
+export async function discoverTopBuilders(
+  options: DiscoverOptions = {},
+  onProgress?: (current: number, total: number) => void
+): Promise<TalentProfile[]> {
+  const { count = 50, humanCheckmark, minScore, maxScore, credentials, tags, mainRole } = options;
+
+  const cacheKey = JSON.stringify(options);
+  if (discoverCache && discoverCache.key === cacheKey && Date.now() - discoverCache.timestamp < DISCOVER_CACHE_TTL) {
+    console.log(`[Talent] Returning cached discover results (${discoverCache.data.length} profiles)`);
+    return discoverCache.data;
+  }
+
+  console.log(`[Talent] Discovering top ${count} builders...`);
+
+  const query: Record<string, any> = {};
+  if (humanCheckmark) query.humanCheckmark = true;
+  if (minScore !== undefined || maxScore !== undefined) {
+    query.score = {};
+    if (minScore !== undefined) query.score.min = minScore;
+    if (maxScore !== undefined) query.score.max = maxScore;
+  }
+  if (credentials && credentials.length > 0) {
+    query.credentials = credentials;
+  }
+  if (tags && tags.length > 0) query.tags = tags;
+  if (mainRole && mainRole.length > 0) query.mainRole = mainRole;
+
+  const sort = { score: { order: "desc" } };
+  const perPage = 25;
+  const maxPages = Math.ceil(count / perPage);
+  const allProfiles: TalentProfile[] = [];
+
+  for (let page = 1; page <= maxPages; page++) {
+    const result = await searchProfiles(query, page, perPage, sort);
+    if (result.profiles.length === 0) break;
+    allProfiles.push(...result.profiles);
+    console.log(`[Talent] Fetched page ${page}, total profiles so far: ${allProfiles.length}`);
+    if (allProfiles.length >= count || result.profiles.length < perPage) break;
+  }
+
+  const profiles = allProfiles.slice(0, count);
+  console.log(`[Talent] Fetching socials for ${profiles.length} profiles...`);
+
+  const enriched = await batchWithConcurrency(
+    profiles,
+    async (profile, ) => {
+      const lookupId = profile.id || profile.mainWallet;
+    if (!lookupId) return { ...profile, twitterHandle: undefined };
+    const socials = await getSocials(lookupId);
+      const handle = extractTwitterHandle(socials);
+      if (onProgress) onProgress(profiles.indexOf(profile) + 1, profiles.length);
+      return { ...profile, twitterHandle: handle };
+    },
+    5
+  );
+
+  const result = enriched;
+
+  discoverCache = { data: result, timestamp: Date.now(), key: cacheKey };
+  console.log(`[Talent] Discovery complete: ${result.length} profiles, ${result.filter(p => p.twitterHandle).length} with X handles`);
+
+  return result;
+}
+
+export async function getCredentialsMeta(): Promise<CredentialMeta[]> {
+  const apiKey = getApiKey();
+  try {
+    const res = await fetch(`${TALENT_API_BASE}/data_issuers_meta`, {
+      headers: { "X-API-KEY": apiKey },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const result: CredentialMeta[] = [];
+    for (const issuer of data.data_issuers || []) {
+      const issuerName = issuer.name || issuer.slug || "";
+      for (const cred of issuer.credentials || []) {
+        result.push({
+          slug: cred.slug || "",
+          name: cred.name || cred.slug || "",
+          category: cred.category || "",
+          dataIssuer: issuerName,
+        });
+      }
+    }
+    return result;
+  } catch {
+    return [];
+  }
+}
+
 function mapProfile(p: any): TalentProfile {
   return {
     id: p.id || "",
@@ -205,6 +377,7 @@ function mapProfile(p: any): TalentProfile {
     rankPosition: p.rank_position ?? null,
     tags: p.tags || [],
     mainRole: p.main_role || "",
+    score: p.score ?? undefined,
   };
 }
 
