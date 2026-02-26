@@ -488,7 +488,7 @@ export async function registerRoutes(
       const builder = await storage.getBuilderById(id);
       if (!builder) return res.status(404).json({ error: "Builder not found" });
       if (!builder.githubHandle) return res.status(400).json({ error: "Builder has no GitHub handle" });
-      const result = await traction.analyzeBuilderTraction(builder.githubHandle);
+      const result = await traction.analyzeBuilderTraction(builder.githubHandle, builder.twitterHandle);
       await storage.updateBuilderTraction(id, result);
       res.json(result);
     } catch (err: any) {

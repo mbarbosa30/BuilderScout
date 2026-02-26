@@ -29,6 +29,10 @@ export interface SocialBuzz {
   totalLikes: number;
   totalRetweets: number;
   totalReplies: number;
+  engagementScore: number;
+  ownTweets: number;
+  mentionTweets: number;
+  projectTweets: number;
   projectUrlsSearched: number;
 }
 
@@ -201,7 +205,7 @@ async function analyzeGitHubActivity(owner: string, repos: GithubRepo[]): Promis
   let healthSum = 0;
   let healthCount = 0;
 
-  const topRepos = repos.slice(0, 8);
+  const topRepos = repos.slice(0, 15);
 
   const activityPromises = topRepos.map(async (repo) => {
     const [commits, contributors, health] = await Promise.all([
@@ -246,80 +250,129 @@ async function analyzeGitHubActivity(owner: string, repos: GithubRepo[]): Promis
   };
 }
 
-async function analyzeSocialBuzz(repos: GithubRepo[], githubHandle: string): Promise<SocialBuzz | null> {
+async function fetchTweetSearch(
+  bearerToken: string,
+  query: string,
+  seenIds: Set<string>,
+  maxResults: number = 100,
+): Promise<{ count: number; newCount: number; likes: number; retweets: number; replies: number; rateLimited: boolean }> {
+  try {
+    const params = new URLSearchParams({
+      query: `${query} -is:retweet`,
+      max_results: String(Math.min(maxResults, 100)),
+      "tweet.fields": "public_metrics",
+    });
+    const res = await fetch(`https://api.x.com/2/tweets/search/recent?${params}`, {
+      headers: { Authorization: `Bearer ${bearerToken}` },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (res.status === 429) {
+      console.log("[Traction] X API rate limited");
+      return { count: 0, newCount: 0, likes: 0, retweets: 0, replies: 0, rateLimited: true };
+    }
+    if (!res.ok) return { count: 0, newCount: 0, likes: 0, retweets: 0, replies: 0, rateLimited: false };
+    const data = await res.json();
+    let likes = 0, retweets = 0, replies = 0, newCount = 0;
+    if (data.data && Array.isArray(data.data)) {
+      for (const tweet of data.data) {
+        const tweetId = tweet.id || String(Math.random());
+        if (seenIds.has(tweetId)) continue;
+        seenIds.add(tweetId);
+        newCount++;
+        likes += tweet.public_metrics?.like_count || 0;
+        retweets += tweet.public_metrics?.retweet_count || 0;
+        replies += tweet.public_metrics?.reply_count || 0;
+      }
+    }
+    return { count: data.meta?.result_count || 0, newCount, likes, retweets, replies, rateLimited: false };
+  } catch {
+    return { count: 0, newCount: 0, likes: 0, retweets: 0, replies: 0, rateLimited: false };
+  }
+}
+
+async function analyzeSocialBuzz(repos: GithubRepo[], githubHandle: string, twitterHandle?: string | null): Promise<SocialBuzz | null> {
   const bearerToken = process.env.X_BEARER_TOKEN;
   if (!bearerToken) {
     console.log("[Traction] No X_BEARER_TOKEN, skipping social buzz analysis");
     return null;
   }
 
+  let ownTweets = 0;
+  let mentionTweets = 0;
+  let projectTweets = 0;
+  let totalLikes = 0;
+  let totalRetweets = 0;
+  let totalReplies = 0;
+  let queriesRun = 0;
+  const seenIds = new Set<string>();
+
+  const addMetrics = (r: { newCount: number; likes: number; retweets: number; replies: number }) => {
+    totalLikes += r.likes;
+    totalRetweets += r.retweets;
+    totalReplies += r.replies;
+  };
+
+  if (twitterHandle) {
+    const cleanHandle = twitterHandle.replace(/^@/, "");
+    const ownResult = await fetchTweetSearch(bearerToken, `from:${cleanHandle}`, seenIds, 100);
+    queriesRun++;
+    if (!ownResult.rateLimited) {
+      ownTweets = ownResult.newCount;
+      addMetrics(ownResult);
+      console.log(`[Traction] Own tweets for @${cleanHandle}: ${ownTweets} (${ownResult.likes} likes)`);
+    }
+
+    const mentionResult = await fetchTweetSearch(bearerToken, `@${cleanHandle} -from:${cleanHandle}`, seenIds, 100);
+    queriesRun++;
+    if (!mentionResult.rateLimited) {
+      mentionTweets = mentionResult.newCount;
+      addMetrics(mentionResult);
+      console.log(`[Traction] Mentions of @${cleanHandle}: ${mentionTweets} (${mentionResult.likes} likes)`);
+    }
+  }
+
+  const projectQueries: string[] = [];
   const urls: string[] = [];
   for (const repo of repos) {
     if (repo.homepage) {
       const domain = extractDomain(repo.homepage);
-      if (domain && !domain.includes("github.io") && domain !== "localhost" && !domain.includes("vercel.app")) {
+      if (domain && !domain.includes("github.io") && domain !== "localhost" && !domain.includes("vercel.app") && !domain.includes("netlify.app")) {
         urls.push(repo.homepage);
       }
     }
   }
-
-  const searchTerms: string[] = [];
-  for (const url of urls.slice(0, 3)) {
-    searchTerms.push(`url:"${url}"`);
+  for (const url of urls.slice(0, 2)) {
+    projectQueries.push(`url:"${url}"`);
   }
-
-  const topRepos = repos.filter((r) => r.stars >= 2).slice(0, 2);
+  const topRepos = repos.filter((r) => r.stars >= 5).slice(0, 2);
   for (const repo of topRepos) {
-    searchTerms.push(`"${repo.name}" ${githubHandle}`);
+    projectQueries.push(`"${repo.name}" (github OR project OR launch OR built)`);
+  }
+  if (projectQueries.length === 0 && !twitterHandle) {
+    projectQueries.push(`"${githubHandle}" (github OR project OR built OR shipped)`);
   }
 
-  if (searchTerms.length === 0) {
-    searchTerms.push(`"${githubHandle}" (github OR project OR built OR shipped)`);
+  for (const query of projectQueries.slice(0, 4)) {
+    const result = await fetchTweetSearch(bearerToken, query, seenIds, 100);
+    queriesRun++;
+    if (result.rateLimited) break;
+    projectTweets += result.newCount;
+    addMetrics(result);
   }
 
-  let totalTweets = 0;
-  let totalLikes = 0;
-  let totalRetweets = 0;
-  let totalReplies = 0;
-
-  for (const query of searchTerms.slice(0, 5)) {
-    try {
-      const params = new URLSearchParams({
-        query,
-        max_results: "10",
-        "tweet.fields": "public_metrics",
-      });
-      const res = await fetch(`https://api.x.com/2/tweets/search/recent?${params}`, {
-        headers: { Authorization: `Bearer ${bearerToken}` },
-        signal: AbortSignal.timeout(10000),
-      });
-
-      if (res.status === 429) {
-        console.log("[Traction] X API rate limited, stopping social buzz search");
-        break;
-      }
-      if (!res.ok) continue;
-
-      const data = await res.json();
-      totalTweets += data.meta?.result_count || 0;
-      if (data.data && Array.isArray(data.data)) {
-        for (const tweet of data.data) {
-          totalLikes += tweet.public_metrics?.like_count || 0;
-          totalRetweets += tweet.public_metrics?.retweet_count || 0;
-          totalReplies += tweet.public_metrics?.reply_count || 0;
-        }
-      }
-    } catch {
-      continue;
-    }
-  }
+  const tweetCount = ownTweets + mentionTweets + projectTweets;
+  const engagementScore = totalLikes + (totalRetweets * 3) + (totalReplies * 2);
 
   return {
-    tweetCount: totalTweets,
+    tweetCount,
     totalLikes,
     totalRetweets,
     totalReplies,
-    projectUrlsSearched: searchTerms.length,
+    engagementScore,
+    ownTweets,
+    mentionTweets,
+    projectTweets,
+    projectUrlsSearched: queriesRun,
   };
 }
 
@@ -397,7 +450,7 @@ function computeTractionLevel(params: {
     (bestTrancoRank !== null && bestTrancoRank < 100000) ||
     totalNpmDownloads > 100000 ||
     totalStars > 1000 ||
-    (socialBuzz && socialBuzz.tweetCount > 50) ||
+    (socialBuzz && (socialBuzz.tweetCount > 50 || socialBuzz.engagementScore > 500)) ||
     (hackerNews && hackerNews.topStoryPoints > 100)
   ) {
     return "High";
@@ -409,7 +462,7 @@ function computeTractionLevel(params: {
     totalStars > 100 ||
     ecosystemRepos > 50 ||
     (activity.activityStatus === "Active" && activity.monthlyCommits > 50 && activity.totalContributors > 3) ||
-    (socialBuzz && socialBuzz.tweetCount > 10) ||
+    (socialBuzz && (socialBuzz.tweetCount > 10 || socialBuzz.engagementScore > 50)) ||
     (hackerNews && hackerNews.topStoryPoints > 10)
   ) {
     return "Medium";
@@ -421,7 +474,7 @@ function computeTractionLevel(params: {
     totalStars > 10 ||
     ecosystemRepos > 5 ||
     (activity.activityStatus === "Active" && activity.monthlyCommits > 10) ||
-    (socialBuzz && socialBuzz.tweetCount > 0) ||
+    (socialBuzz && (socialBuzz.tweetCount > 0 || socialBuzz.engagementScore > 0)) ||
     (hackerNews && hackerNews.totalStories > 0)
   ) {
     return "Low";
@@ -438,7 +491,7 @@ function computeTractionLevel(params: {
   return "None";
 }
 
-export async function analyzeBuilderTraction(githubHandle: string): Promise<TractionResult> {
+export async function analyzeBuilderTraction(githubHandle: string, twitterHandle?: string | null): Promise<TractionResult> {
   const normalizedHandle = githubHandle.toLowerCase();
   const cached = tractionCache.get(normalizedHandle);
   if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
@@ -463,7 +516,7 @@ export async function analyzeBuilderTraction(githubHandle: string): Promise<Trac
     }
   }
 
-  const npmPromises = originalRepos.slice(0, 10).map(async (repo) => {
+  const npmPromises = originalRepos.slice(0, 20).map(async (repo) => {
     const pkgName = await getPackageNameFromRepo(githubHandle, repo.name);
     if (!pkgName) return null;
     const downloads = await getNpmDownloads(pkgName);
@@ -492,7 +545,7 @@ export async function analyzeBuilderTraction(githubHandle: string): Promise<Trac
     Promise.all(trafficPromises),
     ecosystemPromise,
     analyzeGitHubActivity(githubHandle, originalRepos),
-    analyzeSocialBuzz(originalRepos, githubHandle),
+    analyzeSocialBuzz(originalRepos, githubHandle, twitterHandle),
     analyzeHackerNews(originalRepos, githubHandle),
   ]);
 

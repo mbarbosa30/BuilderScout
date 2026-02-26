@@ -2362,28 +2362,58 @@ function BuilderTractionDialog({ builderId, builderName, githubHandle, open, onO
                 <>
                   <Separator />
                   <div>
-                    <h4 className="text-xs font-semibold text-foreground mb-2">Social Buzz (X)</h4>
+                    <div className="flex items-center justify-between mb-2">
+                      <h4 className="text-xs font-semibold text-foreground">Social Buzz (X)</h4>
+                      {data.socialBuzz.engagementScore > 0 && (
+                        <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                          data.socialBuzz.engagementScore > 500 ? "text-emerald-400 bg-emerald-500/10" :
+                          data.socialBuzz.engagementScore > 50 ? "text-yellow-400 bg-yellow-500/10" :
+                          "text-muted-foreground bg-muted/30"
+                        }`} data-testid="text-engagement-score">
+                          Engagement: {formatNumber(data.socialBuzz.engagementScore)}
+                        </span>
+                      )}
+                    </div>
                     {data.socialBuzz.tweetCount > 0 ? (
-                      <div className="grid grid-cols-4 gap-2">
-                        <div className="rounded-lg border border-border/50 p-2 text-center">
-                          <div className="text-base font-bold font-mono text-foreground">{data.socialBuzz.tweetCount}</div>
-                          <div className="text-[10px] text-muted-foreground">Tweets</div>
+                      <>
+                        <div className="grid grid-cols-4 gap-2 mb-2">
+                          <div className="rounded-lg border border-border/50 p-2 text-center">
+                            <div className="text-base font-bold font-mono text-foreground">{data.socialBuzz.tweetCount}</div>
+                            <div className="text-[10px] text-muted-foreground">Total Tweets</div>
+                          </div>
+                          <div className="rounded-lg border border-border/50 p-2 text-center">
+                            <div className="text-base font-bold font-mono text-foreground">{formatNumber(data.socialBuzz.totalLikes)}</div>
+                            <div className="text-[10px] text-muted-foreground">Likes</div>
+                          </div>
+                          <div className="rounded-lg border border-border/50 p-2 text-center">
+                            <div className="text-base font-bold font-mono text-foreground">{formatNumber(data.socialBuzz.totalRetweets)}</div>
+                            <div className="text-[10px] text-muted-foreground">Retweets</div>
+                          </div>
+                          <div className="rounded-lg border border-border/50 p-2 text-center">
+                            <div className="text-base font-bold font-mono text-foreground">{formatNumber(data.socialBuzz.totalReplies)}</div>
+                            <div className="text-[10px] text-muted-foreground">Replies</div>
+                          </div>
                         </div>
-                        <div className="rounded-lg border border-border/50 p-2 text-center">
-                          <div className="text-base font-bold font-mono text-foreground">{formatNumber(data.socialBuzz.totalLikes)}</div>
-                          <div className="text-[10px] text-muted-foreground">Likes</div>
-                        </div>
-                        <div className="rounded-lg border border-border/50 p-2 text-center">
-                          <div className="text-base font-bold font-mono text-foreground">{formatNumber(data.socialBuzz.totalRetweets)}</div>
-                          <div className="text-[10px] text-muted-foreground">Retweets</div>
-                        </div>
-                        <div className="rounded-lg border border-border/50 p-2 text-center">
-                          <div className="text-base font-bold font-mono text-foreground">{formatNumber(data.socialBuzz.totalReplies)}</div>
-                          <div className="text-[10px] text-muted-foreground">Replies</div>
-                        </div>
-                      </div>
+                        {(data.socialBuzz.ownTweets > 0 || data.socialBuzz.mentionTweets > 0 || data.socialBuzz.projectTweets > 0) && (
+                          <div className="grid grid-cols-3 gap-2">
+                            <div className="rounded-lg border border-sky-500/20 bg-sky-500/5 p-1.5 text-center">
+                              <div className="text-sm font-bold font-mono text-sky-400">{data.socialBuzz.ownTweets || 0}</div>
+                              <div className="text-[9px] text-muted-foreground">Own Tweets</div>
+                            </div>
+                            <div className="rounded-lg border border-violet-500/20 bg-violet-500/5 p-1.5 text-center">
+                              <div className="text-sm font-bold font-mono text-violet-400">{data.socialBuzz.mentionTweets || 0}</div>
+                              <div className="text-[9px] text-muted-foreground">Mentions</div>
+                            </div>
+                            <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-1.5 text-center">
+                              <div className="text-sm font-bold font-mono text-amber-400">{data.socialBuzz.projectTweets || 0}</div>
+                              <div className="text-[9px] text-muted-foreground">Project Links</div>
+                            </div>
+                          </div>
+                        )}
+                        <p className="text-[9px] text-muted-foreground/50 mt-1">Last 7 days from X. Engagement = likes + retweets x3 + replies x2</p>
+                      </>
                     ) : (
-                      <p className="text-[10px] text-muted-foreground/60">No recent tweets found mentioning project URLs ({data.socialBuzz.projectUrlsSearched} queries searched)</p>
+                      <p className="text-[10px] text-muted-foreground/60">No recent tweets found ({data.socialBuzz.projectUrlsSearched} queries searched)</p>
                     )}
                   </div>
                 </>
