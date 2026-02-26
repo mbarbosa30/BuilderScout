@@ -244,8 +244,8 @@ export async function getSocials(id: string): Promise<TalentSocial[]> {
     if (!res.ok) return [];
     const data = await res.json();
     return (data.socials || []).map((s: any) => ({
-      source: s.source || "",
-      name: s.name || s.username || s.display_name || "",
+      source: s.source || s.social_slug || "",
+      name: s.handle || s.name || s.account?.username || s.username || s.display_name || "",
       profileUrl: s.profile_url || "",
     }));
   } catch {
@@ -320,16 +320,22 @@ export async function discoverTopBuilders(
   if (tags && tags.length > 0) query.tags = tags;
   if (mainRole && mainRole.length > 0) query.mainRole = mainRole;
 
-  const sort = { builder_score: { order: "desc" } };
   const perPage = 25;
-  const maxPages = Math.ceil(count / perPage);
+  const maxPagesLimit = 40;
   const allProfiles: TalentProfile[] = [];
+  let discoverSkipped = 0;
 
-  for (let page = 1; page <= maxPages; page++) {
-    const result = await searchProfiles(query, page, perPage, sort);
+  for (let page = 1; page <= maxPagesLimit; page++) {
+    const result = await searchProfiles(query, page, perPage);
     if (result.profiles.length === 0) break;
-    allProfiles.push(...result.profiles);
-    console.log(`[Talent] Fetched page ${page}, total profiles so far: ${allProfiles.length}`);
+    for (const profile of result.profiles) {
+      if (profile.displayName || profile.name) {
+        allProfiles.push(profile);
+      } else {
+        discoverSkipped++;
+      }
+    }
+    console.log(`[Talent] Fetched page ${page}, kept ${allProfiles.length} (skipped ${discoverSkipped} empty)`);
     if (allProfiles.length >= count || result.profiles.length < perPage) break;
   }
 
@@ -384,23 +390,34 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
   const currentStats = await storage.getBuildersStats();
   const currentCount = currentStats.total;
   const startPage = Math.floor(currentCount / 25) + 1;
-  const pagesToFetch = Math.ceil(batchSize / 25);
+  const maxPages = 40;
 
-  console.log(`[Talent] Syncing builders: ${currentCount} in DB, fetching from page ${startPage} (${batchSize} builders)...`);
+  console.log(`[Talent] Syncing builders: ${currentCount} in DB, fetching from page ${startPage} (target: ${batchSize} builders)...`);
 
-  const sort = { builder_score: { order: "desc" } };
   const allProfiles: TalentProfile[] = [];
+  let skipped = 0;
 
-  for (let page = startPage; page < startPage + pagesToFetch; page++) {
-    const result = await searchProfiles({}, page, 25, sort);
+  for (let page = startPage; page < startPage + maxPages; page++) {
+    const result = await searchProfiles({}, page, 25);
     if (result.profiles.length === 0) break;
-    allProfiles.push(...result.profiles);
-    console.log(`[Talent] Sync: fetched page ${page}, ${allProfiles.length} profiles so far`);
+
+    for (const profile of result.profiles) {
+      const hasName = !!(profile.displayName || profile.name);
+      if (hasName) {
+        allProfiles.push(profile);
+      } else {
+        skipped++;
+      }
+    }
+
+    console.log(`[Talent] Sync: page ${page}, kept ${allProfiles.length} profiles (skipped ${skipped} empty)`);
+
+    if (allProfiles.length >= batchSize) break;
     if (result.profiles.length < 25) break;
   }
 
   if (allProfiles.length === 0) {
-    console.log(`[Talent] Sync: no more profiles to fetch`);
+    console.log(`[Talent] Sync: no profiles with data found (skipped ${skipped} empty profiles)`);
     return { fetched: 0, created: 0, updated: 0, total: currentCount };
   }
 
