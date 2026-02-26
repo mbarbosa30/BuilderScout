@@ -11,8 +11,32 @@ export interface ProjectTraction {
   trancoRank: number | null;
   npmPackage: string | null;
   npmDownloads: number | null;
-  similarwebVisits: number | null;
   waybackAvailable: boolean;
+}
+
+export interface ActivityMetrics {
+  monthlyCommits: number;
+  yearlyCommits: number;
+  totalContributors: number;
+  avgHealthPercentage: number;
+  lastPushDaysAgo: number;
+  activityStatus: "Active" | "Recent" | "Stale" | "Inactive";
+  repoCount: number;
+}
+
+export interface SocialBuzz {
+  tweetCount: number;
+  totalLikes: number;
+  totalRetweets: number;
+  totalReplies: number;
+  projectUrlsSearched: number;
+}
+
+export interface HackerNewsMentions {
+  totalStories: number;
+  topStoryPoints: number;
+  totalComments: number;
+  topStoryTitle: string | null;
 }
 
 export interface TractionResult {
@@ -25,9 +49,11 @@ export interface TractionResult {
   webTraffic: {
     topDomain: string | null;
     bestTrancoRank: number | null;
-    bestSimilarwebVisits: number | null;
-    projects: { domain: string; trancoRank: number | null; similarwebVisits: number | null; waybackAvailable: boolean }[];
+    projects: { domain: string; trancoRank: number | null; waybackAvailable: boolean }[];
   };
+  activity: ActivityMetrics;
+  socialBuzz: SocialBuzz | null;
+  hackerNews: HackerNewsMentions | null;
   ecosystemRepos: number;
   projects: ProjectTraction[];
   tractionLevel: "High" | "Medium" | "Low" | "None";
@@ -100,30 +126,6 @@ async function checkWayback(domain: string): Promise<boolean> {
   }
 }
 
-async function getSimilarwebVisits(domain: string): Promise<number | null> {
-  const apiKey = process.env.SIMILARWEB_API_KEY;
-  if (!apiKey) return null;
-
-  try {
-    const now = new Date();
-    const endMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    const startDate = new Date(now);
-    startDate.setMonth(startDate.getMonth() - 1);
-    const startMonth = `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, "0")}`;
-
-    const url = `https://api.similarweb.com/v1/website/${domain}/total-traffic-and-engagement/visits?api_key=${apiKey}&start_date=${startMonth}&end_date=${endMonth}&country=world&granularity=monthly`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (data.visits && Array.isArray(data.visits) && data.visits.length > 0) {
-      return data.visits[data.visits.length - 1].visits ?? null;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
 async function searchEcosystemRepos(projectName: string): Promise<number> {
   try {
     const data = await githubFetch(`/search/repositories?q=${encodeURIComponent(projectName)}+in:name&per_page=1`);
@@ -134,40 +136,301 @@ async function searchEcosystemRepos(projectName: string): Promise<number> {
   }
 }
 
-function computeTractionLevel(result: {
+async function getRepoCommitActivity(owner: string, repo: string): Promise<{ monthly: number; yearly: number } | null> {
+  try {
+    let data = await githubFetch(`/repos/${owner}/${repo}/stats/commit_activity`);
+    if (data === null) return null;
+
+    if (!Array.isArray(data)) {
+      await new Promise((r) => setTimeout(r, 2000));
+      data = await githubFetch(`/repos/${owner}/${repo}/stats/commit_activity`);
+      if (!data || !Array.isArray(data)) return null;
+    }
+
+    const yearly = data.reduce((sum: number, w: any) => sum + (w.total || 0), 0);
+    const last4 = data.slice(-4).reduce((sum: number, w: any) => sum + (w.total || 0), 0);
+    return { monthly: last4, yearly };
+  } catch {
+    return null;
+  }
+}
+
+async function getRepoContributorCount(owner: string, repo: string): Promise<number> {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contributors?per_page=1&anon=1`, {
+      headers: {
+        "Accept": "application/vnd.github.v3+json",
+        "User-Agent": "BuilderScout/1.0",
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return 0;
+    const link = res.headers.get("Link");
+    if (link) {
+      const match = link.match(/page=(\d+)>; rel="last"/);
+      if (match) return parseInt(match[1], 10);
+    }
+    const body = await res.json();
+    return Array.isArray(body) ? body.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function getRepoCommunityHealth(owner: string, repo: string): Promise<number | null> {
+  try {
+    const data = await githubFetch(`/repos/${owner}/${repo}/community/profile`);
+    if (!data) return null;
+    return data.health_percentage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function computeActivityStatus(lastPushDaysAgo: number): "Active" | "Recent" | "Stale" | "Inactive" {
+  if (lastPushDaysAgo < 30) return "Active";
+  if (lastPushDaysAgo < 90) return "Recent";
+  if (lastPushDaysAgo < 365) return "Stale";
+  return "Inactive";
+}
+
+async function analyzeGitHubActivity(owner: string, repos: GithubRepo[]): Promise<ActivityMetrics> {
+  let totalMonthly = 0;
+  let totalYearly = 0;
+  let totalContributors = 0;
+  let healthSum = 0;
+  let healthCount = 0;
+
+  const topRepos = repos.slice(0, 8);
+
+  const activityPromises = topRepos.map(async (repo) => {
+    const [commits, contributors, health] = await Promise.all([
+      getRepoCommitActivity(owner, repo.name),
+      getRepoContributorCount(owner, repo.name),
+      getRepoCommunityHealth(owner, repo.name),
+    ]);
+    return { repo, commits, contributors, health };
+  });
+
+  const results = await Promise.all(activityPromises);
+
+  for (const { commits, contributors, health } of results) {
+    if (commits) {
+      totalMonthly += commits.monthly;
+      totalYearly += commits.yearly;
+    }
+    totalContributors += contributors;
+    if (health !== null) {
+      healthSum += health;
+      healthCount++;
+    }
+  }
+
+  let lastPushDaysAgo = Infinity;
+  for (const repo of repos) {
+    if (repo.pushedAt) {
+      const days = Math.floor((Date.now() - new Date(repo.pushedAt).getTime()) / (1000 * 60 * 60 * 24));
+      if (days < lastPushDaysAgo) lastPushDaysAgo = days;
+    }
+  }
+  if (lastPushDaysAgo === Infinity) lastPushDaysAgo = 9999;
+
+  return {
+    monthlyCommits: totalMonthly,
+    yearlyCommits: totalYearly,
+    totalContributors,
+    avgHealthPercentage: healthCount > 0 ? Math.round(healthSum / healthCount) : 0,
+    lastPushDaysAgo,
+    activityStatus: computeActivityStatus(lastPushDaysAgo),
+    repoCount: repos.length,
+  };
+}
+
+async function analyzeSocialBuzz(repos: GithubRepo[], githubHandle: string): Promise<SocialBuzz | null> {
+  const bearerToken = process.env.X_BEARER_TOKEN;
+  if (!bearerToken) {
+    console.log("[Traction] No X_BEARER_TOKEN, skipping social buzz analysis");
+    return null;
+  }
+
+  const urls: string[] = [];
+  for (const repo of repos) {
+    if (repo.homepage) {
+      const domain = extractDomain(repo.homepage);
+      if (domain && !domain.includes("github.io") && domain !== "localhost" && !domain.includes("vercel.app")) {
+        urls.push(repo.homepage);
+      }
+    }
+  }
+
+  const searchTerms: string[] = [];
+  for (const url of urls.slice(0, 3)) {
+    searchTerms.push(`url:"${url}"`);
+  }
+
+  const topRepos = repos.filter((r) => r.stars >= 2).slice(0, 2);
+  for (const repo of topRepos) {
+    searchTerms.push(`"${repo.name}" ${githubHandle}`);
+  }
+
+  if (searchTerms.length === 0) {
+    searchTerms.push(`"${githubHandle}" (github OR project OR built OR shipped)`);
+  }
+
+  let totalTweets = 0;
+  let totalLikes = 0;
+  let totalRetweets = 0;
+  let totalReplies = 0;
+
+  for (const query of searchTerms.slice(0, 5)) {
+    try {
+      const params = new URLSearchParams({
+        query,
+        max_results: "10",
+        "tweet.fields": "public_metrics",
+      });
+      const res = await fetch(`https://api.x.com/2/tweets/search/recent?${params}`, {
+        headers: { Authorization: `Bearer ${bearerToken}` },
+        signal: AbortSignal.timeout(10000),
+      });
+
+      if (res.status === 429) {
+        console.log("[Traction] X API rate limited, stopping social buzz search");
+        break;
+      }
+      if (!res.ok) continue;
+
+      const data = await res.json();
+      totalTweets += data.meta?.result_count || 0;
+      if (data.data && Array.isArray(data.data)) {
+        for (const tweet of data.data) {
+          totalLikes += tweet.public_metrics?.like_count || 0;
+          totalRetweets += tweet.public_metrics?.retweet_count || 0;
+          totalReplies += tweet.public_metrics?.reply_count || 0;
+        }
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  return {
+    tweetCount: totalTweets,
+    totalLikes,
+    totalRetweets,
+    totalReplies,
+    projectUrlsSearched: searchTerms.length,
+  };
+}
+
+async function analyzeHackerNews(repos: GithubRepo[], githubHandle: string): Promise<HackerNewsMentions | null> {
+  const searchTerms: string[] = [];
+
+  const notableRepos = repos.filter((r) => r.stars >= 2).slice(0, 3);
+  for (const repo of notableRepos) {
+    searchTerms.push(repo.name);
+  }
+
+  searchTerms.push(githubHandle);
+
+  let totalStories = 0;
+  let topStoryPoints = 0;
+  let totalComments = 0;
+  let topStoryTitle: string | null = null;
+
+  const seen = new Set<number>();
+
+  for (const term of searchTerms) {
+    try {
+      const res = await fetch(
+        `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(term)}&tags=story&hitsPerPage=5`,
+        { signal: AbortSignal.timeout(8000) }
+      );
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (data.hits && Array.isArray(data.hits)) {
+        for (const hit of data.hits) {
+          if (seen.has(hit.objectID)) continue;
+          seen.add(hit.objectID);
+          const points = hit.points || 0;
+          const comments = hit.num_comments || 0;
+
+          const title = (hit.title || "").toLowerCase();
+          const termLower = term.toLowerCase();
+          if (!title.includes(termLower) && !(hit.url || "").toLowerCase().includes(termLower)) continue;
+
+          totalStories++;
+          totalComments += comments;
+          if (points > topStoryPoints) {
+            topStoryPoints = points;
+            topStoryTitle = hit.title || null;
+          }
+        }
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  if (totalStories === 0) return null;
+
+  return {
+    totalStories,
+    topStoryPoints,
+    totalComments,
+    topStoryTitle,
+  };
+}
+
+function computeTractionLevel(params: {
   bestTrancoRank: number | null;
-  bestSimilarwebVisits: number | null;
   totalNpmDownloads: number;
   totalStars: number;
   ecosystemRepos: number;
+  activity: ActivityMetrics;
+  socialBuzz: SocialBuzz | null;
+  hackerNews: HackerNewsMentions | null;
 }): "High" | "Medium" | "Low" | "None" {
-  const { bestTrancoRank, bestSimilarwebVisits, totalNpmDownloads, totalStars, ecosystemRepos } = result;
+  const { bestTrancoRank, totalNpmDownloads, totalStars, ecosystemRepos, activity, socialBuzz, hackerNews } = params;
 
   if (
     (bestTrancoRank !== null && bestTrancoRank < 100000) ||
-    (bestSimilarwebVisits !== null && bestSimilarwebVisits > 50000) ||
     totalNpmDownloads > 100000 ||
-    totalStars > 1000
+    totalStars > 1000 ||
+    (socialBuzz && socialBuzz.tweetCount > 50) ||
+    (hackerNews && hackerNews.topStoryPoints > 100)
   ) {
     return "High";
   }
 
   if (
     (bestTrancoRank !== null && bestTrancoRank < 1000000) ||
-    (bestSimilarwebVisits !== null && bestSimilarwebVisits > 5000) ||
     totalNpmDownloads > 10000 ||
     totalStars > 100 ||
-    ecosystemRepos > 50
+    ecosystemRepos > 50 ||
+    (activity.activityStatus === "Active" && activity.monthlyCommits > 50 && activity.totalContributors > 3) ||
+    (socialBuzz && socialBuzz.tweetCount > 10) ||
+    (hackerNews && hackerNews.topStoryPoints > 10)
   ) {
     return "Medium";
   }
 
   if (
     bestTrancoRank !== null ||
-    bestSimilarwebVisits !== null ||
     totalNpmDownloads > 0 ||
     totalStars > 10 ||
-    ecosystemRepos > 5
+    ecosystemRepos > 5 ||
+    (activity.activityStatus === "Active" && activity.monthlyCommits > 10) ||
+    (socialBuzz && socialBuzz.tweetCount > 0) ||
+    (hackerNews && hackerNews.totalStories > 0)
+  ) {
+    return "Low";
+  }
+
+  if (
+    activity.activityStatus === "Active" ||
+    activity.activityStatus === "Recent" ||
+    activity.monthlyCommits > 0
   ) {
     return "Low";
   }
@@ -210,12 +473,11 @@ export async function analyzeBuilderTraction(githubHandle: string): Promise<Trac
 
   const domainEntries = Array.from(domains.entries());
   const trafficPromises = domainEntries.map(async ([domain]) => {
-    const [trancoRank, similarwebVisits, waybackAvailable] = await Promise.all([
+    const [trancoRank, waybackAvailable] = await Promise.all([
       getTrancoRank(domain),
-      getSimilarwebVisits(domain),
       checkWayback(domain),
     ]);
-    return { domain, trancoRank, similarwebVisits, waybackAvailable };
+    return { domain, trancoRank, waybackAvailable };
   });
 
   const bestRepo = originalRepos.length > 0
@@ -225,10 +487,13 @@ export async function analyzeBuilderTraction(githubHandle: string): Promise<Trac
     ? searchEcosystemRepos(bestRepo.name)
     : Promise.resolve(0);
 
-  const [npmResults, trafficResults, ecosystemRepos] = await Promise.all([
+  const [npmResults, trafficResults, ecosystemRepos, activity, socialBuzz, hackerNews] = await Promise.all([
     Promise.all(npmPromises),
     Promise.all(trafficPromises),
     ecosystemPromise,
+    analyzeGitHubActivity(githubHandle, originalRepos),
+    analyzeSocialBuzz(originalRepos, githubHandle),
+    analyzeHackerNews(originalRepos, githubHandle),
   ]);
 
   const validNpm = npmResults.filter((r): r is NonNullable<typeof r> => r !== null);
@@ -241,12 +506,6 @@ export async function analyzeBuilderTraction(githubHandle: string): Promise<Trac
     if (t.trancoRank === null) return best;
     if (best === null) return t.trancoRank;
     return t.trancoRank < best ? t.trancoRank : best;
-  }, null);
-
-  const bestSimilarwebVisits = trafficResults.reduce<number | null>((best, t) => {
-    if (t.similarwebVisits === null) return best;
-    if (best === null) return t.similarwebVisits;
-    return t.similarwebVisits > best ? t.similarwebVisits : best;
   }, null);
 
   const topDomain = bestTrancoRank !== null
@@ -269,17 +528,18 @@ export async function analyzeBuilderTraction(githubHandle: string): Promise<Trac
       trancoRank: traffic?.trancoRank ?? null,
       npmPackage: npm?.name ?? null,
       npmDownloads: npm?.downloads ?? null,
-      similarwebVisits: traffic?.similarwebVisits ?? null,
       waybackAvailable: traffic?.waybackAvailable ?? false,
     };
   });
 
   const tractionLevel = computeTractionLevel({
     bestTrancoRank,
-    bestSimilarwebVisits,
     totalNpmDownloads,
     totalStars,
     ecosystemRepos,
+    activity,
+    socialBuzz,
+    hackerNews,
   });
 
   const result: TractionResult = {
@@ -295,20 +555,18 @@ export async function analyzeBuilderTraction(githubHandle: string): Promise<Trac
     webTraffic: {
       topDomain,
       bestTrancoRank,
-      bestSimilarwebVisits,
       projects: trafficResults,
     },
+    activity,
+    socialBuzz,
+    hackerNews,
     ecosystemRepos,
     projects,
     tractionLevel,
   };
 
-  console.log(`[Traction] Analysis complete for @${githubHandle}: level=${tractionLevel}, stars=${totalStars}, npm=${totalNpmDownloads}, tranco=${bestTrancoRank ?? "none"}`);
+  console.log(`[Traction] Analysis complete for @${githubHandle}: level=${tractionLevel}, stars=${totalStars}, npm=${totalNpmDownloads}, commits/mo=${activity.monthlyCommits}, tweets=${socialBuzz?.tweetCount ?? 0}, hn=${hackerNews?.totalStories ?? 0}`);
 
   tractionCache.set(normalizedHandle, { data: result, timestamp: Date.now() });
   return result;
-}
-
-export function isSimilarwebConfigured(): boolean {
-  return !!process.env.SIMILARWEB_API_KEY;
 }

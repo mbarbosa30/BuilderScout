@@ -2175,10 +2175,26 @@ function tractionLevelColor(level: string): string {
   return "#6b7280";
 }
 
+function activityStatusColor(status: string): string {
+  if (status === "Active") return "#22c55e";
+  if (status === "Recent") return "#eab308";
+  if (status === "Stale") return "#f97316";
+  return "#ef4444";
+}
+
 function formatNumber(n: number): string {
   if (n >= 1000000) return (n / 1000000).toFixed(1) + "M";
   if (n >= 1000) return (n / 1000).toFixed(1) + "K";
   return String(n);
+}
+
+function formatDaysAgo(days: number): string {
+  if (days === 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 7) return `${days} days ago`;
+  if (days < 30) return `${Math.floor(days / 7)} weeks ago`;
+  if (days < 365) return `${Math.floor(days / 30)} months ago`;
+  return `${Math.floor(days / 365)} years ago`;
 }
 
 function BuilderTractionDialog({ builderId, builderName, githubHandle, open, onOpenChange }: {
@@ -2240,8 +2256,8 @@ function BuilderTractionDialog({ builderId, builderName, githubHandle, open, onO
         {isAnalyzing && (
           <div className="flex flex-col items-center justify-center py-12 gap-4">
             <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
-            <p className="text-sm text-muted-foreground">Analyzing repos, npm packages, website traffic...</p>
-            <p className="text-xs text-muted-foreground/60">This may take 10-20 seconds</p>
+            <p className="text-sm text-muted-foreground">Analyzing GitHub activity, social buzz, community mentions...</p>
+            <p className="text-xs text-muted-foreground/60">This may take 15-30 seconds</p>
           </div>
         )}
 
@@ -2288,17 +2304,110 @@ function BuilderTractionDialog({ builderId, builderName, githubHandle, open, onO
                 </div>
               </div>
 
-              {data.webTraffic?.bestSimilarwebVisits && (
+              {data.activity && (
                 <>
                   <Separator />
                   <div>
-                    <h4 className="text-xs font-semibold text-foreground mb-2">SimilarWeb Traffic</h4>
-                    <div className="rounded-lg border border-border/50 p-3">
-                      <div className="text-center">
-                        <div className="text-2xl font-bold font-mono text-emerald-400">{formatNumber(data.webTraffic.bestSimilarwebVisits)}</div>
-                        <div className="text-[10px] text-muted-foreground">Monthly Visits ({data.webTraffic.topDomain})</div>
+                    <h4 className="text-xs font-semibold text-foreground mb-2 flex items-center gap-2">
+                      Development Activity
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold" style={{
+                        backgroundColor: activityStatusColor(data.activity.activityStatus) + "20",
+                        color: activityStatusColor(data.activity.activityStatus),
+                      }} data-testid={`text-activity-status-${builderId}`}>
+                        {data.activity.activityStatus}
+                      </span>
+                    </h4>
+                    <div className="grid grid-cols-3 gap-2 mb-2">
+                      <div className="rounded-lg border border-border/50 p-2 text-center">
+                        <div className="text-base font-bold font-mono text-foreground">{data.activity.monthlyCommits}</div>
+                        <div className="text-[10px] text-muted-foreground">Commits/month</div>
+                      </div>
+                      <div className="rounded-lg border border-border/50 p-2 text-center">
+                        <div className="text-base font-bold font-mono text-foreground">{data.activity.yearlyCommits}</div>
+                        <div className="text-[10px] text-muted-foreground">Commits/year</div>
+                      </div>
+                      <div className="rounded-lg border border-border/50 p-2 text-center">
+                        <div className="text-base font-bold font-mono text-foreground">{data.activity.totalContributors}</div>
+                        <div className="text-[10px] text-muted-foreground">Contributors</div>
                       </div>
                     </div>
+                    <div className="flex items-center gap-3">
+                      {data.activity.avgHealthPercentage > 0 && (
+                        <div className="flex items-center gap-2 flex-1">
+                          <span className="text-[10px] text-muted-foreground">Health</span>
+                          <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
+                            <div className="h-full rounded-full" style={{
+                              width: `${data.activity.avgHealthPercentage}%`,
+                              backgroundColor: data.activity.avgHealthPercentage > 50 ? "#22c55e" : data.activity.avgHealthPercentage > 25 ? "#eab308" : "#f97316",
+                            }} />
+                          </div>
+                          <span className="text-[10px] font-mono text-muted-foreground">{data.activity.avgHealthPercentage}%</span>
+                        </div>
+                      )}
+                      <span className="text-[10px] text-muted-foreground">
+                        Last push: {formatDaysAgo(data.activity.lastPushDaysAgo)}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground/50">
+                        {data.activity.repoCount} repos
+                      </span>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {data.socialBuzz && (data.socialBuzz.tweetCount > 0 || data.socialBuzz.projectUrlsSearched > 0) && (
+                <>
+                  <Separator />
+                  <div>
+                    <h4 className="text-xs font-semibold text-foreground mb-2">Social Buzz (X)</h4>
+                    {data.socialBuzz.tweetCount > 0 ? (
+                      <div className="grid grid-cols-4 gap-2">
+                        <div className="rounded-lg border border-border/50 p-2 text-center">
+                          <div className="text-base font-bold font-mono text-foreground">{data.socialBuzz.tweetCount}</div>
+                          <div className="text-[10px] text-muted-foreground">Tweets</div>
+                        </div>
+                        <div className="rounded-lg border border-border/50 p-2 text-center">
+                          <div className="text-base font-bold font-mono text-foreground">{formatNumber(data.socialBuzz.totalLikes)}</div>
+                          <div className="text-[10px] text-muted-foreground">Likes</div>
+                        </div>
+                        <div className="rounded-lg border border-border/50 p-2 text-center">
+                          <div className="text-base font-bold font-mono text-foreground">{formatNumber(data.socialBuzz.totalRetweets)}</div>
+                          <div className="text-[10px] text-muted-foreground">Retweets</div>
+                        </div>
+                        <div className="rounded-lg border border-border/50 p-2 text-center">
+                          <div className="text-base font-bold font-mono text-foreground">{formatNumber(data.socialBuzz.totalReplies)}</div>
+                          <div className="text-[10px] text-muted-foreground">Replies</div>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-[10px] text-muted-foreground/60">No recent tweets found mentioning project URLs ({data.socialBuzz.projectUrlsSearched} queries searched)</p>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {data.hackerNews && data.hackerNews.totalStories > 0 && (
+                <>
+                  <Separator />
+                  <div>
+                    <h4 className="text-xs font-semibold text-foreground mb-2">Hacker News</h4>
+                    <div className="grid grid-cols-3 gap-2 mb-2">
+                      <div className="rounded-lg border border-border/50 p-2 text-center">
+                        <div className="text-base font-bold font-mono text-foreground">{data.hackerNews.totalStories}</div>
+                        <div className="text-[10px] text-muted-foreground">Stories</div>
+                      </div>
+                      <div className="rounded-lg border border-border/50 p-2 text-center">
+                        <div className="text-base font-bold font-mono text-foreground">{data.hackerNews.topStoryPoints}</div>
+                        <div className="text-[10px] text-muted-foreground">Top Points</div>
+                      </div>
+                      <div className="rounded-lg border border-border/50 p-2 text-center">
+                        <div className="text-base font-bold font-mono text-foreground">{data.hackerNews.totalComments}</div>
+                        <div className="text-[10px] text-muted-foreground">Comments</div>
+                      </div>
+                    </div>
+                    {data.hackerNews.topStoryTitle && (
+                      <p className="text-[10px] text-muted-foreground/80 truncate">Top: "{data.hackerNews.topStoryTitle}"</p>
+                    )}
                   </div>
                 </>
               )}
@@ -2331,7 +2440,6 @@ function BuilderTractionDialog({ builderId, builderName, githubHandle, open, onO
                           <span className="text-xs text-muted-foreground">{proj.domain}</span>
                           <div className="flex items-center gap-3">
                             {proj.trancoRank && <span className="text-xs font-mono text-foreground">Tranco #{formatNumber(proj.trancoRank)}</span>}
-                            {proj.similarwebVisits && <span className="text-xs font-mono text-emerald-400">{formatNumber(proj.similarwebVisits)} visits</span>}
                             {proj.waybackAvailable && <span className="text-[10px] text-muted-foreground/60">Archived</span>}
                           </div>
                         </div>
