@@ -362,6 +362,7 @@ export async function registerRoutes(
       const options: any = {};
       if (req.query.hasTwitter === "true") options.hasTwitter = true;
       if (req.query.hasGithub === "true") options.hasGithub = true;
+      if (req.query.ranked === "true") options.ranked = true;
       if (req.query.minScore) options.minScore = parseInt(req.query.minScore as string);
       if (req.query.limit) options.limit = Math.min(parseInt(req.query.limit as string), 500);
       if (req.query.offset) options.offset = parseInt(req.query.offset as string);

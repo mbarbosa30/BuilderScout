@@ -2174,6 +2174,7 @@ function DiscoverBuildersPanel() {
   const [searchText, setSearchText] = useState("");
   const [filterTwitter, setFilterTwitter] = useState(false);
   const [filterGithub, setFilterGithub] = useState(false);
+  const [filterRanked, setFilterRanked] = useState(true);
   const [page, setPage] = useState(0);
   const [addHandle, setAddHandle] = useState("");
   const [reviewBuilder, setReviewBuilder] = useState<{ id: number; name: string } | null>(null);
@@ -2184,7 +2185,7 @@ function DiscoverBuildersPanel() {
   });
 
   const { data: builders = [], isLoading } = useQuery<BuilderRecord[]>({
-    queryKey: ["/api/builders", searchText, filterTwitter, filterGithub, page],
+    queryKey: ["/api/builders", searchText, filterTwitter, filterGithub, filterRanked, page],
     queryFn: async () => {
       const params = new URLSearchParams({
         limit: String(pageSize),
@@ -2193,6 +2194,7 @@ function DiscoverBuildersPanel() {
       if (searchText) params.set("search", searchText);
       if (filterTwitter) params.set("hasTwitter", "true");
       if (filterGithub) params.set("hasGithub", "true");
+      if (filterRanked) params.set("ranked", "true");
       const res = await fetch(`/api/builders?${params}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch");
       return res.json();
@@ -2347,6 +2349,14 @@ function DiscoverBuildersPanel() {
                   data-testid="switch-filter-github"
                 />
                 <Label className="text-[11px] text-muted-foreground">Has GitHub</Label>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Switch
+                  checked={filterRanked}
+                  onCheckedChange={(v) => { setFilterRanked(v); setPage(0); }}
+                  data-testid="switch-filter-ranked"
+                />
+                <Label className="text-[11px] text-muted-foreground">Ranked only</Label>
               </div>
             </div>
 

@@ -36,6 +36,7 @@ export interface IStorage {
     hasTwitter?: boolean;
     hasGithub?: boolean;
     minScore?: number;
+    ranked?: boolean;
     limit?: number;
     offset?: number;
     search?: string;
@@ -136,6 +137,7 @@ export class DatabaseStorage implements IStorage {
     hasTwitter?: boolean;
     hasGithub?: boolean;
     minScore?: number;
+    ranked?: boolean;
     limit?: number;
     offset?: number;
     search?: string;
@@ -144,6 +146,7 @@ export class DatabaseStorage implements IStorage {
     if (options.hasTwitter) conditions.push(isNotNull(builders.twitterHandle));
     if (options.hasGithub) conditions.push(isNotNull(builders.githubHandle));
     if (options.minScore !== undefined) conditions.push(gte(builders.score, options.minScore));
+    if (options.ranked) conditions.push(isNotNull(builders.rankPosition));
     if (options.search) {
       conditions.push(
         or(

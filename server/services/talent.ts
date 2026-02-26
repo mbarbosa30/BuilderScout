@@ -329,13 +329,15 @@ export async function discoverTopBuilders(
     const result = await searchProfiles(query, page, perPage);
     if (result.profiles.length === 0) break;
     for (const profile of result.profiles) {
-      if (profile.displayName || profile.name) {
+      const hasName = !!(profile.displayName || profile.name);
+      const hasRankOrScore = profile.rankPosition != null || profile.score != null;
+      if (hasName && hasRankOrScore) {
         allProfiles.push(profile);
       } else {
         discoverSkipped++;
       }
     }
-    console.log(`[Talent] Fetched page ${page}, kept ${allProfiles.length} (skipped ${discoverSkipped} empty)`);
+    console.log(`[Talent] Fetched page ${page}, kept ${allProfiles.length} (skipped ${discoverSkipped} low-quality)`);
     if (allProfiles.length >= count || result.profiles.length < perPage) break;
   }
 
@@ -403,14 +405,15 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
 
     for (const profile of result.profiles) {
       const hasName = !!(profile.displayName || profile.name);
-      if (hasName) {
+      const hasRankOrScore = profile.rankPosition != null || profile.score != null;
+      if (hasName && hasRankOrScore) {
         allProfiles.push(profile);
       } else {
         skipped++;
       }
     }
 
-    console.log(`[Talent] Sync: page ${page}, kept ${allProfiles.length} profiles (skipped ${skipped} empty)`);
+    console.log(`[Talent] Sync: page ${page}, kept ${allProfiles.length} profiles (skipped ${skipped} low-quality)`);
 
     if (allProfiles.length >= batchSize) break;
     if (result.profiles.length < 25) break;
