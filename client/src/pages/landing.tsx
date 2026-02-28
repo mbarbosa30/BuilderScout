@@ -61,11 +61,11 @@ export default function Landing() {
         <section className="relative" data-testid="section-hero">
           <div className="max-w-5xl mx-auto px-6 py-28 md:py-40">
             <div className="max-w-3xl">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-8" data-testid="text-badge">Builder Infrastructure on Base</p>
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-8" data-testid="text-badge">Builder Infrastructure Primitive</p>
               <h1 className="text-5xl md:text-[4.5rem] font-bold tracking-[-0.03em] leading-[1.05] mb-8" data-testid="text-headline">
                 Scout builders.<br />
                 Bootstrap tokenomics.<br />
-                <span className="font-mono text-primary">Empower their missions.</span>
+                <span className="font-mono text-primary">Empower missions.</span>
               </h1>
               <p className="text-lg text-muted-foreground max-w-lg mb-12 leading-relaxed" data-testid="text-subheadline">
                 An AI agent that discovers great builders and triggers community-driven fair token launches. Unlocking new income streams and powering a collective builder success index.
@@ -81,7 +81,7 @@ export default function Landing() {
 
               <div className="flex items-center gap-0 font-mono text-sm border-t border-foreground/10 pt-6">
                 <div className="pr-8" data-testid="stat-scanning">
-                  <span className="text-2xl font-bold text-foreground">Merit</span>
+                  <span className="text-2xl font-bold text-foreground">Potential</span>
                   <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-3">Based</span>
                 </div>
                 <span className="text-foreground/20 mx-0">|</span>

@@ -1,4 +1,4 @@
-# BuilderScout – Builder Infrastructure on Base
+# BuilderScout – Builder Infrastructure Primitive
 
 ## Overview
 
