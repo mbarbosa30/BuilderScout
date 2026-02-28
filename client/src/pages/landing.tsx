@@ -161,7 +161,7 @@ export default function Landing() {
                 {
                   label: "PAIRING",
                   title: "$SCOUT Ecosystem",
-                  description: "Successful launches pair with $SCOUT in liquidity pools, creating continuous fee streams for builders and growing the builder index.",
+                  description: "Successful launches are paired with $SCOUT, powering performance correlation and exposure to a builders treasury through an index.",
                 },
                 {
                   label: "REPUTATION",
