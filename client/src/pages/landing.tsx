@@ -156,7 +156,7 @@ export default function Landing() {
                 {
                   label: "LAUNCHES",
                   title: "Fair Community Launches",
-                  description: "Qualifying builders get a community-driven fair token launch on Base. No presale, no insiders — just builders and the community that supports them.",
+                  description: "Promising builders get community-driven fair token launches through Bankr. No presale, no insiders — just builders and their communities.",
                 },
                 {
                   label: "PAIRING",
@@ -171,7 +171,7 @@ export default function Landing() {
                 {
                   label: "FEES",
                   title: "Builder Sustainability",
-                  description: "Trading fees flow back to builders and their communities. Every trade supports the mission — turning innovation into a sustainable income stream.",
+                  description: "Trading fees flow back to builders initiatives. Every trade supports the mission — turning innovation into community-driven income streams.",
                 },
                 {
                   label: "AI",
