@@ -26,6 +26,9 @@ import {
   Users,
   GitBranch,
   Link,
+  Rocket,
+  Coins,
+  RefreshCw,
 } from "lucide-react";
 
 function scrollTo(id: string) {
@@ -97,18 +100,19 @@ export default function Landing() {
           <div className="max-w-6xl mx-auto px-6 py-20 md:py-32 relative">
             <div className="max-w-3xl mx-auto text-center">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-sm font-medium mb-8" data-testid="text-badge">
-                <Activity className="h-3.5 w-3.5" />
-                AI-Powered Builder Discovery
+                <Rocket className="h-3.5 w-3.5" />
+                DeFi Builders Primitive on Base
               </div>
               <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-tight mb-6" data-testid="text-headline">
-                Discover the best builders
+                Scout builders. Launch tokens.
                 <br />
-                <span className="text-emerald-400">before the market.</span>
+                <span className="text-emerald-400">Grow the $SCOUT index.</span>
               </h1>
               <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10" data-testid="text-subheadline">
-                BuilderScout is an autonomous AI agent that monitors X around the clock, 
-                discovers and ranks top builders, runs deep reviews of their code and content, 
-                and gives you a real-time command center to act on what it finds.
+                BuilderScout is an AI agent that discovers great builders on X, 
+                launches tokens for their projects on Base via @bankrbot, and pairs 
+                winners with $SCOUT — creating a builder index that earns LP fees 
+                from every successful launch. Powered by Selfclaw and Talent Protocol.
               </p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
                 <Button size="lg" onClick={() => scrollTo("auth")} className="bg-emerald-500 hover:bg-emerald-600 text-black font-semibold h-12 px-8" data-testid="button-hero-cta">
@@ -122,15 +126,15 @@ export default function Landing() {
               <div className="grid grid-cols-3 gap-6 max-w-lg mx-auto">
                 <div className="text-center" data-testid="stat-scanning">
                   <div className="text-2xl font-bold text-emerald-400">24/7</div>
-                  <div className="text-xs text-muted-foreground mt-1">Scanning X</div>
+                  <div className="text-xs text-muted-foreground mt-1">Scouting Builders</div>
                 </div>
-                <div className="text-center" data-testid="stat-scoring">
-                  <div className="text-2xl font-bold text-cyan-400">AI</div>
-                  <div className="text-xs text-muted-foreground mt-1">Scored Projects</div>
+                <div className="text-center" data-testid="stat-launches">
+                  <div className="text-2xl font-bold text-cyan-400">Base</div>
+                  <div className="text-xs text-muted-foreground mt-1">Token Launches</div>
                 </div>
-                <div className="text-center" data-testid="stat-tracking">
-                  <div className="text-2xl font-bold text-amber-400">Live</div>
-                  <div className="text-xs text-muted-foreground mt-1">Performance Data</div>
+                <div className="text-center" data-testid="stat-scout">
+                  <div className="text-2xl font-bold text-amber-400">$SCOUT</div>
+                  <div className="text-xs text-muted-foreground mt-1">Builder Index</div>
                 </div>
               </div>
             </div>
@@ -144,10 +148,10 @@ export default function Landing() {
             <div className="text-center mb-16">
               <Badge variant="outline" className="mb-4 text-emerald-400 border-emerald-500/30" data-testid="badge-how-it-works">How It Works</Badge>
               <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4" data-testid="text-how-title">
-                From noise to signal in four steps
+                From builder to token in four steps
               </h2>
               <p className="text-muted-foreground max-w-xl mx-auto" data-testid="text-how-description">
-                BuilderScout automates the entire pipeline — from discovering builders and scanning X to running deep AI reviews and tracking performance.
+                BuilderScout runs the full pipeline — from discovering builders on X to launching tokens and growing the $SCOUT index.
               </p>
             </div>
 
@@ -156,8 +160,8 @@ export default function Landing() {
                 {
                   step: "01",
                   icon: Radar,
-                  title: "Scout & Discover",
-                  description: "Continuously scans X for builder activity and maintains a ranked database of verified builders. Add builders manually or let the system find them.",
+                  title: "Scout",
+                  description: "AI monitors X around the clock for builders sharing projects. Every candidate is scored using Talent Protocol reputation data, on-chain credentials, and social signals.",
                   color: "text-emerald-400",
                   bg: "bg-emerald-500/10",
                   border: "border-emerald-500/20",
@@ -166,25 +170,25 @@ export default function Landing() {
                   step: "02",
                   icon: BrainCircuit,
                   title: "Evaluate",
-                  description: "Every project and builder is scored by AI across technical substance, code activity, community engagement, and ecosystem reputation.",
+                  description: "Deep review of each builder's code quality, X engagement, on-chain credentials, and project traction. Only the best qualify for a token launch.",
                   color: "text-cyan-400",
                   bg: "bg-cyan-500/10",
                   border: "border-cyan-500/20",
                 },
                 {
                   step: "03",
-                  icon: FileSearch,
-                  title: "Deep Review",
-                  description: "Run comprehensive AI reviews on any builder — analyzing their X content, code repos, and reputation profile to produce scored assessments with detailed reasoning.",
+                  icon: Rocket,
+                  title: "Launch",
+                  description: "Qualifying projects get a token created on Base via @bankrbot, replied directly on the builder's X post. Instant liquidity from day one.",
                   color: "text-violet-400",
                   bg: "bg-violet-500/10",
                   border: "border-violet-500/20",
                 },
                 {
                   step: "04",
-                  icon: TrendingUp,
-                  title: "Track & Act",
-                  description: "Monitor scouted projects with live market data, review decision history, and use the chat interface to control your agent and refine strategy.",
+                  icon: Coins,
+                  title: "Grow",
+                  description: "Successful launches that hit volume thresholds get paired with $SCOUT in liquidity pools — building a builder index that earns trading fees.",
                   color: "text-amber-400",
                   bg: "bg-amber-500/10",
                   border: "border-amber-500/20",
@@ -220,67 +224,67 @@ export default function Landing() {
             <div className="text-center mb-16">
               <Badge variant="outline" className="mb-4 text-cyan-400 border-cyan-500/30" data-testid="badge-features">Features</Badge>
               <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4" data-testid="text-features-title">
-                Your scouting command center
+                The $SCOUT flywheel
               </h2>
               <p className="text-muted-foreground max-w-xl mx-auto" data-testid="text-features-description">
-                Everything you need to discover, evaluate, and keep track of promising builder projects — in one dashboard.
+                A complete pipeline from builder discovery to token launches and LP fee collection — all powered by reputation data and AI.
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {[
                 {
-                  icon: BrainCircuit,
-                  title: "AI-Powered Scoring",
-                  description: "Every scouted project gets a 0–100 score with detailed reasoning across technical substance, builder credibility, community traction, and ecosystem relevance.",
+                  icon: Rocket,
+                  title: "Token Launches on Base",
+                  description: "Qualifying projects get tokens launched automatically via @bankrbot on Base. The agent replies directly on the builder's X post with the new token.",
                   color: "text-emerald-400",
                 },
                 {
-                  icon: Users,
-                  title: "Builder Discovery",
-                  description: "Search, filter, and manage a ranked database of verified builders. Sync top-ranked profiles automatically, or add any builder by their X handle for instant lookup.",
+                  icon: Coins,
+                  title: "$SCOUT Pairing",
+                  description: "Successful token launches that hit volume thresholds get paired with $SCOUT in liquidity pools — making $SCOUT a builder index that grows with every win.",
                   color: "text-cyan-400",
                 },
                 {
-                  icon: FileSearch,
-                  title: "Deep AI Reviews",
-                  description: "One-click comprehensive analysis of any builder — their X posts, engagement patterns, code repositories, and reputation profile — with scored breakdowns and detailed reasoning.",
+                  icon: Star,
+                  title: "Builder Reputation Scoring",
+                  description: "Every builder is scored using Talent Protocol reputation data, on-chain credentials, verification status, and rank — a trust layer that goes beyond social metrics.",
                   color: "text-violet-400",
                 },
                 {
-                  icon: GitBranch,
-                  title: "Code Activity Analysis",
-                  description: "Every evaluation factors in real code signals: repository quality, star counts, language breadth, contribution recency, and project diversity from public code profiles.",
+                  icon: RefreshCw,
+                  title: "LP Fee Collection",
+                  description: "Every $SCOUT liquidity pair earns trading fees. More successful launches mean more pairs, more volume, and more fees flowing back to $SCOUT holders.",
                   color: "text-teal-400",
                 },
                 {
-                  icon: Star,
-                  title: "Reputation Signals",
-                  description: "Builder profiles are enriched with reputation scores, rank positions, verification status, and credential data — adding a trust layer beyond social metrics alone.",
+                  icon: BrainCircuit,
+                  title: "AI-Powered Evaluation",
+                  description: "Deep review of code quality, X engagement, on-chain credentials, and project traction. Only builders who pass the quality threshold get a token launch.",
                   color: "text-sky-400",
                 },
                 {
                   icon: BarChart3,
                   title: "Live Market Dashboard",
-                  description: "Track tokens with real-time price, volume, liquidity, and market cap data. See performance at a glance with auto-refreshing metrics.",
+                  description: "Track launched tokens with real-time price, volume, liquidity, and market cap data. Monitor which projects are on track for $SCOUT graduation.",
                   color: "text-amber-400",
                 },
                 {
-                  icon: Link,
-                  title: "Manual Tweet Evaluation",
-                  description: "Paste any tweet URL to get an instant AI evaluation. Useful for quick assessments of projects you find outside the automated pipeline.",
+                  icon: Radar,
+                  title: "Autonomous Scouting",
+                  description: "The agent continuously monitors X for builders sharing projects. No manual searching — BuilderScout finds the signal in the noise automatically.",
                   color: "text-pink-400",
                 },
                 {
                   icon: MessageSquare,
                   title: "Chat With Your Agent",
-                  description: "Control BuilderScout in natural language. Adjust strategy, trigger scans, review projects, or ask for explanations of scoring decisions — all through conversation.",
+                  description: "Control BuilderScout in natural language. Trigger evaluations, check launch readiness, review the pipeline, or ask about $SCOUT performance.",
                   color: "text-rose-400",
                 },
                 {
                   icon: Trophy,
-                  title: "Winners Gallery",
-                  description: "Bookmark standout projects and build a reference library of what success looks like. Use past winners to sharpen the AI's judgment over time.",
+                  title: "Graduated Portfolio",
+                  description: "Track projects that hit volume milestones and graduated to $SCOUT pairing. A growing portfolio of the best builder tokens on Base.",
                   color: "text-orange-400",
                 },
               ].map((feature, i) => (
@@ -435,9 +439,9 @@ export default function Landing() {
           <div className="flex items-center gap-2">
             <Zap className="h-4 w-4 text-emerald-400" />
             <span className="font-medium text-foreground">BuilderScout</span>
-            <span className="hidden sm:inline">by Zeno Vision</span>
+            <span className="hidden sm:inline">by Selfclaw &times; Talent Protocol</span>
           </div>
-          <div>&copy; {new Date().getFullYear()} Zeno Vision. All rights reserved.</div>
+          <div>&copy; {new Date().getFullYear()} Selfclaw. All rights reserved.</div>
         </div>
       </footer>
     </div>

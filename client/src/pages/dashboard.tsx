@@ -55,6 +55,9 @@ import {
   Database,
   Github,
   FileSearch,
+  Rocket,
+  CircleDollarSign,
+  Award,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -349,7 +352,8 @@ export default function Dashboard() {
             </div>
             <div>
               <h1 className="font-semibold tracking-tight text-sm" data-testid="text-app-title">BuilderScout</h1>
-              <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
+              <p className="text-[10px] text-muted-foreground/70 font-medium tracking-wide mt-0.5">DeFi Builders Primitive</p>
+              <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-1">
                 {isPaused ? (
                   <>
                     <span className="relative flex h-1.5 w-1.5">
@@ -397,12 +401,12 @@ export default function Dashboard() {
         
         <div className="px-4 py-2 flex-1">
           <nav className="space-y-1">
-            <NavButton tab="feed" icon={Activity} label="Live Feed" />
-            <NavButton tab="chat" icon={MessageSquare} label="BuilderScout Chat" />
-            <NavButton tab="gallery" icon={Trophy} label="Winners Gallery" />
-            <NavButton tab="tokens" icon={Layers} label="Token Dashboard" />
+            <NavButton tab="feed" icon={Activity} label="Scout Feed" />
+            <NavButton tab="chat" icon={MessageSquare} label="Agent Chat" />
+            <NavButton tab="tokens" icon={Layers} label="Launches & Tokens" />
             <NavButton tab="discover" icon={Compass} label="Discover Builders" />
-            <NavButton tab="history" icon={History} label="History Log" />
+            <NavButton tab="gallery" icon={Trophy} label="Graduated" />
+            <NavButton tab="history" icon={History} label="Decision Log" />
             <NavButton tab="how-it-works" icon={BookOpen} label="How It Works" />
           </nav>
         </div>
@@ -453,13 +457,18 @@ export default function Dashboard() {
               </>
             )}
             <div className="flex flex-col items-end">
-              <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Launches</span>
-              <span className="font-mono font-medium" data-testid="text-launch-count">{launchCount} / {maxLaunches}</span>
+              <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Scouted</span>
+              <span className="font-mono font-medium" data-testid="text-scout-count">{scouts.length}</span>
             </div>
             <div className="h-8 w-px bg-border/50" />
             <div className="flex flex-col items-end">
-              <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Feed</span>
-              <span className="font-mono font-medium" data-testid="text-scout-count">{scouts.length} items</span>
+              <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Launched</span>
+              <span className="font-mono font-medium" data-testid="text-launch-count">{launchCount}</span>
+            </div>
+            <div className="h-8 w-px bg-border/50" />
+            <div className="flex flex-col items-end">
+              <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Graduated</span>
+              <span className="font-mono font-medium text-emerald-400" data-testid="text-graduated-count">{winnersData.length}</span>
             </div>
           </div>
         </header>
@@ -472,9 +481,9 @@ export default function Dashboard() {
               <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div>
-                    <h2 className="text-xl font-semibold tracking-tight">Live Feed</h2>
+                    <h2 className="text-xl font-semibold tracking-tight">Scout Feed</h2>
                     <p className="text-sm text-muted-foreground mt-1">
-                      Real-time scouting decisions and launches.
+                      Builder projects discovered and evaluated for token launches.
                       {scoutStatus?.lastScanTime && (
                         <span className="ml-2 text-xs">Last scan: {timeAgo(scoutStatus.lastScanTime)}</span>
                       )}
@@ -612,11 +621,17 @@ export default function Dashboard() {
                                 </div>
                                 <div className="flex items-center gap-2 sm:gap-1.5 w-full sm:w-auto mt-2 sm:mt-0 justify-between sm:justify-end">
                                   <div className="flex flex-row sm:flex-col items-center sm:items-end gap-1.5">
-                                    <Badge variant={item.type === 'launch' ? 'default' : 'secondary'} className="shadow-sm shrink-0">
-                                      {item.type === 'launch' ? 'Launched' : item.status}
-                                    </Badge>
+                                    {item.score >= parseInt(configData.minThreshold || "85") && item.type !== 'launch' ? (
+                                      <Badge className="shadow-sm shrink-0 bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20" data-testid={`badge-launch-ready-${item.id}`}>
+                                        <Rocket className="h-3 w-3 mr-1" /> Launch Ready
+                                      </Badge>
+                                    ) : (
+                                      <Badge variant={item.type === 'launch' ? 'default' : 'secondary'} className="shadow-sm shrink-0">
+                                        {item.type === 'launch' ? 'Launched' : item.status}
+                                      </Badge>
+                                    )}
                                     <span className="font-mono text-xs text-muted-foreground flex items-center gap-1">
-                                      Score: <span className="font-medium text-foreground">{item.score}</span>
+                                      Score: <span className={`font-medium ${item.score >= parseInt(configData.minThreshold || "85") ? 'text-emerald-400' : item.score >= 70 ? 'text-amber-400' : 'text-foreground'}`}>{item.score}</span>
                                     </span>
                                   </div>
                                   <DropdownMenu>
@@ -693,8 +708,8 @@ export default function Dashboard() {
             {activeTab === "chat" && (
               <div className="h-full flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-500">
                 <div className="mb-6">
-                  <h2 className="text-xl font-semibold tracking-tight">Chat with BuilderScout</h2>
-                  <p className="text-sm text-muted-foreground mt-1">Guide the agent using natural language.</p>
+                  <h2 className="text-xl font-semibold tracking-tight">Agent Chat</h2>
+                  <p className="text-sm text-muted-foreground mt-1">Talk to BuilderScout — ask about builders, evaluate projects, or adjust strategy.</p>
                 </div>
                 
                 <Card className="flex-1 glass-card flex flex-col overflow-hidden border-border/40 shadow-sm">
@@ -757,7 +772,7 @@ export default function Dashboard() {
                       </Button>
                     </form>
                     <div className="flex gap-2 mt-3 overflow-x-auto pb-1">
-                      {["Focus on projects like SelfClaw", "Raise quality bar for next 48h", "Favor open-source tools", "Run a full network scout right now"].map(suggestion => (
+                      {["Show top builders ready for launch", "What's the graduation rate?", "Find builders with high traction", "Evaluate this project for launch", "Run a full scan now"].map(suggestion => (
                         <Badge 
                           key={suggestion} 
                           variant="secondary" 
@@ -779,8 +794,8 @@ export default function Dashboard() {
               <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h2 className="text-xl font-semibold tracking-tight">Winners Gallery</h2>
-                    <p className="text-sm text-muted-foreground mt-1">Mark successful launches. BuilderScout learns from these examples.</p>
+                    <h2 className="text-xl font-semibold tracking-tight">Graduated</h2>
+                    <p className="text-sm text-muted-foreground mt-1">Projects that hit volume targets and graduated to $SCOUT LP pairing. BuilderScout learns from these successes.</p>
                   </div>
                 </div>
 
@@ -834,8 +849,8 @@ export default function Dashboard() {
             {activeTab === "history" && (
               <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                 <div>
-                  <h2 className="text-xl font-semibold tracking-tight">History Log</h2>
-                  <p className="text-sm text-muted-foreground mt-1">Every agent decision with reasoning.</p>
+                  <h2 className="text-xl font-semibold tracking-tight">Decision Log</h2>
+                  <p className="text-sm text-muted-foreground mt-1">Every scouting decision, launch evaluation, and graduation event with full reasoning.</p>
                 </div>
                 
                 {loadingHistory ? (
@@ -1079,7 +1094,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
   const [manualApproval, setManualApproval] = useState(configData.requireApproval === "true");
 
   const [xHandle, setXHandle] = useState(configData.xHandle || "");
-  const [studioName, setStudioName] = useState(configData.studioName || "Zeno Vision");
+  const [studioName, setStudioName] = useState(configData.studioName || "Selfclaw");
   const [studioBio, setStudioBio] = useState(configData.studioBio || "");
 
   const [watchAccounts, setWatchAccounts] = useState(configData.watchAccounts || "");
@@ -1096,7 +1111,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
     setAutoCollab(configData.autoCollabDM !== "false");
     setManualApproval(configData.requireApproval === "true");
     setXHandle(configData.xHandle || "");
-    setStudioName(configData.studioName || "Zeno Vision");
+    setStudioName(configData.studioName || "Selfclaw");
     setStudioBio(configData.studioBio || "");
     setWatchAccounts(configData.watchAccounts || "");
     setKeywords(configData.keywords || "");
@@ -1164,7 +1179,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
                 <Input 
                   value={studioName} 
                   onChange={(e) => setStudioName(e.target.value)} 
-                  placeholder="Zeno Vision" 
+                  placeholder="Selfclaw" 
                   className="h-9 text-sm" 
                   data-testid="input-studio-name" 
                 />
@@ -3298,17 +3313,47 @@ function HowItWorksPanel() {
     <div className="space-y-6" data-testid="panel-how-it-works">
       <div>
         <h2 className="text-2xl font-bold text-foreground mb-1">How BuilderScout Works</h2>
-        <p className="text-muted-foreground">A detailed look at how the autonomous scouting engine discovers, evaluates, and selects builder projects from X.</p>
+        <p className="text-muted-foreground">The full pipeline — from discovering builders on X to launching tokens and growing the $SCOUT ecosystem on Base.</p>
       </div>
 
       <Card className="border-primary/20 bg-primary/5">
         <CardContent className="pt-6">
           <div className="flex items-start gap-3">
-            <Radar className="h-6 w-6 text-primary flex-shrink-0 mt-0.5" />
+            <Zap className="h-6 w-6 text-primary flex-shrink-0 mt-0.5" />
             <div>
-              <h3 className="font-semibold text-foreground mb-1">Overview</h3>
+              <h3 className="font-semibold text-foreground mb-1">The Vision</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                BuilderScout runs an automated loop that searches X/Twitter for tweets from builders, scores them using AI (xAI Grok), enriches high-scoring results with reputation data from Talent Protocol, and adds qualifying projects to your Live Feed. The entire pipeline runs on a configurable schedule (default: every 6 hours) or can be triggered manually.
+                BuilderScout is a DeFi builders primitive — an AI agent powered by Selfclaw and Talent Protocol that finds the best builders, launches tokens for their projects on Base via @bankrbot, and pairs successful launches with $SCOUT in liquidity pools. Every graduated token adds to the $SCOUT ecosystem, collecting trading fees and creating a merit-based builder index.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-emerald-500/20 bg-emerald-500/5">
+        <CardContent className="pt-6">
+          <div className="flex items-start gap-3">
+            <CircleDollarSign className="h-6 w-6 text-emerald-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <h3 className="font-semibold text-foreground mb-1">The $SCOUT Flywheel</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed mb-3">
+                $SCOUT is the agent's native token. When a launched project token hits volume targets, it graduates and gets paired with $SCOUT in a liquidity pool. This creates a self-reinforcing cycle:
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {[
+                  { label: "Discover", desc: "Find great builders", color: "text-cyan-400" },
+                  { label: "Launch", desc: "Create project tokens", color: "text-violet-400" },
+                  { label: "Graduate", desc: "Volume proves traction", color: "text-amber-400" },
+                  { label: "Pair", desc: "LP with $SCOUT", color: "text-emerald-400" },
+                ].map((item) => (
+                  <div key={item.label} className="rounded-lg border border-border/50 bg-card p-3 text-center">
+                    <p className={`text-sm font-semibold ${item.color}`}>{item.label}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{item.desc}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground mt-3">
+                More graduated tokens = more LP pairs = more trading fees for $SCOUT holders. The agent becomes a builder index — a single token with exposure to the best builder projects in the ecosystem.
               </p>
             </div>
           </div>
@@ -3316,136 +3361,103 @@ function HowItWorksPanel() {
       </Card>
 
       <div className="space-y-8">
-        <PipelineStep step={1} title="Tweet Discovery" icon={Search}>
-          <p>The scout builds search queries from three sources, then runs them against the X/Twitter API:</p>
-
+        <PipelineStep step={1} title="Discovery — Scanning X for Builders" icon={Radar}>
+          <p>BuilderScout continuously monitors X for builders sharing projects. It pulls from three sources:</p>
           <div className="grid gap-3 mt-2">
             <div className="rounded-lg border border-border/50 bg-card p-3">
               <div className="flex items-center gap-2 mb-1">
                 <Users className="h-4 w-4 text-blue-400" />
-                <span className="font-medium text-foreground text-sm">Auto-Followed Accounts</span>
+                <span className="font-medium text-foreground text-sm">Followed Accounts</span>
                 <Badge variant="secondary" className="text-xs">Primary</Badge>
               </div>
-              <p>The scout automatically fetches every account that @BuilderScout follows on X (currently ~26 accounts). Their tweets are always included in every scan. This list is cached for 30 minutes to avoid hitting API rate limits.</p>
+              <p>Every account @BuilderScout follows on X is automatically monitored. Their tweets are included in every scan cycle.</p>
             </div>
-
             <div className="rounded-lg border border-border/50 bg-card p-3">
               <div className="flex items-center gap-2 mb-1">
                 <Eye className="h-4 w-4 text-green-400" />
-                <span className="font-medium text-foreground text-sm">Manual Watch List</span>
+                <span className="font-medium text-foreground text-sm">Watch List & Keywords</span>
               </div>
-              <p>Additional X handles can be added in Quick Settings under "Watch Accounts." These are combined with the auto-followed list. Useful for monitoring specific builders not yet followed.</p>
+              <p>Additional handles and keyword queries configured in Settings. Useful for targeting specific niches or emerging builders.</p>
             </div>
-
             <div className="rounded-lg border border-border/50 bg-card p-3">
               <div className="flex items-center gap-2 mb-1">
-                <Hash className="h-4 w-4 text-purple-400" />
-                <span className="font-medium text-foreground text-sm">Keyword Queries</span>
+                <Database className="h-4 w-4 text-violet-400" />
+                <span className="font-medium text-foreground text-sm">Talent Protocol Builder Database</span>
               </div>
-              <p>Configured keywords (e.g., "AI agent builder crypto") generate separate search queries. Each keyword becomes its own search. If no accounts or keywords are configured, default queries like "AI agent builder crypto" and "web3 AI tool launch Base" are used.</p>
+              <p>A persistent database of builders synced from Talent Protocol, enriched with reputation scores, credentials, and social handles. Builders can also be added manually by X handle.</p>
             </div>
           </div>
-
-          <div className="rounded-lg border border-dashed border-border/50 bg-muted/30 p-3 mt-2">
-            <p className="text-xs font-medium text-muted-foreground mb-1">How queries are built:</p>
-            <p className="text-xs font-mono text-muted-foreground">
-              Accounts are batched into groups of 10 and formed into queries like:<br/>
-              <span className="text-primary">(from:user1 OR from:user2 OR ... from:user10) -is:retweet</span><br/>
-              Each keyword becomes: <span className="text-primary">keyword -is:retweet</span><br/>
-              Retweets are always excluded. Up to 10 results are fetched per query.
-            </p>
-          </div>
         </PipelineStep>
 
         <div className="flex justify-center">
           <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
         </div>
 
-        <PipelineStep step={2} title="Deduplication" icon={Filter}>
-          <p>Before evaluation, the scout removes tweets that have already been processed:</p>
-          <ul className="list-disc list-inside space-y-1 ml-1">
-            <li>Every tweet URL already in the Live Feed is tracked. If a tweet's URL matches an existing entry, it's skipped.</li>
-            <li>Duplicate tweets within the same scan (same tweet ID appearing across multiple queries) are also removed.</li>
-            <li>Only truly new, unique tweets proceed to AI evaluation.</li>
-          </ul>
-        </PipelineStep>
-
-        <div className="flex justify-center">
-          <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
-        </div>
-
-        <PipelineStep step={3} title="AI Scoring with Grok" icon={Brain}>
-          <p>All new tweets are sent to the xAI Grok model for evaluation. The AI acts as a token scout, analyzing each tweet to determine if it represents a real builder project.</p>
+        <PipelineStep step={2} title="Evaluation — AI Scoring & Reputation" icon={Brain}>
+          <p>Every discovered tweet is evaluated by AI (xAI Grok) and enriched with real reputation data to determine if it's a genuine builder project worth launching.</p>
 
           <div className="rounded-lg border border-border/50 bg-card p-4 mt-2">
             <h4 className="font-medium text-foreground text-sm mb-3">Scoring Criteria (0–100 scale)</h4>
             <div className="space-y-3">
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-medium text-foreground">Project Substance & Technical Merit</span>
-                  <Badge variant="outline" className="text-xs">30%</Badge>
+              {[
+                { label: "Technical Merit & Project Substance", pct: 30, color: "bg-blue-500" },
+                { label: "Builder Credibility & Reputation", pct: 25, color: "bg-green-500" },
+                { label: "Community Traction & Engagement", pct: 20, color: "bg-yellow-500" },
+                { label: "AI / Crypto / Web3 Relevance", pct: 25, color: "bg-purple-500" },
+              ].map((c) => (
+                <div key={c.label}>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-sm font-medium text-foreground">{c.label}</span>
+                    <Badge variant="outline" className="text-xs">{c.pct}%</Badge>
+                  </div>
+                  <div className="w-full bg-muted rounded-full h-2">
+                    <div className={`${c.color} h-2 rounded-full`} style={{ width: `${c.pct}%` }}></div>
+                  </div>
                 </div>
-                <div className="w-full bg-muted rounded-full h-2">
-                  <div className="bg-blue-500 h-2 rounded-full" style={{ width: "30%" }}></div>
-                </div>
-                <p className="text-xs mt-1">Does the tweet describe a real product, protocol, or tool? How technically sound is the project?</p>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-medium text-foreground">Builder Credibility & Engagement</span>
-                  <Badge variant="outline" className="text-xs">25%</Badge>
-                </div>
-                <div className="w-full bg-muted rounded-full h-2">
-                  <div className="bg-green-500 h-2 rounded-full" style={{ width: "25%" }}></div>
-                </div>
-                <p className="text-xs mt-1">Is the builder known, verified, or associated with credible teams? Do they have a track record?</p>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-medium text-foreground">Community Traction</span>
-                  <Badge variant="outline" className="text-xs">20%</Badge>
-                </div>
-                <div className="w-full bg-muted rounded-full h-2">
-                  <div className="bg-yellow-500 h-2 rounded-full" style={{ width: "20%" }}></div>
-                </div>
-                <p className="text-xs mt-1">How many likes, retweets, and replies does the tweet have? Higher engagement signals real interest.</p>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-medium text-foreground">AI / Crypto / Web3 Relevance</span>
-                  <Badge variant="outline" className="text-xs">25%</Badge>
-                </div>
-                <div className="w-full bg-muted rounded-full h-2">
-                  <div className="bg-purple-500 h-2 rounded-full" style={{ width: "25%" }}></div>
-                </div>
-                <p className="text-xs mt-1">Is the project related to AI agents, crypto infrastructure, DeFi, or the broader web3 ecosystem?</p>
-              </div>
+              ))}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
             <div className="rounded-lg border border-border/50 bg-card p-3">
               <div className="flex items-center gap-2 mb-1">
-                <Target className="h-4 w-4 text-red-400" />
-                <span className="font-medium text-foreground text-sm">Minimum Threshold</span>
+                <Sparkles className="h-4 w-4 text-amber-400" />
+                <span className="font-medium text-foreground text-sm">Talent Protocol</span>
               </div>
-              <p>Default is <span className="font-mono text-primary">85/100</span>. Only tweets scoring at or above this threshold are kept. Configurable in Quick Settings.</p>
+              <p>Builder Score, credentials, rank position, human verification status, and on-chain activity history.</p>
             </div>
             <div className="rounded-lg border border-border/50 bg-card p-3">
               <div className="flex items-center gap-2 mb-1">
-                <Bot className="h-4 w-4 text-cyan-400" />
-                <span className="font-medium text-foreground text-sm">AI Model</span>
+                <Github className="h-4 w-4 text-foreground" />
+                <span className="font-medium text-foreground text-sm">GitHub Analysis</span>
               </div>
-              <p>Currently uses <span className="font-mono text-primary">grok-4-1-fast</span> from xAI. Low temperature (0.3) for consistent, reliable scoring. Configurable in settings.</p>
+              <p>Repository quality, stars, languages, contribution recency, and project traction metrics.</p>
+            </div>
+            <div className="rounded-lg border border-border/50 bg-card p-3">
+              <div className="flex items-center gap-2 mb-1">
+                <FileSearch className="h-4 w-4 text-violet-400" />
+                <span className="font-medium text-foreground text-sm">Deep AI Review</span>
+              </div>
+              <p>Comprehensive analysis of X content, code repos, and engagement patterns with scored breakdowns.</p>
             </div>
           </div>
+        </PipelineStep>
 
+        <div className="flex justify-center">
+          <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
+        </div>
+
+        <PipelineStep step={3} title="Decision — Launch or Pass" icon={Target}>
+          <p>The agent decides whether a project qualifies for a token launch based on multiple signals:</p>
+          <ul className="list-disc list-inside space-y-1 ml-1">
+            <li>AI score must meet the configurable threshold (default: <span className="font-mono text-primary">85/100</span>)</li>
+            <li>Tweet must describe a genuine project announcement — not casual commentary or speculation</li>
+            <li>Builder reputation data adds weight — higher Talent Protocol scores and verified credentials increase confidence</li>
+            <li>Cooldown periods prevent launching multiple tokens for the same builder too quickly</li>
+          </ul>
           <div className="rounded-lg border border-dashed border-border/50 bg-muted/30 p-3 mt-2">
-            <p className="text-xs font-medium text-muted-foreground mb-1">What the AI ignores:</p>
-            <p className="text-xs text-muted-foreground">Promotions, memes, general commentary, price speculation, and tweets that don't describe an actual project or tool. Only tweets about real builder work pass through.</p>
+            <p className="text-xs font-medium text-muted-foreground mb-1">What gets filtered out:</p>
+            <p className="text-xs text-muted-foreground">Memes, price speculation, promotions, general commentary, and tweets that don't describe an actual buildable project or tool.</p>
           </div>
         </PipelineStep>
 
@@ -3453,38 +3465,20 @@ function HowItWorksPanel() {
           <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
         </div>
 
-        <PipelineStep step={4} title="Talent Protocol Enrichment" icon={Sparkles}>
-          <p>For every tweet that passes the AI threshold, the scout looks up the builder's reputation on Talent Protocol:</p>
+        <PipelineStep step={4} title="Launch — Token Creation on Base" icon={Rocket}>
+          <p>When a project qualifies, BuilderScout triggers a token launch on Base blockchain:</p>
           <ul className="list-disc list-inside space-y-1 ml-1">
-            <li>The builder's X handle is searched using Talent Protocol's identity API (scoped to <span className="font-mono text-xs">twitter:</span> identities).</li>
-            <li>If a profile is found, their <span className="font-medium text-foreground">Builder Score</span> (a reputation metric) and display name are fetched.</li>
-            <li>This data is appended to the AI's agent notes, giving you additional context about the builder's credibility.</li>
-            <li>If no Talent Protocol profile exists, the project still proceeds — it just won't have a reputation score.</li>
+            <li>The agent replies to the builder's X post with a @bankrbot command to create the token</li>
+            <li>The token is created on Base with the project name and ticker</li>
+            <li>The launch is recorded in the system with full decision reasoning for audit</li>
+            <li>The builder gets visibility — their project now has a tradeable token endorsed by BuilderScout</li>
           </ul>
-        </PipelineStep>
-
-        <div className="flex justify-center">
-          <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
-        </div>
-
-        <PipelineStep step={5} title="Feed Entry Creation" icon={Layers}>
-          <p>Qualifying projects are saved to the Live Feed with all the collected data:</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
-            {[
-              { label: "Author", desc: "X handle of the builder" },
-              { label: "Project Name", desc: "Extracted by AI from tweet" },
-              { label: "Ticker", desc: "Token symbol if mentioned" },
-              { label: "Score", desc: "AI evaluation score (0-100)" },
-              { label: "Status", desc: "Initially set to 'Evaluating'" },
-              { label: "Agent Note", desc: "AI reasoning + Talent data" },
-              { label: "Description", desc: "AI summary of the project" },
-              { label: "Tweet URL", desc: "Direct link to original tweet" },
-            ].map((item) => (
-              <div key={item.label} className="rounded border border-border/50 bg-card p-2">
-                <p className="text-xs font-medium text-foreground">{item.label}</p>
-                <p className="text-xs text-muted-foreground">{item.desc}</p>
-              </div>
-            ))}
+          <div className="rounded-lg border border-border/50 bg-card p-3 mt-2">
+            <div className="flex items-center gap-2 mb-1">
+              <Bot className="h-4 w-4 text-cyan-400" />
+              <span className="font-medium text-foreground text-sm">Safety First</span>
+            </div>
+            <p>Launches can be set to manual approval mode. Every decision is logged with full reasoning. Daily caps and cooldown periods prevent runaway behavior.</p>
           </div>
         </PipelineStep>
 
@@ -3492,15 +3486,27 @@ function HowItWorksPanel() {
           <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
         </div>
 
-        <PipelineStep step={6} title="Logging & History" icon={History}>
-          <p>Every scan cycle is logged to the History Log with details about what happened:</p>
+        <PipelineStep step={5} title="Monitoring — Volume & Traction Tracking" icon={BarChart3}>
+          <p>After launch, the agent monitors each token's performance via DexScreener:</p>
           <ul className="list-disc list-inside space-y-1 ml-1">
-            <li>Number of tweets scanned and queries executed</li>
-            <li>Number of projects that passed the threshold</li>
-            <li>Any errors encountered during the scan</li>
-            <li>Start/stop events for the scouting service</li>
+            <li>Real-time price, volume, liquidity, and transaction data</li>
+            <li>Graduation window: if the token hits the volume threshold (default: $100K) within 3 hours, it qualifies for graduation</li>
+            <li>Tokens that don't hit the threshold expire — no LP pairing, but the data feeds back into the agent's learning</li>
           </ul>
-          <p className="mt-2">Server-side logs also record detailed information about each step, including which accounts were fetched, which tweets were evaluated, and individual AI scoring results.</p>
+        </PipelineStep>
+
+        <div className="flex justify-center">
+          <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
+        </div>
+
+        <PipelineStep step={6} title="Graduation — $SCOUT LP Pairing" icon={Award}>
+          <p>Tokens that prove real traction graduate to the $SCOUT ecosystem:</p>
+          <ul className="list-disc list-inside space-y-1 ml-1">
+            <li>Graduated tokens are paired with $SCOUT in a liquidity pool on Base</li>
+            <li>This creates a trading pair where fees accrue to the $SCOUT ecosystem</li>
+            <li>Each new graduation strengthens $SCOUT as a builder index — more pairs, more fee revenue, more exposure to quality projects</li>
+            <li>Graduated projects are showcased in the portfolio as proven success stories</li>
+          </ul>
         </PipelineStep>
       </div>
 
@@ -3511,7 +3517,7 @@ function HowItWorksPanel() {
             <div>
               <h3 className="font-semibold text-foreground mb-1">Scan Schedule</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                When scouting is active, scans run automatically at the configured frequency (default: every 6 hours). You can also trigger a manual scan at any time from the Live Feed tab using the "Scan Now" button. If the system is paused, scheduled scans are skipped until you resume.
+                When scouting is active, scans run automatically at the configured frequency (default: every 6 hours). You can also trigger a manual scan at any time from the Scout Feed. If the system is paused, scheduled scans are skipped until you resume.
               </p>
             </div>
           </div>
@@ -3523,16 +3529,15 @@ function HowItWorksPanel() {
           <div className="flex items-start gap-3">
             <CheckCircle2 className="h-6 w-6 text-muted-foreground flex-shrink-0 mt-0.5" />
             <div>
-              <h3 className="font-semibold text-foreground mb-1">What You Can Configure</h3>
+              <h3 className="font-semibold text-foreground mb-1">Powered By</h3>
               <div className="text-sm text-muted-foreground leading-relaxed space-y-2">
-                <p>Head to Quick Settings to adjust these parameters:</p>
+                <p>BuilderScout is a joint venture combining:</p>
                 <ul className="list-disc list-inside space-y-1 ml-1">
-                  <li><span className="font-medium text-foreground">Keywords</span> — Comma-separated search terms for tweet discovery</li>
-                  <li><span className="font-medium text-foreground">Watch Accounts</span> — Additional X handles to monitor (on top of auto-followed accounts)</li>
-                  <li><span className="font-medium text-foreground">Minimum Score Threshold</span> — The AI score cutoff for inclusion (default: 85)</li>
-                  <li><span className="font-medium text-foreground">Scan Frequency</span> — How often automatic scans run (e.g., 30m, 1h, 6h)</li>
-                  <li><span className="font-medium text-foreground">AI Model</span> — Which Grok model variant to use for scoring</li>
-                  <li><span className="font-medium text-foreground">System Pause</span> — Stops all automated actions including scans</li>
+                  <li><span className="font-medium text-foreground">Selfclaw</span> — Venture studio providing the AI agent infrastructure and token strategy</li>
+                  <li><span className="font-medium text-foreground">Talent Protocol</span> — Builder reputation data, credentials, scores, and identity verification</li>
+                  <li><span className="font-medium text-foreground">@bankrbot</span> — Token creation and deployment on Base blockchain</li>
+                  <li><span className="font-medium text-foreground">xAI Grok</span> — AI evaluation and scoring engine</li>
+                  <li><span className="font-medium text-foreground">DexScreener</span> — Real-time token price, volume, and liquidity tracking</li>
                 </ul>
               </div>
             </div>

@@ -1,10 +1,10 @@
-# BuilderScout – AI Token Scout & Growth Engine
+# BuilderScout – DeFi Builders Primitive on Base
 
 ## Overview
 
-BuilderScout is an autonomous AI agent dashboard for the "Zeno Vision" studio. It acts as a token scout that identifies promising builder projects (AI apps, agents, tools) from X (Twitter), launches tokens for them via @bankrbot on Base, and provides a web-based command center to monitor, control, and chat with the agent.
+BuilderScout is a DeFi builders primitive — an AI agent powered by Selfclaw and Talent Protocol. It discovers great builders on X (Twitter), evaluates their projects using AI scoring and reputation data, launches tokens for qualifying projects on Base via @bankrbot, and pairs successful launches with $SCOUT in liquidity pools. $SCOUT acts as a builder index token, collecting trading fees from all paired project tokens.
 
-The application is a full-stack TypeScript project with a React frontend and Express backend, backed by PostgreSQL. The dashboard provides five main sections: Live Feed (scouting activity), Chat with BuilderScout (natural language agent control), Winners Gallery (past successful launches), Quick Settings (agent configuration), and History Log (searchable decision log).
+The application is a full-stack TypeScript project with a React frontend and Express backend, backed by PostgreSQL. The dashboard provides these main sections: Scout Feed (scouting activity with launch readiness indicators), Agent Chat (natural language control), Launches & Tokens (live market data), Discover Builders (Talent Protocol-powered), Graduated (successful launches paired with $SCOUT), Decision Log (audit trail), and How It Works (full pipeline explanation).
 
 ## User Preferences
 
