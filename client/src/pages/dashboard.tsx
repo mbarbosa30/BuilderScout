@@ -319,161 +319,134 @@ export default function Dashboard() {
     setScoutUrl("");
   };
 
-  const NavButton = ({ tab, icon: Icon, label }: { tab: string; icon: any; label: string }) => (
-    <Button 
-      variant={activeTab === tab ? "secondary" : "ghost"} 
-      className={`w-full justify-start gap-3 h-10 ${activeTab === tab ? "bg-secondary text-secondary-foreground font-medium" : "text-muted-foreground"}`}
-      onClick={() => { setActiveTab(tab); setIsMobileMenuOpen(false); }}
-      data-testid={`nav-${tab}`}
-    >
-      <Icon className="h-4 w-4" />
-      {label}
-    </Button>
-  );
+  const tabs = [
+    { id: "feed", label: "Scout Feed" },
+    { id: "chat", label: "Chat" },
+    { id: "tokens", label: "Launches" },
+    { id: "discover", label: "Discover" },
+    { id: "gallery", label: "Graduated" },
+    { id: "history", label: "Decision Log" },
+    { id: "how-it-works", label: "How It Works" },
+    { id: "config", label: "Settings" },
+  ];
 
   const launchCount = scouts.filter(s => s.type === "launch").length;
   const maxLaunches = parseInt(configData.maxDailyLaunches || "5");
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground">
-      
-      {isMobileMenuOpen && (
-        <div 
-          className="fixed inset-0 bg-background/80 backdrop-blur-sm z-40 md:hidden"
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
-      )}
-
-      <aside className={`fixed inset-y-0 left-0 w-[280px] border-r border-border/40 bg-background/95 backdrop-blur-xl flex flex-col z-50 transition-transform duration-300 ease-in-out md:relative md:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="p-6 pb-2 flex items-center justify-between">
-          <div className="flex items-center gap-3 mb-4">
-            <div className={`flex h-8 w-8 items-center justify-center rounded-md shadow-sm ${isPaused ? 'bg-amber-500/20 text-amber-400' : 'bg-primary text-primary-foreground'}`}>
-              <Zap className="h-4 w-4" />
-            </div>
-            <div>
-              <h1 className="font-semibold tracking-tight text-sm" data-testid="text-app-title">BuilderScout</h1>
-              <p className="text-[10px] text-muted-foreground/70 font-medium tracking-wide mt-0.5">DeFi Builders Primitive</p>
-              <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-1">
-                {isPaused ? (
-                  <>
-                    <span className="relative flex h-1.5 w-1.5">
-                      <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-400"></span>
-                    </span>
-                    <span data-testid="status-system" className="text-amber-400">Paused</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="relative flex h-1.5 w-1.5">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
-                    </span>
-                    <span data-testid="status-system">
-                      {scoutStatus?.isRunning ? "Scouting Active" : "System Active"}
-                    </span>
-                  </>
-                )}
-              </p>
-            </div>
-          </div>
-          <Button variant="ghost" size="icon" className="md:hidden mb-4 -mr-2 text-muted-foreground" onClick={() => setIsMobileMenuOpen(false)} data-testid="button-close-menu">
-            <X className="h-5 w-5" />
-          </Button>
-        </div>
-
-        <div className="px-4 mb-4">
-          <Button 
-            variant={isPaused ? "default" : "outline"}
-            className={`w-full h-10 gap-2 text-sm font-medium ${isPaused ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'border-amber-500/40 text-amber-400 hover:bg-amber-500/10 hover:text-amber-300'}`}
-            onClick={() => togglePause.mutate()}
-            disabled={togglePause.isPending}
-            data-testid="button-toggle-pause"
-          >
-            {togglePause.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : isPaused ? (
-              <Play className="h-4 w-4" />
-            ) : (
-              <Pause className="h-4 w-4" />
-            )}
-            {isPaused ? "Resume System" : "Pause All Actions"}
-          </Button>
-        </div>
-        
-        <div className="px-4 py-2 flex-1">
-          <nav className="space-y-1">
-            <NavButton tab="feed" icon={Activity} label="Scout Feed" />
-            <NavButton tab="chat" icon={MessageSquare} label="Agent Chat" />
-            <NavButton tab="tokens" icon={Layers} label="Launches & Tokens" />
-            <NavButton tab="discover" icon={Compass} label="Discover Builders" />
-            <NavButton tab="gallery" icon={Trophy} label="Graduated" />
-            <NavButton tab="history" icon={History} label="Decision Log" />
-            <NavButton tab="how-it-works" icon={BookOpen} label="How It Works" />
-          </nav>
-        </div>
-        <div className="p-4 mt-auto">
-          <Separator className="mb-4 opacity-50" />
-          <NavButton tab="config" icon={Settings} label="Quick Settings" />
-          <Button
-            variant="ghost"
-            className="w-full justify-start gap-3 h-10 px-3 text-sm text-muted-foreground hover:text-foreground mt-2"
-            onClick={() => logout()}
-            data-testid="button-logout"
-          >
-            <LogOut className="h-4 w-4" />
-            Sign Out
-          </Button>
-        </div>
-      </aside>
-
-      <main className="flex-1 flex flex-col relative overflow-hidden bg-muted/20">
-        <header className="h-16 flex items-center justify-between px-4 md:px-8 bg-background/40 backdrop-blur-md border-b border-border/40 z-10 shrink-0">
-          <div className="flex items-center gap-2 md:gap-4 w-full max-w-md">
-            <Button variant="ghost" size="icon" className="md:hidden text-muted-foreground" onClick={() => setIsMobileMenuOpen(true)} data-testid="button-open-menu">
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-50 bg-background border-b border-border/60">
+        <div className="flex items-center justify-between px-4 md:px-6 h-14">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" className="md:hidden text-muted-foreground -ml-2" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} data-testid="button-open-menu">
               <Menu className="h-5 w-5" />
             </Button>
-            <div className="relative w-full">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground hidden md:block" />
-              <Input 
-                value={scoutUrl}
-                onChange={(e) => setScoutUrl(e.target.value)}
-                placeholder="Paste X URL to scout..." 
-                className="md:pl-9 h-9 bg-background/50 border-border/50 focus-visible:ring-1 focus-visible:ring-primary/30 text-sm shadow-sm"
-                data-testid="input-scout-url"
-                onKeyDown={(e) => { if (e.key === "Enter") handleManualScout(); }}
-              />
-            </div>
-            <Button size="sm" className="h-9 whitespace-nowrap shadow-sm px-2 md:px-4" onClick={handleManualScout} disabled={evaluateUrl.isPending} data-testid="button-scout-now">
-              {evaluateUrl.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 md:mr-2" />}
-              <span className="hidden md:inline">Scout Now</span>
-            </Button>
+            <h1 className="font-semibold tracking-tight text-sm" data-testid="text-app-title">BuilderScout</h1>
+            <span className="text-xs text-muted-foreground hidden sm:inline">
+              {isPaused ? (
+                <span className="flex items-center gap-1.5" data-testid="status-system">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  Paused
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5" data-testid="status-system">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+                  {scoutStatus?.isRunning ? "Scouting" : "Active"}
+                </span>
+              )}
+            </span>
           </div>
-          <div className="hidden md:flex items-center gap-6 text-sm">
-            {isPaused && (
-              <>
-                <Badge variant="outline" className="border-amber-500/40 text-amber-400 bg-amber-500/10 gap-1.5 font-medium" data-testid="badge-paused">
-                  <Pause className="h-3 w-3" /> Paused
-                </Badge>
-                <div className="h-8 w-px bg-border/50" />
-              </>
-            )}
-            <div className="flex flex-col items-end">
-              <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Scouted</span>
-              <span className="font-mono font-medium" data-testid="text-scout-count">{scouts.length}</span>
-            </div>
-            <div className="h-8 w-px bg-border/50" />
-            <div className="flex flex-col items-end">
-              <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Launched</span>
-              <span className="font-mono font-medium" data-testid="text-launch-count">{launchCount}</span>
-            </div>
-            <div className="h-8 w-px bg-border/50" />
-            <div className="flex flex-col items-end">
-              <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Graduated</span>
-              <span className="font-mono font-medium text-emerald-400" data-testid="text-graduated-count">{winnersData.length}</span>
-            </div>
-          </div>
-        </header>
 
-        <div className="flex-1 overflow-auto p-4 md:p-8">
+          <nav className="hidden md:flex items-center gap-1" data-testid="nav-tabs">
+            {tabs.map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${activeTab === tab.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'}`}
+                data-testid={`nav-${tab.id}`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-3">
+            <div className="hidden md:flex items-center gap-4 text-xs mr-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-muted-foreground">Scouted</span>
+                <span className="font-mono font-semibold" data-testid="text-scout-count">{scouts.length}</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-muted-foreground">Launched</span>
+                <span className="font-mono font-semibold" data-testid="text-launch-count">{launchCount}</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-muted-foreground">Graduated</span>
+                <span className="font-mono font-semibold text-primary" data-testid="text-graduated-count">{winnersData.length}</span>
+              </div>
+            </div>
+            <button
+              onClick={() => togglePause.mutate()}
+              disabled={togglePause.isPending}
+              className={`text-xs px-2.5 py-1 rounded-md font-medium transition-colors ${isPaused ? 'bg-primary/10 text-primary hover:bg-primary/20' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}
+              data-testid="button-toggle-pause"
+            >
+              {togglePause.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : isPaused ? "Resume" : "Pause"}
+            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="h-8 w-8 p-0" data-testid="button-user-menu">
+                  <User className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => logout()} data-testid="button-logout">
+                  <LogOut className="h-3.5 w-3.5 mr-2" /> Sign Out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+
+        {isMobileMenuOpen && (
+          <div className="md:hidden border-t border-border/40 bg-background px-4 py-2 flex flex-wrap gap-1">
+            {tabs.map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => { setActiveTab(tab.id); setIsMobileMenuOpen(false); }}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${activeTab === tab.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'}`}
+                data-testid={`nav-mobile-${tab.id}`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="flex items-center gap-2 px-4 md:px-6 h-12 border-t border-border/30 bg-muted/30">
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={scoutUrl}
+              onChange={(e) => setScoutUrl(e.target.value)}
+              placeholder="Paste X URL to scout..."
+              className="pl-8 h-8 text-xs bg-background border-border/60"
+              data-testid="input-scout-url"
+              onKeyDown={(e) => { if (e.key === "Enter") handleManualScout(); }}
+            />
+          </div>
+          <Button size="sm" className="h-8 text-xs px-3" onClick={handleManualScout} disabled={evaluateUrl.isPending} data-testid="button-scout-now">
+            {evaluateUrl.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 mr-1.5" />}
+            Scout
+          </Button>
+          {isPaused && (
+            <span className="text-xs text-amber-600 font-medium hidden md:inline" data-testid="badge-paused">System paused</span>
+          )}
+        </div>
+      </header>
+
+      <main className="flex-1">
+        <div className="p-4 md:p-6 lg:p-8">
           <div className="max-w-6xl mx-auto h-full flex flex-col">
 
             {/* ========== LIVE FEED ========== */}
@@ -509,7 +482,7 @@ export default function Dashboard() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="gap-2 text-xs border-red-500/40 text-red-400 hover:bg-red-500/10"
+                        className="gap-2 text-xs"
                         onClick={() => stopScouting.mutate()}
                         disabled={stopScouting.isPending}
                         data-testid="button-stop-scouting"
@@ -520,7 +493,7 @@ export default function Dashboard() {
                     ) : (
                       <Button
                         size="sm"
-                        className="gap-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                        className="gap-2 text-xs"
                         onClick={() => startScouting.mutate()}
                         disabled={startScouting.isPending}
                         data-testid="button-start-scouting"
@@ -562,7 +535,7 @@ export default function Dashboard() {
                 )}
 
                 {isPaused && (
-                  <div className="flex items-center gap-3 p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-amber-300 text-sm" data-testid="banner-paused-feed">
+                  <div className="flex items-center gap-3 p-3 rounded-md border border-amber-500/20 bg-amber-50 text-amber-800 text-sm" data-testid="banner-paused-feed">
                     <Pause className="h-4 w-4 shrink-0" />
                     <span>System is paused. No new public actions will be taken. You can still scout manually and chat with BuilderScout.</span>
                   </div>
@@ -573,7 +546,7 @@ export default function Dashboard() {
                     <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading feed...
                   </div>
                 ) : scouts.length === 0 ? (
-                  <Card className="glass-card border-border/40 p-12 text-center">
+                  <Card className="card-clean p-12 text-center">
                     <div className="mx-auto max-w-sm space-y-4">
                       <div className="h-12 w-12 rounded-full bg-secondary flex items-center justify-center mx-auto">
                         <Activity className="h-6 w-6 text-muted-foreground" />
@@ -598,7 +571,7 @@ export default function Dashboard() {
                           onCancel={() => setEditingScoutId(null)}
                         />
                       ) : (
-                        <Card key={item.id} className="glass-card overflow-hidden transition-all duration-300 hover:shadow-md group border-border/40" data-testid={`card-scout-${item.id}`}>
+                        <Card key={item.id} className="card-clean overflow-hidden transition-all hover:shadow-md group" data-testid={`card-scout-${item.id}`}>
                           <div className="flex items-stretch">
                             <div className={`w-1 shrink-0 ${item.type === 'launch' ? 'bg-primary' : 'bg-muted-foreground/30'}`} />
                             <div className="flex-1 p-4 md:p-5 min-w-0">
@@ -622,16 +595,17 @@ export default function Dashboard() {
                                 <div className="flex items-center gap-2 sm:gap-1.5 w-full sm:w-auto mt-2 sm:mt-0 justify-between sm:justify-end">
                                   <div className="flex flex-row sm:flex-col items-center sm:items-end gap-1.5">
                                     {item.score >= parseInt(configData.minThreshold || "85") && item.type !== 'launch' ? (
-                                      <Badge className="shadow-sm shrink-0 bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20" data-testid={`badge-launch-ready-${item.id}`}>
-                                        <Rocket className="h-3 w-3 mr-1" /> Launch Ready
-                                      </Badge>
+                                      <span className="inline-flex items-center gap-1 text-xs font-medium text-primary" data-testid={`badge-launch-ready-${item.id}`}>
+                                        <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                                        Launch Ready
+                                      </span>
                                     ) : (
                                       <Badge variant={item.type === 'launch' ? 'default' : 'secondary'} className="shadow-sm shrink-0">
                                         {item.type === 'launch' ? 'Launched' : item.status}
                                       </Badge>
                                     )}
                                     <span className="font-mono text-xs text-muted-foreground flex items-center gap-1">
-                                      Score: <span className={`font-medium ${item.score >= parseInt(configData.minThreshold || "85") ? 'text-emerald-400' : item.score >= 70 ? 'text-amber-400' : 'text-foreground'}`}>{item.score}</span>
+                                      Score: <span className={`font-medium ${item.score >= parseInt(configData.minThreshold || "85") ? 'text-primary' : 'text-foreground'}`}>{item.score}</span>
                                     </span>
                                   </div>
                                   <DropdownMenu>
@@ -653,26 +627,23 @@ export default function Dashboard() {
                               </div>
                               <p className="text-sm text-foreground/80 mb-4 leading-relaxed break-words">"{item.description}"</p>
                               {item.agentNote && (
-                                <div className="p-3 bg-secondary/40 rounded-lg border border-border/40 flex items-start gap-3">
-                                  <BrainCircuit className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                                <div className="p-3 bg-muted/40 rounded-md flex items-start gap-3">
+                                  <BrainCircuit className="h-3.5 w-3.5 text-muted-foreground shrink-0 mt-0.5" />
                                   <div>
-                                    <p className="text-xs font-medium text-primary mb-1">Agent Reasoning</p>
+                                    <p className="text-xs font-medium text-foreground/70 mb-0.5">Agent Reasoning</p>
                                     <p className="text-xs text-muted-foreground leading-relaxed">{item.agentNote}</p>
                                   </div>
                                 </div>
                               )}
                               {(item.type === 'launch' || item.tweetUrl) && (
-                                <div className="mt-3 flex items-center justify-between border-t border-border/40 pt-3">
+                                <div className="mt-3 flex items-center justify-between border-t border-border/30 pt-3">
                                   <div className="flex items-center gap-4 md:gap-6">
                                     {item.type === 'launch' && (
                                       <>
                                         <div>
                                           <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Status</p>
                                           <p className="text-[11px] md:text-xs font-medium flex items-center gap-1.5">
-                                            <span className="relative flex h-2 w-2">
-                                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                                            </span>
+                                            <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
                                             {item.status}
                                           </p>
                                         </div>
@@ -712,7 +683,7 @@ export default function Dashboard() {
                   <p className="text-sm text-muted-foreground mt-1">Talk to BuilderScout — ask about builders, evaluate projects, or adjust strategy.</p>
                 </div>
                 
-                <Card className="flex-1 glass-card flex flex-col overflow-hidden border-border/40 shadow-sm">
+                <Card className="flex-1 card-clean flex flex-col overflow-hidden">
                   <CardContent className="flex-1 overflow-auto p-6 space-y-6">
                     {loadingMessages ? (
                       <div className="flex items-center justify-center py-20 text-muted-foreground">
@@ -728,14 +699,14 @@ export default function Dashboard() {
                         <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`} data-testid={`msg-${msg.id}`}>
                           <div className="flex items-end gap-2 max-w-[80%]">
                             {msg.role === 'agent' && (
-                              <Avatar className="h-8 w-8 border border-border/50 shrink-0">
-                                <AvatarFallback className="bg-primary/10 text-primary text-xs">ZS</AvatarFallback>
+                              <Avatar className="h-7 w-7 shrink-0">
+                                <AvatarFallback className="bg-muted text-muted-foreground text-xs">BS</AvatarFallback>
                               </Avatar>
                             )}
-                            <div className={`rounded-2xl px-5 py-3 ${
+                            <div className={`rounded-lg px-4 py-2.5 ${
                               msg.role === 'user' 
-                                ? 'bg-foreground text-background rounded-br-sm' 
-                                : 'bg-secondary/60 border border-border/40 text-foreground rounded-bl-sm'
+                                ? 'bg-primary text-primary-foreground' 
+                                : 'bg-muted/60 text-foreground'
                             }`}>
                               <p className="text-sm leading-relaxed">{msg.text}</p>
                             </div>
@@ -746,10 +717,10 @@ export default function Dashboard() {
                     {sendMessage.isPending && (
                       <div className="flex justify-start">
                         <div className="flex items-end gap-2">
-                          <Avatar className="h-8 w-8 border border-border/50 shrink-0">
-                            <AvatarFallback className="bg-primary/10 text-primary text-xs">ZS</AvatarFallback>
+                          <Avatar className="h-7 w-7 shrink-0">
+                            <AvatarFallback className="bg-muted text-muted-foreground text-xs">BS</AvatarFallback>
                           </Avatar>
-                          <div className="bg-secondary/60 border border-border/40 rounded-2xl rounded-bl-sm px-5 py-3">
+                          <div className="bg-muted/60 rounded-lg px-4 py-2.5">
                             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                           </div>
                         </div>
@@ -757,13 +728,13 @@ export default function Dashboard() {
                     )}
                   </CardContent>
                   
-                  <div className="p-4 bg-background/60 border-t border-border/40 backdrop-blur-xl">
-                    <form onSubmit={handleSendMessage} className="relative flex items-center shadow-sm">
+                  <div className="p-4 border-t border-border/40">
+                    <form onSubmit={handleSendMessage} className="relative flex items-center">
                       <Input 
                         value={chatInput}
                         onChange={(e) => setChatInput(e.target.value)}
                         placeholder="Instruct BuilderScout..." 
-                        className="pr-12 bg-background border-border/50 h-12 rounded-xl focus-visible:ring-1 focus-visible:ring-primary/50 shadow-sm"
+                        className="pr-12 h-11 rounded-lg border-border/60"
                         data-testid="input-chat"
                         disabled={sendMessage.isPending}
                       />
@@ -806,7 +777,7 @@ export default function Dashboard() {
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
                     {winnersData.map(winner => (
-                      <Card key={winner.id} className={`glass-card border-border/40 transition-all duration-300 ${winner.isReference ? 'border-primary/30 bg-primary/5' : 'hover:border-primary/20'}`} data-testid={`card-winner-${winner.id}`}>
+                      <Card key={winner.id} className={`card-clean transition-all duration-300 ${winner.isReference ? 'border-primary/30 bg-primary/5' : 'hover:border-primary/20'}`} data-testid={`card-winner-${winner.id}`}>
                         <CardHeader className="pb-3">
                           <div className="flex justify-between items-start">
                             <CardTitle className="text-base font-medium">{winner.name}</CardTitle>
@@ -858,7 +829,7 @@ export default function Dashboard() {
                     <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading...
                   </div>
                 ) : historyData.length === 0 ? (
-                  <Card className="glass-card border-border/40 p-12 text-center">
+                  <Card className="card-clean p-12 text-center">
                     <div className="mx-auto max-w-sm space-y-4">
                       <div className="h-12 w-12 rounded-full bg-secondary flex items-center justify-center mx-auto">
                         <History className="h-6 w-6 text-muted-foreground" />
@@ -868,14 +839,14 @@ export default function Dashboard() {
                     </div>
                   </Card>
                 ) : (
-                  <Card className="glass-card border-border/40">
+                  <Card className="card-clean">
                     <div className="divide-y divide-border/40">
                       {historyData.map(log => (
                         <div key={log.id} className="p-4 flex gap-4 hover:bg-secondary/20 transition-colors" data-testid={`log-${log.id}`}>
                           <div className="mt-1 shrink-0 text-muted-foreground">
                             {log.action.includes("Scouted") || log.action.includes("Launched") ? <Zap className="h-4 w-4 text-primary" /> : 
                              log.action.includes("Updated") || log.action.includes("Changed") ? <Settings className="h-4 w-4" /> : 
-                             log.action.includes("Paused") || log.action.includes("Resumed") ? <Power className="h-4 w-4 text-amber-400" /> :
+                             log.action.includes("Paused") || log.action.includes("Resumed") ? <Power className="h-4 w-4 text-muted-foreground" /> :
                              <Circle className="h-4 w-4" />}
                           </div>
                           <div className="flex-1 min-w-0">
@@ -1059,7 +1030,7 @@ function AddWinnerCard({ onAdd, isPending }: { onAdd: (data: any) => void; isPen
 
   if (!isOpen) {
     return (
-      <Card className="glass-card border-dashed border-2 border-border/60 flex flex-col items-center justify-center text-center p-6 text-muted-foreground hover:bg-secondary/20 hover:text-foreground transition-colors cursor-pointer" onClick={() => setIsOpen(true)} data-testid="button-add-winner">
+      <Card className="border-dashed border-2 border-border/60 flex flex-col items-center justify-center text-center p-6 text-muted-foreground hover:bg-muted/40 hover:text-foreground transition-colors cursor-pointer" onClick={() => setIsOpen(true)} data-testid="button-add-winner">
         <div className="h-10 w-10 rounded-full bg-secondary flex items-center justify-center mb-3">
           <Plus className="h-5 w-5" />
         </div>
@@ -1070,7 +1041,7 @@ function AddWinnerCard({ onAdd, isPending }: { onAdd: (data: any) => void; isPen
   }
 
   return (
-    <Card className="glass-card border-border/40 p-5 space-y-3">
+    <Card className="card-clean p-5 space-y-3">
       <Input placeholder="Project Name" value={name} onChange={(e) => setName(e.target.value)} className="h-9 text-sm" data-testid="input-winner-name" />
       <Input placeholder="@author" value={author} onChange={(e) => setAuthor(e.target.value)} className="h-9 text-sm" data-testid="input-winner-author" />
       <Input placeholder="$TICKER" value={ticker} onChange={(e) => setTicker(e.target.value)} className="h-9 text-sm" data-testid="input-winner-ticker" />
@@ -1154,7 +1125,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
 
         {/* Identity Card */}
-        <Card className="glass-card border-border/40 shadow-sm md:col-span-2">
+        <Card className="card-clean shadow-sm md:col-span-2">
           <CardHeader className="pb-4 border-b border-border/40">
             <div className="flex items-center gap-2">
               <User className="h-4 w-4 text-primary" />
@@ -1199,7 +1170,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
         </Card>
 
         {/* Scouting Targets Card */}
-        <Card className="glass-card border-border/40 shadow-sm md:col-span-2">
+        <Card className="card-clean shadow-sm md:col-span-2">
           <CardHeader className="pb-4 border-b border-border/40">
             <div className="flex items-center gap-2">
               <Eye className="h-4 w-4 text-primary" />
@@ -1254,7 +1225,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
         </Card>
 
         {/* Scouting Engine Card */}
-        <Card className="glass-card border-border/40 shadow-sm">
+        <Card className="card-clean shadow-sm">
           <CardHeader className="pb-4 border-b border-border/40">
             <CardTitle className="text-base font-medium">Scouting Engine</CardTitle>
           </CardHeader>
@@ -1295,7 +1266,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
         {/* Right Column */}
         <div className="space-y-6">
           {/* AI Model Card */}
-          <Card className="glass-card border-border/40 shadow-sm">
+          <Card className="card-clean shadow-sm">
             <CardHeader className="pb-4 border-b border-border/40">
               <div className="flex items-center gap-2">
                 <Bot className="h-4 w-4 text-primary" />
@@ -1327,7 +1298,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
           </Card>
 
           {/* Public Behavior Card */}
-          <Card className="glass-card border-border/40 shadow-sm">
+          <Card className="card-clean shadow-sm">
             <CardHeader className="pb-4 border-b border-border/40">
               <CardTitle className="text-base font-medium">Public Behavior</CardTitle>
             </CardHeader>
@@ -1439,7 +1410,7 @@ function UserManagement() {
 
   return (
     <div className="max-w-4xl mt-8">
-      <Card className="glass-card border-border/40 shadow-sm">
+      <Card className="card-clean shadow-sm">
         <CardHeader className="pb-4 border-b border-border/40">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -1680,7 +1651,7 @@ function PriceChange({ value }: { value: number | null }) {
   if (value == null) return <span className="text-muted-foreground text-xs">—</span>;
   const isPositive = value >= 0;
   return (
-    <span className={`text-xs font-medium flex items-center gap-0.5 ${isPositive ? "text-emerald-400" : "text-red-400"}`}>
+    <span className={`text-xs font-medium flex items-center gap-0.5 ${isPositive ? "text-green-600" : "text-red-600"}`}>
       {isPositive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
       {isPositive ? "+" : ""}{value.toFixed(1)}%
     </span>
@@ -1886,9 +1857,9 @@ function TokenDashboard() {
                       <div className="rounded-lg bg-muted/30 p-2.5">
                         <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">24h Txns</p>
                         <p className="text-xs font-mono">
-                          <span className="text-emerald-400">{token.pair!.txns.h24.buys}B</span>
+                          <span className="text-green-600">{token.pair!.txns.h24.buys}B</span>
                           {" / "}
-                          <span className="text-red-400">{token.pair!.txns.h24.sells}S</span>
+                          <span className="text-red-600">{token.pair!.txns.h24.sells}S</span>
                         </p>
                       </div>
                     </div>
@@ -2273,7 +2244,7 @@ function BuilderTractionDialog({ builderId, builderName, githubHandle, open, onO
 
         {isAnalyzing && (
           <div className="flex flex-col items-center justify-center py-12 gap-4">
-            <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
             <p className="text-sm text-muted-foreground">Analyzing GitHub activity, social buzz, community mentions...</p>
             <p className="text-xs text-muted-foreground/60">This may take 15-30 seconds</p>
           </div>
@@ -2381,8 +2352,8 @@ function BuilderTractionDialog({ builderId, builderName, githubHandle, open, onO
                       <h4 className="text-xs font-semibold text-foreground">Social Buzz (X)</h4>
                       {data.socialBuzz.engagementScore > 0 && (
                         <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
-                          data.socialBuzz.engagementScore > 500 ? "text-emerald-400 bg-emerald-500/10" :
-                          data.socialBuzz.engagementScore > 50 ? "text-yellow-400 bg-yellow-500/10" :
+                          data.socialBuzz.engagementScore > 500 ? "text-primary bg-primary/10" :
+                          data.socialBuzz.engagementScore > 50 ? "text-foreground bg-muted" :
                           "text-muted-foreground bg-muted/30"
                         }`} data-testid="text-engagement-score">
                           Engagement: {formatNumber(data.socialBuzz.engagementScore)}
@@ -2411,16 +2382,16 @@ function BuilderTractionDialog({ builderId, builderName, githubHandle, open, onO
                         </div>
                         {(data.socialBuzz.ownTweets > 0 || data.socialBuzz.mentionTweets > 0 || data.socialBuzz.projectTweets > 0) && (
                           <div className="grid grid-cols-3 gap-2">
-                            <div className="rounded-lg border border-sky-500/20 bg-sky-500/5 p-1.5 text-center">
-                              <div className="text-sm font-bold font-mono text-sky-400">{data.socialBuzz.ownTweets || 0}</div>
+                            <div className="rounded-lg border border-border/50 p-1.5 text-center">
+                              <div className="text-sm font-bold font-mono text-foreground">{data.socialBuzz.ownTweets || 0}</div>
                               <div className="text-[9px] text-muted-foreground">Own Tweets</div>
                             </div>
-                            <div className="rounded-lg border border-violet-500/20 bg-violet-500/5 p-1.5 text-center">
-                              <div className="text-sm font-bold font-mono text-violet-400">{data.socialBuzz.mentionTweets || 0}</div>
+                            <div className="rounded-lg border border-border/50 p-1.5 text-center">
+                              <div className="text-sm font-bold font-mono text-foreground">{data.socialBuzz.mentionTweets || 0}</div>
                               <div className="text-[9px] text-muted-foreground">Mentions</div>
                             </div>
-                            <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-1.5 text-center">
-                              <div className="text-sm font-bold font-mono text-amber-400">{data.socialBuzz.projectTweets || 0}</div>
+                            <div className="rounded-lg border border-border/50 p-1.5 text-center">
+                              <div className="text-sm font-bold font-mono text-foreground">{data.socialBuzz.projectTweets || 0}</div>
                               <div className="text-[9px] text-muted-foreground">Project Links</div>
                             </div>
                           </div>
@@ -2515,8 +2486,8 @@ function BuilderTractionDialog({ builderId, builderName, githubHandle, open, onO
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             <span className="text-[10px] text-muted-foreground">{proj.stars} &#9733;</span>
-                            {proj.npmDownloads !== null && <span className="text-[10px] text-emerald-400">{formatNumber(proj.npmDownloads)} dl</span>}
-                            {proj.trancoRank && <span className="text-[10px] text-yellow-400">#{formatNumber(proj.trancoRank)}</span>}
+                            {proj.npmDownloads !== null && <span className="text-[10px] text-primary">{formatNumber(proj.npmDownloads)} dl</span>}
+                            {proj.trancoRank && <span className="text-[10px] text-muted-foreground">#{formatNumber(proj.trancoRank)}</span>}
                           </div>
                         </div>
                       ))}
@@ -2670,7 +2641,7 @@ function DiscoverBuildersPanel() {
         <div className="grid grid-cols-3 gap-3">
           <Card className="border-border/40 bg-card/50">
             <CardContent className="py-3 px-4 flex items-center gap-3">
-              <Database className="h-5 w-5 text-emerald-400 shrink-0" />
+              <Database className="h-5 w-5 text-primary shrink-0" />
               <div>
                 <p className="text-lg font-bold" data-testid="text-stats-total">{stats.total}</p>
                 <p className="text-[11px] text-muted-foreground">Builders Tracked</p>
@@ -2679,7 +2650,7 @@ function DiscoverBuildersPanel() {
           </Card>
           <Card className="border-border/40 bg-card/50">
             <CardContent className="py-3 px-4 flex items-center gap-3">
-              <Globe className="h-5 w-5 text-sky-400 shrink-0" />
+              <Globe className="h-5 w-5 text-muted-foreground shrink-0" />
               <div>
                 <p className="text-lg font-bold" data-testid="text-stats-twitter">{stats.withTwitter}</p>
                 <p className="text-[11px] text-muted-foreground">With X Profile</p>
@@ -2688,7 +2659,7 @@ function DiscoverBuildersPanel() {
           </Card>
           <Card className="border-border/40 bg-card/50">
             <CardContent className="py-3 px-4 flex items-center gap-3">
-              <Github className="h-5 w-5 text-purple-400 shrink-0" />
+              <Github className="h-5 w-5 text-muted-foreground shrink-0" />
               <div>
                 <p className="text-lg font-bold" data-testid="text-stats-github">{stats.withGithub}</p>
                 <p className="text-[11px] text-muted-foreground">With GitHub</p>
@@ -2773,7 +2744,7 @@ function DiscoverBuildersPanel() {
             <Button
               onClick={() => syncMutation.mutate()}
               disabled={syncMutation.isPending}
-              className="bg-emerald-500 hover:bg-emerald-600 text-black font-medium h-8 px-4 text-xs"
+              className="h-8 px-4 text-xs"
               data-testid="button-sync-builders"
             >
               {syncMutation.isPending ? (
@@ -2832,7 +2803,7 @@ function DiscoverBuildersPanel() {
 
       {syncMutation.isPending && (
         <div className="flex flex-col items-center justify-center py-8 gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
           <p className="text-sm text-muted-foreground">Fetching and enriching the next batch of builders...</p>
           <p className="text-xs text-muted-foreground">This may take a moment as we look up X and GitHub profiles.</p>
         </div>
@@ -2924,7 +2895,7 @@ function DiscoverBuildersPanel() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-sm font-medium truncate" data-testid={`text-name-${builder.id}`}>{builder.displayName || builder.name}</span>
                         {builder.humanCheckmark && (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                          <CheckCircle2 className="h-3.5 w-3.5 text-primary shrink-0" />
                         )}
                         {builder.mainRole && (
                           <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 shrink-0">
@@ -2947,22 +2918,22 @@ function DiscoverBuildersPanel() {
                         if (!creds) return null;
                         const items: { label: string; value: string; color: string }[] = [];
                         if (creds.githubTotalContributions != null && creds.githubTotalContributions > 0) {
-                          items.push({ label: "GH Contribs", value: formatNumber(creds.githubTotalContributions), color: "text-emerald-400" });
+                          items.push({ label: "GH Contribs", value: formatNumber(creds.githubTotalContributions), color: "text-foreground" });
                         }
                         if (creds.github30dContributions != null && creds.github30dContributions > 0) {
-                          items.push({ label: "30d", value: formatNumber(creds.github30dContributions), color: "text-emerald-400" });
+                          items.push({ label: "30d", value: formatNumber(creds.github30dContributions), color: "text-foreground" });
                         }
                         if (creds.onchainTotalContractTx != null && creds.onchainTotalContractTx > 0) {
-                          items.push({ label: "Contract Tx", value: formatNumber(creds.onchainTotalContractTx), color: "text-blue-400" });
+                          items.push({ label: "Contract Tx", value: formatNumber(creds.onchainTotalContractTx), color: "text-foreground" });
                         }
                         if (creds.onchainMainnetContractsDeployed != null && creds.onchainMainnetContractsDeployed > 0) {
-                          items.push({ label: "Deployed", value: String(creds.onchainMainnetContractsDeployed), color: "text-blue-400" });
+                          items.push({ label: "Deployed", value: String(creds.onchainMainnetContractsDeployed), color: "text-foreground" });
                         }
                         if (creds.talentBuilderRewardsUsd != null && creds.talentBuilderRewardsUsd > 0) {
-                          items.push({ label: "Rewards", value: "$" + formatNumber(creds.talentBuilderRewardsUsd), color: "text-yellow-400" });
+                          items.push({ label: "Rewards", value: "$" + formatNumber(creds.talentBuilderRewardsUsd), color: "text-foreground" });
                         }
                         if (creds.builderScore != null && creds.builderScore > 0) {
-                          items.push({ label: "Score", value: String(creds.builderScore), color: "text-purple-400" });
+                          items.push({ label: "Score", value: String(creds.builderScore), color: "text-primary" });
                         }
                         if (items.length === 0) return null;
                         return (
@@ -2994,7 +2965,7 @@ function DiscoverBuildersPanel() {
                     <div className="flex flex-col items-end gap-1.5 shrink-0">
                       <button
                         onClick={() => setReviewBuilder({ id: builder.id, name: builder.displayName || builder.name || "Builder" })}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 transition-colors"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-muted border border-border/60 text-foreground hover:bg-muted/80 transition-colors"
                         data-testid={`button-review-${builder.id}`}
                       >
                         <FileSearch className="h-3 w-3" />
@@ -3004,16 +2975,16 @@ function DiscoverBuildersPanel() {
                       {builder.githubHandle && (
                         <button
                           onClick={() => setTractionBuilder({ id: builder.id, name: builder.displayName || builder.name || "Builder", githubHandle: builder.githubHandle! })}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 transition-colors"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-muted border border-border/60 text-foreground hover:bg-muted/80 transition-colors"
                           data-testid={`button-traction-${builder.id}`}
                         >
                           <TrendingUp className="h-3 w-3" />
                           Traction
                           {(builder.traction as any)?.tractionLevel && (
                             <span className={`ml-0.5 w-1.5 h-1.5 rounded-full inline-block ${
-                              (builder.traction as any).tractionLevel === "High" ? "bg-emerald-400" :
-                              (builder.traction as any).tractionLevel === "Medium" ? "bg-yellow-400" :
-                              (builder.traction as any).tractionLevel === "Low" ? "bg-orange-400" : "bg-muted-foreground/30"
+                              (builder.traction as any).tractionLevel === "High" ? "bg-primary" :
+                              (builder.traction as any).tractionLevel === "Medium" ? "bg-foreground/40" :
+                              (builder.traction as any).tractionLevel === "Low" ? "bg-foreground/20" : "bg-muted-foreground/20"
                             }`} />
                           )}
                         </button>
@@ -3022,7 +2993,7 @@ function DiscoverBuildersPanel() {
                       {builder.talentId && !builder.talentId.startsWith("manual_") && (
                         <button
                           onClick={() => setActivityBuilder({ id: builder.id, name: builder.displayName || builder.name || "Builder", hasTalent: true })}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-violet-500/10 border border-violet-500/30 text-violet-400 hover:bg-violet-500/20 transition-colors"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-muted border border-border/60 text-foreground hover:bg-muted/80 transition-colors"
                           data-testid={`button-activity-${builder.id}`}
                         >
                           <Activity className="h-3 w-3" />
@@ -3035,7 +3006,7 @@ function DiscoverBuildersPanel() {
                           href={`https://x.com/${builder.twitterHandle}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-sky-500/10 border border-sky-500/30 text-sky-400 hover:bg-sky-500/20 transition-colors"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-muted border border-border/60 text-foreground hover:bg-muted/80 transition-colors"
                           data-testid={`link-twitter-${builder.id}`}
                         >
                           <Globe className="h-3 w-3" />
@@ -3050,7 +3021,7 @@ function DiscoverBuildersPanel() {
                           href={`https://github.com/${builder.githubHandle}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-purple-500/10 border border-purple-500/30 text-purple-400 hover:bg-purple-500/20 transition-colors"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-muted border border-border/60 text-foreground hover:bg-muted/80 transition-colors"
                           data-testid={`link-github-${builder.id}`}
                         >
                           <Github className="h-3 w-3" />
@@ -3126,12 +3097,12 @@ function DiscoverBuildersPanel() {
 }
 
 const EVENT_TYPE_CONFIG: Record<string, { label: string; color: string; icon: string }> = {
-  basename_created: { label: "Basename Created", color: "text-purple-400 bg-purple-500/10 border-purple-500/30", icon: "🏷️" },
-  smart_contract_deployed: { label: "Contract Deployed", color: "text-blue-400 bg-blue-500/10 border-blue-500/30", icon: "📜" },
-  github_contribution: { label: "GitHub Contribution", color: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30", icon: "💻" },
-  wallet_created: { label: "Wallet Created", color: "text-yellow-400 bg-yellow-500/10 border-yellow-500/30", icon: "👛" },
-  token_transfer: { label: "Token Transfer", color: "text-orange-400 bg-orange-500/10 border-orange-500/30", icon: "💸" },
-  nft_mint: { label: "NFT Minted", color: "text-pink-400 bg-pink-500/10 border-pink-500/30", icon: "🎨" },
+  basename_created: { label: "Basename Created", color: "text-foreground bg-muted border-border/60", icon: "🏷️" },
+  smart_contract_deployed: { label: "Contract Deployed", color: "text-primary bg-primary/5 border-primary/20", icon: "📜" },
+  github_contribution: { label: "GitHub Contribution", color: "text-foreground bg-muted border-border/60", icon: "💻" },
+  wallet_created: { label: "Wallet Created", color: "text-foreground bg-muted border-border/60", icon: "👛" },
+  token_transfer: { label: "Token Transfer", color: "text-foreground bg-muted border-border/60", icon: "💸" },
+  nft_mint: { label: "NFT Minted", color: "text-foreground bg-muted border-border/60", icon: "🎨" },
 };
 
 function getEventConfig(type: string) {
@@ -3182,7 +3153,7 @@ function BuilderActivityDialog({ builderId, builderName, open, onOpenChange }: {
       <DialogContent className="max-w-lg max-h-[80vh] overflow-hidden flex flex-col" data-testid="dialog-builder-activity">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Activity className="h-5 w-5 text-violet-400" />
+            <Activity className="h-5 w-5 text-primary" />
             Activity — {builderName}
           </DialogTitle>
           <DialogDescription>On-chain and platform events from Talent Protocol</DialogDescription>
@@ -3209,7 +3180,7 @@ function BuilderActivityDialog({ builderId, builderName, open, onOpenChange }: {
         <div className="flex-1 overflow-y-auto space-y-1 pr-1">
           {isLoading && (
             <div className="flex items-center justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-violet-400" />
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
             </div>
           )}
 
@@ -3233,7 +3204,7 @@ function BuilderActivityDialog({ builderId, builderName, open, onOpenChange }: {
                 const config = getEventConfig(event.type);
                 return (
                   <div key={event.id} className="relative pb-4 last:pb-0" data-testid={`event-${event.id}`}>
-                    <div className="absolute -left-2.5 top-1 w-2 h-2 rounded-full bg-violet-400 ring-2 ring-background" />
+                    <div className="absolute -left-2.5 top-1 w-2 h-2 rounded-full bg-primary ring-2 ring-background" />
                     <div className="ml-3">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className={`inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded border ${config.color}`}>
@@ -3330,10 +3301,10 @@ function HowItWorksPanel() {
         </CardContent>
       </Card>
 
-      <Card className="border-emerald-500/20 bg-emerald-500/5">
+      <Card className="border-primary/20 bg-primary/5">
         <CardContent className="pt-6">
           <div className="flex items-start gap-3">
-            <CircleDollarSign className="h-6 w-6 text-emerald-400 flex-shrink-0 mt-0.5" />
+            <CircleDollarSign className="h-6 w-6 text-primary flex-shrink-0 mt-0.5" />
             <div>
               <h3 className="font-semibold text-foreground mb-1">The $SCOUT Flywheel</h3>
               <p className="text-sm text-muted-foreground leading-relaxed mb-3">
@@ -3341,10 +3312,10 @@ function HowItWorksPanel() {
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
-                  { label: "Discover", desc: "Find great builders", color: "text-cyan-400" },
-                  { label: "Launch", desc: "Create project tokens", color: "text-violet-400" },
-                  { label: "Graduate", desc: "Volume proves traction", color: "text-amber-400" },
-                  { label: "Pair", desc: "LP with $SCOUT", color: "text-emerald-400" },
+                  { label: "Discover", desc: "Find great builders", color: "text-primary" },
+                  { label: "Launch", desc: "Create project tokens", color: "text-primary" },
+                  { label: "Graduate", desc: "Volume proves traction", color: "text-primary" },
+                  { label: "Pair", desc: "LP with $SCOUT", color: "text-primary" },
                 ].map((item) => (
                   <div key={item.label} className="rounded-lg border border-border/50 bg-card p-3 text-center">
                     <p className={`text-sm font-semibold ${item.color}`}>{item.label}</p>
@@ -3366,7 +3337,7 @@ function HowItWorksPanel() {
           <div className="grid gap-3 mt-2">
             <div className="rounded-lg border border-border/50 bg-card p-3">
               <div className="flex items-center gap-2 mb-1">
-                <Users className="h-4 w-4 text-blue-400" />
+                <Users className="h-4 w-4 text-primary" />
                 <span className="font-medium text-foreground text-sm">Followed Accounts</span>
                 <Badge variant="secondary" className="text-xs">Primary</Badge>
               </div>
@@ -3374,14 +3345,14 @@ function HowItWorksPanel() {
             </div>
             <div className="rounded-lg border border-border/50 bg-card p-3">
               <div className="flex items-center gap-2 mb-1">
-                <Eye className="h-4 w-4 text-green-400" />
+                <Eye className="h-4 w-4 text-muted-foreground" />
                 <span className="font-medium text-foreground text-sm">Watch List & Keywords</span>
               </div>
               <p>Additional handles and keyword queries configured in Settings. Useful for targeting specific niches or emerging builders.</p>
             </div>
             <div className="rounded-lg border border-border/50 bg-card p-3">
               <div className="flex items-center gap-2 mb-1">
-                <Database className="h-4 w-4 text-violet-400" />
+                <Database className="h-4 w-4 text-muted-foreground" />
                 <span className="font-medium text-foreground text-sm">Talent Protocol Builder Database</span>
               </div>
               <p>A persistent database of builders synced from Talent Protocol, enriched with reputation scores, credentials, and social handles. Builders can also be added manually by X handle.</p>
@@ -3400,10 +3371,10 @@ function HowItWorksPanel() {
             <h4 className="font-medium text-foreground text-sm mb-3">Scoring Criteria (0–100 scale)</h4>
             <div className="space-y-3">
               {[
-                { label: "Technical Merit & Project Substance", pct: 30, color: "bg-blue-500" },
-                { label: "Builder Credibility & Reputation", pct: 25, color: "bg-green-500" },
-                { label: "Community Traction & Engagement", pct: 20, color: "bg-yellow-500" },
-                { label: "AI / Crypto / Web3 Relevance", pct: 25, color: "bg-purple-500" },
+                { label: "Technical Merit & Project Substance", pct: 30, color: "bg-primary" },
+                { label: "Builder Credibility & Reputation", pct: 25, color: "bg-primary/80" },
+                { label: "Community Traction & Engagement", pct: 20, color: "bg-primary/60" },
+                { label: "AI / Crypto / Web3 Relevance", pct: 25, color: "bg-primary/70" },
               ].map((c) => (
                 <div key={c.label}>
                   <div className="flex items-center justify-between mb-1">
@@ -3421,7 +3392,7 @@ function HowItWorksPanel() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
             <div className="rounded-lg border border-border/50 bg-card p-3">
               <div className="flex items-center gap-2 mb-1">
-                <Sparkles className="h-4 w-4 text-amber-400" />
+                <Sparkles className="h-4 w-4 text-primary" />
                 <span className="font-medium text-foreground text-sm">Talent Protocol</span>
               </div>
               <p>Builder Score, credentials, rank position, human verification status, and on-chain activity history.</p>
@@ -3435,7 +3406,7 @@ function HowItWorksPanel() {
             </div>
             <div className="rounded-lg border border-border/50 bg-card p-3">
               <div className="flex items-center gap-2 mb-1">
-                <FileSearch className="h-4 w-4 text-violet-400" />
+                <FileSearch className="h-4 w-4 text-muted-foreground" />
                 <span className="font-medium text-foreground text-sm">Deep AI Review</span>
               </div>
               <p>Comprehensive analysis of X content, code repos, and engagement patterns with scored breakdowns.</p>
@@ -3475,7 +3446,7 @@ function HowItWorksPanel() {
           </ul>
           <div className="rounded-lg border border-border/50 bg-card p-3 mt-2">
             <div className="flex items-center gap-2 mb-1">
-              <Bot className="h-4 w-4 text-cyan-400" />
+              <Bot className="h-4 w-4 text-muted-foreground" />
               <span className="font-medium text-foreground text-sm">Safety First</span>
             </div>
             <p>Launches can be set to manual approval mode. Every decision is logged with full reasoning. Daily caps and cooldown periods prevent runaway behavior.</p>
