@@ -61,7 +61,7 @@ export default function Landing() {
         <section className="relative" data-testid="section-hero">
           <div className="max-w-5xl mx-auto px-6 py-28 md:py-40">
             <div className="max-w-3xl">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-8" data-testid="text-badge">Builder Infrastructure Primitive</p>
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-8" data-testid="text-badge">Builders Infrastructure DeFi Primitive</p>
               <h1 className="text-5xl md:text-[4.5rem] font-bold tracking-[-0.03em] leading-[1.05] mb-8" data-testid="text-headline">
                 Scout builders.<br />
                 Bootstrap tokenomics.<br />
@@ -106,7 +106,7 @@ export default function Landing() {
               From builder to self-sustainable
             </h2>
             <p className="text-muted-foreground max-w-lg mb-16" data-testid="text-how-description">
-              Four steps. Merit-based. Community-driven.
+              Four steps. Potential-based. Community-driven.
             </p>
 
             <div className="space-y-0">
@@ -119,12 +119,12 @@ export default function Landing() {
                 {
                   step: "02",
                   title: "Evaluate",
-                  description: "Deep review of code quality, builder reputation, community engagement, and project traction. Merit-based — only genuine builders qualify.",
+                  description: "Deep review of code quality, builder reputation, community engagement, and project traction. Potential-based — only genuine builders qualify.",
                 },
                 {
                   step: "03",
                   title: "Launch",
-                  description: "Community-driven fair token launch on Base. The builder gets a tradeable token and an ongoing revenue stream from trading fees from day one.",
+                  description: "Community-driven fair token launch on Base. The builder gets a tradeable token and an ongoing income stream from trading fees from day one.",
                 },
                 {
                   step: "04",
@@ -165,13 +165,13 @@ export default function Landing() {
                 },
                 {
                   label: "REPUTATION",
-                  title: "Merit-Based Scoring",
+                  title: "Potential-Based Scoring",
                   description: "Real credentials, real code, real engagement. Talent Protocol reputation and on-chain activity — not vanity metrics or follower counts.",
                 },
                 {
                   label: "FEES",
                   title: "Builder Sustainability",
-                  description: "Trading fees flow back to builders and their communities. Every trade supports the mission — turning innovation into a sustainable revenue stream.",
+                  description: "Trading fees flow back to builders and their communities. Every trade supports the mission — turning innovation into a sustainable income stream.",
                 },
                 {
                   label: "AI",

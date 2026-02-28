@@ -3066,7 +3066,7 @@ function HowItWorksPanel() {
       <div className="border-t border-foreground/10 py-6">
         <p className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-2">The Vision</p>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          BuilderScout exists to help builders become self-sustainable. Powered by Selfclaw and Talent Protocol, it discovers great builders on X, evaluates their work on merit, and launches community-driven fair tokens for qualifying projects on Base. Trading fees from every token flow back to builders and their communities — turning real innovation into an ongoing revenue stream. The market reacts in real-time to builder growth and engagement, creating a direct feedback loop between building and value.
+          BuilderScout exists to help builders become self-sustainable. Powered by Selfclaw and Talent Protocol, it discovers great builders on X, evaluates their work on potential, and launches community-driven fair tokens for qualifying projects on Base. Trading fees from every token flow back to builders and their communities — turning real innovation into an ongoing income stream. The market reacts in real-time to builder growth and engagement, creating a direct feedback loop between building and value.
         </p>
       </div>
 
@@ -3089,7 +3089,7 @@ function HowItWorksPanel() {
           ))}
         </div>
         <p className="text-xs text-muted-foreground mt-3">
-          More builders supported = more community-driven launches = more sustainable revenue for the builders who deserve it.
+          More builders supported = more community-driven launches = more sustainable income for the builders who deserve it.
         </p>
       </div>
 
@@ -3112,12 +3112,12 @@ function HowItWorksPanel() {
           </div>
         </PipelineStep>
 
-        <PipelineStep step={2} title="Evaluation — Merit, Not Hype" icon={Brain}>
+        <PipelineStep step={2} title="Evaluation — Potential, Not Hype" icon={Brain}>
           <p>Every discovered builder is evaluated on what they've actually built — not follower counts or engagement farming.</p>
 
           <div className="mt-3 space-y-2">
             {[
-              { label: "Technical Merit & Project Substance", pct: 30 },
+              { label: "Technical Potential & Project Substance", pct: 30 },
               { label: "Builder Credibility & Reputation", pct: 25 },
               { label: "Community Traction & Engagement", pct: 20 },
               { label: "AI / Crypto / Web3 Relevance", pct: 25 },
@@ -3169,7 +3169,7 @@ function HowItWorksPanel() {
           <ul className="list-disc list-inside space-y-1 ml-1">
             <li>The agent replies to the builder's X post with a @bankrbot command to create the token</li>
             <li>Fair launch on Base — the community participates from the start</li>
-            <li>The builder gets an ongoing revenue stream from trading fees from day one</li>
+            <li>The builder gets an ongoing income stream from trading fees from day one</li>
             <li>Every decision logged with full reasoning for transparency and trust</li>
           </ul>
           <div className="border-l-2 border-foreground/10 pl-3 mt-3">
@@ -3210,7 +3210,7 @@ function HowItWorksPanel() {
         <div className="text-sm text-muted-foreground leading-relaxed">
           <ul className="list-none space-y-1">
             <li><span className="font-medium text-foreground">Selfclaw</span> — AI agent infrastructure powering builder discovery and fair launches</li>
-            <li><span className="font-medium text-foreground">Talent Protocol</span> — Merit-based builder reputation and verified credentials</li>
+            <li><span className="font-medium text-foreground">Talent Protocol</span> — Potential-based builder reputation and verified credentials</li>
             <li><span className="font-medium text-foreground">@bankrbot</span> — Community-driven fair token launches on Base</li>
             <li><span className="font-medium text-foreground">xAI Grok</span> — AI evaluation ensuring only genuine builders qualify</li>
             <li><span className="font-medium text-foreground">DexScreener</span> — Real-time market signal tracking for builder tokens</li>
