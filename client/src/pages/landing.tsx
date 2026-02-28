@@ -67,7 +67,7 @@ export default function Landing() {
                 Bootstrap tokenomics.<br />
                 <span className="font-mono text-primary">Empower missions.</span>
               </h1>
-              <p className="text-lg text-muted-foreground max-w-lg mb-12 leading-relaxed" data-testid="text-subheadline">
+              <p className="text-lg text-muted-foreground max-w-2xl mb-12 leading-relaxed" data-testid="text-subheadline">
                 An AI agent that discovers great builders and triggers community-driven fair token launches. Unlocking new income streams and powering a collective builder success index.
               </p>
               <div className="flex items-center gap-4 mb-24">
