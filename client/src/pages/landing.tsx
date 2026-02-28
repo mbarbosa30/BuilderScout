@@ -63,12 +63,12 @@ export default function Landing() {
             <div className="max-w-3xl">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-8" data-testid="text-badge">Builder Infrastructure on Base</p>
               <h1 className="text-5xl md:text-[4.5rem] font-bold tracking-[-0.03em] leading-[1.05] mb-8" data-testid="text-headline">
-                Builders deserve<br />
-                to be<br />
-                <span className="font-mono text-primary">self-sustainable.</span>
+                Scout builders.<br />
+                Bootstrap tokenomics.<br />
+                <span className="font-mono text-primary">Empower their missions.</span>
               </h1>
               <p className="text-lg text-muted-foreground max-w-lg mb-12 leading-relaxed" data-testid="text-subheadline">
-                BuilderScout discovers great builders on X and launches community-driven fair tokens for their projects on Base. Trading fees flow back to builders — turning real innovation into a sustainable revenue stream.
+                An AI agent that discovers great builders and triggers community-driven fair token launches. Unlocking new income streams and powering a collective builder success index.
               </p>
               <div className="flex items-center gap-4 mb-24">
                 <Button size="lg" onClick={() => scrollTo("auth")} className="h-12 px-8 font-mono text-sm uppercase tracking-[0.1em]" data-testid="button-hero-cta">
