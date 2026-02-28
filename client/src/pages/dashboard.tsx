@@ -3107,7 +3107,7 @@ function HowItWorksPanel() {
             </div>
             <div className="border-t border-foreground/10 py-2">
               <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-foreground">Talent Protocol Database</span>
-              <p>Verified builders synced from Talent Protocol — reputation scores, on-chain credentials, and social handles.</p>
+              <p>Verified builders synced from Talent Protocol — reputation scores, onchain credentials, and social handles.</p>
             </div>
           </div>
         </PipelineStep>
@@ -3137,7 +3137,7 @@ function HowItWorksPanel() {
           <div className="flex gap-6 mt-4">
             <div>
               <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-foreground block mb-0.5">Talent Protocol</span>
-              <p>Builder Score, verified credentials, rank, on-chain reputation.</p>
+              <p>Builder Score, verified credentials, rank, onchain reputation.</p>
             </div>
             <div>
               <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-foreground block mb-0.5">GitHub</span>

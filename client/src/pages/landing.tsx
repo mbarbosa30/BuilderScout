@@ -114,7 +114,7 @@ export default function Landing() {
                 {
                   step: "01",
                   title: "Scout",
-                  description: "AI discovers builders on X who are shipping real projects. Reputation verified through Talent Protocol credentials and on-chain activity — not follower counts.",
+                  description: "AI discovers builders on X who are shipping real projects. Reputation verified through Talent Protocol credentials and onchain activity — not follower counts.",
                 },
                 {
                   step: "02",
@@ -166,7 +166,7 @@ export default function Landing() {
                 {
                   label: "REPUTATION",
                   title: "Potential-Based Scoring",
-                  description: "Real credentials, real code, real engagement. Talent Protocol reputation and on-chain activity — not vanity metrics or follower counts.",
+                  description: "Real credentials, real code, real engagement. Talent Protocol reputation and onchain activity — not vanity metrics or follower counts.",
                 },
                 {
                   label: "FEES",
