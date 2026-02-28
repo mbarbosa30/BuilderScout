@@ -3060,27 +3060,27 @@ function HowItWorksPanel() {
     <div className="space-y-0" data-testid="panel-how-it-works">
       <div className="mb-8">
         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">How BuilderScout Works</h2>
-        <p className="text-sm text-muted-foreground mt-1">The full pipeline — from discovering builders on X to launching tokens and growing the $SCOUT ecosystem on Base.</p>
+        <p className="text-sm text-muted-foreground mt-1">The full pipeline — from discovering builders on X to helping them become self-sustainable through community-driven token launches on Base.</p>
       </div>
 
       <div className="border-t border-foreground/10 py-6">
         <p className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-2">The Vision</p>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          BuilderScout is a DeFi builders primitive — an AI agent powered by Selfclaw and Talent Protocol that finds the best builders, launches tokens for their projects on Base via @bankrbot, and pairs successful launches with $SCOUT in liquidity pools. Every graduated token adds to the $SCOUT ecosystem, collecting trading fees and creating a merit-based builder index.
+          BuilderScout exists to help builders become self-sustainable. Powered by Selfclaw and Talent Protocol, it discovers great builders on X, evaluates their work on merit, and launches community-driven fair tokens for qualifying projects on Base. Trading fees from every token flow back to builders and their communities — turning real innovation into an ongoing revenue stream. The market reacts in real-time to builder growth and engagement, creating a direct feedback loop between building and value.
         </p>
       </div>
 
       <div className="border-t border-foreground/10 py-6">
         <p className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-2">The $SCOUT Flywheel</p>
         <p className="text-sm text-muted-foreground leading-relaxed mb-4">
-          $SCOUT is the agent's native token. When a launched project token hits volume targets, it graduates and gets paired with $SCOUT in a liquidity pool.
+          $SCOUT is the builder index token. When a project token proves real community traction, it graduates and pairs with $SCOUT in a liquidity pool — connecting every successful builder to the broader ecosystem.
         </p>
         <div className="flex items-center gap-0">
           {[
             { label: "Discover", desc: "Find great builders" },
-            { label: "Launch", desc: "Create project tokens" },
-            { label: "Graduate", desc: "Volume proves traction" },
-            { label: "Pair", desc: "LP with $SCOUT" },
+            { label: "Launch", desc: "Fair community token" },
+            { label: "Support", desc: "Community participates" },
+            { label: "Sustain", desc: "Fees fund builders" },
           ].map((item, i) => (
             <div key={item.label} className="flex-1 text-center py-3 border border-foreground/10">
               <p className="font-mono text-xs uppercase tracking-[0.1em] font-medium">{item.label}</p>
@@ -3089,17 +3089,17 @@ function HowItWorksPanel() {
           ))}
         </div>
         <p className="text-xs text-muted-foreground mt-3">
-          More graduated tokens = more LP pairs = more trading fees for $SCOUT holders.
+          More builders supported = more community-driven launches = more sustainable revenue for the builders who deserve it.
         </p>
       </div>
 
       <div className="space-y-0">
-        <PipelineStep step={1} title="Discovery — Scanning X for Builders" icon={Radar}>
-          <p>BuilderScout continuously monitors X for builders sharing projects. It pulls from three sources:</p>
+        <PipelineStep step={1} title="Discovery — Finding Builders Who Deserve Support" icon={Radar}>
+          <p>BuilderScout continuously scans X for builders shipping real projects — people building things that matter. It draws from three sources:</p>
           <div className="space-y-0 mt-3">
             <div className="border-t border-foreground/10 py-2">
               <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-foreground">Followed Accounts</span>
-              <p>Every account @BuilderScout follows on X is automatically monitored.</p>
+              <p>Every account @BuilderScout follows on X is automatically monitored for project announcements.</p>
             </div>
             <div className="border-t border-foreground/10 py-2">
               <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-foreground">Watch List & Keywords</span>
@@ -3107,13 +3107,13 @@ function HowItWorksPanel() {
             </div>
             <div className="border-t border-foreground/10 py-2">
               <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-foreground">Talent Protocol Database</span>
-              <p>Persistent database of builders synced from Talent Protocol, enriched with reputation scores and social handles.</p>
+              <p>Verified builders synced from Talent Protocol — reputation scores, on-chain credentials, and social handles.</p>
             </div>
           </div>
         </PipelineStep>
 
-        <PipelineStep step={2} title="Evaluation — AI Scoring & Reputation" icon={Brain}>
-          <p>Every discovered tweet is evaluated by AI (xAI Grok) and enriched with real reputation data.</p>
+        <PipelineStep step={2} title="Evaluation — Merit, Not Hype" icon={Brain}>
+          <p>Every discovered builder is evaluated on what they've actually built — not follower counts or engagement farming.</p>
 
           <div className="mt-3 space-y-2">
             {[
@@ -3137,63 +3137,63 @@ function HowItWorksPanel() {
           <div className="flex gap-6 mt-4">
             <div>
               <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-foreground block mb-0.5">Talent Protocol</span>
-              <p>Builder Score, credentials, rank, verification.</p>
+              <p>Builder Score, verified credentials, rank, on-chain reputation.</p>
             </div>
             <div>
               <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-foreground block mb-0.5">GitHub</span>
-              <p>Repo quality, stars, languages, contribution recency.</p>
+              <p>Real code, real repos, contribution quality and recency.</p>
             </div>
             <div>
               <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-foreground block mb-0.5">Deep Review</span>
-              <p>X content, code repos, engagement patterns.</p>
+              <p>X content, community engagement, project traction signals.</p>
             </div>
           </div>
         </PipelineStep>
 
-        <PipelineStep step={3} title="Decision — Launch or Pass" icon={Target}>
-          <p>The agent decides whether a project qualifies for a token launch based on multiple signals:</p>
+        <PipelineStep step={3} title="Decision — Protecting Builders & Community" icon={Target}>
+          <p>The quality gate ensures only genuine builders with real projects get launched — protecting both the builder and the community:</p>
           <ul className="list-disc list-inside space-y-1 ml-1">
             <li>AI score must meet the configurable threshold (default: <span className="font-mono text-primary">85/100</span>)</li>
-            <li>Tweet must describe a genuine project announcement — not casual commentary</li>
-            <li>Builder reputation adds weight — higher scores and verified credentials increase confidence</li>
-            <li>Cooldown periods prevent launching multiple tokens for the same builder too quickly</li>
+            <li>Must be a genuine project announcement — real work, real shipping</li>
+            <li>Builder reputation and verified credentials add weight to the decision</li>
+            <li>Cooldown periods ensure thoughtful, sustainable launch cadence</li>
           </ul>
           <div className="border-l-2 border-foreground/10 pl-3 mt-3">
             <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-1">Filtered out</p>
-            <p className="text-xs text-muted-foreground">Memes, price speculation, promotions, general commentary, and non-project tweets.</p>
+            <p className="text-xs text-muted-foreground">Memes, price speculation, promotions, general commentary — anything that isn't real building.</p>
           </div>
         </PipelineStep>
 
-        <PipelineStep step={4} title="Launch — Token Creation on Base" icon={Rocket}>
-          <p>When a project qualifies, BuilderScout triggers a token launch on Base blockchain:</p>
+        <PipelineStep step={4} title="Launch — Community-Driven Fair Token" icon={Rocket}>
+          <p>Qualifying builders receive a community-driven fair token launch on Base — no presale, no insiders:</p>
           <ul className="list-disc list-inside space-y-1 ml-1">
             <li>The agent replies to the builder's X post with a @bankrbot command to create the token</li>
-            <li>The token is created on Base with the project name and ticker</li>
-            <li>The launch is recorded in the system with full decision reasoning for audit</li>
-            <li>The builder gets visibility — their project now has a tradeable token</li>
+            <li>Fair launch on Base — the community participates from the start</li>
+            <li>The builder gets an ongoing revenue stream from trading fees from day one</li>
+            <li>Every decision logged with full reasoning for transparency and trust</li>
           </ul>
           <div className="border-l-2 border-foreground/10 pl-3 mt-3">
             <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-1">Safety</p>
-            <p className="text-xs text-muted-foreground">Manual approval mode available. Every decision logged with reasoning. Daily caps and cooldowns prevent runaway behavior.</p>
+            <p className="text-xs text-muted-foreground">Manual approval mode available. Daily caps and cooldowns ensure sustainable, thoughtful launches.</p>
           </div>
         </PipelineStep>
 
-        <PipelineStep step={5} title="Monitoring — Volume & Traction Tracking" icon={BarChart3}>
-          <p>After launch, the agent monitors each token's performance via DexScreener:</p>
+        <PipelineStep step={5} title="Monitoring — Market Reflects Builder Innovation" icon={BarChart3}>
+          <p>After launch, the market becomes a real-time signal of builder quality and community engagement:</p>
           <ul className="list-disc list-inside space-y-1 ml-1">
-            <li>Real-time price, volume, liquidity, and transaction data</li>
-            <li>Graduation window: volume threshold (default: $100K) within 3 hours</li>
-            <li>Tokens below threshold expire — data feeds back into learning</li>
+            <li>Real-time price, volume, and liquidity tracked via DexScreener</li>
+            <li>Community engagement and builder innovation drive organic traction</li>
+            <li>Graduation window: volume threshold (default: $100K) within 3 hours proves real demand</li>
           </ul>
         </PipelineStep>
 
-        <PipelineStep step={6} title="Graduation — $SCOUT LP Pairing" icon={Award}>
-          <p>Tokens that prove real traction graduate to the $SCOUT ecosystem:</p>
+        <PipelineStep step={6} title="Graduation — Builder Becomes Self-Sustainable" icon={Award}>
+          <p>Tokens that prove real community traction graduate — the builder becomes self-sustainable:</p>
           <ul className="list-disc list-inside space-y-1 ml-1">
-            <li>Graduated tokens paired with $SCOUT in a liquidity pool on Base</li>
-            <li>Trading pair fees accrue to the $SCOUT ecosystem</li>
-            <li>Each graduation strengthens $SCOUT as a builder index</li>
-            <li>Graduated projects showcased in the portfolio</li>
+            <li>Graduated tokens pair with $SCOUT in a liquidity pool on Base</li>
+            <li>Trading fees flow continuously to the builder and their community</li>
+            <li>Each graduation strengthens the $SCOUT builder index</li>
+            <li>Builders showcased in the portfolio — recognized for real work</li>
           </ul>
         </PipelineStep>
       </div>
@@ -3209,11 +3209,11 @@ function HowItWorksPanel() {
         <p className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-2">Powered By</p>
         <div className="text-sm text-muted-foreground leading-relaxed">
           <ul className="list-none space-y-1">
-            <li><span className="font-medium text-foreground">Selfclaw</span> — AI agent infrastructure and token strategy</li>
-            <li><span className="font-medium text-foreground">Talent Protocol</span> — Builder reputation data and identity verification</li>
-            <li><span className="font-medium text-foreground">@bankrbot</span> — Token creation on Base blockchain</li>
-            <li><span className="font-medium text-foreground">xAI Grok</span> — AI evaluation and scoring engine</li>
-            <li><span className="font-medium text-foreground">DexScreener</span> — Real-time token and liquidity tracking</li>
+            <li><span className="font-medium text-foreground">Selfclaw</span> — AI agent infrastructure powering builder discovery and fair launches</li>
+            <li><span className="font-medium text-foreground">Talent Protocol</span> — Merit-based builder reputation and verified credentials</li>
+            <li><span className="font-medium text-foreground">@bankrbot</span> — Community-driven fair token launches on Base</li>
+            <li><span className="font-medium text-foreground">xAI Grok</span> — AI evaluation ensuring only genuine builders qualify</li>
+            <li><span className="font-medium text-foreground">DexScreener</span> — Real-time market signal tracking for builder tokens</li>
           </ul>
         </div>
       </div>

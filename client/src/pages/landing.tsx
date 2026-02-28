@@ -61,14 +61,14 @@ export default function Landing() {
         <section className="relative" data-testid="section-hero">
           <div className="max-w-5xl mx-auto px-6 py-28 md:py-40">
             <div className="max-w-3xl">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-8" data-testid="text-badge">DeFi Builders Primitive on Base</p>
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-8" data-testid="text-badge">Builder Infrastructure on Base</p>
               <h1 className="text-5xl md:text-[4.5rem] font-bold tracking-[-0.03em] leading-[1.05] mb-8" data-testid="text-headline">
-                Scout builders.<br />
-                Launch tokens.<br />
-                <span className="font-mono text-primary">Grow the index.</span>
+                Builders deserve<br />
+                to be<br />
+                <span className="font-mono text-primary">self-sustainable.</span>
               </h1>
               <p className="text-lg text-muted-foreground max-w-lg mb-12 leading-relaxed" data-testid="text-subheadline">
-                An AI agent that discovers great builders on X, launches tokens for their projects on Base, and pairs winners with $SCOUT.
+                BuilderScout discovers great builders on X and launches community-driven fair tokens for their projects on Base. Trading fees flow back to builders — turning real innovation into a sustainable revenue stream.
               </p>
               <div className="flex items-center gap-4 mb-24">
                 <Button size="lg" onClick={() => scrollTo("auth")} className="h-12 px-8 font-mono text-sm uppercase tracking-[0.1em]" data-testid="button-hero-cta">
@@ -81,18 +81,18 @@ export default function Landing() {
 
               <div className="flex items-center gap-0 font-mono text-sm border-t border-foreground/10 pt-6">
                 <div className="pr-8" data-testid="stat-scanning">
-                  <span className="text-2xl font-bold text-foreground">24/7</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-3">Scouting</span>
+                  <span className="text-2xl font-bold text-foreground">Merit</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-3">Based</span>
                 </div>
                 <span className="text-foreground/20 mx-0">|</span>
                 <div className="px-8" data-testid="stat-launches">
-                  <span className="text-2xl font-bold text-foreground">Base</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-3">Launches</span>
+                  <span className="text-2xl font-bold text-foreground">Fair</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-3">Launch</span>
                 </div>
                 <span className="text-foreground/20 mx-0">|</span>
                 <div className="pl-8" data-testid="stat-scout">
                   <span className="text-2xl font-bold text-primary">$SCOUT</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-3">Index</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-3">Builder Index</span>
                 </div>
               </div>
             </div>
@@ -103,10 +103,10 @@ export default function Landing() {
           <div className="max-w-5xl mx-auto px-6 py-20 md:py-28">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-how-it-works">Pipeline</p>
             <h2 className="text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-how-title">
-              From builder to token
+              From builder to self-sustainable
             </h2>
             <p className="text-muted-foreground max-w-lg mb-16" data-testid="text-how-description">
-              Four steps. Fully automated. Quality-gated.
+              Four steps. Merit-based. Community-driven.
             </p>
 
             <div className="space-y-0">
@@ -114,22 +114,22 @@ export default function Landing() {
                 {
                   step: "01",
                   title: "Scout",
-                  description: "AI monitors X for builders sharing projects. Scored using Talent Protocol reputation data and on-chain credentials.",
+                  description: "AI discovers builders on X who are shipping real projects. Reputation verified through Talent Protocol credentials and on-chain activity — not follower counts.",
                 },
                 {
                   step: "02",
                   title: "Evaluate",
-                  description: "Deep review of code quality, engagement, credentials, and traction. Only the best qualify for launch.",
+                  description: "Deep review of code quality, builder reputation, community engagement, and project traction. Merit-based — only genuine builders qualify.",
                 },
                 {
                   step: "03",
                   title: "Launch",
-                  description: "Token created on Base via @bankrbot, replied on the builder's post. Instant liquidity from day one.",
+                  description: "Community-driven fair token launch on Base. The builder gets a tradeable token and an ongoing revenue stream from trading fees from day one.",
                 },
                 {
                   step: "04",
-                  title: "Grow",
-                  description: "Projects hitting volume thresholds pair with $SCOUT in liquidity pools — building the builder index.",
+                  title: "Sustain",
+                  description: "Community supports the builder by participating. The market reacts in real-time to innovation and growth. Trading fees flow continuously — builders become self-sustainable.",
                 },
               ].map((item) => (
                 <div key={item.step} className="border-t border-foreground/10 py-8 flex items-start gap-8 md:gap-12" data-testid={`card-step-${item.step}`}>
@@ -148,40 +148,40 @@ export default function Landing() {
           <div className="max-w-5xl mx-auto px-6 py-20 md:py-28">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-features">Capabilities</p>
             <h2 className="text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-16" data-testid="text-features-title">
-              The $SCOUT flywheel
+              Built for builders
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-0">
               {[
                 {
                   label: "LAUNCHES",
-                  title: "Token Launches on Base",
-                  description: "Qualifying projects get tokens launched via @bankrbot on Base. The agent replies directly on the builder's post.",
+                  title: "Fair Community Launches",
+                  description: "Qualifying builders get a community-driven fair token launch on Base. No presale, no insiders — just builders and the community that supports them.",
                 },
                 {
                   label: "PAIRING",
-                  title: "$SCOUT Pairing",
-                  description: "Successful launches that hit volume targets pair with $SCOUT in liquidity pools — growing the builder index.",
+                  title: "$SCOUT Ecosystem",
+                  description: "Successful launches pair with $SCOUT in liquidity pools, creating continuous fee streams for builders and growing the builder index.",
                 },
                 {
                   label: "REPUTATION",
-                  title: "Builder Reputation Scoring",
-                  description: "Scored using Talent Protocol reputation, on-chain credentials, verification status, and rank position.",
+                  title: "Merit-Based Scoring",
+                  description: "Real credentials, real code, real engagement. Talent Protocol reputation and on-chain activity — not vanity metrics or follower counts.",
                 },
                 {
                   label: "FEES",
-                  title: "LP Fee Collection",
-                  description: "Every $SCOUT pair earns trading fees. More launches, more pairs, more volume, more fees.",
+                  title: "Builder Sustainability",
+                  description: "Trading fees flow back to builders and their communities. Every trade supports the mission — turning innovation into a sustainable revenue stream.",
                 },
                 {
                   label: "AI",
-                  title: "AI-Powered Evaluation",
-                  description: "Deep review of code quality, engagement, credentials, and project traction. Quality threshold enforced.",
+                  title: "Quality-Gated",
+                  description: "AI evaluation protects builders and community. Only genuine projects with real traction qualify — maintaining trust in the ecosystem.",
                 },
                 {
-                  label: "DASHBOARD",
-                  title: "Live Market Dashboard",
-                  description: "Track launched tokens with real-time price, volume, liquidity data. Monitor graduation progress.",
+                  label: "MARKET",
+                  title: "Real-Time Signal",
+                  description: "Price and volume reflect builder innovation, growth, and community engagement in real-time. The market becomes the feedback loop.",
                 },
               ].map((feature, i) => (
                 <div key={i} className="border-t border-foreground/10 py-6 pr-8" data-testid={`card-feature-${i}`}>
@@ -203,7 +203,7 @@ export default function Landing() {
                 </h2>
                 <p className="text-sm text-muted-foreground" data-testid="text-auth-subtitle">
                   {registrationOpen
-                    ? "Create your admin account to start scouting."
+                    ? "Create your admin account to start supporting builders."
                     : "Access your BuilderScout dashboard."}
                 </p>
               </div>

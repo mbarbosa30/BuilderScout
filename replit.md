@@ -1,8 +1,8 @@
-# BuilderScout – DeFi Builders Primitive on Base
+# BuilderScout – Builder Infrastructure on Base
 
 ## Overview
 
-BuilderScout is a DeFi builders primitive — an AI agent powered by Selfclaw and Talent Protocol. It discovers great builders on X (Twitter), evaluates their projects using AI scoring and reputation data, launches tokens for qualifying projects on Base via @bankrbot, and pairs successful launches with $SCOUT in liquidity pools. $SCOUT acts as a builder index token, collecting trading fees from all paired project tokens.
+BuilderScout exists to help builders become self-sustainable. Powered by Selfclaw and Talent Protocol, it discovers great builders on X, evaluates their work on merit (not vanity metrics), and launches community-driven fair tokens for qualifying projects on Base via @bankrbot. Trading fees from every token flow back to builders and their communities — turning real innovation into an ongoing revenue stream. The market reacts in real-time to builder growth and engagement. $SCOUT is the builder index token that ties all graduated projects together.
 
 The application is a full-stack TypeScript project with a React frontend and Express backend, backed by PostgreSQL. The dashboard provides these main sections: Scout Feed (scouting activity with launch readiness indicators), Agent Chat (natural language control), Launches & Tokens (live market data), Discover Builders (Talent Protocol-powered), Graduated (successful launches paired with $SCOUT), Decision Log (audit trail), and How It Works (full pipeline explanation).
 
