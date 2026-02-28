@@ -47,69 +47,69 @@ export default function Landing() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <nav className="fixed top-0 w-full z-50 bg-background/95 backdrop-blur-sm border-b border-border/40">
+      <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10">
         <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
-          <span className="text-base font-semibold tracking-tight" data-testid="text-logo">BuilderScout</span>
-          <div className="flex items-center gap-5 text-sm">
-            <button onClick={() => scrollTo("how-it-works")} className="text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-how-it-works">How It Works</button>
-            <button onClick={() => scrollTo("auth")} className="text-foreground font-medium hover:text-primary transition-colors" data-testid="button-nav-signin">Sign In</button>
+          <span className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="text-logo">BuilderScout</span>
+          <div className="flex items-center gap-6">
+            <button onClick={() => scrollTo("how-it-works")} className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-how-it-works">How It Works</button>
+            <button onClick={() => scrollTo("auth")} className="font-mono text-[11px] uppercase tracking-[0.1em] text-foreground hover:text-primary transition-colors" data-testid="button-nav-signin">Sign In</button>
           </div>
         </div>
       </nav>
 
       <main className="pt-14">
         <section className="relative" data-testid="section-hero">
-          <div className="max-w-5xl mx-auto px-6 py-24 md:py-36">
-            <div className="max-w-2xl">
-              <p className="text-sm font-medium text-primary mb-4 tracking-wide" data-testid="text-badge">DeFi Builders Primitive on Base</p>
-              <h1 className="text-4xl md:text-[3.5rem] font-bold tracking-tight leading-[1.1] mb-6" data-testid="text-headline">
+          <div className="max-w-5xl mx-auto px-6 py-28 md:py-40">
+            <div className="max-w-3xl">
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-8" data-testid="text-badge">DeFi Builders Primitive on Base</p>
+              <h1 className="text-5xl md:text-[4.5rem] font-bold tracking-[-0.03em] leading-[1.05] mb-8" data-testid="text-headline">
                 Scout builders.<br />
                 Launch tokens.<br />
-                <span className="text-primary">Grow the index.</span>
+                <span className="font-mono text-primary">Grow the index.</span>
               </h1>
-              <p className="text-lg text-muted-foreground max-w-lg mb-10 leading-relaxed" data-testid="text-subheadline">
+              <p className="text-lg text-muted-foreground max-w-lg mb-12 leading-relaxed" data-testid="text-subheadline">
                 An AI agent that discovers great builders on X, launches tokens for their projects on Base, and pairs winners with $SCOUT.
               </p>
-              <div className="flex items-center gap-4 mb-20">
-                <Button size="lg" onClick={() => scrollTo("auth")} className="h-11 px-6 font-medium" data-testid="button-hero-cta">
+              <div className="flex items-center gap-4 mb-24">
+                <Button size="lg" onClick={() => scrollTo("auth")} className="h-12 px-8 font-mono text-sm uppercase tracking-[0.1em]" data-testid="button-hero-cta">
                   Get Started
                 </Button>
-                <Button size="lg" variant="ghost" onClick={() => scrollTo("how-it-works")} className="h-11 px-6 text-muted-foreground" data-testid="button-hero-learn">
-                  How It Works
-                </Button>
+                <button onClick={() => scrollTo("how-it-works")} className="h-12 px-4 font-mono text-sm uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors" data-testid="button-hero-learn">
+                  Learn More
+                </button>
               </div>
 
-              <div className="flex items-center gap-10 text-sm">
-                <div data-testid="stat-scanning">
-                  <span className="font-mono font-semibold text-foreground text-lg">24/7</span>
-                  <span className="text-muted-foreground ml-2">Scouting</span>
+              <div className="flex items-center gap-0 font-mono text-sm border-t border-foreground/10 pt-6">
+                <div className="pr-8" data-testid="stat-scanning">
+                  <span className="text-2xl font-bold text-foreground">24/7</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-3">Scouting</span>
                 </div>
-                <div className="w-px h-5 bg-border" />
-                <div data-testid="stat-launches">
-                  <span className="font-mono font-semibold text-foreground text-lg">Base</span>
-                  <span className="text-muted-foreground ml-2">Launches</span>
+                <span className="text-foreground/20 mx-0">|</span>
+                <div className="px-8" data-testid="stat-launches">
+                  <span className="text-2xl font-bold text-foreground">Base</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-3">Launches</span>
                 </div>
-                <div className="w-px h-5 bg-border" />
-                <div data-testid="stat-scout">
-                  <span className="font-mono font-semibold text-primary text-lg">$SCOUT</span>
-                  <span className="text-muted-foreground ml-2">Index</span>
+                <span className="text-foreground/20 mx-0">|</span>
+                <div className="pl-8" data-testid="stat-scout">
+                  <span className="text-2xl font-bold text-primary">$SCOUT</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-3">Index</span>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        <section id="how-it-works" className="py-20 md:py-28 border-t border-border/40" data-testid="section-how-it-works">
-          <div className="max-w-5xl mx-auto px-6">
-            <p className="text-sm font-medium text-primary mb-3" data-testid="badge-how-it-works">How It Works</p>
-            <h2 className="text-2xl md:text-3xl font-bold tracking-tight mb-3" data-testid="text-how-title">
-              From builder to token in four steps
+        <section id="how-it-works" className="border-t border-foreground/10" data-testid="section-how-it-works">
+          <div className="max-w-5xl mx-auto px-6 py-20 md:py-28">
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-how-it-works">Pipeline</p>
+            <h2 className="text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-how-title">
+              From builder to token
             </h2>
-            <p className="text-muted-foreground max-w-lg mb-12" data-testid="text-how-description">
-              The full pipeline — from discovering builders on X to launching tokens and growing the $SCOUT index.
+            <p className="text-muted-foreground max-w-lg mb-16" data-testid="text-how-description">
+              Four steps. Fully automated. Quality-gated.
             </p>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-8 md:gap-6">
+            <div className="space-y-0">
               {[
                 {
                   step: "01",
@@ -132,60 +132,11 @@ export default function Landing() {
                   description: "Projects hitting volume thresholds pair with $SCOUT in liquidity pools — building the builder index.",
                 },
               ].map((item) => (
-                <div key={item.step} data-testid={`card-step-${item.step}`}>
-                  <span className="font-mono text-xs text-primary font-medium">{item.step}</span>
-                  <h3 className="text-lg font-semibold mt-1 mb-2">{item.title}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{item.description}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section id="features" className="py-20 md:py-28 border-t border-border/40" data-testid="section-features">
-          <div className="max-w-5xl mx-auto px-6">
-            <p className="text-sm font-medium text-primary mb-3" data-testid="badge-features">Features</p>
-            <h2 className="text-2xl md:text-3xl font-bold tracking-tight mb-3" data-testid="text-features-title">
-              The $SCOUT flywheel
-            </h2>
-            <p className="text-muted-foreground max-w-lg mb-12" data-testid="text-features-description">
-              A complete pipeline from builder discovery to token launches and LP fee collection.
-            </p>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {[
-                {
-                  title: "Token Launches on Base",
-                  description: "Qualifying projects get tokens launched via @bankrbot on Base. The agent replies directly on the builder's post.",
-                },
-                {
-                  title: "$SCOUT Pairing",
-                  description: "Successful launches that hit volume targets pair with $SCOUT in liquidity pools — growing the builder index.",
-                },
-                {
-                  title: "Builder Reputation Scoring",
-                  description: "Scored using Talent Protocol reputation, on-chain credentials, verification status, and rank position.",
-                },
-                {
-                  title: "LP Fee Collection",
-                  description: "Every $SCOUT pair earns trading fees. More launches, more pairs, more volume, more fees.",
-                },
-                {
-                  title: "AI-Powered Evaluation",
-                  description: "Deep review of code quality, engagement, credentials, and project traction. Quality threshold enforced.",
-                },
-                {
-                  title: "Live Market Dashboard",
-                  description: "Track launched tokens with real-time price, volume, liquidity data. Monitor graduation progress.",
-                },
-              ].map((feature, i) => (
-                <div key={i} className="group" data-testid={`card-feature-${i}`}>
-                  <div className="flex items-start gap-3">
-                    <div className="w-1.5 h-1.5 rounded-full bg-primary mt-2 shrink-0" />
-                    <div>
-                      <h3 className="text-sm font-semibold mb-1">{feature.title}</h3>
-                      <p className="text-sm text-muted-foreground leading-relaxed">{feature.description}</p>
-                    </div>
+                <div key={item.step} className="border-t border-foreground/10 py-8 flex items-start gap-8 md:gap-12" data-testid={`card-step-${item.step}`}>
+                  <span className="font-mono text-3xl md:text-4xl font-bold text-foreground/15 shrink-0 w-16">{item.step}</span>
+                  <div>
+                    <h3 className="text-lg font-semibold mb-2">{item.title}</h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed max-w-md">{item.description}</p>
                   </div>
                 </div>
               ))}
@@ -193,11 +144,61 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="auth" className="py-20 md:py-28 border-t border-border/40" data-testid="section-auth">
-          <div className="max-w-5xl mx-auto px-6">
+        <section id="features" className="border-t border-foreground/10" data-testid="section-features">
+          <div className="max-w-5xl mx-auto px-6 py-20 md:py-28">
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-features">Capabilities</p>
+            <h2 className="text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-16" data-testid="text-features-title">
+              The $SCOUT flywheel
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-0">
+              {[
+                {
+                  label: "LAUNCHES",
+                  title: "Token Launches on Base",
+                  description: "Qualifying projects get tokens launched via @bankrbot on Base. The agent replies directly on the builder's post.",
+                },
+                {
+                  label: "PAIRING",
+                  title: "$SCOUT Pairing",
+                  description: "Successful launches that hit volume targets pair with $SCOUT in liquidity pools — growing the builder index.",
+                },
+                {
+                  label: "REPUTATION",
+                  title: "Builder Reputation Scoring",
+                  description: "Scored using Talent Protocol reputation, on-chain credentials, verification status, and rank position.",
+                },
+                {
+                  label: "FEES",
+                  title: "LP Fee Collection",
+                  description: "Every $SCOUT pair earns trading fees. More launches, more pairs, more volume, more fees.",
+                },
+                {
+                  label: "AI",
+                  title: "AI-Powered Evaluation",
+                  description: "Deep review of code quality, engagement, credentials, and project traction. Quality threshold enforced.",
+                },
+                {
+                  label: "DASHBOARD",
+                  title: "Live Market Dashboard",
+                  description: "Track launched tokens with real-time price, volume, liquidity data. Monitor graduation progress.",
+                },
+              ].map((feature, i) => (
+                <div key={i} className="border-t border-foreground/10 py-6 pr-8" data-testid={`card-feature-${i}`}>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">{feature.label}</span>
+                  <h3 className="text-sm font-semibold mt-1 mb-1.5">{feature.title}</h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">{feature.description}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="auth" className="border-t border-foreground/10" data-testid="section-auth">
+          <div className="max-w-5xl mx-auto px-6 py-20 md:py-28">
             <div className="max-w-sm mx-auto">
               <div className="text-center mb-8">
-                <h2 className="text-2xl font-bold tracking-tight mb-2" data-testid="text-auth-heading">
+                <h2 className="text-2xl font-bold tracking-[-0.02em] mb-2" data-testid="text-auth-heading">
                   {registrationOpen ? "Set up your dashboard" : "Sign in"}
                 </h2>
                 <p className="text-sm text-muted-foreground" data-testid="text-auth-subtitle">
@@ -207,18 +208,13 @@ export default function Landing() {
                 </p>
               </div>
 
-              <div className="p-6 rounded-lg border border-border/60 bg-card shadow-sm">
-                <h3 className="text-base font-semibold mb-1" data-testid="text-auth-title">
+              <div className="p-6 border border-border bg-card">
+                <h3 className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-4" data-testid="text-auth-title">
                   {mode === "register" ? (registrationOpen ? "Create admin account" : "Create account") : "Welcome back"}
                 </h3>
-                <p className="text-sm text-muted-foreground mb-5">
-                  {mode === "register"
-                    ? (registrationOpen ? "Set up your admin credentials" : "Get started with BuilderScout")
-                    : "Sign in to continue"}
-                </p>
 
                 {error && (
-                  <div className="flex items-center gap-2 p-3 mb-4 rounded-md bg-destructive/10 text-destructive text-sm" data-testid="text-auth-error">
+                  <div className="flex items-center gap-2 p-3 mb-4 bg-destructive/10 text-destructive text-sm border border-destructive/20" data-testid="text-auth-error">
                     <AlertCircle className="h-4 w-4 shrink-0" />
                     {error}
                   </div>
@@ -228,34 +224,34 @@ export default function Landing() {
                   {mode === "register" && (
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-1.5">
-                        <Label htmlFor="firstName" className="text-xs">First name</Label>
-                        <Input id="firstName" type="text" placeholder="John" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="h-9" data-testid="input-first-name" />
+                        <Label htmlFor="firstName" className="font-mono text-[10px] uppercase tracking-[0.1em]">First name</Label>
+                        <Input id="firstName" type="text" placeholder="John" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-first-name" />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="lastName" className="text-xs">Last name</Label>
-                        <Input id="lastName" type="text" placeholder="Doe" value={lastName} onChange={(e) => setLastName(e.target.value)} className="h-9" data-testid="input-last-name" />
+                        <Label htmlFor="lastName" className="font-mono text-[10px] uppercase tracking-[0.1em]">Last name</Label>
+                        <Input id="lastName" type="text" placeholder="Doe" value={lastName} onChange={(e) => setLastName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-last-name" />
                       </div>
                     </div>
                   )}
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="email" className="text-xs">Email</Label>
-                    <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-9" data-testid="input-email" />
+                    <Label htmlFor="email" className="font-mono text-[10px] uppercase tracking-[0.1em]">Email</Label>
+                    <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-9 font-mono text-sm" data-testid="input-email" />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="password" className="text-xs">Password</Label>
+                    <Label htmlFor="password" className="font-mono text-[10px] uppercase tracking-[0.1em]">Password</Label>
                     <Input id="password" type="password" placeholder={mode === "register" ? "At least 6 characters" : "Enter your password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 6 : undefined} className="h-9" data-testid="input-password" />
                   </div>
 
-                  <Button type="submit" disabled={isSubmitting} className="w-full h-10 font-medium" data-testid="button-submit-auth">
+                  <Button type="submit" disabled={isSubmitting} className="w-full h-10 font-mono text-xs uppercase tracking-[0.1em]" data-testid="button-submit-auth">
                     {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
                     {mode === "register" ? (registrationOpen ? "Create Admin Account" : "Create Account") : "Sign In"}
                   </Button>
                 </form>
 
                 {!registrationOpen && (
-                  <p className="mt-5 text-center text-xs text-muted-foreground">
+                  <p className="mt-5 text-center font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
                     Registration is by invite only.
                   </p>
                 )}
@@ -274,9 +270,9 @@ export default function Landing() {
         </section>
       </main>
 
-      <footer className="border-t border-border/40 py-6">
-        <div className="max-w-5xl mx-auto px-6 text-center text-sm text-muted-foreground">
-          BuilderScout by Selfclaw &times; Talent Protocol &mdash; &copy; {new Date().getFullYear()}
+      <footer className="border-t border-foreground/10 py-6">
+        <div className="max-w-5xl mx-auto px-6 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+          BuilderScout by Selfclaw &times; Talent Protocol &mdash; {new Date().getFullYear()}
         </div>
       </footer>
     </div>

@@ -335,34 +335,28 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-50 bg-background border-b border-border/60">
-        <div className="flex items-center justify-between px-4 md:px-6 h-14">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-50 bg-background border-b border-foreground/10">
+        <div className="flex items-center justify-between px-4 md:px-6 h-12">
+          <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" className="md:hidden text-muted-foreground -ml-2" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} data-testid="button-open-menu">
               <Menu className="h-5 w-5" />
             </Button>
-            <h1 className="font-semibold tracking-tight text-sm" data-testid="text-app-title">BuilderScout</h1>
-            <span className="text-xs text-muted-foreground hidden sm:inline">
+            <h1 className="font-mono text-[11px] uppercase tracking-[0.2em] font-bold" data-testid="text-app-title">BuilderScout</h1>
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] hidden sm:inline" data-testid="status-system">
               {isPaused ? (
-                <span className="flex items-center gap-1.5" data-testid="status-system">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                  Paused
-                </span>
+                <span className="text-muted-foreground">Paused</span>
               ) : (
-                <span className="flex items-center gap-1.5" data-testid="status-system">
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
-                  {scoutStatus?.isRunning ? "Scouting" : "Active"}
-                </span>
+                <span className="text-muted-foreground">{scoutStatus?.isRunning ? "Scouting" : "Active"}</span>
               )}
             </span>
           </div>
 
-          <nav className="hidden md:flex items-center gap-1" data-testid="nav-tabs">
+          <nav className="hidden md:flex items-center gap-0" data-testid="nav-tabs">
             {tabs.map(tab => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${activeTab === tab.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'}`}
+                className={`px-3 py-3.5 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors border-b-2 ${activeTab === tab.id ? 'border-primary text-foreground font-medium' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
                 data-testid={`nav-${tab.id}`}
               >
                 {tab.label}
@@ -370,25 +364,19 @@ export default function Dashboard() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-3">
-            <div className="hidden md:flex items-center gap-4 text-xs mr-2">
-              <div className="flex items-center gap-1.5">
-                <span className="text-muted-foreground">Scouted</span>
-                <span className="font-mono font-semibold" data-testid="text-scout-count">{scouts.length}</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-muted-foreground">Launched</span>
-                <span className="font-mono font-semibold" data-testid="text-launch-count">{launchCount}</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-muted-foreground">Graduated</span>
-                <span className="font-mono font-semibold text-primary" data-testid="text-graduated-count">{winnersData.length}</span>
-              </div>
+          <div className="flex items-center gap-4">
+            <div className="hidden lg:flex items-center font-mono text-[11px]">
+              <span className="text-muted-foreground" data-testid="text-scout-count">{scouts.length}</span>
+              <span className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 ml-1 mr-4">scouted</span>
+              <span className="text-muted-foreground" data-testid="text-launch-count">{launchCount}</span>
+              <span className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 ml-1 mr-4">launched</span>
+              <span className="text-foreground font-medium" data-testid="text-graduated-count">{winnersData.length}</span>
+              <span className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 ml-1">graduated</span>
             </div>
             <button
               onClick={() => togglePause.mutate()}
               disabled={togglePause.isPending}
-              className={`text-xs px-2.5 py-1 rounded-md font-medium transition-colors ${isPaused ? 'bg-primary/10 text-primary hover:bg-primary/20' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}
+              className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
               data-testid="button-toggle-pause"
             >
               {togglePause.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : isPaused ? "Resume" : "Pause"}
@@ -409,12 +397,12 @@ export default function Dashboard() {
         </div>
 
         {isMobileMenuOpen && (
-          <div className="md:hidden border-t border-border/40 bg-background px-4 py-2 flex flex-wrap gap-1">
+          <div className="md:hidden border-t border-foreground/10 bg-background px-4 py-2 flex flex-wrap gap-0">
             {tabs.map(tab => (
               <button
                 key={tab.id}
                 onClick={() => { setActiveTab(tab.id); setIsMobileMenuOpen(false); }}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${activeTab === tab.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'}`}
+                className={`px-3 py-2 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors ${activeTab === tab.id ? 'text-foreground font-medium border-b-2 border-primary' : 'text-muted-foreground hover:text-foreground'}`}
                 data-testid={`nav-mobile-${tab.id}`}
               >
                 {tab.label}
@@ -423,24 +411,23 @@ export default function Dashboard() {
           </div>
         )}
 
-        <div className="flex items-center gap-2 px-4 md:px-6 h-12 border-t border-border/30 bg-muted/30">
+        <div className="flex items-center gap-2 px-4 md:px-6 h-11 border-t border-foreground/5">
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               value={scoutUrl}
               onChange={(e) => setScoutUrl(e.target.value)}
               placeholder="Paste X URL to scout..."
-              className="pl-8 h-8 text-xs bg-background border-border/60"
+              className="pl-8 h-8 text-xs font-mono bg-background border-foreground/10"
               data-testid="input-scout-url"
               onKeyDown={(e) => { if (e.key === "Enter") handleManualScout(); }}
             />
           </div>
-          <Button size="sm" className="h-8 text-xs px-3" onClick={handleManualScout} disabled={evaluateUrl.isPending} data-testid="button-scout-now">
-            {evaluateUrl.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 mr-1.5" />}
-            Scout
+          <Button size="sm" className="h-8 text-xs px-3 font-mono uppercase tracking-[0.05em]" onClick={handleManualScout} disabled={evaluateUrl.isPending} data-testid="button-scout-now">
+            {evaluateUrl.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Scout"}
           </Button>
           {isPaused && (
-            <span className="text-xs text-amber-600 font-medium hidden md:inline" data-testid="badge-paused">System paused</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hidden md:inline" data-testid="badge-paused">System paused</span>
           )}
         </div>
       </header>
@@ -451,71 +438,60 @@ export default function Dashboard() {
 
             {/* ========== LIVE FEED ========== */}
             {activeTab === "feed" && (
-              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="space-y-0">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
                   <div>
-                    <h2 className="text-xl font-semibold tracking-tight">Scout Feed</h2>
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Scout Feed</h2>
                     <p className="text-sm text-muted-foreground mt-1">
                       Builder projects discovered and evaluated for token launches.
                       {scoutStatus?.lastScanTime && (
-                        <span className="ml-2 text-xs">Last scan: {timeAgo(scoutStatus.lastScanTime)}</span>
+                        <span className="ml-2 font-mono text-[10px]">Last scan: {timeAgo(scoutStatus.lastScanTime)}</span>
                       )}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="gap-2 text-xs"
+                    <button
+                      className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
                       onClick={() => triggerScan.mutate()}
                       disabled={triggerScan.isPending || scoutStatus?.scanInProgress}
                       data-testid="button-manual-scan"
                     >
                       {triggerScan.isPending || scoutStatus?.scanInProgress ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <RefreshCw className="h-3.5 w-3.5" />
-                      )}
+                        <Loader2 className="h-3 w-3 animate-spin inline mr-1" />
+                      ) : null}
                       {scoutStatus?.scanInProgress ? "Scanning..." : "Scan Now"}
-                    </Button>
+                    </button>
+                    <span className="text-foreground/15">|</span>
                     {scoutStatus?.isRunning ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="gap-2 text-xs"
+                      <button
+                        className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
                         onClick={() => stopScouting.mutate()}
                         disabled={stopScouting.isPending}
                         data-testid="button-stop-scouting"
                       >
-                        <Pause className="h-3.5 w-3.5" />
                         Stop Auto-Scout
-                      </Button>
+                      </button>
                     ) : (
-                      <Button
-                        size="sm"
-                        className="gap-2 text-xs"
+                      <button
+                        className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
                         onClick={() => startScouting.mutate()}
                         disabled={startScouting.isPending}
                         data-testid="button-start-scouting"
                       >
                         {startScouting.isPending ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Radar className="h-3.5 w-3.5" />
-                        )}
+                          <Loader2 className="h-3 w-3 animate-spin inline mr-1" />
+                        ) : null}
                         Start Auto-Scout
-                      </Button>
+                      </button>
                     )}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="gap-2 text-xs"
+                    <span className="text-foreground/15">|</span>
+                    <button
+                      className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
                       onClick={() => setShowAddProject(!showAddProject)}
                       data-testid="button-add-project"
                     >
-                      <Plus className="h-3.5 w-3.5" />
-                      Add Project
-                    </Button>
+                      + Add Project
+                    </button>
                   </div>
                 </div>
 
@@ -535,9 +511,9 @@ export default function Dashboard() {
                 )}
 
                 {isPaused && (
-                  <div className="flex items-center gap-3 p-3 rounded-md border border-amber-500/20 bg-amber-50 text-amber-800 text-sm" data-testid="banner-paused-feed">
-                    <Pause className="h-4 w-4 shrink-0" />
-                    <span>System is paused. No new public actions will be taken. You can still scout manually and chat with BuilderScout.</span>
+                  <div className="flex items-center gap-3 p-3 border border-foreground/10 text-muted-foreground text-sm font-mono text-xs" data-testid="banner-paused-feed">
+                    <span className="uppercase tracking-[0.1em] text-[10px] font-medium text-foreground shrink-0">Paused</span>
+                    <span className="text-[11px]">No new public actions will be taken. You can still scout manually and chat.</span>
                   </div>
                 )}
 
@@ -546,17 +522,12 @@ export default function Dashboard() {
                     <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading feed...
                   </div>
                 ) : scouts.length === 0 ? (
-                  <Card className="card-clean p-12 text-center">
-                    <div className="mx-auto max-w-sm space-y-4">
-                      <div className="h-12 w-12 rounded-full bg-secondary flex items-center justify-center mx-auto">
-                        <Activity className="h-6 w-6 text-muted-foreground" />
-                      </div>
-                      <h3 className="font-medium">No scouting activity yet</h3>
-                      <p className="text-sm text-muted-foreground">Paste a tweet URL in the header and hit "Scout Now" to get started, or use the chat to configure automatic scouting.</p>
-                    </div>
-                  </Card>
+                  <div className="py-16 text-center border-t border-foreground/10">
+                    <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">No Activity</p>
+                    <p className="text-sm text-muted-foreground">Paste a tweet URL above and hit Scout to get started.</p>
+                  </div>
                 ) : (
-                  <div className="grid gap-4">
+                  <div>
                     {scouts.map((item) => (
                       editingScoutId === item.id ? (
                         <EditScoutForm
@@ -571,103 +542,76 @@ export default function Dashboard() {
                           onCancel={() => setEditingScoutId(null)}
                         />
                       ) : (
-                        <Card key={item.id} className="card-clean overflow-hidden transition-all hover:shadow-md group" data-testid={`card-scout-${item.id}`}>
-                          <div className="flex items-stretch">
-                            <div className={`w-1 shrink-0 ${item.type === 'launch' ? 'bg-primary' : 'bg-muted-foreground/30'}`} />
-                            <div className="flex-1 p-4 md:p-5 min-w-0">
-                              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start mb-4 gap-2">
-                                <div className="flex items-center gap-3">
-                                  <Avatar className="h-10 w-10 border border-border/50 shrink-0">
-                                    <AvatarFallback className="bg-secondary text-secondary-foreground font-mono text-xs">{item.author.substring(1, 3)}</AvatarFallback>
-                                  </Avatar>
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-2 flex-wrap">
-                                      <h3 className="font-medium text-foreground" data-testid={`text-project-${item.id}`}>{item.project}</h3>
-                                      {item.ticker && (
-                                        <Badge variant="outline" className="h-5 px-1.5 font-mono text-[10px] bg-primary/5 text-primary border-primary/20 shrink-0">
-                                          {item.ticker}
-                                        </Badge>
-                                      )}
-                                    </div>
-                                    <p className="text-xs text-muted-foreground mt-0.5 truncate">{item.author} • {timeAgo(item.createdAt)}</p>
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-2 sm:gap-1.5 w-full sm:w-auto mt-2 sm:mt-0 justify-between sm:justify-end">
-                                  <div className="flex flex-row sm:flex-col items-center sm:items-end gap-1.5">
-                                    {item.score >= parseInt(configData.minThreshold || "85") && item.type !== 'launch' ? (
-                                      <span className="inline-flex items-center gap-1 text-xs font-medium text-primary" data-testid={`badge-launch-ready-${item.id}`}>
-                                        <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                                        Launch Ready
-                                      </span>
-                                    ) : (
-                                      <Badge variant={item.type === 'launch' ? 'default' : 'secondary'} className="shadow-sm shrink-0">
-                                        {item.type === 'launch' ? 'Launched' : item.status}
-                                      </Badge>
-                                    )}
-                                    <span className="font-mono text-xs text-muted-foreground flex items-center gap-1">
-                                      Score: <span className={`font-medium ${item.score >= parseInt(configData.minThreshold || "85") ? 'text-primary' : 'text-foreground'}`}>{item.score}</span>
-                                    </span>
-                                  </div>
-                                  <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity" data-testid={`button-actions-${item.id}`}>
-                                        <MoreVertical className="h-4 w-4" />
-                                      </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                      <DropdownMenuItem onClick={() => setEditingScoutId(item.id)} data-testid={`button-edit-${item.id}`}>
-                                        <Pencil className="h-3.5 w-3.5 mr-2" /> Edit
-                                      </DropdownMenuItem>
-                                      <DropdownMenuItem onClick={() => setDeletingScout(item)} className="text-red-400 focus:text-red-400" data-testid={`button-delete-${item.id}`}>
-                                        <Trash2 className="h-3.5 w-3.5 mr-2" /> Remove
-                                      </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                  </DropdownMenu>
-                                </div>
+                        <div key={item.id} className="border-t border-foreground/10 py-5 group" data-testid={`card-scout-${item.id}`}>
+                          <div className="flex justify-between items-start gap-4">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-3 flex-wrap mb-1">
+                                <h3 className="font-semibold text-foreground" data-testid={`text-project-${item.id}`}>{item.project}</h3>
+                                {item.ticker && (
+                                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary">{item.ticker}</span>
+                                )}
+                                {item.score >= parseInt(configData.minThreshold || "85") && item.type !== 'launch' ? (
+                                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary font-medium" data-testid={`badge-launch-ready-${item.id}`}>Launch Ready</span>
+                                ) : (
+                                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+                                    {item.type === 'launch' ? 'Launched' : item.status}
+                                  </span>
+                                )}
                               </div>
-                              <p className="text-sm text-foreground/80 mb-4 leading-relaxed break-words">"{item.description}"</p>
+                              <p className="font-mono text-[10px] text-muted-foreground mb-3">
+                                {item.author} · {timeAgo(item.createdAt)}
+                              </p>
+                              <p className="text-sm text-foreground/80 mb-3 leading-relaxed break-words">{item.description}</p>
                               {item.agentNote && (
-                                <div className="p-3 bg-muted/40 rounded-md flex items-start gap-3">
-                                  <BrainCircuit className="h-3.5 w-3.5 text-muted-foreground shrink-0 mt-0.5" />
-                                  <div>
-                                    <p className="text-xs font-medium text-foreground/70 mb-0.5">Agent Reasoning</p>
-                                    <p className="text-xs text-muted-foreground leading-relaxed">{item.agentNote}</p>
-                                  </div>
+                                <div className="border-l-2 border-foreground/10 pl-4 mb-3">
+                                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-1">Reasoning</p>
+                                  <p className="text-xs text-muted-foreground leading-relaxed">{item.agentNote}</p>
                                 </div>
                               )}
                               {(item.type === 'launch' || item.tweetUrl) && (
-                                <div className="mt-3 flex items-center justify-between border-t border-border/30 pt-3">
-                                  <div className="flex items-center gap-4 md:gap-6">
-                                    {item.type === 'launch' && (
-                                      <>
-                                        <div>
-                                          <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Status</p>
-                                          <p className="text-[11px] md:text-xs font-medium flex items-center gap-1.5">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
-                                            {item.status}
-                                          </p>
-                                        </div>
-                                        {item.volume && (
-                                          <div>
-                                            <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">24h Vol</p>
-                                            <p className="font-mono text-[11px] md:text-xs font-medium">{item.volume}</p>
-                                          </div>
-                                        )}
-                                      </>
-                                    )}
-                                  </div>
+                                <div className="flex items-center gap-6 text-xs">
+                                  {item.type === 'launch' && (
+                                    <>
+                                      <span className="font-mono text-[10px]">
+                                        <span className="uppercase tracking-[0.1em] text-muted-foreground mr-1">Status</span>
+                                        {item.status}
+                                      </span>
+                                      {item.volume && (
+                                        <span className="font-mono text-[10px]">
+                                          <span className="uppercase tracking-[0.1em] text-muted-foreground mr-1">Vol</span>
+                                          {item.volume}
+                                        </span>
+                                      )}
+                                    </>
+                                  )}
                                   {item.tweetUrl && (
-                                    <a href={item.tweetUrl} target="_blank" rel="noopener noreferrer" data-testid={`link-tweet-${item.id}`}>
-                                      <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground px-2 md:px-3">
-                                        View Post <ExternalLink className="h-3 w-3 ml-1.5" />
-                                      </Button>
+                                    <a href={item.tweetUrl} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground underline" data-testid={`link-tweet-${item.id}`}>
+                                      View Post
                                     </a>
                                   )}
                                 </div>
                               )}
                             </div>
+                            <div className="flex flex-col items-end gap-1 shrink-0">
+                              <span className="font-mono text-xl font-bold tracking-tight">{item.score}</span>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <button className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity" data-testid={`button-actions-${item.id}`}>
+                                    Edit
+                                  </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onClick={() => setEditingScoutId(item.id)} data-testid={`button-edit-${item.id}`}>
+                                    <Pencil className="h-3.5 w-3.5 mr-2" /> Edit
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => setDeletingScout(item)} className="text-destructive focus:text-destructive" data-testid={`button-delete-${item.id}`}>
+                                    <Trash2 className="h-3.5 w-3.5 mr-2" /> Remove
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
                           </div>
-                        </Card>
+                        </div>
                       )
                     ))}
                   </div>
@@ -677,36 +621,34 @@ export default function Dashboard() {
 
             {/* ========== CHAT ========== */}
             {activeTab === "chat" && (
-              <div className="h-full flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-500">
+              <div className="h-full flex flex-col">
                 <div className="mb-6">
-                  <h2 className="text-xl font-semibold tracking-tight">Agent Chat</h2>
+                  <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Agent Chat</h2>
                   <p className="text-sm text-muted-foreground mt-1">Talk to BuilderScout — ask about builders, evaluate projects, or adjust strategy.</p>
                 </div>
                 
-                <Card className="flex-1 card-clean flex flex-col overflow-hidden">
-                  <CardContent className="flex-1 overflow-auto p-6 space-y-6">
+                <div className="flex-1 border border-foreground/10 flex flex-col overflow-hidden">
+                  <div className="flex-1 overflow-auto p-6 space-y-4">
                     {loadingMessages ? (
                       <div className="flex items-center justify-center py-20 text-muted-foreground">
                         <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading...
                       </div>
                     ) : messagesData.length === 0 ? (
-                      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground space-y-3">
-                        <MessageSquare className="h-8 w-8" />
+                      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground space-y-2">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em]">No Messages</p>
                         <p className="text-sm">Start a conversation with BuilderScout</p>
                       </div>
                     ) : (
                       messagesData.map((msg) => (
                         <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`} data-testid={`msg-${msg.id}`}>
-                          <div className="flex items-end gap-2 max-w-[80%]">
+                          <div className="max-w-[80%]">
                             {msg.role === 'agent' && (
-                              <Avatar className="h-7 w-7 shrink-0">
-                                <AvatarFallback className="bg-muted text-muted-foreground text-xs">BS</AvatarFallback>
-                              </Avatar>
+                              <span className="font-mono text-[9px] uppercase tracking-[0.15em] text-muted-foreground mb-1 block">BuilderScout</span>
                             )}
-                            <div className={`rounded-lg px-4 py-2.5 ${
+                            <div className={`px-4 py-2.5 ${
                               msg.role === 'user' 
-                                ? 'bg-primary text-primary-foreground' 
-                                : 'bg-muted/60 text-foreground'
+                                ? 'bg-foreground text-background' 
+                                : ''
                             }`}>
                               <p className="text-sm leading-relaxed">{msg.text}</p>
                             </div>
@@ -716,58 +658,53 @@ export default function Dashboard() {
                     )}
                     {sendMessage.isPending && (
                       <div className="flex justify-start">
-                        <div className="flex items-end gap-2">
-                          <Avatar className="h-7 w-7 shrink-0">
-                            <AvatarFallback className="bg-muted text-muted-foreground text-xs">BS</AvatarFallback>
-                          </Avatar>
-                          <div className="bg-muted/60 rounded-lg px-4 py-2.5">
+                        <div>
+                          <span className="font-mono text-[9px] uppercase tracking-[0.15em] text-muted-foreground mb-1 block">BuilderScout</span>
+                          <div className="px-4 py-2.5">
                             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                           </div>
                         </div>
                       </div>
                     )}
-                  </CardContent>
+                  </div>
                   
-                  <div className="p-4 border-t border-border/40">
+                  <div className="p-4 border-t border-foreground/10">
                     <form onSubmit={handleSendMessage} className="relative flex items-center">
                       <Input 
                         value={chatInput}
                         onChange={(e) => setChatInput(e.target.value)}
                         placeholder="Instruct BuilderScout..." 
-                        className="pr-12 h-11 rounded-lg border-border/60"
+                        className="pr-12 h-10 font-mono text-sm border-foreground/10"
                         data-testid="input-chat"
                         disabled={sendMessage.isPending}
                       />
-                      <Button type="submit" size="icon" className="absolute right-1.5 h-9 w-9 rounded-lg" disabled={sendMessage.isPending} data-testid="button-send-chat">
+                      <Button type="submit" size="icon" className="absolute right-1 h-8 w-8" disabled={sendMessage.isPending} data-testid="button-send-chat">
                         <ArrowUpRight className="h-4 w-4" />
                       </Button>
                     </form>
                     <div className="flex gap-2 mt-3 overflow-x-auto pb-1">
                       {["Show top builders ready for launch", "What's the graduation rate?", "Find builders with high traction", "Evaluate this project for launch", "Run a full scan now"].map(suggestion => (
-                        <Badge 
+                        <button
                           key={suggestion} 
-                          variant="secondary" 
-                          className="cursor-pointer font-normal text-xs hover:bg-secondary/80 transition-colors whitespace-nowrap" 
+                          className="font-mono text-[10px] text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap underline" 
                           onClick={() => setChatInput(suggestion)}
                           data-testid={`chip-${suggestion.substring(0, 10)}`}
                         >
-                          "{suggestion}"
-                        </Badge>
+                          {suggestion}
+                        </button>
                       ))}
                     </div>
                   </div>
-                </Card>
+                </div>
               </div>
             )}
 
             {/* ========== WINNERS GALLERY ========== */}
             {activeTab === "gallery" && (
-              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="text-xl font-semibold tracking-tight">Graduated</h2>
-                    <p className="text-sm text-muted-foreground mt-1">Projects that hit volume targets and graduated to $SCOUT LP pairing. BuilderScout learns from these successes.</p>
-                  </div>
+              <div className="space-y-0">
+                <div className="mb-6">
+                  <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Graduated</h2>
+                  <p className="text-sm text-muted-foreground mt-1">Projects that hit volume targets and graduated to $SCOUT LP pairing.</p>
                 </div>
 
                 {loadingWinners ? (
@@ -775,42 +712,33 @@ export default function Dashboard() {
                     <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading...
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+                  <div>
                     {winnersData.map(winner => (
-                      <Card key={winner.id} className={`card-clean transition-all duration-300 ${winner.isReference ? 'border-primary/30 bg-primary/5' : 'hover:border-primary/20'}`} data-testid={`card-winner-${winner.id}`}>
-                        <CardHeader className="pb-3">
-                          <div className="flex justify-between items-start">
-                            <CardTitle className="text-base font-medium">{winner.name}</CardTitle>
-                            <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 font-mono text-[10px]">
-                              {winner.ticker}
-                            </Badge>
+                      <div key={winner.id} className={`border-t border-foreground/10 py-4 flex items-start justify-between gap-4 ${winner.isReference ? 'bg-primary/5 -mx-4 px-4' : ''}`} data-testid={`card-winner-${winner.id}`}>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-3 mb-1">
+                            <span className="font-semibold">{winner.name}</span>
+                            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary">{winner.ticker}</span>
                           </div>
-                          <CardDescription>{winner.author}</CardDescription>
-                        </CardHeader>
-                        <CardContent className="pb-4">
+                          <p className="font-mono text-[10px] text-muted-foreground mb-2">{winner.author}</p>
                           <div className="flex flex-wrap gap-1.5">
                             {winner.tags.map(tag => (
-                              <Badge key={tag} variant="secondary" className="text-[10px] font-normal px-1.5">
-                                {tag}
-                              </Badge>
+                              <span key={tag} className="font-mono text-[10px] text-muted-foreground">{tag}</span>
                             ))}
                           </div>
-                        </CardContent>
-                        <CardFooter className="pt-0">
-                          <Button 
-                            variant={winner.isReference ? "default" : "outline"} 
-                            size="sm" 
-                            className="w-full text-xs h-8"
-                            onClick={() => toggleWinnerRef.mutate({ id: winner.id, isReference: !winner.isReference })}
-                            data-testid={`button-toggle-ref-${winner.id}`}
-                          >
-                            <ThumbsUp className="h-3 w-3 mr-1.5" /> 
-                            {winner.isReference ? "Reference Set" : "Mark as Reference"}
-                          </Button>
-                        </CardFooter>
-                      </Card>
+                        </div>
+                        <button
+                          className={`font-mono text-[10px] uppercase tracking-[0.1em] shrink-0 transition-colors ${winner.isReference ? 'text-primary font-medium' : 'text-muted-foreground hover:text-foreground underline'}`}
+                          onClick={() => toggleWinnerRef.mutate({ id: winner.id, isReference: !winner.isReference })}
+                          data-testid={`button-toggle-ref-${winner.id}`}
+                        >
+                          {winner.isReference ? "Reference" : "Set Reference"}
+                        </button>
+                      </div>
                     ))}
-                    <AddWinnerCard onAdd={(data) => createWinner.mutate(data)} isPending={createWinner.isPending} />
+                    <div className="border-t border-foreground/10 py-4">
+                      <AddWinnerCard onAdd={(data) => createWinner.mutate(data)} isPending={createWinner.isPending} />
+                    </div>
                   </div>
                 )}
               </div>
@@ -818,9 +746,9 @@ export default function Dashboard() {
 
             {/* ========== HISTORY LOG ========== */}
             {activeTab === "history" && (
-              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <div>
-                  <h2 className="text-xl font-semibold tracking-tight">Decision Log</h2>
+              <div className="space-y-0">
+                <div className="mb-6">
+                  <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Decision Log</h2>
                   <p className="text-sm text-muted-foreground mt-1">Every scouting decision, launch evaluation, and graduation event with full reasoning.</p>
                 </div>
                 
@@ -829,37 +757,22 @@ export default function Dashboard() {
                     <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading...
                   </div>
                 ) : historyData.length === 0 ? (
-                  <Card className="card-clean p-12 text-center">
-                    <div className="mx-auto max-w-sm space-y-4">
-                      <div className="h-12 w-12 rounded-full bg-secondary flex items-center justify-center mx-auto">
-                        <History className="h-6 w-6 text-muted-foreground" />
-                      </div>
-                      <h3 className="font-medium">No history yet</h3>
-                      <p className="text-sm text-muted-foreground">Agent decisions will appear here as you interact with BuilderScout.</p>
-                    </div>
-                  </Card>
+                  <div className="py-16 text-center border-t border-foreground/10">
+                    <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">No History</p>
+                    <p className="text-sm text-muted-foreground">Agent decisions will appear here as you interact with BuilderScout.</p>
+                  </div>
                 ) : (
-                  <Card className="card-clean">
-                    <div className="divide-y divide-border/40">
-                      {historyData.map(log => (
-                        <div key={log.id} className="p-4 flex gap-4 hover:bg-secondary/20 transition-colors" data-testid={`log-${log.id}`}>
-                          <div className="mt-1 shrink-0 text-muted-foreground">
-                            {log.action.includes("Scouted") || log.action.includes("Launched") ? <Zap className="h-4 w-4 text-primary" /> : 
-                             log.action.includes("Updated") || log.action.includes("Changed") ? <Settings className="h-4 w-4" /> : 
-                             log.action.includes("Paused") || log.action.includes("Resumed") ? <Power className="h-4 w-4 text-muted-foreground" /> :
-                             <Circle className="h-4 w-4" />}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex justify-between items-center mb-1">
-                              <p className="text-sm font-medium text-foreground">{log.action}</p>
-                              <span className="text-xs text-muted-foreground shrink-0 ml-2">{timeAgo(log.createdAt)}</span>
-                            </div>
-                            <p className="text-sm text-muted-foreground leading-relaxed break-words">{log.reason}</p>
-                          </div>
+                  <div>
+                    {historyData.map(log => (
+                      <div key={log.id} className="border-t border-foreground/10 py-4" data-testid={`log-${log.id}`}>
+                        <div className="flex justify-between items-start mb-1">
+                          <p className="text-sm font-medium text-foreground">{log.action}</p>
+                          <span className="font-mono text-[10px] text-muted-foreground shrink-0 ml-4">{timeAgo(log.createdAt)}</span>
                         </div>
-                      ))}
-                    </div>
-                  </Card>
+                        <p className="text-sm text-muted-foreground leading-relaxed break-words">{log.reason}</p>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             )}
@@ -1030,29 +943,25 @@ function AddWinnerCard({ onAdd, isPending }: { onAdd: (data: any) => void; isPen
 
   if (!isOpen) {
     return (
-      <Card className="border-dashed border-2 border-border/60 flex flex-col items-center justify-center text-center p-6 text-muted-foreground hover:bg-muted/40 hover:text-foreground transition-colors cursor-pointer" onClick={() => setIsOpen(true)} data-testid="button-add-winner">
-        <div className="h-10 w-10 rounded-full bg-secondary flex items-center justify-center mb-3">
-          <Plus className="h-5 w-5" />
-        </div>
-        <p className="text-sm font-medium">Add Winner</p>
-        <p className="text-xs mt-1">Add a project to train BuilderScout</p>
-      </Card>
+      <button className="w-full text-left font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground underline" onClick={() => setIsOpen(true)} data-testid="button-add-winner">
+        + Add Winner
+      </button>
     );
   }
 
   return (
-    <Card className="card-clean p-5 space-y-3">
-      <Input placeholder="Project Name" value={name} onChange={(e) => setName(e.target.value)} className="h-9 text-sm" data-testid="input-winner-name" />
-      <Input placeholder="@author" value={author} onChange={(e) => setAuthor(e.target.value)} className="h-9 text-sm" data-testid="input-winner-author" />
-      <Input placeholder="$TICKER" value={ticker} onChange={(e) => setTicker(e.target.value)} className="h-9 text-sm" data-testid="input-winner-ticker" />
+    <div className="border border-foreground/10 p-4 space-y-3">
+      <Input placeholder="Project Name" value={name} onChange={(e) => setName(e.target.value)} className="h-9 text-sm font-mono" data-testid="input-winner-name" />
+      <Input placeholder="@author" value={author} onChange={(e) => setAuthor(e.target.value)} className="h-9 text-sm font-mono" data-testid="input-winner-author" />
+      <Input placeholder="$TICKER" value={ticker} onChange={(e) => setTicker(e.target.value)} className="h-9 text-sm font-mono" data-testid="input-winner-ticker" />
       <Input placeholder="Tags (comma separated)" value={tags} onChange={(e) => setTags(e.target.value)} className="h-9 text-sm" data-testid="input-winner-tags" />
       <div className="flex gap-2">
-        <Button size="sm" className="flex-1 h-8 text-xs" onClick={handleSubmit} disabled={isPending} data-testid="button-submit-winner">
+        <Button size="sm" className="flex-1 h-8 text-xs font-mono uppercase tracking-[0.1em]" onClick={handleSubmit} disabled={isPending} data-testid="button-submit-winner">
           {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Add"}
         </Button>
-        <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setIsOpen(false)}>Cancel</Button>
+        <button className="h-8 text-xs font-mono uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground underline px-3" onClick={() => setIsOpen(false)}>Cancel</button>
       </div>
-    </Card>
+    </div>
   );
 }
 
@@ -1116,131 +1025,103 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
   ];
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold tracking-tight">Quick Settings</h2>
+        <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Quick Settings</h2>
         <p className="text-sm text-muted-foreground mt-1">Changes take effect on the next cycle.</p>
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
+      <div className="max-w-4xl space-y-0">
 
-        {/* Identity Card */}
-        <Card className="card-clean shadow-sm md:col-span-2">
-          <CardHeader className="pb-4 border-b border-border/40">
-            <div className="flex items-center gap-2">
-              <User className="h-4 w-4 text-primary" />
-              <CardTitle className="text-base font-medium">Identity</CardTitle>
-            </div>
-            <CardDescription>Who BuilderScout represents when scouting and posting.</CardDescription>
-          </CardHeader>
-          <CardContent className="pt-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label className="text-sm">Your X Handle</Label>
-                <Input 
-                  value={xHandle} 
-                  onChange={(e) => setXHandle(e.target.value)} 
-                  placeholder="@yourhandle" 
-                  className="h-9 text-sm" 
-                  data-testid="input-x-handle" 
-                />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-sm">Studio Name</Label>
-                <Input 
-                  value={studioName} 
-                  onChange={(e) => setStudioName(e.target.value)} 
-                  placeholder="Selfclaw" 
-                  className="h-9 text-sm" 
-                  data-testid="input-studio-name" 
-                />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-sm">Bio / Context</Label>
-                <Input 
-                  value={studioBio} 
-                  onChange={(e) => setStudioBio(e.target.value)} 
-                  placeholder="Web3 venture studio on Base" 
-                  className="h-9 text-sm" 
-                  data-testid="input-studio-bio" 
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Scouting Targets Card */}
-        <Card className="card-clean shadow-sm md:col-span-2">
-          <CardHeader className="pb-4 border-b border-border/40">
-            <div className="flex items-center gap-2">
-              <Eye className="h-4 w-4 text-primary" />
-              <CardTitle className="text-base font-medium">Scouting Targets</CardTitle>
-            </div>
-            <CardDescription>What and who BuilderScout monitors on X/Twitter.</CardDescription>
-          </CardHeader>
-          <CardContent className="pt-6 space-y-5">
+        <div className="border-t border-foreground/10 py-6">
+          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Identity</p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                <Label className="text-sm">Accounts to Watch</Label>
-              </div>
+              <Label className="text-sm">Your X Handle</Label>
+              <Input 
+                value={xHandle} 
+                onChange={(e) => setXHandle(e.target.value)} 
+                placeholder="@yourhandle" 
+                className="h-9 text-sm font-mono" 
+                data-testid="input-x-handle" 
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-sm">Studio Name</Label>
+              <Input 
+                value={studioName} 
+                onChange={(e) => setStudioName(e.target.value)} 
+                placeholder="Selfclaw" 
+                className="h-9 text-sm font-mono" 
+                data-testid="input-studio-name" 
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-sm">Bio / Context</Label>
+              <Input 
+                value={studioBio} 
+                onChange={(e) => setStudioBio(e.target.value)} 
+                placeholder="Web3 venture studio on Base" 
+                className="h-9 text-sm" 
+                data-testid="input-studio-bio" 
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t border-foreground/10 py-6">
+          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Scouting Targets</p>
+          <div className="space-y-5">
+            <div className="space-y-2">
+              <Label className="text-sm">Accounts to Watch</Label>
               <Textarea 
                 value={watchAccounts} 
                 onChange={(e) => setWatchAccounts(e.target.value)} 
                 placeholder="@account1, @account2, @account3..."
-                className="text-sm min-h-[60px] resize-none"
+                className="text-sm min-h-[60px] resize-none font-mono"
                 data-testid="input-watch-accounts"
               />
               <p className="text-xs text-muted-foreground">Comma-separated X handles to monitor for new projects.</p>
             </div>
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <Hash className="h-3.5 w-3.5 text-muted-foreground" />
-                <Label className="text-sm">Keywords & Hashtags</Label>
-              </div>
+              <Label className="text-sm">Keywords & Hashtags</Label>
               <Textarea 
                 value={keywords} 
                 onChange={(e) => setKeywords(e.target.value)} 
                 placeholder="#AI, #Base, #agents, open-source, launched..."
-                className="text-sm min-h-[60px] resize-none"
+                className="text-sm min-h-[60px] resize-none font-mono"
                 data-testid="input-keywords"
               />
               <p className="text-xs text-muted-foreground">Comma-separated keywords and hashtags to track in posts.</p>
             </div>
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                <Label className="text-sm">Follower Networks</Label>
-              </div>
+              <Label className="text-sm">Follower Networks</Label>
               <Textarea 
                 value={followerNetworks} 
                 onChange={(e) => setFollowerNetworks(e.target.value)} 
                 placeholder="@influencer1, @influencer2..."
-                className="text-sm min-h-[60px] resize-none"
+                className="text-sm min-h-[60px] resize-none font-mono"
                 data-testid="input-follower-networks"
               />
               <p className="text-xs text-muted-foreground">Scan followers of these accounts for builder activity.</p>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
-        {/* Scouting Engine Card */}
-        <Card className="card-clean shadow-sm">
-          <CardHeader className="pb-4 border-b border-border/40">
-            <CardTitle className="text-base font-medium">Scouting Engine</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6 pt-6">
+        <div className="border-t border-foreground/10 py-6">
+          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Scouting Engine</p>
+          <div className="space-y-6">
             <div className="space-y-4">
               <div className="flex justify-between">
                 <Label className="text-sm">Minimum Score Threshold</Label>
-                <span className="font-mono text-sm font-medium" data-testid="text-threshold">{threshold}</span>
+                <span className="font-mono text-sm font-bold" data-testid="text-threshold">{threshold}</span>
               </div>
               <Slider value={[threshold]} onValueChange={([v]) => setThreshold(v)} max={100} step={1} className="py-2" data-testid="slider-threshold" />
             </div>
             <div className="space-y-4">
               <div className="flex justify-between">
                 <Label className="text-sm">Max Daily Launches</Label>
-                <span className="font-mono text-sm font-medium" data-testid="text-max-launches">{maxLaunches}</span>
+                <span className="font-mono text-sm font-bold" data-testid="text-max-launches">{maxLaunches}</span>
               </div>
               <Slider value={[maxLaunches]} onValueChange={([v]) => setMaxLaunches(v)} max={20} step={1} className="py-2" data-testid="slider-max-launches" />
             </div>
@@ -1248,61 +1129,54 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
               <Label className="text-sm">Scout Frequency</Label>
               <div className="flex gap-2">
                 {["6h", "12h", "24h"].map(f => (
-                  <Button 
+                  <button 
                     key={f} 
-                    variant={frequency === f ? "default" : "outline"} 
-                    className="flex-1 h-9"
+                    className={`flex-1 h-9 border font-mono text-xs uppercase tracking-[0.1em] transition-colors ${
+                      frequency === f 
+                        ? 'border-primary bg-primary text-primary-foreground' 
+                        : 'border-foreground/10 text-muted-foreground hover:text-foreground'
+                    }`}
                     onClick={() => setFrequency(f)}
                     data-testid={`button-freq-${f}`}
                   >
                     Every {f}
-                  </Button>
+                  </button>
                 ))}
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
-        {/* Right Column */}
-        <div className="space-y-6">
-          {/* AI Model Card */}
-          <Card className="card-clean shadow-sm">
-            <CardHeader className="pb-4 border-b border-border/40">
-              <div className="flex items-center gap-2">
-                <Bot className="h-4 w-4 text-primary" />
-                <CardTitle className="text-base font-medium">AI Model</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent className="pt-4 space-y-2">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-0 md:gap-8">
+          <div className="border-t border-foreground/10 py-6">
+            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">AI Model</p>
+            <div className="space-y-2">
               {AI_MODELS.map(m => (
                 <button
                   key={m.value}
                   onClick={() => setAiModel(m.value)}
-                  className={`w-full text-left p-3 rounded-lg border transition-all ${
+                  className={`w-full text-left p-3 border transition-colors ${
                     aiModel === m.value 
-                      ? 'border-primary/40 bg-primary/5' 
-                      : 'border-border/40 hover:border-border/60 hover:bg-secondary/20'
+                      ? 'border-primary bg-primary/5' 
+                      : 'border-foreground/10 hover:border-foreground/20'
                   }`}
                   data-testid={`button-model-${m.value}`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium">{m.label}</span>
                     {aiModel === m.value && (
-                      <Badge variant="default" className="text-[10px] h-5 px-1.5">Active</Badge>
+                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary">Active</span>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">{m.desc}</p>
                 </button>
               ))}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
 
-          {/* Public Behavior Card */}
-          <Card className="card-clean shadow-sm">
-            <CardHeader className="pb-4 border-b border-border/40">
-              <CardTitle className="text-base font-medium">Public Behavior</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-5 pt-6">
+          <div className="border-t border-foreground/10 py-6">
+            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Public Behavior</p>
+            <div className="space-y-5">
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5 mr-4">
                   <Label className="text-sm">Auto-Launch Reply</Label>
@@ -1310,7 +1184,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
                 </div>
                 <Switch checked={autoLaunch} onCheckedChange={setAutoLaunch} data-testid="switch-auto-launch" />
               </div>
-              <Separator className="opacity-50" />
+              <div className="border-t border-foreground/10" />
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5 mr-4">
                   <Label className="text-sm">Auto-Collab DMs</Label>
@@ -1318,7 +1192,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
                 </div>
                 <Switch checked={autoCollab} onCheckedChange={setAutoCollab} data-testid="switch-auto-collab" />
               </div>
-              <Separator className="opacity-50" />
+              <div className="border-t border-foreground/10" />
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5 mr-4">
                   <Label className="text-sm">Require Manual Approval</Label>
@@ -1326,16 +1200,16 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
                 </div>
                 <Switch checked={manualApproval} onCheckedChange={setManualApproval} data-testid="switch-manual-approval" />
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="max-w-4xl">
-        <Button className="w-full h-10 text-sm" onClick={handleSave} disabled={updateConfig.isPending} data-testid="button-save-config">
-          {updateConfig.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" /> : <Sparkles className="h-3.5 w-3.5 mr-2" />}
+      <div className="max-w-4xl border-t border-foreground/10 pt-6">
+        <button className="w-full h-10 text-sm font-mono uppercase tracking-[0.1em] border border-primary bg-primary text-primary-foreground hover:bg-primary/90 transition-colors" onClick={handleSave} disabled={updateConfig.isPending} data-testid="button-save-config">
+          {updateConfig.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin inline mr-2" /> : null}
           Save All Settings
-        </Button>
+        </button>
       </div>
 
       {isAdmin && <UserManagement />}
@@ -1409,41 +1283,33 @@ function UserManagement() {
   });
 
   return (
-    <div className="max-w-4xl mt-8">
-      <Card className="card-clean shadow-sm">
-        <CardHeader className="pb-4 border-b border-border/40">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-primary" />
-              <CardTitle className="text-base font-medium">User Management</CardTitle>
-            </div>
-            <Button
-              size="sm"
-              variant={showForm ? "secondary" : "default"}
-              onClick={() => setShowForm(!showForm)}
-              data-testid="button-toggle-add-user"
-            >
-              {showForm ? "Cancel" : "Add User"}
-            </Button>
-          </div>
-          <CardDescription>Manage who can access the BuilderScout dashboard.</CardDescription>
-        </CardHeader>
-        <CardContent className="pt-6 space-y-4">
+    <div className="max-w-4xl mt-8 border-t border-foreground/10 pt-6">
+      <div className="flex items-center justify-between mb-4">
+        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">User Management</p>
+        <button
+          className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground underline"
+          onClick={() => setShowForm(!showForm)}
+          data-testid="button-toggle-add-user"
+        >
+          {showForm ? "Cancel" : "Add User"}
+        </button>
+      </div>
+      <div className="space-y-4">
           {showForm && (
-            <div className="p-4 rounded-xl border border-border/40 bg-secondary/20 space-y-3">
+            <div className="p-4 border border-foreground/10 space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-sm">First name</Label>
-                  <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="John" className="h-9 text-sm" data-testid="input-new-user-first" />
+                  <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="John" className="h-9 text-sm font-mono" data-testid="input-new-user-first" />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-sm">Last name</Label>
-                  <Input value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Doe" className="h-9 text-sm" data-testid="input-new-user-last" />
+                  <Input value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Doe" className="h-9 text-sm font-mono" data-testid="input-new-user-last" />
                 </div>
               </div>
               <div className="space-y-1">
                 <Label className="text-sm">Email</Label>
-                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="user@example.com" className="h-9 text-sm" required data-testid="input-new-user-email" />
+                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="user@example.com" className="h-9 text-sm font-mono" required data-testid="input-new-user-email" />
               </div>
               <div className="space-y-1">
                 <Label className="text-sm">Password</Label>
@@ -1472,9 +1338,9 @@ function UserManagement() {
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>
           ) : (
-            <div className="space-y-2">
+            <div>
               {managedUsers.map((u) => (
-                <div key={u.id} className="flex items-center justify-between p-3 rounded-lg border border-border/40 bg-card/50" data-testid={`row-user-${u.id}`}>
+                <div key={u.id} className="flex items-center justify-between py-3 border-t border-foreground/10" data-testid={`row-user-${u.id}`}>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium truncate">{u.email}</span>
@@ -1511,8 +1377,7 @@ function UserManagement() {
               )}
             </div>
           )}
-        </CardContent>
-      </Card>
+      </div>
     </div>
   );
 }
@@ -1716,9 +1581,9 @@ function TokenDashboard() {
   const totalLiquidity = tokensWithPairs.reduce((sum, t) => sum + (t.pair?.liquidity?.usd || 0), 0);
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500" data-testid="panel-token-dashboard">
+    <div className="space-y-6" data-testid="panel-token-dashboard">
       <div>
-        <h2 className="text-xl font-semibold tracking-tight">Token Dashboard</h2>
+        <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Token Dashboard</h2>
         <p className="text-sm text-muted-foreground mt-1">
           Live price and volume data for all tracked tokens. Data from DexScreener, refreshes every 60s.
         </p>
@@ -1729,48 +1594,30 @@ function TokenDashboard() {
           <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading token data...
         </div>
       ) : tokens.length === 0 ? (
-        <Card className="border-border/40 p-12 text-center">
-          <div className="mx-auto max-w-sm space-y-4">
-            <div className="h-12 w-12 rounded-full bg-secondary flex items-center justify-center mx-auto">
-              <Coins className="h-6 w-6 text-muted-foreground" />
-            </div>
-            <h3 className="font-medium">No tokens tracked yet</h3>
-            <p className="text-sm text-muted-foreground">Add projects with token addresses from the Live Feed to start tracking their performance here.</p>
-          </div>
-        </Card>
+        <div className="border-t border-foreground/10 py-16 text-center">
+          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">No Tokens</p>
+          <p className="text-sm text-muted-foreground">Add projects with token addresses from the Live Feed to start tracking.</p>
+        </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Card className="border-border/40">
-              <CardContent className="pt-4 pb-3">
-                <div className="flex items-center gap-2 text-muted-foreground mb-1">
-                  <BarChart3 className="h-4 w-4" />
-                  <span className="text-xs uppercase tracking-wider">Total Market Cap</span>
-                </div>
-                <p className="text-2xl font-bold font-mono" data-testid="text-total-mcap">{formatUsd(totalMarketCap)}</p>
-              </CardContent>
-            </Card>
-            <Card className="border-border/40">
-              <CardContent className="pt-4 pb-3">
-                <div className="flex items-center gap-2 text-muted-foreground mb-1">
-                  <DollarSign className="h-4 w-4" />
-                  <span className="text-xs uppercase tracking-wider">24h Volume</span>
-                </div>
-                <p className="text-2xl font-bold font-mono" data-testid="text-total-volume">{formatUsd(totalVolume24h)}</p>
-              </CardContent>
-            </Card>
-            <Card className="border-border/40">
-              <CardContent className="pt-4 pb-3">
-                <div className="flex items-center gap-2 text-muted-foreground mb-1">
-                  <Layers className="h-4 w-4" />
-                  <span className="text-xs uppercase tracking-wider">Total Liquidity</span>
-                </div>
-                <p className="text-2xl font-bold font-mono" data-testid="text-total-liquidity">{formatUsd(totalLiquidity)}</p>
-              </CardContent>
-            </Card>
+          <div className="flex items-baseline gap-8 border-t border-foreground/10 py-4">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Cap</p>
+              <p className="font-mono text-2xl font-bold" data-testid="text-total-mcap">{formatUsd(totalMarketCap)}</p>
+            </div>
+            <span className="text-muted-foreground/30 font-mono">|</span>
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
+              <p className="font-mono text-2xl font-bold" data-testid="text-total-volume">{formatUsd(totalVolume24h)}</p>
+            </div>
+            <span className="text-muted-foreground/30 font-mono">|</span>
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
+              <p className="font-mono text-2xl font-bold" data-testid="text-total-liquidity">{formatUsd(totalLiquidity)}</p>
+            </div>
           </div>
 
-          <div className="grid gap-4">
+          <div>
             {tokensWithPairs.map((token) => {
               const scoutData = scouts.find(s => s.id === token.scoutId);
               if (editingTokenId === token.scoutId && scoutData) {
@@ -1789,93 +1636,86 @@ function TokenDashboard() {
                 );
               }
               return (
-              <Card key={token.scoutId} className="border-border/40 overflow-hidden hover:shadow-md transition-all group" data-testid={`card-token-${token.scoutId}`}>
-                <div className="flex items-stretch">
-                  <div className="w-1 shrink-0 bg-primary" />
-                  <div className="flex-1 p-4 md:p-5">
-                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="font-semibold text-foreground">{token.project}</h3>
-                          {token.ticker && (
-                            <Badge variant="outline" className="font-mono text-xs bg-primary/5 text-primary border-primary/20">{token.ticker}</Badge>
-                          )}
-                          <Badge variant="secondary" className="text-xs">{token.pair!.chainId}</Badge>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">{token.author}</p>
-                        <div className="flex items-center gap-1 mt-1">
-                          <span className="text-xs font-mono text-muted-foreground truncate max-w-[200px]">{token.tokenAddress}</span>
-                          <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => copyAddress(token.tokenAddress)} data-testid={`button-copy-address-${token.scoutId}`}>
-                            <Copy className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <div className="text-right">
-                          <p className="text-xs text-muted-foreground">Price</p>
-                          <p className="text-lg font-bold font-mono" data-testid={`text-price-${token.scoutId}`}>{formatPrice(token.pair!.priceUsd)}</p>
-                        </div>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity" data-testid={`button-token-actions-${token.scoutId}`}>
-                              <MoreVertical className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => setEditingTokenId(token.scoutId)} data-testid={`button-token-edit-${token.scoutId}`}>
-                              <Pencil className="h-3.5 w-3.5 mr-2" /> Edit
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setDeletingToken(token)} className="text-red-400 focus:text-red-400" data-testid={`button-token-delete-${token.scoutId}`}>
-                              <Trash2 className="h-3.5 w-3.5 mr-2" /> Remove
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-                      <div className="rounded-lg bg-muted/30 p-2.5">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Market Cap</p>
-                        <p className="text-sm font-mono font-medium">{formatUsd(token.pair!.marketCap)}</p>
-                      </div>
-                      <div className="rounded-lg bg-muted/30 p-2.5">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">24h Volume</p>
-                        <p className="text-sm font-mono font-medium">{formatUsd(token.pair!.volume.h24)}</p>
-                      </div>
-                      <div className="rounded-lg bg-muted/30 p-2.5">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Liquidity</p>
-                        <p className="text-sm font-mono font-medium">{formatUsd(token.pair!.liquidity.usd)}</p>
-                      </div>
-                      <div className="rounded-lg bg-muted/30 p-2.5">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">1h Change</p>
-                        <PriceChange value={token.pair!.priceChange.h1} />
-                      </div>
-                      <div className="rounded-lg bg-muted/30 p-2.5">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">24h Change</p>
-                        <PriceChange value={token.pair!.priceChange.h24} />
-                      </div>
-                      <div className="rounded-lg bg-muted/30 p-2.5">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">24h Txns</p>
-                        <p className="text-xs font-mono">
-                          <span className="text-green-600">{token.pair!.txns.h24.buys}B</span>
-                          {" / "}
-                          <span className="text-red-600">{token.pair!.txns.h24.sells}S</span>
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex items-center gap-3 pt-2 border-t border-border/30">
-                      {token.pair!.url && (
-                        <a href={token.pair!.url} target="_blank" rel="noopener noreferrer">
-                          <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1.5" data-testid={`button-dex-${token.scoutId}`}>
-                            DexScreener <ExternalLink className="h-3 w-3" />
-                          </Button>
-                        </a>
+              <div key={token.scoutId} className="border-t border-foreground/10 py-4 group" data-testid={`card-token-${token.scoutId}`}>
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-3">
+                  <div>
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <h3 className="font-semibold text-foreground">{token.project}</h3>
+                      {token.ticker && (
+                        <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary">{token.ticker}</span>
                       )}
+                      <span className="font-mono text-[10px] text-muted-foreground">{token.pair!.chainId}</span>
+                    </div>
+                    <p className="font-mono text-[10px] text-muted-foreground mt-1">{token.author}</p>
+                    <div className="flex items-center gap-1 mt-1">
+                      <span className="text-[10px] font-mono text-muted-foreground truncate max-w-[200px]">{token.tokenAddress}</span>
+                      <button className="h-5 w-5 p-0 text-muted-foreground hover:text-foreground" onClick={() => copyAddress(token.tokenAddress)} data-testid={`button-copy-address-${token.scoutId}`}>
+                        <Copy className="h-3 w-3" />
+                      </button>
                     </div>
                   </div>
+                  <div className="flex items-center gap-4">
+                    <div className="text-right">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Price</p>
+                      <p className="font-mono text-xl font-bold" data-testid={`text-price-${token.scoutId}`}>{formatPrice(token.pair!.priceUsd)}</p>
+                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity" data-testid={`button-token-actions-${token.scoutId}`}>
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setEditingTokenId(token.scoutId)} data-testid={`button-token-edit-${token.scoutId}`}>
+                          <Pencil className="h-3.5 w-3.5 mr-2" /> Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setDeletingToken(token)} className="text-red-400 focus:text-red-400" data-testid={`button-token-delete-${token.scoutId}`}>
+                          <Trash2 className="h-3.5 w-3.5 mr-2" /> Remove
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </div>
-              </Card>
+
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-x-6 gap-y-2">
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">MCap</p>
+                    <p className="text-sm font-mono font-medium">{formatUsd(token.pair!.marketCap)}</p>
+                  </div>
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Vol 24h</p>
+                    <p className="text-sm font-mono font-medium">{formatUsd(token.pair!.volume.h24)}</p>
+                  </div>
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Liq</p>
+                    <p className="text-sm font-mono font-medium">{formatUsd(token.pair!.liquidity.usd)}</p>
+                  </div>
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">1h</p>
+                    <PriceChange value={token.pair!.priceChange.h1} />
+                  </div>
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">24h</p>
+                    <PriceChange value={token.pair!.priceChange.h24} />
+                  </div>
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Txns</p>
+                    <p className="text-xs font-mono">
+                      <span className="text-green-600">{token.pair!.txns.h24.buys}B</span>
+                      {" / "}
+                      <span className="text-red-600">{token.pair!.txns.h24.sells}S</span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-2 flex items-center gap-3">
+                  {token.pair!.url && (
+                    <a href={token.pair!.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] text-muted-foreground hover:text-foreground underline" data-testid={`button-dex-${token.scoutId}`}>
+                      DexScreener
+                    </a>
+                  )}
+                </div>
+              </div>
               );
             })}
 
@@ -1900,33 +1740,31 @@ function TokenDashboard() {
                     );
                   }
                   return (
-                  <Card key={token.scoutId} className="border-border/30 border-dashed group" data-testid={`card-token-nodata-${token.scoutId}`}>
-                    <CardContent className="py-3 px-4 flex items-center justify-between">
-                      <div>
-                        <span className="text-sm font-medium">{token.project}</span>
-                        {token.ticker && <span className="text-xs text-muted-foreground ml-2">{token.ticker}</span>}
-                        <p className="text-xs text-muted-foreground font-mono mt-0.5">{token.tokenAddress}</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="text-xs text-muted-foreground">No pair found</Badge>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity" data-testid={`button-nodata-actions-${token.scoutId}`}>
-                              <MoreVertical className="h-3.5 w-3.5" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => setEditingTokenId(token.scoutId)} data-testid={`button-nodata-edit-${token.scoutId}`}>
-                              <Pencil className="h-3.5 w-3.5 mr-2" /> Edit
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setDeletingToken(token)} className="text-red-400 focus:text-red-400" data-testid={`button-nodata-delete-${token.scoutId}`}>
-                              <Trash2 className="h-3.5 w-3.5 mr-2" /> Remove
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </CardContent>
-                  </Card>
+                  <div key={token.scoutId} className="border-t border-dashed border-foreground/10 py-3 flex items-center justify-between group" data-testid={`card-token-nodata-${token.scoutId}`}>
+                    <div>
+                      <span className="text-sm font-medium">{token.project}</span>
+                      {token.ticker && <span className="font-mono text-[10px] text-muted-foreground ml-2">{token.ticker}</span>}
+                      <p className="text-[10px] text-muted-foreground font-mono mt-0.5">{token.tokenAddress}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[10px] text-muted-foreground">No pair</span>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity" data-testid={`button-nodata-actions-${token.scoutId}`}>
+                            <MoreVertical className="h-3.5 w-3.5" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => setEditingTokenId(token.scoutId)} data-testid={`button-nodata-edit-${token.scoutId}`}>
+                            <Pencil className="h-3.5 w-3.5 mr-2" /> Edit
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setDeletingToken(token)} className="text-red-400 focus:text-red-400" data-testid={`button-nodata-delete-${token.scoutId}`}>
+                            <Trash2 className="h-3.5 w-3.5 mr-2" /> Remove
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </div>
                   );
                 })}
               </div>
@@ -1967,16 +1805,13 @@ function TokenDashboard() {
 
 function PipelineStep({ step, title, icon: Icon, children }: { step: number; title: string; icon: any; children: React.ReactNode }) {
   return (
-    <div className="relative" data-testid={`pipeline-step-${step}`}>
-      <div className="flex items-start gap-4">
-        <div className="flex-shrink-0 w-10 h-10 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-bold text-sm">
-          {step}
-        </div>
+    <div className="border-t border-foreground/10 py-6" data-testid={`pipeline-step-${step}`}>
+      <div className="flex items-start gap-6">
+        <span className="font-mono text-3xl font-bold text-foreground/20 shrink-0 w-10 text-right leading-none pt-1">
+          {String(step).padStart(2, '0')}
+        </span>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-2">
-            <Icon className="h-5 w-5 text-primary" />
-            <h3 className="text-lg font-semibold text-foreground">{title}</h3>
-          </div>
+          <h3 className="font-mono text-xs uppercase tracking-[0.15em] font-medium text-foreground mb-2">{title}</h3>
           <div className="text-sm text-muted-foreground leading-relaxed space-y-3">
             {children}
           </div>
@@ -2104,7 +1939,7 @@ function BuilderReviewDialog({ builderId, builderName, open, onOpenChange }: { b
           <ScrollArea className="flex-1 overflow-auto pr-4">
             <div className="space-y-4 pb-4">
               <div className="flex items-center gap-4">
-                <div className="flex flex-col items-center justify-center w-20 h-20 rounded-xl border-2 shrink-0" style={{ borderColor: scoreColor(review.overallScore) }}>
+                <div className="flex flex-col items-center justify-center w-20 h-20 border-2 shrink-0" style={{ borderColor: scoreColor(review.overallScore) }}>
                   <span className="text-2xl font-bold font-mono" style={{ color: scoreColor(review.overallScore) }} data-testid={`text-overall-score-${builderId}`}>
                     {review.overallScore}
                   </span>
@@ -2265,26 +2100,26 @@ function BuilderTractionDialog({ builderId, builderName, githubHandle, open, onO
           <ScrollArea className="flex-1 overflow-auto pr-4">
             <div className="space-y-4 pb-4">
               <div className="flex items-center gap-4">
-                <div className="flex flex-col items-center justify-center w-20 h-20 rounded-xl border-2 shrink-0" style={{ borderColor: tractionLevelColor(data.tractionLevel) }}>
+                <div className="flex flex-col items-center justify-center w-20 h-20 border-2 shrink-0" style={{ borderColor: tractionLevelColor(data.tractionLevel) }}>
                   <span className="text-lg font-bold" style={{ color: tractionLevelColor(data.tractionLevel) }} data-testid={`text-traction-level-${builderId}`}>
                     {data.tractionLevel}
                   </span>
                   <span className="text-[10px] text-muted-foreground">Traction</span>
                 </div>
                 <div className="flex-1 grid grid-cols-2 gap-2">
-                  <div className="rounded-lg border border-border/50 p-2 text-center">
+                  <div className="border border-foreground/10 p-2 text-center">
                     <div className="text-lg font-bold font-mono text-foreground">{data.totalStars}</div>
                     <div className="text-[10px] text-muted-foreground">Total Stars</div>
                   </div>
-                  <div className="rounded-lg border border-border/50 p-2 text-center">
+                  <div className="border border-foreground/10 p-2 text-center">
                     <div className="text-lg font-bold font-mono text-foreground">{data.totalOriginalRepos}</div>
                     <div className="text-[10px] text-muted-foreground">Original Repos</div>
                   </div>
-                  <div className="rounded-lg border border-border/50 p-2 text-center">
+                  <div className="border border-foreground/10 p-2 text-center">
                     <div className="text-lg font-bold font-mono text-foreground">{data.npmDownloads?.total ? formatNumber(data.npmDownloads.total) : "0"}</div>
                     <div className="text-[10px] text-muted-foreground">npm Downloads/mo</div>
                   </div>
-                  <div className="rounded-lg border border-border/50 p-2 text-center">
+                  <div className="border border-foreground/10 p-2 text-center">
                     <div className="text-lg font-bold font-mono text-foreground">
                       {data.webTraffic?.bestTrancoRank ? `#${formatNumber(data.webTraffic.bestTrancoRank)}` : "N/A"}
                     </div>
@@ -2307,15 +2142,15 @@ function BuilderTractionDialog({ builderId, builderName, githubHandle, open, onO
                       </span>
                     </h4>
                     <div className="grid grid-cols-3 gap-2 mb-2">
-                      <div className="rounded-lg border border-border/50 p-2 text-center">
+                      <div className="border border-foreground/10 p-2 text-center">
                         <div className="text-base font-bold font-mono text-foreground">{data.activity.monthlyCommits}</div>
                         <div className="text-[10px] text-muted-foreground">Commits/month</div>
                       </div>
-                      <div className="rounded-lg border border-border/50 p-2 text-center">
+                      <div className="border border-foreground/10 p-2 text-center">
                         <div className="text-base font-bold font-mono text-foreground">{data.activity.yearlyCommits}</div>
                         <div className="text-[10px] text-muted-foreground">Commits/year</div>
                       </div>
-                      <div className="rounded-lg border border-border/50 p-2 text-center">
+                      <div className="border border-foreground/10 p-2 text-center">
                         <div className="text-base font-bold font-mono text-foreground">{data.activity.totalContributors}</div>
                         <div className="text-[10px] text-muted-foreground">Contributors</div>
                       </div>
@@ -2363,34 +2198,34 @@ function BuilderTractionDialog({ builderId, builderName, githubHandle, open, onO
                     {data.socialBuzz.tweetCount > 0 ? (
                       <>
                         <div className="grid grid-cols-4 gap-2 mb-2">
-                          <div className="rounded-lg border border-border/50 p-2 text-center">
+                          <div className="border border-foreground/10 p-2 text-center">
                             <div className="text-base font-bold font-mono text-foreground">{data.socialBuzz.tweetCount}</div>
                             <div className="text-[10px] text-muted-foreground">Total Tweets</div>
                           </div>
-                          <div className="rounded-lg border border-border/50 p-2 text-center">
+                          <div className="border border-foreground/10 p-2 text-center">
                             <div className="text-base font-bold font-mono text-foreground">{formatNumber(data.socialBuzz.totalLikes)}</div>
                             <div className="text-[10px] text-muted-foreground">Likes</div>
                           </div>
-                          <div className="rounded-lg border border-border/50 p-2 text-center">
+                          <div className="border border-foreground/10 p-2 text-center">
                             <div className="text-base font-bold font-mono text-foreground">{formatNumber(data.socialBuzz.totalRetweets)}</div>
                             <div className="text-[10px] text-muted-foreground">Retweets</div>
                           </div>
-                          <div className="rounded-lg border border-border/50 p-2 text-center">
+                          <div className="border border-foreground/10 p-2 text-center">
                             <div className="text-base font-bold font-mono text-foreground">{formatNumber(data.socialBuzz.totalReplies)}</div>
                             <div className="text-[10px] text-muted-foreground">Replies</div>
                           </div>
                         </div>
                         {(data.socialBuzz.ownTweets > 0 || data.socialBuzz.mentionTweets > 0 || data.socialBuzz.projectTweets > 0) && (
                           <div className="grid grid-cols-3 gap-2">
-                            <div className="rounded-lg border border-border/50 p-1.5 text-center">
+                            <div className="border border-foreground/10 p-1.5 text-center">
                               <div className="text-sm font-bold font-mono text-foreground">{data.socialBuzz.ownTweets || 0}</div>
                               <div className="text-[9px] text-muted-foreground">Own Tweets</div>
                             </div>
-                            <div className="rounded-lg border border-border/50 p-1.5 text-center">
+                            <div className="border border-foreground/10 p-1.5 text-center">
                               <div className="text-sm font-bold font-mono text-foreground">{data.socialBuzz.mentionTweets || 0}</div>
                               <div className="text-[9px] text-muted-foreground">Mentions</div>
                             </div>
-                            <div className="rounded-lg border border-border/50 p-1.5 text-center">
+                            <div className="border border-foreground/10 p-1.5 text-center">
                               <div className="text-sm font-bold font-mono text-foreground">{data.socialBuzz.projectTweets || 0}</div>
                               <div className="text-[9px] text-muted-foreground">Project Links</div>
                             </div>
@@ -2411,15 +2246,15 @@ function BuilderTractionDialog({ builderId, builderName, githubHandle, open, onO
                   <div>
                     <h4 className="text-xs font-semibold text-foreground mb-2">Hacker News</h4>
                     <div className="grid grid-cols-3 gap-2 mb-2">
-                      <div className="rounded-lg border border-border/50 p-2 text-center">
+                      <div className="border border-foreground/10 p-2 text-center">
                         <div className="text-base font-bold font-mono text-foreground">{data.hackerNews.totalStories}</div>
                         <div className="text-[10px] text-muted-foreground">Stories</div>
                       </div>
-                      <div className="rounded-lg border border-border/50 p-2 text-center">
+                      <div className="border border-foreground/10 p-2 text-center">
                         <div className="text-base font-bold font-mono text-foreground">{data.hackerNews.topStoryPoints}</div>
                         <div className="text-[10px] text-muted-foreground">Top Points</div>
                       </div>
-                      <div className="rounded-lg border border-border/50 p-2 text-center">
+                      <div className="border border-foreground/10 p-2 text-center">
                         <div className="text-base font-bold font-mono text-foreground">{data.hackerNews.totalComments}</div>
                         <div className="text-[10px] text-muted-foreground">Comments</div>
                       </div>
@@ -2629,106 +2464,92 @@ function DiscoverBuildersPanel() {
   });
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500" data-testid="panel-discover">
+    <div className="space-y-6" data-testid="panel-discover">
       <div>
-        <h2 className="text-2xl font-bold text-foreground mb-1" data-testid="text-discover-title">Discover Builders</h2>
+        <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium" data-testid="text-discover-title">Discover Builders</h2>
         <p className="text-sm text-muted-foreground">
-          Browse top-ranked builders saved from Talent Protocol. Sync more builders to expand your database over time.
+          Browse top-ranked builders saved from Talent Protocol.
         </p>
       </div>
 
       {stats && (
-        <div className="grid grid-cols-3 gap-3">
-          <Card className="border-border/40 bg-card/50">
-            <CardContent className="py-3 px-4 flex items-center gap-3">
-              <Database className="h-5 w-5 text-primary shrink-0" />
-              <div>
-                <p className="text-lg font-bold" data-testid="text-stats-total">{stats.total}</p>
-                <p className="text-[11px] text-muted-foreground">Builders Tracked</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="border-border/40 bg-card/50">
-            <CardContent className="py-3 px-4 flex items-center gap-3">
-              <Globe className="h-5 w-5 text-muted-foreground shrink-0" />
-              <div>
-                <p className="text-lg font-bold" data-testid="text-stats-twitter">{stats.withTwitter}</p>
-                <p className="text-[11px] text-muted-foreground">With X Profile</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="border-border/40 bg-card/50">
-            <CardContent className="py-3 px-4 flex items-center gap-3">
-              <Github className="h-5 w-5 text-muted-foreground shrink-0" />
-              <div>
-                <p className="text-lg font-bold" data-testid="text-stats-github">{stats.withGithub}</p>
-                <p className="text-[11px] text-muted-foreground">With GitHub</p>
-              </div>
-            </CardContent>
-          </Card>
+        <div className="flex items-baseline gap-8 border-t border-foreground/10 py-3">
+          <div>
+            <p className="font-mono text-2xl font-bold" data-testid="text-stats-total">{stats.total}</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Tracked</p>
+          </div>
+          <span className="text-muted-foreground/30 font-mono">|</span>
+          <div>
+            <p className="font-mono text-2xl font-bold" data-testid="text-stats-twitter">{stats.withTwitter}</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">X Profile</p>
+          </div>
+          <span className="text-muted-foreground/30 font-mono">|</span>
+          <div>
+            <p className="font-mono text-2xl font-bold" data-testid="text-stats-github">{stats.withGithub}</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">GitHub</p>
+          </div>
         </div>
       )}
 
-      <Card className="border-border/40 bg-card/50">
-        <CardContent className="pt-5 pb-4 space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                placeholder="Search builders by name, X handle, or GitHub..."
-                value={searchText}
-                onChange={(e) => { setSearchText(e.target.value); setPage(0); }}
-                className="pl-8 h-8 text-xs"
-                data-testid="input-search-builders"
-              />
-            </div>
+      <div className="border-t border-foreground/10 py-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              placeholder="Search builders..."
+              value={searchText}
+              onChange={(e) => { setSearchText(e.target.value); setPage(0); }}
+              className="pl-8 h-8 text-xs font-mono"
+              data-testid="input-search-builders"
+            />
+          </div>
 
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-1.5">
-                <Switch
-                  checked={filterTwitter}
-                  onCheckedChange={(v) => { setFilterTwitter(v); setPage(0); }}
-                  data-testid="switch-filter-twitter"
-                />
-                <Label className="text-[11px] text-muted-foreground">Has X</Label>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Switch
-                  checked={filterGithub}
-                  onCheckedChange={(v) => { setFilterGithub(v); setPage(0); }}
-                  data-testid="switch-filter-github"
-                />
-                <Label className="text-[11px] text-muted-foreground">Has GitHub</Label>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Switch
-                  checked={filterRanked}
-                  onCheckedChange={(v) => { setFilterRanked(v); setPage(0); }}
-                  data-testid="switch-filter-ranked"
-                />
-                <Label className="text-[11px] text-muted-foreground">Ranked only</Label>
-              </div>
-            </div>
-
+          <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5">
-              <Input
-                placeholder="@username"
-                value={addHandle}
-                onChange={(e) => setAddHandle(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && addHandle.trim() && !addBuilderMutation.isPending) {
-                    addBuilderMutation.mutate(addHandle.trim());
-                  }
-                }}
-                className="h-8 w-32 text-xs"
-                data-testid="input-add-builder"
+              <Switch
+                checked={filterTwitter}
+                onCheckedChange={(v) => { setFilterTwitter(v); setPage(0); }}
+                data-testid="switch-filter-twitter"
               />
-              <Button
-                onClick={() => addHandle.trim() && addBuilderMutation.mutate(addHandle.trim())}
-                disabled={addBuilderMutation.isPending || !addHandle.trim()}
-                variant="outline"
-                className="h-8 px-3 text-xs"
-                data-testid="button-add-builder"
+              <Label className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">X</Label>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Switch
+                checked={filterGithub}
+                onCheckedChange={(v) => { setFilterGithub(v); setPage(0); }}
+                data-testid="switch-filter-github"
+              />
+              <Label className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">GitHub</Label>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Switch
+                checked={filterRanked}
+                onCheckedChange={(v) => { setFilterRanked(v); setPage(0); }}
+                data-testid="switch-filter-ranked"
+              />
+              <Label className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Ranked</Label>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <Input
+              placeholder="@username"
+              value={addHandle}
+              onChange={(e) => setAddHandle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && addHandle.trim() && !addBuilderMutation.isPending) {
+                  addBuilderMutation.mutate(addHandle.trim());
+                }
+              }}
+              className="h-8 w-32 text-xs font-mono"
+              data-testid="input-add-builder"
+            />
+            <Button
+              onClick={() => addHandle.trim() && addBuilderMutation.mutate(addHandle.trim())}
+              disabled={addBuilderMutation.isPending || !addHandle.trim()}
+              variant="outline"
+              className="h-8 px-3 text-xs font-mono uppercase tracking-[0.1em]"
+              data-testid="button-add-builder"
               >
                 {addBuilderMutation.isPending ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2798,8 +2619,7 @@ function DiscoverBuildersPanel() {
               </AlertDialogContent>
             </AlertDialog>
           </div>
-        </CardContent>
-      </Card>
+        </div>
 
       {syncMutation.isPending && (
         <div className="flex flex-col items-center justify-center py-8 gap-3">
@@ -2834,11 +2654,11 @@ function DiscoverBuildersPanel() {
       {!isLoading && builders.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center gap-2 mb-2">
-            <span className="text-[11px] text-muted-foreground">Sort by:</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Sort:</span>
             <select
               value={builderSortBy}
               onChange={(e) => setBuilderSortBy(e.target.value)}
-              className="text-[11px] bg-card border border-border/50 rounded px-1.5 py-0.5 text-foreground"
+              className="font-mono text-[10px] bg-transparent border border-foreground/10 px-1.5 py-0.5 text-foreground"
               data-testid="select-builder-sort"
             >
               <option value="rank">Rank</option>
@@ -2849,7 +2669,7 @@ function DiscoverBuildersPanel() {
               <option value="recent">Recently Added</option>
             </select>
           </div>
-          <div className="space-y-2">
+          <div>
             {[...builders].sort((a, b) => {
               const getCred = (builder: any, key: string) => (builder.credentials as any)?.[key] ?? 0;
               switch (builderSortBy) {
@@ -2867,171 +2687,127 @@ function DiscoverBuildersPanel() {
                   return (a.rankPosition ?? 999999) - (b.rankPosition ?? 999999);
               }
             }).map((builder) => (
-              <Card key={builder.id} className="border-border/30 bg-card/40 hover:bg-card/60 transition-colors" data-testid={`card-builder-${builder.id}`}>
-                <CardContent className="py-3 px-4">
-                  <div className="flex gap-3">
-                    <div className="flex flex-col items-center gap-1 shrink-0 pt-0.5">
-                      {builder.imageUrl ? (
-                        <img
-                          src={builder.imageUrl}
-                          alt={builder.displayName}
-                          className="w-10 h-10 rounded-full object-cover"
-                        />
-                      ) : (
-                        <Avatar className="w-10 h-10">
-                          <AvatarFallback className="text-xs">
-                            {(builder.displayName || builder.name || "?").charAt(0).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                      )}
-                      {builder.rankPosition && (
-                        <span className="text-[10px] font-mono text-muted-foreground" data-testid={`text-rank-${builder.id}`}>
-                          #{builder.rankPosition}
-                        </span>
-                      )}
-                    </div>
+              <div key={builder.id} className="border-t border-foreground/10 py-3 flex gap-4" data-testid={`card-builder-${builder.id}`}>
+                <div className="shrink-0 w-12 text-right pt-0.5">
+                  {builder.score !== null && (
+                    <p className="font-mono text-xl font-bold" data-testid={`text-score-${builder.id}`}>{builder.score}</p>
+                  )}
+                  {builder.rankPosition && (
+                    <p className="font-mono text-[10px] text-muted-foreground" data-testid={`text-rank-${builder.id}`}>#{builder.rankPosition}</p>
+                  )}
+                </div>
 
-                    <div className="flex-1 min-w-0 space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-medium truncate" data-testid={`text-name-${builder.id}`}>{builder.displayName || builder.name}</span>
-                        {builder.humanCheckmark && (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-primary shrink-0" />
-                        )}
-                        {builder.mainRole && (
-                          <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 shrink-0">
-                            {builder.mainRole}
-                          </Badge>
-                        )}
-                        {builder.score !== null && (
-                          <span className="text-[10px] text-muted-foreground shrink-0" data-testid={`text-score-${builder.id}`}>
-                            Score: {builder.score}
-                          </span>
-                        )}
-                      </div>
-
-                      {builder.bio && (
-                        <p className="text-xs text-muted-foreground line-clamp-2" data-testid={`text-bio-${builder.id}`}>{builder.bio}</p>
-                      )}
-
-                      {(() => {
-                        const creds = builder.credentials as any;
-                        if (!creds) return null;
-                        const items: { label: string; value: string; color: string }[] = [];
-                        if (creds.githubTotalContributions != null && creds.githubTotalContributions > 0) {
-                          items.push({ label: "GH Contribs", value: formatNumber(creds.githubTotalContributions), color: "text-foreground" });
-                        }
-                        if (creds.github30dContributions != null && creds.github30dContributions > 0) {
-                          items.push({ label: "30d", value: formatNumber(creds.github30dContributions), color: "text-foreground" });
-                        }
-                        if (creds.onchainTotalContractTx != null && creds.onchainTotalContractTx > 0) {
-                          items.push({ label: "Contract Tx", value: formatNumber(creds.onchainTotalContractTx), color: "text-foreground" });
-                        }
-                        if (creds.onchainMainnetContractsDeployed != null && creds.onchainMainnetContractsDeployed > 0) {
-                          items.push({ label: "Deployed", value: String(creds.onchainMainnetContractsDeployed), color: "text-foreground" });
-                        }
-                        if (creds.talentBuilderRewardsUsd != null && creds.talentBuilderRewardsUsd > 0) {
-                          items.push({ label: "Rewards", value: "$" + formatNumber(creds.talentBuilderRewardsUsd), color: "text-foreground" });
-                        }
-                        if (creds.builderScore != null && creds.builderScore > 0) {
-                          items.push({ label: "Score", value: String(creds.builderScore), color: "text-primary" });
-                        }
-                        if (items.length === 0) return null;
-                        return (
-                          <div className="flex items-center gap-2 flex-wrap">
-                            {items.map((item) => (
-                              <span key={item.label} className="text-[10px] text-muted-foreground">
-                                {item.label}: <span className={`font-mono font-medium ${item.color}`}>{item.value}</span>
-                              </span>
-                            ))}
-                          </div>
-                        );
-                      })()}
-
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {builder.tags?.length > 0 && builder.tags.map((tag) => (
-                          <Badge key={tag} variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-border/50">
-                            {tag}
-                          </Badge>
-                        ))}
-
-                        {builder.mainWallet && (
-                          <span className="text-[10px] font-mono text-muted-foreground/60">
-                            {builder.mainWallet.slice(0, 6)}...{builder.mainWallet.slice(-4)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col items-end gap-1.5 shrink-0">
-                      <button
-                        onClick={() => setReviewBuilder({ id: builder.id, name: builder.displayName || builder.name || "Builder" })}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-muted border border-border/60 text-foreground hover:bg-muted/80 transition-colors"
-                        data-testid={`button-review-${builder.id}`}
-                      >
-                        <FileSearch className="h-3 w-3" />
-                        Review
-                      </button>
-
-                      {builder.githubHandle && (
-                        <button
-                          onClick={() => setTractionBuilder({ id: builder.id, name: builder.displayName || builder.name || "Builder", githubHandle: builder.githubHandle! })}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-muted border border-border/60 text-foreground hover:bg-muted/80 transition-colors"
-                          data-testid={`button-traction-${builder.id}`}
-                        >
-                          <TrendingUp className="h-3 w-3" />
-                          Traction
-                          {(builder.traction as any)?.tractionLevel && (
-                            <span className={`ml-0.5 w-1.5 h-1.5 rounded-full inline-block ${
-                              (builder.traction as any).tractionLevel === "High" ? "bg-primary" :
-                              (builder.traction as any).tractionLevel === "Medium" ? "bg-foreground/40" :
-                              (builder.traction as any).tractionLevel === "Low" ? "bg-foreground/20" : "bg-muted-foreground/20"
-                            }`} />
-                          )}
-                        </button>
-                      )}
-
-                      {builder.talentId && !builder.talentId.startsWith("manual_") && (
-                        <button
-                          onClick={() => setActivityBuilder({ id: builder.id, name: builder.displayName || builder.name || "Builder", hasTalent: true })}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-muted border border-border/60 text-foreground hover:bg-muted/80 transition-colors"
-                          data-testid={`button-activity-${builder.id}`}
-                        >
-                          <Activity className="h-3 w-3" />
-                          Activity
-                        </button>
-                      )}
-
-                      {builder.twitterHandle ? (
-                        <a
-                          href={`https://x.com/${builder.twitterHandle}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-muted border border-border/60 text-foreground hover:bg-muted/80 transition-colors"
-                          data-testid={`link-twitter-${builder.id}`}
-                        >
-                          <Globe className="h-3 w-3" />
-                          @{builder.twitterHandle}
-                        </a>
-                      ) : (
-                        <span className="text-[10px] text-muted-foreground/40 px-2" data-testid={`text-no-twitter-${builder.id}`}>No X</span>
-                      )}
-
-                      {builder.githubHandle && (
-                        <a
-                          href={`https://github.com/${builder.githubHandle}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-muted border border-border/60 text-foreground hover:bg-muted/80 transition-colors"
-                          data-testid={`link-github-${builder.id}`}
-                        >
-                          <Github className="h-3 w-3" />
-                          {builder.githubHandle}
-                        </a>
-                      )}
-                    </div>
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-medium truncate" data-testid={`text-name-${builder.id}`}>{builder.displayName || builder.name}</span>
+                    {builder.humanCheckmark && (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-primary shrink-0" />
+                    )}
+                    {builder.mainRole && (
+                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground shrink-0">{builder.mainRole}</span>
+                    )}
                   </div>
-                </CardContent>
-              </Card>
+
+                  {builder.bio && (
+                    <p className="text-xs text-muted-foreground line-clamp-1" data-testid={`text-bio-${builder.id}`}>{builder.bio}</p>
+                  )}
+
+                  {(() => {
+                    const creds = builder.credentials as any;
+                    if (!creds) return null;
+                    const items: { label: string; value: string; color: string }[] = [];
+                    if (creds.githubTotalContributions != null && creds.githubTotalContributions > 0) {
+                      items.push({ label: "GH", value: formatNumber(creds.githubTotalContributions), color: "text-foreground" });
+                    }
+                    if (creds.onchainTotalContractTx != null && creds.onchainTotalContractTx > 0) {
+                      items.push({ label: "Tx", value: formatNumber(creds.onchainTotalContractTx), color: "text-foreground" });
+                    }
+                    if (creds.onchainMainnetContractsDeployed != null && creds.onchainMainnetContractsDeployed > 0) {
+                      items.push({ label: "Deployed", value: String(creds.onchainMainnetContractsDeployed), color: "text-foreground" });
+                    }
+                    if (creds.talentBuilderRewardsUsd != null && creds.talentBuilderRewardsUsd > 0) {
+                      items.push({ label: "Rewards", value: "$" + formatNumber(creds.talentBuilderRewardsUsd), color: "text-foreground" });
+                    }
+                    if (items.length === 0) return null;
+                    return (
+                      <div className="flex items-center gap-3 flex-wrap">
+                        {items.map((item) => (
+                          <span key={item.label} className="font-mono text-[10px] text-muted-foreground">
+                            {item.label} <span className={`font-medium ${item.color}`}>{item.value}</span>
+                          </span>
+                        ))}
+                      </div>
+                    );
+                  })()}
+
+                  <div className="flex items-center gap-3 flex-wrap">
+                    {builder.tags?.length > 0 && builder.tags.map((tag) => (
+                      <span key={tag} className="font-mono text-[10px] text-muted-foreground">{tag}</span>
+                    ))}
+                    {builder.mainWallet && (
+                      <span className="font-mono text-[10px] text-muted-foreground/40">
+                        {builder.mainWallet.slice(0, 6)}...{builder.mainWallet.slice(-4)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <button
+                    onClick={() => setReviewBuilder({ id: builder.id, name: builder.displayName || builder.name || "Builder" })}
+                    className="font-mono text-[10px] text-muted-foreground hover:text-foreground underline"
+                    data-testid={`button-review-${builder.id}`}
+                  >
+                    Review
+                  </button>
+
+                  {builder.githubHandle && (
+                    <button
+                      onClick={() => setTractionBuilder({ id: builder.id, name: builder.displayName || builder.name || "Builder", githubHandle: builder.githubHandle! })}
+                      className="font-mono text-[10px] text-muted-foreground hover:text-foreground underline"
+                      data-testid={`button-traction-${builder.id}`}
+                    >
+                      Traction
+                    </button>
+                  )}
+
+                  {builder.talentId && !builder.talentId.startsWith("manual_") && (
+                    <button
+                      onClick={() => setActivityBuilder({ id: builder.id, name: builder.displayName || builder.name || "Builder", hasTalent: true })}
+                      className="font-mono text-[10px] text-muted-foreground hover:text-foreground underline"
+                      data-testid={`button-activity-${builder.id}`}
+                    >
+                      Activity
+                    </button>
+                  )}
+
+                  {builder.twitterHandle ? (
+                    <a
+                      href={`https://x.com/${builder.twitterHandle}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono text-[10px] text-muted-foreground hover:text-foreground underline"
+                      data-testid={`link-twitter-${builder.id}`}
+                    >
+                      @{builder.twitterHandle}
+                    </a>
+                  ) : (
+                    <span className="font-mono text-[10px] text-muted-foreground/30" data-testid={`text-no-twitter-${builder.id}`}>No X</span>
+                  )}
+
+                  {builder.githubHandle && (
+                    <a
+                      href={`https://github.com/${builder.githubHandle}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono text-[10px] text-muted-foreground hover:text-foreground underline"
+                      data-testid={`link-github-${builder.id}`}
+                    >
+                      {builder.githubHandle}
+                    </a>
+                  )}
+                </div>
+              </div>
             ))}
           </div>
 
@@ -3281,160 +3057,112 @@ function BuilderActivityDialog({ builderId, builderName, open, onOpenChange }: {
 
 function HowItWorksPanel() {
   return (
-    <div className="space-y-6" data-testid="panel-how-it-works">
-      <div>
-        <h2 className="text-2xl font-bold text-foreground mb-1">How BuilderScout Works</h2>
-        <p className="text-muted-foreground">The full pipeline — from discovering builders on X to launching tokens and growing the $SCOUT ecosystem on Base.</p>
+    <div className="space-y-0" data-testid="panel-how-it-works">
+      <div className="mb-8">
+        <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">How BuilderScout Works</h2>
+        <p className="text-sm text-muted-foreground mt-1">The full pipeline — from discovering builders on X to launching tokens and growing the $SCOUT ecosystem on Base.</p>
       </div>
 
-      <Card className="border-primary/20 bg-primary/5">
-        <CardContent className="pt-6">
-          <div className="flex items-start gap-3">
-            <Zap className="h-6 w-6 text-primary flex-shrink-0 mt-0.5" />
-            <div>
-              <h3 className="font-semibold text-foreground mb-1">The Vision</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                BuilderScout is a DeFi builders primitive — an AI agent powered by Selfclaw and Talent Protocol that finds the best builders, launches tokens for their projects on Base via @bankrbot, and pairs successful launches with $SCOUT in liquidity pools. Every graduated token adds to the $SCOUT ecosystem, collecting trading fees and creating a merit-based builder index.
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="border-t border-foreground/10 py-6">
+        <p className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-2">The Vision</p>
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          BuilderScout is a DeFi builders primitive — an AI agent powered by Selfclaw and Talent Protocol that finds the best builders, launches tokens for their projects on Base via @bankrbot, and pairs successful launches with $SCOUT in liquidity pools. Every graduated token adds to the $SCOUT ecosystem, collecting trading fees and creating a merit-based builder index.
+        </p>
+      </div>
 
-      <Card className="border-primary/20 bg-primary/5">
-        <CardContent className="pt-6">
-          <div className="flex items-start gap-3">
-            <CircleDollarSign className="h-6 w-6 text-primary flex-shrink-0 mt-0.5" />
-            <div>
-              <h3 className="font-semibold text-foreground mb-1">The $SCOUT Flywheel</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed mb-3">
-                $SCOUT is the agent's native token. When a launched project token hits volume targets, it graduates and gets paired with $SCOUT in a liquidity pool. This creates a self-reinforcing cycle:
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {[
-                  { label: "Discover", desc: "Find great builders", color: "text-primary" },
-                  { label: "Launch", desc: "Create project tokens", color: "text-primary" },
-                  { label: "Graduate", desc: "Volume proves traction", color: "text-primary" },
-                  { label: "Pair", desc: "LP with $SCOUT", color: "text-primary" },
-                ].map((item) => (
-                  <div key={item.label} className="rounded-lg border border-border/50 bg-card p-3 text-center">
-                    <p className={`text-sm font-semibold ${item.color}`}>{item.label}</p>
-                    <p className="text-xs text-muted-foreground mt-1">{item.desc}</p>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground mt-3">
-                More graduated tokens = more LP pairs = more trading fees for $SCOUT holders. The agent becomes a builder index — a single token with exposure to the best builder projects in the ecosystem.
-              </p>
+      <div className="border-t border-foreground/10 py-6">
+        <p className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-2">The $SCOUT Flywheel</p>
+        <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+          $SCOUT is the agent's native token. When a launched project token hits volume targets, it graduates and gets paired with $SCOUT in a liquidity pool.
+        </p>
+        <div className="flex items-center gap-0">
+          {[
+            { label: "Discover", desc: "Find great builders" },
+            { label: "Launch", desc: "Create project tokens" },
+            { label: "Graduate", desc: "Volume proves traction" },
+            { label: "Pair", desc: "LP with $SCOUT" },
+          ].map((item, i) => (
+            <div key={item.label} className="flex-1 text-center py-3 border border-foreground/10">
+              <p className="font-mono text-xs uppercase tracking-[0.1em] font-medium">{item.label}</p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">{item.desc}</p>
             </div>
-          </div>
-        </CardContent>
-      </Card>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground mt-3">
+          More graduated tokens = more LP pairs = more trading fees for $SCOUT holders.
+        </p>
+      </div>
 
-      <div className="space-y-8">
+      <div className="space-y-0">
         <PipelineStep step={1} title="Discovery — Scanning X for Builders" icon={Radar}>
           <p>BuilderScout continuously monitors X for builders sharing projects. It pulls from three sources:</p>
-          <div className="grid gap-3 mt-2">
-            <div className="rounded-lg border border-border/50 bg-card p-3">
-              <div className="flex items-center gap-2 mb-1">
-                <Users className="h-4 w-4 text-primary" />
-                <span className="font-medium text-foreground text-sm">Followed Accounts</span>
-                <Badge variant="secondary" className="text-xs">Primary</Badge>
-              </div>
-              <p>Every account @BuilderScout follows on X is automatically monitored. Their tweets are included in every scan cycle.</p>
+          <div className="space-y-0 mt-3">
+            <div className="border-t border-foreground/10 py-2">
+              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-foreground">Followed Accounts</span>
+              <p>Every account @BuilderScout follows on X is automatically monitored.</p>
             </div>
-            <div className="rounded-lg border border-border/50 bg-card p-3">
-              <div className="flex items-center gap-2 mb-1">
-                <Eye className="h-4 w-4 text-muted-foreground" />
-                <span className="font-medium text-foreground text-sm">Watch List & Keywords</span>
-              </div>
-              <p>Additional handles and keyword queries configured in Settings. Useful for targeting specific niches or emerging builders.</p>
+            <div className="border-t border-foreground/10 py-2">
+              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-foreground">Watch List & Keywords</span>
+              <p>Additional handles and keyword queries configured in Settings.</p>
             </div>
-            <div className="rounded-lg border border-border/50 bg-card p-3">
-              <div className="flex items-center gap-2 mb-1">
-                <Database className="h-4 w-4 text-muted-foreground" />
-                <span className="font-medium text-foreground text-sm">Talent Protocol Builder Database</span>
-              </div>
-              <p>A persistent database of builders synced from Talent Protocol, enriched with reputation scores, credentials, and social handles. Builders can also be added manually by X handle.</p>
+            <div className="border-t border-foreground/10 py-2">
+              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-foreground">Talent Protocol Database</span>
+              <p>Persistent database of builders synced from Talent Protocol, enriched with reputation scores and social handles.</p>
             </div>
           </div>
         </PipelineStep>
-
-        <div className="flex justify-center">
-          <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
-        </div>
 
         <PipelineStep step={2} title="Evaluation — AI Scoring & Reputation" icon={Brain}>
-          <p>Every discovered tweet is evaluated by AI (xAI Grok) and enriched with real reputation data to determine if it's a genuine builder project worth launching.</p>
+          <p>Every discovered tweet is evaluated by AI (xAI Grok) and enriched with real reputation data.</p>
 
-          <div className="rounded-lg border border-border/50 bg-card p-4 mt-2">
-            <h4 className="font-medium text-foreground text-sm mb-3">Scoring Criteria (0–100 scale)</h4>
-            <div className="space-y-3">
-              {[
-                { label: "Technical Merit & Project Substance", pct: 30, color: "bg-primary" },
-                { label: "Builder Credibility & Reputation", pct: 25, color: "bg-primary/80" },
-                { label: "Community Traction & Engagement", pct: 20, color: "bg-primary/60" },
-                { label: "AI / Crypto / Web3 Relevance", pct: 25, color: "bg-primary/70" },
-              ].map((c) => (
-                <div key={c.label}>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-medium text-foreground">{c.label}</span>
-                    <Badge variant="outline" className="text-xs">{c.pct}%</Badge>
-                  </div>
-                  <div className="w-full bg-muted rounded-full h-2">
-                    <div className={`${c.color} h-2 rounded-full`} style={{ width: `${c.pct}%` }}></div>
-                  </div>
+          <div className="mt-3 space-y-2">
+            {[
+              { label: "Technical Merit & Project Substance", pct: 30 },
+              { label: "Builder Credibility & Reputation", pct: 25 },
+              { label: "Community Traction & Engagement", pct: 20 },
+              { label: "AI / Crypto / Web3 Relevance", pct: 25 },
+            ].map((c) => (
+              <div key={c.label}>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs text-foreground">{c.label}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground">{c.pct}%</span>
                 </div>
-              ))}
-            </div>
+                <div className="w-full bg-muted h-1">
+                  <div className="bg-primary h-1" style={{ width: `${c.pct}%` }}></div>
+                </div>
+              </div>
+            ))}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
-            <div className="rounded-lg border border-border/50 bg-card p-3">
-              <div className="flex items-center gap-2 mb-1">
-                <Sparkles className="h-4 w-4 text-primary" />
-                <span className="font-medium text-foreground text-sm">Talent Protocol</span>
-              </div>
-              <p>Builder Score, credentials, rank position, human verification status, and on-chain activity history.</p>
+          <div className="flex gap-6 mt-4">
+            <div>
+              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-foreground block mb-0.5">Talent Protocol</span>
+              <p>Builder Score, credentials, rank, verification.</p>
             </div>
-            <div className="rounded-lg border border-border/50 bg-card p-3">
-              <div className="flex items-center gap-2 mb-1">
-                <Github className="h-4 w-4 text-foreground" />
-                <span className="font-medium text-foreground text-sm">GitHub Analysis</span>
-              </div>
-              <p>Repository quality, stars, languages, contribution recency, and project traction metrics.</p>
+            <div>
+              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-foreground block mb-0.5">GitHub</span>
+              <p>Repo quality, stars, languages, contribution recency.</p>
             </div>
-            <div className="rounded-lg border border-border/50 bg-card p-3">
-              <div className="flex items-center gap-2 mb-1">
-                <FileSearch className="h-4 w-4 text-muted-foreground" />
-                <span className="font-medium text-foreground text-sm">Deep AI Review</span>
-              </div>
-              <p>Comprehensive analysis of X content, code repos, and engagement patterns with scored breakdowns.</p>
+            <div>
+              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-foreground block mb-0.5">Deep Review</span>
+              <p>X content, code repos, engagement patterns.</p>
             </div>
           </div>
         </PipelineStep>
-
-        <div className="flex justify-center">
-          <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
-        </div>
 
         <PipelineStep step={3} title="Decision — Launch or Pass" icon={Target}>
           <p>The agent decides whether a project qualifies for a token launch based on multiple signals:</p>
           <ul className="list-disc list-inside space-y-1 ml-1">
             <li>AI score must meet the configurable threshold (default: <span className="font-mono text-primary">85/100</span>)</li>
-            <li>Tweet must describe a genuine project announcement — not casual commentary or speculation</li>
-            <li>Builder reputation data adds weight — higher Talent Protocol scores and verified credentials increase confidence</li>
+            <li>Tweet must describe a genuine project announcement — not casual commentary</li>
+            <li>Builder reputation adds weight — higher scores and verified credentials increase confidence</li>
             <li>Cooldown periods prevent launching multiple tokens for the same builder too quickly</li>
           </ul>
-          <div className="rounded-lg border border-dashed border-border/50 bg-muted/30 p-3 mt-2">
-            <p className="text-xs font-medium text-muted-foreground mb-1">What gets filtered out:</p>
-            <p className="text-xs text-muted-foreground">Memes, price speculation, promotions, general commentary, and tweets that don't describe an actual buildable project or tool.</p>
+          <div className="border-l-2 border-foreground/10 pl-3 mt-3">
+            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-1">Filtered out</p>
+            <p className="text-xs text-muted-foreground">Memes, price speculation, promotions, general commentary, and non-project tweets.</p>
           </div>
         </PipelineStep>
-
-        <div className="flex justify-center">
-          <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
-        </div>
 
         <PipelineStep step={4} title="Launch — Token Creation on Base" icon={Rocket}>
           <p>When a project qualifies, BuilderScout triggers a token launch on Base blockchain:</p>
@@ -3442,79 +3170,53 @@ function HowItWorksPanel() {
             <li>The agent replies to the builder's X post with a @bankrbot command to create the token</li>
             <li>The token is created on Base with the project name and ticker</li>
             <li>The launch is recorded in the system with full decision reasoning for audit</li>
-            <li>The builder gets visibility — their project now has a tradeable token endorsed by BuilderScout</li>
+            <li>The builder gets visibility — their project now has a tradeable token</li>
           </ul>
-          <div className="rounded-lg border border-border/50 bg-card p-3 mt-2">
-            <div className="flex items-center gap-2 mb-1">
-              <Bot className="h-4 w-4 text-muted-foreground" />
-              <span className="font-medium text-foreground text-sm">Safety First</span>
-            </div>
-            <p>Launches can be set to manual approval mode. Every decision is logged with full reasoning. Daily caps and cooldown periods prevent runaway behavior.</p>
+          <div className="border-l-2 border-foreground/10 pl-3 mt-3">
+            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-1">Safety</p>
+            <p className="text-xs text-muted-foreground">Manual approval mode available. Every decision logged with reasoning. Daily caps and cooldowns prevent runaway behavior.</p>
           </div>
         </PipelineStep>
-
-        <div className="flex justify-center">
-          <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
-        </div>
 
         <PipelineStep step={5} title="Monitoring — Volume & Traction Tracking" icon={BarChart3}>
           <p>After launch, the agent monitors each token's performance via DexScreener:</p>
           <ul className="list-disc list-inside space-y-1 ml-1">
             <li>Real-time price, volume, liquidity, and transaction data</li>
-            <li>Graduation window: if the token hits the volume threshold (default: $100K) within 3 hours, it qualifies for graduation</li>
-            <li>Tokens that don't hit the threshold expire — no LP pairing, but the data feeds back into the agent's learning</li>
+            <li>Graduation window: volume threshold (default: $100K) within 3 hours</li>
+            <li>Tokens below threshold expire — data feeds back into learning</li>
           </ul>
         </PipelineStep>
-
-        <div className="flex justify-center">
-          <ArrowRight className="h-5 w-5 text-muted-foreground/50 rotate-90" />
-        </div>
 
         <PipelineStep step={6} title="Graduation — $SCOUT LP Pairing" icon={Award}>
           <p>Tokens that prove real traction graduate to the $SCOUT ecosystem:</p>
           <ul className="list-disc list-inside space-y-1 ml-1">
-            <li>Graduated tokens are paired with $SCOUT in a liquidity pool on Base</li>
-            <li>This creates a trading pair where fees accrue to the $SCOUT ecosystem</li>
-            <li>Each new graduation strengthens $SCOUT as a builder index — more pairs, more fee revenue, more exposure to quality projects</li>
-            <li>Graduated projects are showcased in the portfolio as proven success stories</li>
+            <li>Graduated tokens paired with $SCOUT in a liquidity pool on Base</li>
+            <li>Trading pair fees accrue to the $SCOUT ecosystem</li>
+            <li>Each graduation strengthens $SCOUT as a builder index</li>
+            <li>Graduated projects showcased in the portfolio</li>
           </ul>
         </PipelineStep>
       </div>
 
-      <Card className="border-border/50">
-        <CardContent className="pt-6">
-          <div className="flex items-start gap-3">
-            <Clock className="h-6 w-6 text-muted-foreground flex-shrink-0 mt-0.5" />
-            <div>
-              <h3 className="font-semibold text-foreground mb-1">Scan Schedule</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                When scouting is active, scans run automatically at the configured frequency (default: every 6 hours). You can also trigger a manual scan at any time from the Scout Feed. If the system is paused, scheduled scans are skipped until you resume.
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="border-t border-foreground/10 py-6">
+        <p className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-2">Scan Schedule</p>
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          When scouting is active, scans run automatically at the configured frequency (default: every 6 hours). Manual scans can be triggered any time from the Scout Feed. Paused systems skip scheduled scans until resumed.
+        </p>
+      </div>
 
-      <Card className="border-border/50">
-        <CardContent className="pt-6">
-          <div className="flex items-start gap-3">
-            <CheckCircle2 className="h-6 w-6 text-muted-foreground flex-shrink-0 mt-0.5" />
-            <div>
-              <h3 className="font-semibold text-foreground mb-1">Powered By</h3>
-              <div className="text-sm text-muted-foreground leading-relaxed space-y-2">
-                <p>BuilderScout is a joint venture combining:</p>
-                <ul className="list-disc list-inside space-y-1 ml-1">
-                  <li><span className="font-medium text-foreground">Selfclaw</span> — Venture studio providing the AI agent infrastructure and token strategy</li>
-                  <li><span className="font-medium text-foreground">Talent Protocol</span> — Builder reputation data, credentials, scores, and identity verification</li>
-                  <li><span className="font-medium text-foreground">@bankrbot</span> — Token creation and deployment on Base blockchain</li>
-                  <li><span className="font-medium text-foreground">xAI Grok</span> — AI evaluation and scoring engine</li>
-                  <li><span className="font-medium text-foreground">DexScreener</span> — Real-time token price, volume, and liquidity tracking</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="border-t border-foreground/10 py-6">
+        <p className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-2">Powered By</p>
+        <div className="text-sm text-muted-foreground leading-relaxed">
+          <ul className="list-none space-y-1">
+            <li><span className="font-medium text-foreground">Selfclaw</span> — AI agent infrastructure and token strategy</li>
+            <li><span className="font-medium text-foreground">Talent Protocol</span> — Builder reputation data and identity verification</li>
+            <li><span className="font-medium text-foreground">@bankrbot</span> — Token creation on Base blockchain</li>
+            <li><span className="font-medium text-foreground">xAI Grok</span> — AI evaluation and scoring engine</li>
+            <li><span className="font-medium text-foreground">DexScreener</span> — Real-time token and liquidity tracking</li>
+          </ul>
+        </div>
+      </div>
     </div>
   );
 }
