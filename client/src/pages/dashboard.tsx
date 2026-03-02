@@ -1407,7 +1407,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
   const [followerNetworks, setFollowerNetworks] = useState(configData.followerNetworks || "");
 
   const [aiModel, setAiModel] = useState(configData.aiModel || "grok-4-1-fast");
-  const [builderCode, setBuilderCode] = useState(configData.builderCode || "");
+  const [builderCode, setBuilderCode] = useState(configData.builderCode || "bc_h8a7i5lp");
 
   useEffect(() => {
     setThreshold(parseInt(configData.minThreshold || "85"));
@@ -1423,7 +1423,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
     setKeywords(configData.keywords || "");
     setFollowerNetworks(configData.followerNetworks || "");
     setAiModel(configData.aiModel || "grok-4-1-fast");
-    setBuilderCode(configData.builderCode || "");
+    setBuilderCode(configData.builderCode || "bc_h8a7i5lp");
   }, [configData]);
 
   const handleSave = () => {
@@ -1467,7 +1467,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
       keywords !== (configData.keywords || "") ||
       followerNetworks !== (configData.followerNetworks || "") ||
       aiModel !== (configData.aiModel || "grok-4-1-fast") ||
-      builderCode !== (configData.builderCode || "")
+      builderCode !== (configData.builderCode || "bc_h8a7i5lp")
     );
   }, [threshold, maxLaunches, frequency, autoLaunch, autoCollab, manualApproval, xHandle, studioName, studioBio, watchAccounts, keywords, followerNetworks, aiModel, builderCode, configData]);
 
@@ -1719,7 +1719,7 @@ function OnchainSection({ builderCode, setBuilderCode }: { builderCode: string; 
           <Input
             value={builderCode}
             onChange={(e) => setBuilderCode(e.target.value)}
-            placeholder="e.g. builderscout"
+            placeholder="bc_h8a7i5lp"
             className="h-9 text-sm font-mono max-w-md"
             data-testid="input-builder-code"
           />
