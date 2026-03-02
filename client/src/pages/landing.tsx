@@ -57,6 +57,10 @@ export default function Landing() {
               onClick={() => {
                 const isDark = document.documentElement.classList.toggle('dark');
                 try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch {}
+                const w = window as any;
+                if (w.__gridDark && w.__gridLight) {
+                  document.body.style.backgroundImage = isDark ? w.__gridDark : w.__gridLight;
+                }
               }}
               className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
               aria-label="Toggle theme"

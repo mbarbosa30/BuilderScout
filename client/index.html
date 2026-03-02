@@ -21,7 +21,18 @@
   </head>
   <body>
     <script>
-      try{var t=localStorage.getItem('theme');if(t==='light'){document.documentElement.classList.remove('dark')}else{document.documentElement.classList.add('dark')}}catch(e){document.documentElement.classList.add('dark')}
+      (function(){
+        var light='linear-gradient(rgba(0,0,0,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,0.04) 1px,transparent 1px)';
+        var dark='linear-gradient(rgba(255,255,255,0.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.06) 1px,transparent 1px)';
+        var isDark=true;
+        try{var t=localStorage.getItem('theme');if(t==='light'){isDark=false}}catch(e){}
+        if(isDark){document.documentElement.classList.add('dark')}else{document.documentElement.classList.remove('dark')}
+        window.__gridLight=light;window.__gridDark=dark;
+        document.addEventListener('DOMContentLoaded',function(){
+          document.body.style.backgroundImage=isDark?dark:light;
+          document.body.style.backgroundSize='48px 48px';
+        });
+      })();
     </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
