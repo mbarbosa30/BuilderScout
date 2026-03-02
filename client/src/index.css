@@ -57,24 +57,24 @@
 }
 
 .dark {
-  --background: 0 0% 3%;
+  --background: 220 8% 8%;
   --foreground: 0 0% 93%;
-  --card: 0 0% 5%;
+  --card: 220 7% 10%;
   --card-foreground: 0 0% 93%;
-  --popover: 0 0% 5%;
+  --popover: 220 7% 10%;
   --popover-foreground: 0 0% 93%;
   --primary: 239 84% 67%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 0 0% 9%;
+  --secondary: 220 6% 13%;
   --secondary-foreground: 0 0% 93%;
-  --muted: 0 0% 9%;
-  --muted-foreground: 0 0% 55%;
-  --accent: 0 0% 9%;
+  --muted: 220 6% 13%;
+  --muted-foreground: 220 5% 60%;
+  --accent: 220 6% 13%;
   --accent-foreground: 0 0% 93%;
   --destructive: 0 62.8% 30.6%;
   --destructive-foreground: 0 0% 93%;
-  --border: 0 0% 12%;
-  --input: 0 0% 12%;
+  --border: 220 5% 16%;
+  --input: 220 5% 16%;
   --ring: 239 84% 67%;
 }
 
@@ -84,6 +84,10 @@
   }
   body {
     @apply font-sans antialiased bg-background text-foreground;
+    background-image:
+      linear-gradient(hsl(var(--foreground) / 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--foreground) / 0.025) 1px, transparent 1px);
+    background-size: 48px 48px;
   }
 }
 
