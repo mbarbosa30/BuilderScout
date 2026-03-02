@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
@@ -108,12 +108,48 @@ function timeAgo(date: string | Date): string {
   return `${Math.floor(diff / 86400)}d ago`;
 }
 
+function formatTimestamp(date: string | Date): string {
+  const d = new Date(date);
+  return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+}
+
+function SkeletonRow({ lines = 2, className = "" }: { lines?: number; className?: string }) {
+  return (
+    <div className={`border-t border-foreground/10 py-5 animate-pulse ${className}`} data-testid="skeleton-row">
+      <div className="flex justify-between items-start gap-4">
+        <div className="flex-1 space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="h-4 w-32 bg-foreground/[0.06]" />
+            <div className="h-3 w-16 bg-foreground/[0.04]" />
+          </div>
+          <div className="h-3 w-24 bg-foreground/[0.04]" />
+          {lines >= 2 && <div className="h-3 w-full max-w-md bg-foreground/[0.04]" />}
+          {lines >= 3 && <div className="h-3 w-3/4 max-w-sm bg-foreground/[0.04]" />}
+        </div>
+        <div className="h-6 w-8 bg-foreground/[0.06]" />
+      </div>
+    </div>
+  );
+}
+
+function useDebounce<T>(value: T, delay: number): T {
+  const [debouncedValue, setDebouncedValue] = useState<T>(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedValue(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return debouncedValue;
+}
+
 export default function Dashboard() {
   const [chatInput, setChatInput] = useState("");
   const [activeTab, setActiveTab] = useState("feed");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [scoutUrl, setScoutUrl] = useState("");
   const [showAddProject, setShowAddProject] = useState(false);
+  const [feedFilter, setFeedFilter] = useState<"all" | "launch-ready" | "launched" | "discovery">("all");
+  const [feedSort, setFeedSort] = useState<"date" | "score" | "status">("date");
+  const chatEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { user, logout } = useAuth();
@@ -319,15 +355,42 @@ export default function Dashboard() {
     setScoutUrl("");
   };
 
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messagesData, sendMessage.isPending]);
+
+  const filteredScouts = useMemo(() => {
+    const threshold = parseInt(configData.minThreshold || "85");
+    let filtered = [...scouts];
+    if (feedFilter === "launch-ready") {
+      filtered = filtered.filter(s => s.score >= threshold && s.type !== "launch");
+    } else if (feedFilter === "launched") {
+      filtered = filtered.filter(s => s.type === "launch");
+    } else if (feedFilter === "discovery") {
+      filtered = filtered.filter(s => s.type !== "launch" && s.score < threshold);
+    }
+    if (feedSort === "score") {
+      filtered.sort((a, b) => b.score - a.score);
+    } else if (feedSort === "date") {
+      filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    } else if (feedSort === "status") {
+      filtered.sort((a, b) => a.status.localeCompare(b.status));
+    }
+    return filtered;
+  }, [scouts, feedFilter, feedSort, configData.minThreshold]);
+
+  const launchReadyCount = scouts.filter(s => s.score >= parseInt(configData.minThreshold || "85") && s.type !== "launch").length;
+  const launchedCount = scouts.filter(s => s.type === "launch").length;
+
   const tabs = [
-    { id: "feed", label: "Scout Feed" },
-    { id: "chat", label: "Chat" },
-    { id: "tokens", label: "Launches" },
-    { id: "discover", label: "Discover" },
-    { id: "gallery", label: "Graduated" },
-    { id: "history", label: "Decision Log" },
-    { id: "how-it-works", label: "How It Works" },
-    { id: "config", label: "Settings" },
+    { id: "feed", label: "Scout Feed", count: scouts.length },
+    { id: "chat", label: "Chat", count: null },
+    { id: "tokens", label: "Launches", count: null },
+    { id: "discover", label: "Discover", count: null },
+    { id: "gallery", label: "Graduated", count: winnersData.length || null },
+    { id: "history", label: "Decision Log", count: historyData.length || null },
+    { id: "how-it-works", label: "How It Works", count: null },
+    { id: "config", label: "Settings", count: null },
   ];
 
   const launchCount = scouts.filter(s => s.type === "launch").length;
@@ -351,15 +414,18 @@ export default function Dashboard() {
             </span>
           </div>
 
-          <nav className="hidden md:flex items-center gap-0" data-testid="nav-tabs">
+          <nav className="hidden md:flex items-center gap-0 overflow-x-auto scrollbar-none" data-testid="nav-tabs">
             {tabs.map(tab => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-3.5 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors border-b-2 ${activeTab === tab.id ? 'border-primary text-foreground font-medium' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+                className={`px-3 py-3.5 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors border-b-2 whitespace-nowrap ${activeTab === tab.id ? 'border-primary text-foreground font-medium' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
                 data-testid={`nav-${tab.id}`}
               >
                 {tab.label}
+                {tab.count != null && tab.count > 0 && (
+                  <span className="ml-1 text-muted-foreground/60">{tab.count}</span>
+                )}
               </button>
             ))}
           </nav>
@@ -397,15 +463,18 @@ export default function Dashboard() {
         </div>
 
         {isMobileMenuOpen && (
-          <div className="md:hidden border-t border-foreground/10 bg-background px-4 py-2 flex flex-wrap gap-0">
+          <div className="md:hidden border-t border-foreground/10 bg-background px-4 py-2 overflow-x-auto scrollbar-none flex gap-0">
             {tabs.map(tab => (
               <button
                 key={tab.id}
                 onClick={() => { setActiveTab(tab.id); setIsMobileMenuOpen(false); }}
-                className={`px-3 py-2 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors ${activeTab === tab.id ? 'text-foreground font-medium border-b-2 border-primary' : 'text-muted-foreground hover:text-foreground'}`}
+                className={`px-3 py-2 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors whitespace-nowrap ${activeTab === tab.id ? 'text-foreground font-medium border-b-2 border-primary' : 'text-muted-foreground hover:text-foreground'}`}
                 data-testid={`nav-mobile-${tab.id}`}
               >
                 {tab.label}
+                {tab.count != null && tab.count > 0 && (
+                  <span className="ml-1 text-muted-foreground/60">{tab.count}</span>
+                )}
               </button>
             ))}
           </div>
@@ -439,7 +508,7 @@ export default function Dashboard() {
             {/* ========== LIVE FEED ========== */}
             {activeTab === "feed" && (
               <div className="space-y-0">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
                   <div>
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Scout Feed</h2>
                     <p className="text-sm text-muted-foreground mt-1">
@@ -495,6 +564,43 @@ export default function Dashboard() {
                   </div>
                 </div>
 
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-t border-foreground/10 py-3 mb-2" data-testid="feed-filter-bar">
+                  <div className="flex items-center gap-0">
+                    {([
+                      { key: "all" as const, label: "All", count: scouts.length },
+                      { key: "launch-ready" as const, label: "Launch Ready", count: launchReadyCount },
+                      { key: "launched" as const, label: "Launched", count: launchedCount },
+                      { key: "discovery" as const, label: "Discovery", count: scouts.length - launchReadyCount - launchedCount },
+                    ]).map((f) => (
+                      <button
+                        key={f.key}
+                        onClick={() => setFeedFilter(f.key)}
+                        className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] border border-foreground/10 -ml-px first:ml-0 transition-colors ${
+                          feedFilter === f.key
+                            ? 'bg-foreground text-background font-medium'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                        data-testid={`filter-${f.key}`}
+                      >
+                        {f.label} <span className="opacity-60">{f.count}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Sort:</span>
+                    <select
+                      value={feedSort}
+                      onChange={(e) => setFeedSort(e.target.value as any)}
+                      className="font-mono text-[10px] bg-transparent border border-foreground/10 px-1.5 py-1 text-foreground"
+                      data-testid="select-feed-sort"
+                    >
+                      <option value="date">Newest</option>
+                      <option value="score">Score</option>
+                      <option value="status">Status</option>
+                    </select>
+                  </div>
+                </div>
+
                 {showAddProject && (
                   <AddProjectForm
                     onAdd={(data) => {
@@ -518,17 +624,40 @@ export default function Dashboard() {
                 )}
 
                 {loadingScouts ? (
-                  <div className="flex items-center justify-center py-20 text-muted-foreground">
-                    <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading feed...
+                  <div className="space-y-0" data-testid="feed-skeleton">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div key={i} className="border-t border-foreground/10 py-5 animate-pulse">
+                        <div className="flex justify-between items-start gap-4">
+                          <div className="flex-1 min-w-0 space-y-3">
+                            <div className="flex items-center gap-3">
+                              <div className="h-4 w-32 bg-foreground/[0.06] rounded-none" />
+                              <div className="h-3 w-16 bg-foreground/[0.04] rounded-none" />
+                            </div>
+                            <div className="h-3 w-24 bg-foreground/[0.04] rounded-none" />
+                            <div className="space-y-1.5">
+                              <div className="h-3 w-full bg-foreground/[0.04] rounded-none" />
+                              <div className="h-3 w-3/4 bg-foreground/[0.04] rounded-none" />
+                            </div>
+                          </div>
+                          <div className="h-7 w-10 bg-foreground/[0.06] rounded-none" />
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                ) : scouts.length === 0 ? (
+                ) : filteredScouts.length === 0 ? (
                   <div className="py-16 text-center border-t border-foreground/10">
-                    <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">No Activity</p>
-                    <p className="text-sm text-muted-foreground">Paste a tweet URL above and hit Scout to get started.</p>
+                    <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">
+                      {scouts.length === 0 ? "No Activity" : "No Matches"}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {scouts.length === 0
+                        ? "Paste a tweet URL above and hit Scout to get started."
+                        : "No projects match the current filter. Try a different view."}
+                    </p>
                   </div>
                 ) : (
                   <div>
-                    {scouts.map((item) => (
+                    {filteredScouts.map((item) => (
                       editingScoutId === item.id ? (
                         <EditScoutForm
                           key={item.id}
@@ -542,7 +671,7 @@ export default function Dashboard() {
                           onCancel={() => setEditingScoutId(null)}
                         />
                       ) : (
-                        <div key={item.id} className="border-t border-foreground/10 py-5 group" data-testid={`card-scout-${item.id}`}>
+                        <div key={item.id} className="border-t border-foreground/10 py-5 group hover:bg-foreground/[0.02] transition-colors" data-testid={`card-scout-${item.id}`}>
                           <div className="flex justify-between items-start gap-4">
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-3 flex-wrap mb-1">
@@ -551,7 +680,7 @@ export default function Dashboard() {
                                   <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary">{item.ticker}</span>
                                 )}
                                 {item.score >= parseInt(configData.minThreshold || "85") && item.type !== 'launch' ? (
-                                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary font-medium" data-testid={`badge-launch-ready-${item.id}`}>Launch Ready</span>
+                                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] bg-primary text-primary-foreground px-2 py-0.5 font-medium" data-testid={`badge-launch-ready-${item.id}`}>Launch Ready</span>
                                 ) : (
                                   <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
                                     {item.type === 'launch' ? 'Launched' : item.status}
@@ -596,7 +725,7 @@ export default function Dashboard() {
                               <span className="font-mono text-xl font-bold tracking-tight">{item.score}</span>
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <button className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity" data-testid={`button-actions-${item.id}`}>
+                                  <button className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground md:opacity-0 md:group-hover:opacity-100 transition-opacity" data-testid={`button-actions-${item.id}`}>
                                     Edit
                                   </button>
                                 </DropdownMenuTrigger>
@@ -627,11 +756,13 @@ export default function Dashboard() {
                   <p className="text-sm text-muted-foreground mt-1">Talk to BuilderScout — ask about builders, evaluate projects, or adjust strategy.</p>
                 </div>
                 
-                <div className="flex-1 border border-foreground/10 flex flex-col overflow-hidden">
+                <div className="border border-foreground/10 flex flex-col overflow-hidden h-[calc(100vh-220px)]">
                   <div className="flex-1 overflow-auto p-6 space-y-4">
                     {loadingMessages ? (
-                      <div className="flex items-center justify-center py-20 text-muted-foreground">
-                        <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading...
+                      <div className="space-y-4 animate-pulse">
+                        <div className="flex justify-start"><div className="h-10 w-48 bg-foreground/[0.04]" /></div>
+                        <div className="flex justify-end"><div className="h-10 w-36 bg-foreground/[0.06]" /></div>
+                        <div className="flex justify-start"><div className="h-16 w-64 bg-foreground/[0.04]" /></div>
                       </div>
                     ) : messagesData.length === 0 ? (
                       <div className="flex flex-col items-center justify-center py-20 text-muted-foreground space-y-2">
@@ -642,16 +773,19 @@ export default function Dashboard() {
                       messagesData.map((msg) => (
                         <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`} data-testid={`msg-${msg.id}`}>
                           <div className="max-w-[80%]">
-                            {msg.role === 'agent' && (
-                              <span className="font-mono text-[9px] uppercase tracking-[0.15em] text-muted-foreground mb-1 block">BuilderScout</span>
-                            )}
+                            <span className="font-mono text-[9px] uppercase tracking-[0.15em] text-muted-foreground mb-1 block">
+                              {msg.role === 'agent' ? 'BuilderScout' : 'You'}
+                            </span>
                             <div className={`px-4 py-2.5 ${
                               msg.role === 'user' 
                                 ? 'bg-foreground text-background' 
-                                : ''
+                                : 'border-l-2 border-foreground/10'
                             }`}>
                               <p className="text-sm leading-relaxed">{msg.text}</p>
                             </div>
+                            <span className="font-mono text-[9px] text-muted-foreground/40 mt-1 block">
+                              {msg.createdAt ? formatTimestamp(msg.createdAt) : ''}
+                            </span>
                           </div>
                         </div>
                       ))
@@ -660,12 +794,13 @@ export default function Dashboard() {
                       <div className="flex justify-start">
                         <div>
                           <span className="font-mono text-[9px] uppercase tracking-[0.15em] text-muted-foreground mb-1 block">BuilderScout</span>
-                          <div className="px-4 py-2.5">
+                          <div className="px-4 py-2.5 border-l-2 border-foreground/10">
                             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                           </div>
                         </div>
                       </div>
                     )}
+                    <div ref={chatEndRef} />
                   </div>
                   
                   <div className="p-4 border-t border-foreground/10">
@@ -708,13 +843,22 @@ export default function Dashboard() {
                 </div>
 
                 {loadingWinners ? (
-                  <div className="flex items-center justify-center py-20 text-muted-foreground">
-                    <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading...
+                  <div data-testid="skeleton-graduated">
+                    <SkeletonRow />
+                    <SkeletonRow />
+                    <SkeletonRow />
+                  </div>
+                ) : winnersData.length === 0 ? (
+                  <div className="py-16 text-center border-t border-foreground/10">
+                    <Award className="h-8 w-8 text-muted-foreground/20 mx-auto mb-3" />
+                    <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">No Graduated Projects</p>
+                    <p className="text-sm text-muted-foreground">Projects that hit volume targets will appear here after graduating to $SCOUT LP pairing.</p>
+                    <p className="text-xs text-muted-foreground/60 mt-2">Add graduated projects manually below, or wait for auto-graduation from the feed.</p>
                   </div>
                 ) : (
                   <div>
                     {winnersData.map(winner => (
-                      <div key={winner.id} className={`border-t border-foreground/10 py-4 flex items-start justify-between gap-4 ${winner.isReference ? 'bg-primary/5 -mx-4 px-4' : ''}`} data-testid={`card-winner-${winner.id}`}>
+                      <div key={winner.id} className={`border-t border-foreground/10 py-4 flex items-start justify-between gap-4 hover:bg-foreground/[0.02] transition-colors ${winner.isReference ? 'bg-primary/5 -mx-4 px-4' : ''}`} data-testid={`card-winner-${winner.id}`}>
                         <div className="min-w-0">
                           <div className="flex items-center gap-3 mb-1">
                             <span className="font-semibold">{winner.name}</span>
@@ -736,11 +880,11 @@ export default function Dashboard() {
                         </button>
                       </div>
                     ))}
-                    <div className="border-t border-foreground/10 py-4">
-                      <AddWinnerCard onAdd={(data) => createWinner.mutate(data)} isPending={createWinner.isPending} />
-                    </div>
                   </div>
                 )}
+                <div className="border-t border-foreground/10 py-4">
+                  <AddWinnerCard onAdd={(data) => createWinner.mutate(data)} isPending={createWinner.isPending} />
+                </div>
               </div>
             )}
 
@@ -753,18 +897,23 @@ export default function Dashboard() {
                 </div>
                 
                 {loadingHistory ? (
-                  <div className="flex items-center justify-center py-20 text-muted-foreground">
-                    <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading...
+                  <div data-testid="skeleton-history">
+                    <SkeletonRow lines={2} />
+                    <SkeletonRow lines={2} />
+                    <SkeletonRow lines={2} />
+                    <SkeletonRow lines={2} />
                   </div>
                 ) : historyData.length === 0 ? (
                   <div className="py-16 text-center border-t border-foreground/10">
+                    <History className="h-8 w-8 text-muted-foreground/20 mx-auto mb-3" />
                     <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">No History</p>
                     <p className="text-sm text-muted-foreground">Agent decisions will appear here as you interact with BuilderScout.</p>
+                    <p className="text-xs text-muted-foreground/60 mt-2">Scout a tweet, start auto-scouting, or chat with the agent to see entries here.</p>
                   </div>
                 ) : (
                   <div>
-                    {historyData.map(log => (
-                      <div key={log.id} className="border-t border-foreground/10 py-4" data-testid={`log-${log.id}`}>
+                    {historyData.map((log, index) => (
+                      <div key={log.id} className={`border-t border-foreground/10 py-4 hover:bg-foreground/[0.02] transition-colors ${index % 2 === 1 ? 'bg-foreground/[0.01]' : ''}`} data-testid={`log-${log.id}`}>
                         <div className="flex justify-between items-start mb-1">
                           <p className="text-sm font-medium text-foreground">{log.action}</p>
                           <span className="font-mono text-[10px] text-muted-foreground shrink-0 ml-4">{timeAgo(log.createdAt)}</span>
@@ -857,67 +1006,63 @@ function EditScoutForm({ scout, onSave, isPending, onCancel }: { scout: Scout; o
   };
 
   return (
-    <Card className="border-primary/30 bg-card" data-testid={`form-edit-scout-${scout.id}`}>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
-          <Pencil className="h-4 w-4 text-primary" />
-          Edit: {scout.project}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label className="text-xs">Author / X Handle</Label>
-            <Input value={author} onChange={(e) => setAuthor(e.target.value)} className="h-9 text-sm" data-testid={`input-edit-author-${scout.id}`} />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Project Name</Label>
-            <Input value={project} onChange={(e) => setProject(e.target.value)} className="h-9 text-sm" data-testid={`input-edit-project-${scout.id}`} />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Ticker</Label>
-            <Input value={ticker} onChange={(e) => setTicker(e.target.value)} placeholder="$TICKER" className="h-9 text-sm" data-testid={`input-edit-ticker-${scout.id}`} />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Token Address</Label>
-            <Input value={tokenAddress} onChange={(e) => setTokenAddress(e.target.value)} placeholder="0x..." className="h-9 text-sm font-mono" data-testid={`input-edit-token-address-${scout.id}`} />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Status</Label>
-            <Input value={status} onChange={(e) => setStatus(e.target.value)} className="h-9 text-sm" data-testid={`input-edit-status-${scout.id}`} />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Volume</Label>
-            <Input value={volume} onChange={(e) => setVolume(e.target.value)} placeholder="$125k" className="h-9 text-sm" data-testid={`input-edit-volume-${scout.id}`} />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Score (0-100)</Label>
-            <Input type="number" value={score} onChange={(e) => setScore(e.target.value)} className="h-9 text-sm" min="0" max="100" data-testid={`input-edit-score-${scout.id}`} />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Tweet URL</Label>
-            <Input value={tweetUrl} onChange={(e) => setTweetUrl(e.target.value)} placeholder="https://x.com/..." className="h-9 text-sm" data-testid={`input-edit-tweet-url-${scout.id}`} />
-          </div>
+    <div className="border-t border-primary/30 py-5 space-y-4" data-testid={`form-edit-scout-${scout.id}`}>
+      <div className="flex items-center gap-2 mb-2">
+        <Pencil className="h-4 w-4 text-primary" />
+        <span className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium">Edit: {scout.project}</span>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-xs">Author / X Handle</Label>
+          <Input value={author} onChange={(e) => setAuthor(e.target.value)} className="h-9 text-sm" data-testid={`input-edit-author-${scout.id}`} />
         </div>
         <div className="space-y-1.5">
-          <Label className="text-xs">Description</Label>
-          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} className="text-sm min-h-[60px]" data-testid={`input-edit-description-${scout.id}`} />
+          <Label className="text-xs">Project Name</Label>
+          <Input value={project} onChange={(e) => setProject(e.target.value)} className="h-9 text-sm" data-testid={`input-edit-project-${scout.id}`} />
         </div>
         <div className="space-y-1.5">
-          <Label className="text-xs">Notes</Label>
-          <Textarea value={agentNote} onChange={(e) => setAgentNote(e.target.value)} className="text-sm min-h-[60px]" data-testid={`input-edit-notes-${scout.id}`} />
+          <Label className="text-xs">Ticker</Label>
+          <Input value={ticker} onChange={(e) => setTicker(e.target.value)} placeholder="$TICKER" className="h-9 text-sm" data-testid={`input-edit-ticker-${scout.id}`} />
         </div>
-        <div className="flex items-center gap-2 pt-1">
-          <Button onClick={handleSubmit} disabled={isPending || !project || !description} size="sm" className="gap-2" data-testid={`button-save-edit-${scout.id}`}>
-            {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-            Save Changes
-          </Button>
-          <Button onClick={onCancel} variant="ghost" size="sm" data-testid={`button-cancel-edit-${scout.id}`}>
-            <XCircle className="h-3.5 w-3.5 mr-1.5" /> Cancel
-          </Button>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Token Address</Label>
+          <Input value={tokenAddress} onChange={(e) => setTokenAddress(e.target.value)} placeholder="0x..." className="h-9 text-sm font-mono" data-testid={`input-edit-token-address-${scout.id}`} />
         </div>
-      </CardContent>
-    </Card>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Status</Label>
+          <Input value={status} onChange={(e) => setStatus(e.target.value)} className="h-9 text-sm" data-testid={`input-edit-status-${scout.id}`} />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Volume</Label>
+          <Input value={volume} onChange={(e) => setVolume(e.target.value)} placeholder="$125k" className="h-9 text-sm" data-testid={`input-edit-volume-${scout.id}`} />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Score (0-100)</Label>
+          <Input type="number" value={score} onChange={(e) => setScore(e.target.value)} className="h-9 text-sm" min="0" max="100" data-testid={`input-edit-score-${scout.id}`} />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Tweet URL</Label>
+          <Input value={tweetUrl} onChange={(e) => setTweetUrl(e.target.value)} placeholder="https://x.com/..." className="h-9 text-sm" data-testid={`input-edit-tweet-url-${scout.id}`} />
+        </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-xs">Description</Label>
+        <Textarea value={description} onChange={(e) => setDescription(e.target.value)} className="text-sm min-h-[60px]" data-testid={`input-edit-description-${scout.id}`} />
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-xs">Notes</Label>
+        <Textarea value={agentNote} onChange={(e) => setAgentNote(e.target.value)} className="text-sm min-h-[60px]" data-testid={`input-edit-notes-${scout.id}`} />
+      </div>
+      <div className="flex items-center gap-2 pt-1">
+        <Button onClick={handleSubmit} disabled={isPending || !project || !description} size="sm" className="gap-2" data-testid={`button-save-edit-${scout.id}`}>
+          {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+          Save Changes
+        </Button>
+        <Button onClick={onCancel} variant="ghost" size="sm" data-testid={`button-cancel-edit-${scout.id}`}>
+          <XCircle className="h-3.5 w-3.5 mr-1.5" /> Cancel
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -1024,11 +1169,34 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
     { value: "grok-3-mini-fast", label: "Grok 3 Mini Fast", desc: "Budget-friendly, fast" },
   ];
 
+  const hasUnsavedChanges = useMemo(() => {
+    return (
+      String(threshold) !== (configData.minThreshold || "85") ||
+      String(maxLaunches) !== (configData.maxDailyLaunches || "5") ||
+      frequency !== (configData.scoutFrequency || "6h") ||
+      String(autoLaunch) !== (configData.autoLaunch !== "false" ? "true" : "false") ||
+      String(autoCollab) !== (configData.autoCollabDM !== "false" ? "true" : "false") ||
+      String(manualApproval) !== (configData.requireApproval === "true" ? "true" : "false") ||
+      xHandle !== (configData.xHandle || "") ||
+      studioName !== (configData.studioName || "Selfclaw") ||
+      studioBio !== (configData.studioBio || "") ||
+      watchAccounts !== (configData.watchAccounts || "") ||
+      keywords !== (configData.keywords || "") ||
+      followerNetworks !== (configData.followerNetworks || "") ||
+      aiModel !== (configData.aiModel || "grok-4-1-fast")
+    );
+  }, [threshold, maxLaunches, frequency, autoLaunch, autoCollab, manualApproval, xHandle, studioName, studioBio, watchAccounts, keywords, followerNetworks, aiModel, configData]);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-20">
       <div>
         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Quick Settings</h2>
-        <p className="text-sm text-muted-foreground mt-1">Changes take effect on the next cycle.</p>
+        <p className="text-sm text-muted-foreground mt-1">
+          Changes take effect on the next cycle.
+          {hasUnsavedChanges && (
+            <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.1em] text-primary">Unsaved changes</span>
+          )}
+        </p>
       </div>
       
       <div className="max-w-4xl space-y-0">
@@ -1205,10 +1373,10 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
         </div>
       </div>
 
-      <div className="max-w-4xl border-t border-foreground/10 pt-6">
-        <button className="w-full h-10 text-sm font-mono uppercase tracking-[0.1em] border border-primary bg-primary text-primary-foreground hover:bg-primary/90 transition-colors" onClick={handleSave} disabled={updateConfig.isPending} data-testid="button-save-config">
+      <div className={`sticky bottom-0 z-10 max-w-4xl border-t border-foreground/10 pt-4 pb-4 bg-background transition-all ${hasUnsavedChanges ? 'border-t-primary/50' : ''}`}>
+        <button className={`w-full h-10 text-sm font-mono uppercase tracking-[0.1em] border transition-colors ${hasUnsavedChanges ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90' : 'border-foreground/10 bg-foreground/5 text-muted-foreground'}`} onClick={handleSave} disabled={updateConfig.isPending || !hasUnsavedChanges} data-testid="button-save-config">
           {updateConfig.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin inline mr-2" /> : null}
-          Save All Settings
+          {hasUnsavedChanges ? "Save All Settings" : "All Saved"}
         </button>
       </div>
 
@@ -1412,66 +1580,62 @@ function AddProjectForm({ onAdd, isPending, onCancel }: { onAdd: (data: any) => 
   };
 
   return (
-    <Card className="border-primary/20 bg-card" data-testid="form-add-project">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
-          <Plus className="h-4 w-4 text-primary" />
-          Add Launched Project
-        </CardTitle>
-        <CardDescription>Add a project that already has a token launched.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label className="text-xs">Author / X Handle *</Label>
-            <Input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="@builder" className="h-9 text-sm" data-testid="input-add-author" />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Project Name *</Label>
-            <Input value={project} onChange={(e) => setProject(e.target.value)} placeholder="Project Name" className="h-9 text-sm" data-testid="input-add-project" />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Ticker</Label>
-            <Input value={ticker} onChange={(e) => setTicker(e.target.value)} placeholder="$TICKER" className="h-9 text-sm" data-testid="input-add-ticker" />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Token Address</Label>
-            <Input value={tokenAddress} onChange={(e) => setTokenAddress(e.target.value)} placeholder="0x..." className="h-9 text-sm font-mono" data-testid="input-add-token-address" />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Status</Label>
-            <Input value={status} onChange={(e) => setStatus(e.target.value)} placeholder="Live" className="h-9 text-sm" data-testid="input-add-status" />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Volume</Label>
-            <Input value={volume} onChange={(e) => setVolume(e.target.value)} placeholder="$125k" className="h-9 text-sm" data-testid="input-add-volume" />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Score (0-100)</Label>
-            <Input type="number" value={score} onChange={(e) => setScore(e.target.value)} placeholder="0" className="h-9 text-sm" min="0" max="100" data-testid="input-add-score" />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Tweet URL</Label>
-            <Input value={tweetUrl} onChange={(e) => setTweetUrl(e.target.value)} placeholder="https://x.com/..." className="h-9 text-sm" data-testid="input-add-tweet-url" />
-          </div>
+    <div className="border-t border-primary/20 py-5 space-y-4" data-testid="form-add-project">
+      <div className="flex items-center gap-2 mb-2">
+        <Plus className="h-4 w-4 text-primary" />
+        <span className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium">Add Launched Project</span>
+        <span className="text-xs text-muted-foreground ml-2">Add a project that already has a token launched.</span>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-xs">Author / X Handle *</Label>
+          <Input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="@builder" className="h-9 text-sm" data-testid="input-add-author" />
         </div>
         <div className="space-y-1.5">
-          <Label className="text-xs">Description *</Label>
-          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What does this project do?" className="text-sm min-h-[60px]" data-testid="input-add-description" />
+          <Label className="text-xs">Project Name *</Label>
+          <Input value={project} onChange={(e) => setProject(e.target.value)} placeholder="Project Name" className="h-9 text-sm" data-testid="input-add-project" />
         </div>
         <div className="space-y-1.5">
-          <Label className="text-xs">Notes</Label>
-          <Textarea value={agentNote} onChange={(e) => setAgentNote(e.target.value)} placeholder="Any additional notes..." className="text-sm min-h-[60px]" data-testid="input-add-notes" />
+          <Label className="text-xs">Ticker</Label>
+          <Input value={ticker} onChange={(e) => setTicker(e.target.value)} placeholder="$TICKER" className="h-9 text-sm" data-testid="input-add-ticker" />
         </div>
-        <div className="flex items-center gap-2 pt-1">
-          <Button onClick={handleSubmit} disabled={isPending || !author || !project || !description} size="sm" className="gap-2" data-testid="button-submit-project">
-            {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-            Add to Feed
-          </Button>
-          <Button onClick={onCancel} variant="ghost" size="sm" data-testid="button-cancel-add-project">Cancel</Button>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Token Address</Label>
+          <Input value={tokenAddress} onChange={(e) => setTokenAddress(e.target.value)} placeholder="0x..." className="h-9 text-sm font-mono" data-testid="input-add-token-address" />
         </div>
-      </CardContent>
-    </Card>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Status</Label>
+          <Input value={status} onChange={(e) => setStatus(e.target.value)} placeholder="Live" className="h-9 text-sm" data-testid="input-add-status" />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Volume</Label>
+          <Input value={volume} onChange={(e) => setVolume(e.target.value)} placeholder="$125k" className="h-9 text-sm" data-testid="input-add-volume" />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Score (0-100)</Label>
+          <Input type="number" value={score} onChange={(e) => setScore(e.target.value)} placeholder="0" className="h-9 text-sm" min="0" max="100" data-testid="input-add-score" />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Tweet URL</Label>
+          <Input value={tweetUrl} onChange={(e) => setTweetUrl(e.target.value)} placeholder="https://x.com/..." className="h-9 text-sm" data-testid="input-add-tweet-url" />
+        </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-xs">Description *</Label>
+        <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What does this project do?" className="text-sm min-h-[60px]" data-testid="input-add-description" />
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-xs">Notes</Label>
+        <Textarea value={agentNote} onChange={(e) => setAgentNote(e.target.value)} placeholder="Any additional notes..." className="text-sm min-h-[60px]" data-testid="input-add-notes" />
+      </div>
+      <div className="flex items-center gap-2 pt-1">
+        <Button onClick={handleSubmit} disabled={isPending || !author || !project || !description} size="sm" className="gap-2" data-testid="button-submit-project">
+          {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+          Add to Feed
+        </Button>
+        <Button onClick={onCancel} variant="ghost" size="sm" data-testid="button-cancel-add-project">Cancel</Button>
+      </div>
+    </div>
   );
 }
 
@@ -1590,13 +1754,24 @@ function TokenDashboard() {
       </div>
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-20 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading token data...
+        <div data-testid="skeleton-tokens">
+          <div className="flex items-baseline gap-8 border-t border-foreground/10 py-4 animate-pulse">
+            <div><div className="h-3 w-16 bg-foreground/[0.04] mb-2" /><div className="h-7 w-24 bg-foreground/[0.06]" /></div>
+            <span className="text-muted-foreground/30 font-mono">|</span>
+            <div><div className="h-3 w-16 bg-foreground/[0.04] mb-2" /><div className="h-7 w-20 bg-foreground/[0.06]" /></div>
+            <span className="text-muted-foreground/30 font-mono">|</span>
+            <div><div className="h-3 w-16 bg-foreground/[0.04] mb-2" /><div className="h-7 w-20 bg-foreground/[0.06]" /></div>
+          </div>
+          <SkeletonRow lines={3} />
+          <SkeletonRow lines={3} />
+          <SkeletonRow lines={3} />
         </div>
       ) : tokens.length === 0 ? (
         <div className="border-t border-foreground/10 py-16 text-center">
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">No Tokens</p>
-          <p className="text-sm text-muted-foreground">Add projects with token addresses from the Live Feed to start tracking.</p>
+          <Coins className="h-8 w-8 text-muted-foreground/20 mx-auto mb-3" />
+          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">No Tokens Tracked</p>
+          <p className="text-sm text-muted-foreground mb-2">Add projects with token addresses to start tracking live market data.</p>
+          <p className="text-xs text-muted-foreground/60">Go to Scout Feed, add or edit a project, and enter its token address. Tokens with valid Base addresses will appear here with live DexScreener data.</p>
         </div>
       ) : (
         <>
@@ -1636,7 +1811,7 @@ function TokenDashboard() {
                 );
               }
               return (
-              <div key={token.scoutId} className="border-t border-foreground/10 py-4 group" data-testid={`card-token-${token.scoutId}`}>
+              <div key={token.scoutId} className="border-t border-foreground/10 py-4 group hover:bg-foreground/[0.02] transition-colors" data-testid={`card-token-${token.scoutId}`}>
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-3">
                   <div>
                     <div className="flex items-center gap-3 flex-wrap">
@@ -1661,7 +1836,7 @@ function TokenDashboard() {
                     </div>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity" data-testid={`button-token-actions-${token.scoutId}`}>
+                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 md:opacity-0 md:group-hover:opacity-100 transition-opacity" data-testid={`button-token-actions-${token.scoutId}`}>
                           <MoreVertical className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
@@ -1750,7 +1925,7 @@ function TokenDashboard() {
                       <span className="font-mono text-[10px] text-muted-foreground">No pair</span>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity" data-testid={`button-nodata-actions-${token.scoutId}`}>
+                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 md:opacity-0 md:group-hover:opacity-100 transition-opacity" data-testid={`button-nodata-actions-${token.scoutId}`}>
                             <MoreVertical className="h-3.5 w-3.5" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -2354,6 +2529,7 @@ function DiscoverBuildersPanel() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [searchText, setSearchText] = useState("");
+  const debouncedSearch = useDebounce(searchText, 300);
   const [filterTwitter, setFilterTwitter] = useState(false);
   const [filterGithub, setFilterGithub] = useState(false);
   const [filterRanked, setFilterRanked] = useState(true);
@@ -2370,13 +2546,13 @@ function DiscoverBuildersPanel() {
   });
 
   const { data: builders = [], isLoading } = useQuery<BuilderRecord[]>({
-    queryKey: ["/api/builders", searchText, filterTwitter, filterGithub, filterRanked, page],
+    queryKey: ["/api/builders", debouncedSearch, filterTwitter, filterGithub, filterRanked, page],
     queryFn: async () => {
       const params = new URLSearchParams({
         limit: String(pageSize),
         offset: String(page * pageSize),
       });
-      if (searchText) params.set("search", searchText);
+      if (debouncedSearch) params.set("search", debouncedSearch);
       if (filterTwitter) params.set("hasTwitter", "true");
       if (filterGithub) params.set("hasGithub", "true");
       if (filterRanked) params.set("ranked", "true");
@@ -2630,16 +2806,29 @@ function DiscoverBuildersPanel() {
       )}
 
       {isLoading && !syncMutation.isPending && (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <div data-testid="skeleton-builders">
+          <SkeletonRow lines={2} />
+          <SkeletonRow lines={2} />
+          <SkeletonRow lines={2} />
+          <SkeletonRow lines={2} />
+          <SkeletonRow lines={2} />
         </div>
       )}
 
       {!isLoading && builders.length === 0 && stats?.total === 0 && (
-        <div className="text-center py-16">
-          <Compass className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
-          <p className="text-sm text-muted-foreground">No builders in your database yet.</p>
-          <p className="text-xs text-muted-foreground mt-1">Click "Sync More Builders" to fetch your first batch of top builders.</p>
+        <div className="text-center py-16 border-t border-foreground/10">
+          <Compass className="h-10 w-10 text-muted-foreground/20 mx-auto mb-3" />
+          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">No Builders Yet</p>
+          <p className="text-sm text-muted-foreground mb-4">Sync your first batch of top builders from Talent Protocol to get started.</p>
+          <Button
+            onClick={() => syncMutation.mutate()}
+            disabled={syncMutation.isPending}
+            className="h-9 px-6 text-xs font-mono uppercase tracking-[0.1em]"
+            data-testid="button-sync-empty"
+          >
+            {syncMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <RefreshCw className="h-3.5 w-3.5 mr-1.5" />}
+            Sync Now
+          </Button>
         </div>
       )}
 
@@ -2687,7 +2876,7 @@ function DiscoverBuildersPanel() {
                   return (a.rankPosition ?? 999999) - (b.rankPosition ?? 999999);
               }
             }).map((builder) => (
-              <div key={builder.id} className="border-t border-foreground/10 py-3 flex gap-4" data-testid={`card-builder-${builder.id}`}>
+              <div key={builder.id} className="border-t border-foreground/10 py-3 flex gap-4 hover:bg-foreground/[0.02] transition-colors" data-testid={`card-builder-${builder.id}`}>
                 <div className="shrink-0 w-12 text-right pt-0.5">
                   {builder.score !== null && (
                     <p className="font-mono text-xl font-bold" data-testid={`text-score-${builder.id}`}>{builder.score}</p>
