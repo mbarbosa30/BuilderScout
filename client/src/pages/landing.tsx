@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
-import { Loader2, AlertCircle } from "lucide-react";
+import { Loader2, AlertCircle, Sun, Moon } from "lucide-react";
 
 function scrollTo(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
@@ -50,9 +50,21 @@ export default function Landing() {
       <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10">
         <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
           <span className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="text-logo">BuilderScout</span>
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-4">
             <button onClick={() => scrollTo("how-it-works")} className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-how-it-works">How It Works</button>
             <button onClick={() => scrollTo("auth")} className="font-mono text-[11px] uppercase tracking-[0.1em] text-foreground hover:text-primary transition-colors" data-testid="button-nav-signin">Sign In</button>
+            <button
+              onClick={() => {
+                const isDark = document.documentElement.classList.toggle('dark');
+                try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch {}
+              }}
+              className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+              aria-label="Toggle theme"
+              data-testid="button-toggle-theme"
+            >
+              <Sun className="h-4 w-4 hidden dark:block" />
+              <Moon className="h-4 w-4 block dark:hidden" />
+            </button>
           </div>
         </div>
       </nav>

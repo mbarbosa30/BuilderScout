@@ -17,7 +17,7 @@ Preferred communication style: Simple, everyday language.
 - **Routing**: Wouter (lightweight client-side router) — single main route (`/` → Dashboard)
 - **State Management**: TanStack React Query for server state; local React state for UI
 - **UI Components**: shadcn/ui (new-york style) built on Radix UI primitives with Tailwind CSS v4
-- **Styling**: Tailwind CSS with CSS variables for theming, dark mode enabled by default (`class="dark"` on html), custom font (Geist / Geist Mono)
+- **Styling**: Tailwind CSS with CSS variables for theming, light/dark mode toggle with localStorage persistence (defaults to dark). Inline script in `index.html` prevents theme flicker on load. Custom font (Geist / Geist Mono)
 - **Path aliases**: `@/` → `client/src/`, `@shared/` → `shared/`, `@assets/` → `attached_assets/`
 
 ### Backend

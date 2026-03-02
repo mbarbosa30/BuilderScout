@@ -58,6 +58,8 @@ import {
   Rocket,
   CircleDollarSign,
   Award,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -446,6 +448,18 @@ export default function Dashboard() {
               data-testid="button-toggle-pause"
             >
               {togglePause.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : isPaused ? "Resume" : "Pause"}
+            </button>
+            <button
+              onClick={() => {
+                const isDark = document.documentElement.classList.toggle('dark');
+                try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch {}
+              }}
+              className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+              aria-label="Toggle theme"
+              data-testid="button-toggle-theme"
+            >
+              <Sun className="h-4 w-4 hidden dark:block" />
+              <Moon className="h-4 w-4 block dark:hidden" />
             </button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
