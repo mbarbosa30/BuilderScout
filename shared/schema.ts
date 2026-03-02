@@ -32,6 +32,12 @@ export const winners = pgTable("winners", {
   ticker: text("ticker").notNull(),
   tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
   isReference: boolean("is_reference").notNull().default(false),
+  tokenAddress: text("token_address"),
+  volumeAtGraduation: text("volume_at_graduation"),
+  vestingStatus: text("vesting_status").notNull().default("pending"),
+  airdropStatus: text("airdrop_status").notNull().default("none"),
+  tokenManagerUrl: text("token_manager_url"),
+  graduatedAt: timestamp("graduated_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

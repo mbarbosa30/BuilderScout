@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema } from "@shared/schema";
+import { z } from "zod";
 import OpenAI from "openai";
 import { isAuthenticated } from "./auth";
 import * as twitter from "./services/twitter";
@@ -82,6 +83,34 @@ export async function registerRoutes(
     const id = parseInt(req.params.id as string);
     const updated = await storage.updateWinner(id, req.body);
     if (!updated) return res.status(404).json({ error: "Winner not found" });
+    res.json(updated);
+  });
+
+  const tokenManagerUpdateSchema = z.object({
+    vestingStatus: z.enum(["pending", "submitted", "active", "completed"]).optional(),
+    airdropStatus: z.enum(["none", "planned", "distributed"]).optional(),
+    tokenManagerUrl: z.string().url().nullable().optional(),
+  }).refine(data => Object.values(data).some(v => v !== undefined), {
+    message: "At least one field must be provided",
+  });
+
+  app.patch("/api/winners/:id/token-manager", isAuthenticated, async (req, res) => {
+    const id = parseInt(req.params.id as string);
+    if (isNaN(id)) return res.status(400).json({ error: "Invalid ID" });
+    const parsed = tokenManagerUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.flatten() });
+    }
+    const updateData: Record<string, any> = {};
+    if (parsed.data.vestingStatus) updateData.vestingStatus = parsed.data.vestingStatus;
+    if (parsed.data.airdropStatus) updateData.airdropStatus = parsed.data.airdropStatus;
+    if (parsed.data.tokenManagerUrl !== undefined) updateData.tokenManagerUrl = parsed.data.tokenManagerUrl;
+    const updated = await storage.updateWinner(id, updateData);
+    if (!updated) return res.status(404).json({ error: "Winner not found" });
+    await storage.createHistoryLog({
+      action: `Token Manager update: ${updated.name}`,
+      reason: `Updated ${Object.keys(updateData).join(", ")} for ${updated.name} (${updated.ticker}).`,
+    });
     res.json(updated);
   });
 

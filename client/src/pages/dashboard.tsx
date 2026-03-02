@@ -38,6 +38,9 @@ import {
   BookOpen,
   ArrowRight,
   Filter,
+  Package,
+  Send,
+  Calendar,
   Brain,
   Target,
   Layers,
@@ -1118,8 +1121,29 @@ export default function Dashboard() {
               <div className="space-y-0">
                 <div className="mb-6">
                   <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Graduated</h2>
-                  <p className="text-sm text-muted-foreground mt-1">Projects that hit volume targets and graduated to $SCOUT LP pairing.</p>
+                  <p className="text-sm text-muted-foreground mt-1">Projects that hit volume targets and graduated to $SCOUT LP pairing. Manage token lifecycle via Coinbase Token Manager.</p>
                 </div>
+
+                {winnersData.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-px border border-foreground/10 mb-6" data-testid="graduated-stats">
+                    <div className="p-3 bg-foreground/[0.02]">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Total</p>
+                      <p className="font-mono text-lg font-bold mt-1" data-testid="stat-total-graduated">{winnersData.length}</p>
+                    </div>
+                    <div className="p-3 bg-foreground/[0.02]">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Vesting Active</p>
+                      <p className="font-mono text-lg font-bold mt-1 text-emerald-400" data-testid="stat-vesting-active">{winnersData.filter(w => w.vestingStatus === "active").length}</p>
+                    </div>
+                    <div className="p-3 bg-foreground/[0.02]">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Airdrops Done</p>
+                      <p className="font-mono text-lg font-bold mt-1 text-blue-400" data-testid="stat-airdrops-done">{winnersData.filter(w => w.airdropStatus === "distributed").length}</p>
+                    </div>
+                    <div className="p-3 bg-foreground/[0.02]">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">References</p>
+                      <p className="font-mono text-lg font-bold mt-1" data-testid="stat-references">{winnersData.filter(w => w.isReference).length}</p>
+                    </div>
+                  </div>
+                )}
 
                 {loadingWinners ? (
                   <div data-testid="skeleton-graduated">
@@ -1137,32 +1161,25 @@ export default function Dashboard() {
                 ) : (
                   <div>
                     {winnersData.map(winner => (
-                      <div key={winner.id} className={`border-t border-foreground/10 py-4 flex items-start justify-between gap-4 hover:bg-foreground/[0.02] transition-colors ${winner.isReference ? 'bg-primary/5 -mx-4 px-4' : ''}`} data-testid={`card-winner-${winner.id}`}>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-3 mb-1">
-                            <span className="font-semibold">{winner.name}</span>
-                            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary">{winner.ticker}</span>
-                          </div>
-                          <p className="font-mono text-[10px] text-muted-foreground mb-2">{winner.author}</p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {winner.tags.map(tag => (
-                              <span key={tag} className="font-mono text-[10px] text-muted-foreground">{tag}</span>
-                            ))}
-                          </div>
-                        </div>
-                        <button
-                          className={`font-mono text-[10px] uppercase tracking-[0.1em] shrink-0 transition-colors ${winner.isReference ? 'text-primary font-medium' : 'text-muted-foreground hover:text-foreground underline'}`}
-                          onClick={() => toggleWinnerRef.mutate({ id: winner.id, isReference: !winner.isReference })}
-                          data-testid={`button-toggle-ref-${winner.id}`}
-                        >
-                          {winner.isReference ? "Reference" : "Set Reference"}
-                        </button>
-                      </div>
+                      <GraduatedCard key={winner.id} winner={winner} onToggleRef={(id, isRef) => toggleWinnerRef.mutate({ id, isReference: isRef })} />
                     ))}
                   </div>
                 )}
                 <div className="border-t border-foreground/10 py-4">
                   <AddWinnerCard onAdd={(data) => createWinner.mutate(data)} isPending={createWinner.isPending} />
+                </div>
+
+                <div className="border-t border-foreground/10 pt-4 mt-2">
+                  <a
+                    href="https://tokenmanager.coinbase.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground hover:text-foreground transition-colors underline"
+                    data-testid="link-token-manager"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    Open Coinbase Token Manager
+                  </a>
                 </div>
               </div>
             )}
@@ -1346,12 +1363,152 @@ function EditScoutForm({ scout, onSave, isPending, onCancel }: { scout: Scout; o
   );
 }
 
+function VestingStatusBadge({ status }: { status: string }) {
+  const config: Record<string, { label: string; className: string }> = {
+    pending: { label: "Pending", className: "text-muted-foreground bg-foreground/5" },
+    submitted: { label: "Submitted", className: "text-yellow-400 bg-yellow-400/10" },
+    active: { label: "Active", className: "text-emerald-400 bg-emerald-400/10" },
+    completed: { label: "Completed", className: "text-blue-400 bg-blue-400/10" },
+  };
+  const c = config[status] || config.pending;
+  return <span className={`font-mono text-[10px] uppercase tracking-[0.1em] px-2 py-0.5 ${c.className}`}>{c.label}</span>;
+}
+
+function AirdropStatusBadge({ status }: { status: string }) {
+  const config: Record<string, { label: string; className: string }> = {
+    none: { label: "None", className: "text-muted-foreground bg-foreground/5" },
+    planned: { label: "Planned", className: "text-yellow-400 bg-yellow-400/10" },
+    distributed: { label: "Distributed", className: "text-emerald-400 bg-emerald-400/10" },
+  };
+  const c = config[status] || config.none;
+  return <span className={`font-mono text-[10px] uppercase tracking-[0.1em] px-2 py-0.5 ${c.className}`}>{c.label}</span>;
+}
+
+function GraduatedCard({ winner, onToggleRef }: { winner: Winner; onToggleRef: (id: number, isRef: boolean) => void }) {
+  const queryClient = useQueryClient();
+  const updateTokenManager = useMutation({
+    mutationFn: async (data: { vestingStatus?: string; airdropStatus?: string; tokenManagerUrl?: string }) => {
+      const res = await apiRequest("PATCH", `/api/winners/${winner.id}/token-manager`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/winners"] });
+    },
+  });
+
+  const vestingOptions = ["pending", "submitted", "active", "completed"];
+  const airdropOptions = ["none", "planned", "distributed"];
+  const currentVestingIdx = vestingOptions.indexOf(winner.vestingStatus || "pending");
+  const currentAirdropIdx = airdropOptions.indexOf(winner.airdropStatus || "none");
+
+  return (
+    <div className={`border-t border-foreground/10 py-5 hover:bg-foreground/[0.02] transition-colors ${winner.isReference ? 'bg-primary/5 -mx-4 px-4' : ''}`} data-testid={`card-winner-${winner.id}`}>
+      <div className="flex items-start justify-between gap-4 mb-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3 mb-1">
+            <span className="font-semibold">{winner.name}</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary">{winner.ticker}</span>
+            {winner.isReference && <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary font-medium">Reference</span>}
+          </div>
+          <div className="flex items-center gap-3 font-mono text-[10px] text-muted-foreground">
+            <span>{winner.author}</span>
+            {winner.tokenAddress && (
+              <>
+                <span className="text-foreground/20">|</span>
+                <span className="font-mono">{winner.tokenAddress.slice(0, 6)}...{winner.tokenAddress.slice(-4)}</span>
+              </>
+            )}
+            {winner.volumeAtGraduation && (
+              <>
+                <span className="text-foreground/20">|</span>
+                <span>Vol: {winner.volumeAtGraduation}</span>
+              </>
+            )}
+            {winner.graduatedAt && (
+              <>
+                <span className="text-foreground/20">|</span>
+                <span>{new Date(winner.graduatedAt).toLocaleDateString()}</span>
+              </>
+            )}
+          </div>
+        </div>
+        <button
+          className={`font-mono text-[10px] uppercase tracking-[0.1em] shrink-0 transition-colors ${winner.isReference ? 'text-primary font-medium' : 'text-muted-foreground hover:text-foreground underline'}`}
+          onClick={() => onToggleRef(winner.id, !winner.isReference)}
+          data-testid={`button-toggle-ref-${winner.id}`}
+        >
+          {winner.isReference ? "Reference" : "Set Ref"}
+        </button>
+      </div>
+
+      {winner.tags.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mb-3">
+          {winner.tags.map(tag => (
+            <span key={tag} className="font-mono text-[10px] text-muted-foreground">{tag}</span>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-4 mt-3">
+        <div className="flex items-center gap-2" data-testid={`vesting-status-${winner.id}`}>
+          <Package className="h-3 w-3 text-muted-foreground" />
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mr-1">Vesting:</span>
+          <VestingStatusBadge status={winner.vestingStatus || "pending"} />
+          {currentVestingIdx < vestingOptions.length - 1 && (
+            <button
+              className="font-mono text-[10px] text-muted-foreground hover:text-foreground underline"
+              onClick={() => updateTokenManager.mutate({ vestingStatus: vestingOptions[currentVestingIdx + 1] })}
+              disabled={updateTokenManager.isPending}
+              data-testid={`button-advance-vesting-${winner.id}`}
+            >
+              {updateTokenManager.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <ArrowRight className="h-3 w-3" />}
+            </button>
+          )}
+        </div>
+
+        <span className="text-foreground/10">|</span>
+
+        <div className="flex items-center gap-2" data-testid={`airdrop-status-${winner.id}`}>
+          <Send className="h-3 w-3 text-muted-foreground" />
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mr-1">Airdrop:</span>
+          <AirdropStatusBadge status={winner.airdropStatus || "none"} />
+          {currentAirdropIdx < airdropOptions.length - 1 && (
+            <button
+              className="font-mono text-[10px] text-muted-foreground hover:text-foreground underline"
+              onClick={() => updateTokenManager.mutate({ airdropStatus: airdropOptions[currentAirdropIdx + 1] })}
+              disabled={updateTokenManager.isPending}
+              data-testid={`button-advance-airdrop-${winner.id}`}
+            >
+              {updateTokenManager.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <ArrowRight className="h-3 w-3" />}
+            </button>
+          )}
+        </div>
+
+        <span className="text-foreground/10">|</span>
+
+        <a
+          href={winner.tokenManagerUrl || "https://tokenmanager.coinbase.com"}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground underline"
+          data-testid={`link-token-manager-${winner.id}`}
+        >
+          <ExternalLink className="h-3 w-3" />
+          Token Manager
+        </a>
+      </div>
+    </div>
+  );
+}
+
 function AddWinnerCard({ onAdd, isPending }: { onAdd: (data: any) => void; isPending: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   const [name, setName] = useState("");
   const [author, setAuthor] = useState("");
   const [ticker, setTicker] = useState("");
   const [tags, setTags] = useState("");
+  const [tokenAddress, setTokenAddress] = useState("");
+  const [volumeAtGraduation, setVolumeAtGraduation] = useState("");
 
   const handleSubmit = () => {
     if (!name || !author || !ticker) return;
@@ -1361,25 +1518,36 @@ function AddWinnerCard({ onAdd, isPending }: { onAdd: (data: any) => void; isPen
       ticker,
       tags: tags.split(",").map(t => t.trim()).filter(Boolean),
       isReference: false,
+      ...(tokenAddress && { tokenAddress }),
+      ...(volumeAtGraduation && { volumeAtGraduation }),
+      graduatedAt: new Date(),
     });
-    setName(""); setAuthor(""); setTicker(""); setTags("");
+    setName(""); setAuthor(""); setTicker(""); setTags(""); setTokenAddress(""); setVolumeAtGraduation("");
     setIsOpen(false);
   };
 
   if (!isOpen) {
     return (
       <button className="w-full text-left font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground underline" onClick={() => setIsOpen(true)} data-testid="button-add-winner">
-        + Add Winner
+        + Add Graduated Project
       </button>
     );
   }
 
   return (
     <div className="border border-foreground/10 p-4 space-y-3">
-      <Input placeholder="Project Name" value={name} onChange={(e) => setName(e.target.value)} className="h-9 text-sm font-mono" data-testid="input-winner-name" />
-      <Input placeholder="@author" value={author} onChange={(e) => setAuthor(e.target.value)} className="h-9 text-sm font-mono" data-testid="input-winner-author" />
-      <Input placeholder="$TICKER" value={ticker} onChange={(e) => setTicker(e.target.value)} className="h-9 text-sm font-mono" data-testid="input-winner-ticker" />
-      <Input placeholder="Tags (comma separated)" value={tags} onChange={(e) => setTags(e.target.value)} className="h-9 text-sm" data-testid="input-winner-tags" />
+      <div className="grid grid-cols-2 gap-3">
+        <Input placeholder="Project Name" value={name} onChange={(e) => setName(e.target.value)} className="h-9 text-sm font-mono" data-testid="input-winner-name" />
+        <Input placeholder="@author" value={author} onChange={(e) => setAuthor(e.target.value)} className="h-9 text-sm font-mono" data-testid="input-winner-author" />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Input placeholder="$TICKER" value={ticker} onChange={(e) => setTicker(e.target.value)} className="h-9 text-sm font-mono" data-testid="input-winner-ticker" />
+        <Input placeholder="0x... Token Address" value={tokenAddress} onChange={(e) => setTokenAddress(e.target.value)} className="h-9 text-sm font-mono" data-testid="input-winner-token-address" />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Input placeholder="Tags (comma separated)" value={tags} onChange={(e) => setTags(e.target.value)} className="h-9 text-sm" data-testid="input-winner-tags" />
+        <Input placeholder="Volume at graduation" value={volumeAtGraduation} onChange={(e) => setVolumeAtGraduation(e.target.value)} className="h-9 text-sm font-mono" data-testid="input-winner-volume" />
+      </div>
       <div className="flex gap-2">
         <Button size="sm" className="flex-1 h-8 text-xs font-mono uppercase tracking-[0.1em]" onClick={handleSubmit} disabled={isPending} data-testid="button-submit-winner">
           {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Add"}

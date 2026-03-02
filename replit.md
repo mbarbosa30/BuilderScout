@@ -27,6 +27,7 @@ The project is a full-stack TypeScript application.
 - **Automated Scouting**: A background service searches X, scores tweets using Grok AI, enriches data with Talent Protocol scores, and adds qualifying projects to the feed. It supports configurable frequency, manual scans, and tracks accounts followed by @BuilderScout.
 - **AI Deep Review**: Integrates X tweets and GitHub data for comprehensive builder analysis using Grok AI.
 - **Traction Analysis**: Evaluates builder project traction by analyzing GitHub repos (activity, community health), X social buzz, Hacker News mentions, Tranco traffic, npm downloads, and Wayback Machine presence.
+- **Coinbase Token Manager Integration**: The Graduated tab tracks token lifecycle post-launch — vesting status (pending → submitted → active → completed), airdrop status (none → planned → distributed), and links to Coinbase Token Manager (tokenmanager.coinbase.com) for enterprise token operations. The `winners` table stores tokenAddress, volumeAtGraduation, vestingStatus, airdropStatus, tokenManagerUrl, and graduatedAt fields. A dedicated API endpoint (`PATCH /api/winners/:id/token-manager`) manages status transitions.
 
 ## External Dependencies
 
