@@ -91,20 +91,20 @@ export default function Landing() {
                 </button>
               </div>
 
-              <div className="flex items-center gap-0 font-mono text-sm border-t border-foreground/10 pt-6">
-                <div className="pr-8" data-testid="stat-scanning">
-                  <span className="text-2xl font-bold text-foreground">Potential</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-3">Based</span>
+              <div className="flex flex-wrap items-center gap-4 sm:gap-0 font-mono text-sm border-t border-foreground/10 pt-6">
+                <div className="pr-4 sm:pr-8" data-testid="stat-scanning">
+                  <span className="text-xl sm:text-2xl font-bold text-foreground">Potential</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Based</span>
                 </div>
-                <span className="text-foreground/20 mx-0">|</span>
-                <div className="px-8" data-testid="stat-launches">
-                  <span className="text-2xl font-bold text-foreground">Fair</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-3">Launch</span>
+                <span className="text-foreground/20 mx-0 hidden sm:inline">|</span>
+                <div className="px-0 sm:px-8" data-testid="stat-launches">
+                  <span className="text-xl sm:text-2xl font-bold text-foreground">Fair</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Launch</span>
                 </div>
-                <span className="text-foreground/20 mx-0">|</span>
-                <div className="pl-8" data-testid="stat-scout">
-                  <span className="text-2xl font-bold text-primary">$SCOUT</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-3">Builder Index</span>
+                <span className="text-foreground/20 mx-0 hidden sm:inline">|</span>
+                <div className="pl-0 sm:pl-8" data-testid="stat-scout">
+                  <span className="text-xl sm:text-2xl font-bold text-primary">$SCOUT</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Builder Index</span>
                 </div>
               </div>
             </div>
@@ -234,7 +234,7 @@ export default function Landing() {
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                   {mode === "register" && (
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1.5">
                         <Label htmlFor="firstName" className="font-mono text-[10px] uppercase tracking-[0.1em]">First name</Label>
                         <Input id="firstName" type="text" placeholder="John" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-first-name" />

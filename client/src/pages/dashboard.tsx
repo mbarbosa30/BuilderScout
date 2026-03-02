@@ -477,20 +477,22 @@ export default function Dashboard() {
         </div>
 
         {isMobileMenuOpen && (
-          <div className="md:hidden border-t border-foreground/10 bg-background px-4 py-2 overflow-x-auto scrollbar-none flex gap-0">
-            {tabs.map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => { setActiveTab(tab.id); setIsMobileMenuOpen(false); }}
-                className={`px-3 py-2 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors whitespace-nowrap ${activeTab === tab.id ? 'text-foreground font-medium border-b-2 border-primary' : 'text-muted-foreground hover:text-foreground'}`}
-                data-testid={`nav-mobile-${tab.id}`}
-              >
-                {tab.label}
-                {tab.count != null && tab.count > 0 && (
-                  <span className="ml-1 text-muted-foreground/60">{tab.count}</span>
-                )}
-              </button>
-            ))}
+          <div className="md:hidden border-t border-foreground/10 bg-background px-4 py-2 relative">
+            <div className="overflow-x-auto scrollbar-none flex gap-0" style={{ maskImage: 'linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent)', WebkitMaskImage: 'linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent)' }}>
+              {tabs.map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => { setActiveTab(tab.id); setIsMobileMenuOpen(false); }}
+                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors whitespace-nowrap ${activeTab === tab.id ? 'text-foreground font-medium border-b-2 border-primary' : 'text-muted-foreground hover:text-foreground'}`}
+                  data-testid={`nav-mobile-${tab.id}`}
+                >
+                  {tab.label}
+                  {tab.count != null && tab.count > 0 && (
+                    <span className="ml-1 text-muted-foreground/60">{tab.count}</span>
+                  )}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -770,7 +772,7 @@ export default function Dashboard() {
                   <p className="text-sm text-muted-foreground mt-1">Talk to BuilderScout — ask about builders, evaluate projects, or adjust strategy.</p>
                 </div>
                 
-                <div className="border border-foreground/10 flex flex-col overflow-hidden h-[calc(100vh-220px)]">
+                <div className="border border-foreground/10 flex flex-col overflow-hidden h-[calc(100vh-180px)] sm:h-[calc(100vh-220px)]">
                   <div className="flex-1 overflow-auto p-6 space-y-4">
                     {loadingMessages ? (
                       <div className="space-y-4 animate-pulse">
@@ -1789,20 +1791,20 @@ function TokenDashboard() {
         </div>
       ) : (
         <>
-          <div className="flex items-baseline gap-8 border-t border-foreground/10 py-4">
+          <div className="flex flex-wrap items-baseline gap-4 sm:gap-8 border-t border-foreground/10 py-4">
             <div>
               <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Cap</p>
-              <p className="font-mono text-2xl font-bold" data-testid="text-total-mcap">{formatUsd(totalMarketCap)}</p>
+              <p className="font-mono text-lg sm:text-2xl font-bold" data-testid="text-total-mcap">{formatUsd(totalMarketCap)}</p>
             </div>
-            <span className="text-muted-foreground/30 font-mono">|</span>
+            <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
             <div>
               <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
-              <p className="font-mono text-2xl font-bold" data-testid="text-total-volume">{formatUsd(totalVolume24h)}</p>
+              <p className="font-mono text-lg sm:text-2xl font-bold" data-testid="text-total-volume">{formatUsd(totalVolume24h)}</p>
             </div>
-            <span className="text-muted-foreground/30 font-mono">|</span>
+            <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
             <div>
               <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
-              <p className="font-mono text-2xl font-bold" data-testid="text-total-liquidity">{formatUsd(totalLiquidity)}</p>
+              <p className="font-mono text-lg sm:text-2xl font-bold" data-testid="text-total-liquidity">{formatUsd(totalLiquidity)}</p>
             </div>
           </div>
 
