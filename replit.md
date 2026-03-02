@@ -4,7 +4,7 @@
 
 BuilderScout exists to help builders become self-sustainable. Powered by Selfclaw and Talent Protocol, it discovers great builders on X, evaluates their work on potential (not vanity metrics), and launches community-driven fair tokens for qualifying projects on Base via @bankrbot. Trading fees from every token flow back to builders and their communities — turning real innovation into an ongoing income stream. The market reacts in real-time to builder growth and engagement. $SCOUT is the builder index token that ties all graduated projects together.
 
-The application is a full-stack TypeScript project with a React frontend and Express backend, backed by PostgreSQL. The dashboard provides these main sections: Scout Feed (scouting activity with launch readiness indicators), Agent Chat (natural language control), Launches & Tokens (live market data), Discover Builders (Talent Protocol-powered), Graduated (successful launches paired with $SCOUT), Decision Log (audit trail), and How It Works (full pipeline explanation).
+The application is a full-stack TypeScript project with a React frontend and Express backend, backed by PostgreSQL. The dashboard uses a **collapsible sidebar navigation** (fixed on lg+ screens, overlay on mobile) with grouped sections: Scouting (Scout Feed, Chat), Market (Launches, Graduated), Intelligence (Discover, Decision Log), System (Settings, How It Works). The Scout URL input and action buttons (Scan Now, Start/Stop Auto-Scout, Add Project) live inside the Feed tab only. Settings has sub-navigation for quick section jumping (Identity, Targets, Engine, AI Model, Behavior, Users).
 
 ## User Preferences
 

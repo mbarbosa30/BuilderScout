@@ -60,6 +60,10 @@ import {
   Award,
   Sun,
   Moon,
+  PanelLeftClose,
+  PanelLeft,
+  HelpCircle,
+  ChevronRight,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -384,63 +388,133 @@ export default function Dashboard() {
   const launchReadyCount = scouts.filter(s => s.score >= parseInt(configData.minThreshold || "85") && s.type !== "launch").length;
   const launchedCount = scouts.filter(s => s.type === "launch").length;
 
-  const tabs = [
-    { id: "feed", label: "Scout Feed", count: scouts.length },
-    { id: "chat", label: "Chat", count: null },
-    { id: "tokens", label: "Launches", count: null },
-    { id: "discover", label: "Discover", count: null },
-    { id: "gallery", label: "Graduated", count: winnersData.length || null },
-    { id: "history", label: "Decision Log", count: historyData.length || null },
-    { id: "how-it-works", label: "How It Works", count: null },
-    { id: "config", label: "Settings", count: null },
+  const navSections = [
+    {
+      label: "Scouting",
+      items: [
+        { id: "feed", label: "Scout Feed", icon: Radar, count: scouts.length },
+        { id: "chat", label: "Chat", icon: MessageSquare, count: null },
+      ],
+    },
+    {
+      label: "Market",
+      items: [
+        { id: "tokens", label: "Launches", icon: Coins, count: null },
+        { id: "gallery", label: "Graduated", icon: Award, count: winnersData.length || null },
+      ],
+    },
+    {
+      label: "Intelligence",
+      items: [
+        { id: "discover", label: "Discover", icon: Compass, count: null },
+        { id: "history", label: "Decision Log", icon: History, count: historyData.length || null },
+      ],
+    },
+    {
+      label: "System",
+      items: [
+        { id: "config", label: "Settings", icon: Settings, count: null },
+        { id: "how-it-works", label: "How It Works", icon: HelpCircle, count: null },
+      ],
+    },
   ];
 
   const launchCount = scouts.filter(s => s.type === "launch").length;
   const maxLaunches = parseInt(configData.maxDailyLaunches || "5");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-50 bg-background border-b border-foreground/10">
-        <div className="flex items-center justify-between px-4 md:px-6 h-12">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" className="md:hidden text-muted-foreground -ml-2" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} data-testid="button-open-menu">
+    <div className="min-h-screen bg-background text-foreground flex">
+      {isMobileMenuOpen && (
+        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} />
+      )}
+
+      <aside className={`fixed lg:sticky top-0 left-0 z-50 lg:z-30 h-screen flex flex-col bg-background border-r border-foreground/10 transition-all duration-200 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} ${sidebarOpen ? 'w-56' : 'w-14'}`}>
+        <div className={`flex items-center h-12 border-b border-foreground/10 shrink-0 ${sidebarOpen ? 'justify-between px-4' : 'justify-center px-0'}`}>
+          {sidebarOpen && (
+            <h1 className="font-mono text-[11px] uppercase tracking-[0.2em] font-bold" data-testid="text-app-title">BuilderScout</h1>
+          )}
+          <button
+            onClick={() => { setSidebarOpen(!sidebarOpen); if (!sidebarOpen) setIsMobileMenuOpen(false); }}
+            className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+            data-testid="button-toggle-sidebar"
+          >
+            {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
+          </button>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto py-3" data-testid="nav-sidebar">
+          {navSections.map((section) => (
+            <div key={section.label} className="mb-1">
+              {sidebarOpen && (
+                <p className="font-mono text-[9px] uppercase tracking-[0.15em] text-muted-foreground/50 px-4 py-2">{section.label}</p>
+              )}
+              {!sidebarOpen && section.label !== navSections[0].label && (
+                <div className="border-t border-foreground/5 mx-2 my-1" />
+              )}
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => { setActiveTab(item.id); setIsMobileMenuOpen(false); }}
+                    className={`w-full flex items-center gap-3 transition-colors ${sidebarOpen ? 'px-4 py-2' : 'px-0 py-2 justify-center'} ${isActive ? 'text-foreground bg-foreground/[0.05] border-l-2 border-primary' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/[0.02] border-l-2 border-transparent'}`}
+                    data-testid={`nav-${item.id}`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {sidebarOpen && (
+                      <>
+                        <span className="font-mono text-[11px] uppercase tracking-[0.08em] flex-1 text-left">{item.label}</span>
+                        {item.count != null && item.count > 0 && (
+                          <span className="font-mono text-[10px] text-muted-foreground/50">{item.count}</span>
+                        )}
+                      </>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        {sidebarOpen && (
+          <div className="border-t border-foreground/10 px-4 py-3 shrink-0">
+            <div className="flex items-center justify-between font-mono text-[10px]">
+              <div>
+                <span className="text-muted-foreground" data-testid="text-scout-count">{scouts.length}</span>
+                <span className="uppercase tracking-[0.1em] text-muted-foreground/50 ml-1">scouted</span>
+              </div>
+              <div>
+                <span className="text-muted-foreground" data-testid="text-launch-count">{launchCount}</span>
+                <span className="uppercase tracking-[0.1em] text-muted-foreground/50 ml-1">launched</span>
+              </div>
+            </div>
+            <div className="flex items-center justify-between font-mono text-[10px] mt-1">
+              <div>
+                <span className="text-foreground font-medium" data-testid="text-graduated-count">{winnersData.length}</span>
+                <span className="uppercase tracking-[0.1em] text-muted-foreground/50 ml-1">graduated</span>
+              </div>
+              <span className={`uppercase tracking-[0.1em] ${isPaused ? 'text-amber-400' : 'text-emerald-400'}`} data-testid="status-system">
+                {isPaused ? "Paused" : scoutStatus?.isRunning ? "Scouting" : "Active"}
+              </span>
+            </div>
+          </div>
+        )}
+      </aside>
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="sticky top-0 z-20 bg-background border-b border-foreground/10 h-12 flex items-center justify-between px-4 md:px-6 shrink-0">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" className="lg:hidden text-muted-foreground -ml-2" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} data-testid="button-open-menu">
               <Menu className="h-5 w-5" />
             </Button>
-            <h1 className="font-mono text-[11px] uppercase tracking-[0.2em] font-bold" data-testid="text-app-title">BuilderScout</h1>
-            <span className="font-mono text-[10px] uppercase tracking-[0.1em] hidden sm:inline" data-testid="status-system">
-              {isPaused ? (
-                <span className="text-muted-foreground">Paused</span>
-              ) : (
-                <span className="text-muted-foreground">{scoutStatus?.isRunning ? "Scouting" : "Active"}</span>
-              )}
+            <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
+              {navSections.flatMap(s => s.items).find(i => i.id === activeTab)?.label}
             </span>
           </div>
 
-          <nav className="hidden md:flex items-center gap-0 overflow-x-auto scrollbar-none" data-testid="nav-tabs">
-            {tabs.map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-3.5 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors border-b-2 whitespace-nowrap ${activeTab === tab.id ? 'border-primary text-foreground font-medium' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-                data-testid={`nav-${tab.id}`}
-              >
-                {tab.label}
-                {tab.count != null && tab.count > 0 && (
-                  <span className="ml-1 text-muted-foreground/60">{tab.count}</span>
-                )}
-              </button>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-4">
-            <div className="hidden lg:flex items-center font-mono text-[11px]">
-              <span className="text-muted-foreground" data-testid="text-scout-count">{scouts.length}</span>
-              <span className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 ml-1 mr-4">scouted</span>
-              <span className="text-muted-foreground" data-testid="text-launch-count">{launchCount}</span>
-              <span className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 ml-1 mr-4">launched</span>
-              <span className="text-foreground font-medium" data-testid="text-graduated-count">{winnersData.length}</span>
-              <span className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 ml-1">graduated</span>
-            </div>
+          <div className="flex items-center gap-3">
             <button
               onClick={() => togglePause.mutate()}
               disabled={togglePause.isPending}
@@ -474,109 +548,91 @@ export default function Dashboard() {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-        </div>
+        </header>
 
-        {isMobileMenuOpen && (
-          <div className="md:hidden border-t border-foreground/10 bg-background px-4 py-2 relative">
-            <div className="overflow-x-auto scrollbar-none flex gap-0" style={{ maskImage: 'linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent)', WebkitMaskImage: 'linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent)' }}>
-              {tabs.map(tab => (
-                <button
-                  key={tab.id}
-                  onClick={() => { setActiveTab(tab.id); setIsMobileMenuOpen(false); }}
-                  className={`px-3 py-2 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors whitespace-nowrap ${activeTab === tab.id ? 'text-foreground font-medium border-b-2 border-primary' : 'text-muted-foreground hover:text-foreground'}`}
-                  data-testid={`nav-mobile-${tab.id}`}
-                >
-                  {tab.label}
-                  {tab.count != null && tab.count > 0 && (
-                    <span className="ml-1 text-muted-foreground/60">{tab.count}</span>
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="flex items-center gap-2 px-4 md:px-6 h-11 border-t border-foreground/5">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              value={scoutUrl}
-              onChange={(e) => setScoutUrl(e.target.value)}
-              placeholder="Paste X URL to scout..."
-              className="pl-8 h-8 text-xs font-mono bg-background border-foreground/10"
-              data-testid="input-scout-url"
-              onKeyDown={(e) => { if (e.key === "Enter") handleManualScout(); }}
-            />
-          </div>
-          <Button size="sm" className="h-8 text-xs px-3 font-mono uppercase tracking-[0.05em]" onClick={handleManualScout} disabled={evaluateUrl.isPending} data-testid="button-scout-now">
-            {evaluateUrl.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Scout"}
-          </Button>
-          {isPaused && (
-            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hidden md:inline" data-testid="badge-paused">System paused</span>
-          )}
-        </div>
-      </header>
-
-      <main className="flex-1">
-        <div className="p-4 md:p-6 lg:p-8">
-          <div className="max-w-6xl mx-auto h-full flex flex-col">
+        <main className="flex-1 overflow-auto">
+          <div className="p-4 md:p-6 lg:p-8">
+            <div className="max-w-6xl mx-auto h-full flex flex-col">
 
             {/* ========== LIVE FEED ========== */}
             {activeTab === "feed" && (
               <div className="space-y-0">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
-                  <div>
-                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Scout Feed</h2>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Builder projects discovered and evaluated for token launches.
-                      {scoutStatus?.lastScanTime && (
-                        <span className="ml-2 font-mono text-[10px]">Last scan: {timeAgo(scoutStatus.lastScanTime)}</span>
-                      )}
-                    </p>
+                <div className="mb-4">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 mb-4">
+                    <div className="relative flex-1 w-full sm:max-w-md">
+                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        value={scoutUrl}
+                        onChange={(e) => setScoutUrl(e.target.value)}
+                        placeholder="Paste X URL to scout..."
+                        className="pl-8 h-9 text-xs font-mono bg-background border-foreground/10"
+                        data-testid="input-scout-url"
+                        onKeyDown={(e) => { if (e.key === "Enter") handleManualScout(); }}
+                      />
+                    </div>
+                    <Button size="sm" className="h-9 text-xs px-4 font-mono uppercase tracking-[0.05em]" onClick={handleManualScout} disabled={evaluateUrl.isPending} data-testid="button-scout-now">
+                      {evaluateUrl.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Search className="h-3.5 w-3.5 mr-1.5" />}
+                      Scout
+                    </Button>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs font-mono uppercase tracking-[0.05em] gap-1.5"
                       onClick={() => triggerScan.mutate()}
                       disabled={triggerScan.isPending || scoutStatus?.scanInProgress}
                       data-testid="button-manual-scan"
                     >
                       {triggerScan.isPending || scoutStatus?.scanInProgress ? (
-                        <Loader2 className="h-3 w-3 animate-spin inline mr-1" />
-                      ) : null}
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-3 w-3" />
+                      )}
                       {scoutStatus?.scanInProgress ? "Scanning..." : "Scan Now"}
-                    </button>
-                    <span className="text-foreground/15">|</span>
+                    </Button>
                     {scoutStatus?.isRunning ? (
-                      <button
-                        className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs font-mono uppercase tracking-[0.05em] gap-1.5"
                         onClick={() => stopScouting.mutate()}
                         disabled={stopScouting.isPending}
                         data-testid="button-stop-scouting"
                       >
+                        <Pause className="h-3 w-3" />
                         Stop Auto-Scout
-                      </button>
+                      </Button>
                     ) : (
-                      <button
-                        className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs font-mono uppercase tracking-[0.05em] gap-1.5"
                         onClick={() => startScouting.mutate()}
                         disabled={startScouting.isPending}
                         data-testid="button-start-scouting"
                       >
-                        {startScouting.isPending ? (
-                          <Loader2 className="h-3 w-3 animate-spin inline mr-1" />
-                        ) : null}
+                        {startScouting.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
                         Start Auto-Scout
-                      </button>
+                      </Button>
                     )}
-                    <span className="text-foreground/15">|</span>
-                    <button
-                      className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs font-mono uppercase tracking-[0.05em] gap-1.5"
                       onClick={() => setShowAddProject(!showAddProject)}
                       data-testid="button-add-project"
                     >
-                      + Add Project
-                    </button>
+                      <Plus className="h-3 w-3" />
+                      Add Project
+                    </Button>
+                    {scoutStatus?.lastScanTime && (
+                      <span className="font-mono text-[10px] text-muted-foreground/60 ml-auto">Last scan: {timeAgo(scoutStatus.lastScanTime)}</span>
+                    )}
+                    {isPaused && (
+                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-amber-400 ml-2" data-testid="badge-paused">System paused</span>
+                    )}
                   </div>
                 </div>
 
@@ -633,9 +689,9 @@ export default function Dashboard() {
                 )}
 
                 {isPaused && (
-                  <div className="flex items-center gap-3 p-3 border border-foreground/10 text-muted-foreground text-sm font-mono text-xs" data-testid="banner-paused-feed">
-                    <span className="uppercase tracking-[0.1em] text-[10px] font-medium text-foreground shrink-0">Paused</span>
-                    <span className="text-[11px]">No new public actions will be taken. You can still scout manually and chat.</span>
+                  <div className="flex items-center gap-3 p-3 border border-amber-400/20 bg-amber-400/5 text-sm font-mono text-xs mb-2" data-testid="banner-paused-feed">
+                    <Pause className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                    <span className="text-[11px] text-muted-foreground">System paused — no public actions. You can still scout manually and chat.</span>
                   </div>
                 )}
 
@@ -772,7 +828,7 @@ export default function Dashboard() {
                   <p className="text-sm text-muted-foreground mt-1">Talk to BuilderScout — ask about builders, evaluate projects, or adjust strategy.</p>
                 </div>
                 
-                <div className="border border-foreground/10 flex flex-col overflow-hidden h-[calc(100vh-180px)] sm:h-[calc(100vh-220px)]">
+                <div className="border border-foreground/10 flex flex-col overflow-hidden h-[calc(100vh-200px)]">
                   <div className="flex-1 overflow-auto p-6 space-y-4">
                     {loadingMessages ? (
                       <div className="space-y-4 animate-pulse">
@@ -962,6 +1018,7 @@ export default function Dashboard() {
           </div>
         </div>
       </main>
+      </div>
 
       <AlertDialog open={!!deletingScout} onOpenChange={(open) => !open && setDeletingScout(null)}>
         <AlertDialogContent>
@@ -1203,21 +1260,51 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
     );
   }, [threshold, maxLaunches, frequency, autoLaunch, autoCollab, manualApproval, xHandle, studioName, studioBio, watchAccounts, keywords, followerNetworks, aiModel, configData]);
 
+  const configSections = [
+    { id: "identity", label: "Identity" },
+    { id: "targets", label: "Targets" },
+    { id: "engine", label: "Engine" },
+    { id: "ai-model", label: "AI Model" },
+    { id: "behavior", label: "Behavior" },
+  ];
+  if (isAdmin) configSections.push({ id: "users", label: "Users" });
+
+  const scrollToSection = (id: string) => {
+    document.getElementById(`config-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
     <div className="space-y-6 pb-20">
-      <div>
-        <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Quick Settings</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Changes take effect on the next cycle.
-          {hasUnsavedChanges && (
-            <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.1em] text-primary">Unsaved changes</span>
-          )}
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Settings</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Changes take effect on the next cycle.
+            {hasUnsavedChanges && (
+              <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.1em] text-primary">Unsaved changes</span>
+            )}
+          </p>
+        </div>
+      </div>
+
+      <div className="sticky top-0 z-10 bg-background border-b border-foreground/10 -mx-4 md:-mx-6 lg:-mx-8 px-4 md:px-6 lg:px-8">
+        <div className="flex items-center gap-0 overflow-x-auto scrollbar-none">
+          {configSections.map((s) => (
+            <button
+              key={s.id}
+              onClick={() => scrollToSection(s.id)}
+              className="px-3 py-2.5 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
+              data-testid={`config-nav-${s.id}`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
       </div>
       
       <div className="max-w-4xl space-y-0">
 
-        <div className="border-t border-foreground/10 py-6">
+        <div id="config-identity" className="border-t border-foreground/10 py-6 scroll-mt-20">
           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Identity</p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
@@ -1253,7 +1340,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
           </div>
         </div>
 
-        <div className="border-t border-foreground/10 py-6">
+        <div id="config-targets" className="border-t border-foreground/10 py-6 scroll-mt-20">
           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Scouting Targets</p>
           <div className="space-y-5">
             <div className="space-y-2">
@@ -1292,7 +1379,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
           </div>
         </div>
 
-        <div className="border-t border-foreground/10 py-6">
+        <div id="config-engine" className="border-t border-foreground/10 py-6 scroll-mt-20">
           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Scouting Engine</p>
           <div className="space-y-6">
             <div className="space-y-4">
@@ -1332,7 +1419,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-0 md:gap-8">
-          <div className="border-t border-foreground/10 py-6">
+          <div id="config-ai-model" className="border-t border-foreground/10 py-6 scroll-mt-20">
             <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">AI Model</p>
             <div className="space-y-2">
               {AI_MODELS.map(m => (
@@ -1358,7 +1445,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
             </div>
           </div>
 
-          <div className="border-t border-foreground/10 py-6">
+          <div id="config-behavior" className="border-t border-foreground/10 py-6 scroll-mt-20">
             <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Public Behavior</p>
             <div className="space-y-5">
               <div className="flex items-center justify-between">
@@ -1396,7 +1483,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
         </button>
       </div>
 
-      {isAdmin && <UserManagement />}
+      {isAdmin && <div id="config-users" className="scroll-mt-20"><UserManagement /></div>}
     </div>
   );
 }
