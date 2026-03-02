@@ -1567,7 +1567,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
   const [manualApproval, setManualApproval] = useState(configData.requireApproval === "true");
 
   const [xHandle, setXHandle] = useState(configData.xHandle || "");
-  const [studioName, setStudioName] = useState(configData.studioName || "Selfclaw");
+  const [studioName, setStudioName] = useState(configData.studioName || "Zeno");
   const [studioBio, setStudioBio] = useState(configData.studioBio || "");
 
   const [watchAccounts, setWatchAccounts] = useState(configData.watchAccounts || "");
@@ -1585,7 +1585,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
     setAutoCollab(configData.autoCollabDM !== "false");
     setManualApproval(configData.requireApproval === "true");
     setXHandle(configData.xHandle || "");
-    setStudioName(configData.studioName || "Selfclaw");
+    setStudioName(configData.studioName || "Zeno");
     setStudioBio(configData.studioBio || "");
     setWatchAccounts(configData.watchAccounts || "");
     setKeywords(configData.keywords || "");
@@ -1629,7 +1629,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
       String(autoCollab) !== (configData.autoCollabDM !== "false" ? "true" : "false") ||
       String(manualApproval) !== (configData.requireApproval === "true" ? "true" : "false") ||
       xHandle !== (configData.xHandle || "") ||
-      studioName !== (configData.studioName || "Selfclaw") ||
+      studioName !== (configData.studioName || "Zeno") ||
       studioBio !== (configData.studioBio || "") ||
       watchAccounts !== (configData.watchAccounts || "") ||
       keywords !== (configData.keywords || "") ||
@@ -1702,7 +1702,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
               <Input 
                 value={studioName} 
                 onChange={(e) => setStudioName(e.target.value)} 
-                placeholder="Selfclaw" 
+                placeholder="Zeno" 
                 className="h-9 text-sm font-mono" 
                 data-testid="input-studio-name" 
               />
@@ -3863,7 +3863,7 @@ function HowItWorksPanel() {
       <div className="border-t border-foreground/10 py-6">
         <p className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-2">The Vision</p>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          BuilderScout exists to help builders become self-sustainable. Powered by Selfclaw and Talent Protocol, it discovers great builders on X, evaluates their work on potential, and launches community-driven fair tokens for qualifying projects on Base. Trading fees from every token flow back to builders and their communities — turning real innovation into an ongoing income stream. The market reacts in real-time to builder growth and engagement, creating a direct feedback loop between building and value.
+          BuilderScout exists to help builders become self-sustainable. Powered by Zeno and Talent Protocol, it discovers great builders on X, evaluates their work on potential, and launches community-driven fair tokens for qualifying projects on Base. Trading fees from every token flow back to builders and their communities — turning real innovation into an ongoing income stream. The market reacts in real-time to builder growth and engagement, creating a direct feedback loop between building and value.
         </p>
       </div>
 
@@ -4006,7 +4006,7 @@ function HowItWorksPanel() {
         <p className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-2">Powered By</p>
         <div className="text-sm text-muted-foreground leading-relaxed">
           <ul className="list-none space-y-1">
-            <li><span className="font-medium text-foreground">Selfclaw</span> — AI agent infrastructure powering builder discovery and fair launches</li>
+            <li><span className="font-medium text-foreground">Zeno</span> — AI agent infrastructure powering builder discovery and fair launches</li>
             <li><span className="font-medium text-foreground">Talent Protocol</span> — Potential-based builder reputation and verified credentials</li>
             <li><span className="font-medium text-foreground">@bankrbot</span> — Community-driven fair token launches on Base</li>
             <li><span className="font-medium text-foreground">xAI Grok</span> — AI evaluation ensuring only genuine builders qualify</li>

@@ -284,7 +284,7 @@ export default function Landing() {
 
       <footer className="border-t border-foreground/10 py-6">
         <div className="max-w-5xl mx-auto px-6 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-          BuilderScout by Selfclaw &times; Talent Protocol &mdash; {new Date().getFullYear()}
+          BuilderScout by Zeno &times; Talent Protocol &mdash; {new Date().getFullYear()}
         </div>
       </footer>
     </div>
