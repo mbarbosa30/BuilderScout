@@ -31,7 +31,7 @@ function GridOverlay() {
       cancelAnimationFrame(rafId.current);
       rafId.current = requestAnimationFrame(() => {
         if (ref.current) {
-          ref.current.style.backgroundPositionY = `${window.scrollY * 0.3}px`;
+          ref.current.style.backgroundPositionY = `${window.scrollY * -0.3}px`;
         }
       });
     };
