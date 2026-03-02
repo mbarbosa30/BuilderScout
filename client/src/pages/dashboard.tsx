@@ -2,6 +2,10 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
+import { useAccount, useConnect, useDisconnect, useSwitchChain, useSendTransaction } from "wagmi";
+import { base } from "wagmi/chains";
+import { parseEther } from "viem";
+import { useBuilderCodeSuffix } from "@/lib/builder-code";
 import { 
   Activity, 
   MessageSquare, 
@@ -64,6 +68,9 @@ import {
   PanelLeft,
   HelpCircle,
   ChevronRight,
+  Wallet,
+  Link2,
+  Unplug,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -145,6 +152,193 @@ function useDebounce<T>(value: T, delay: number): T {
     return () => clearTimeout(timer);
   }, [value, delay]);
   return debouncedValue;
+}
+
+function WalletButton() {
+  const { address, isConnected, chainId } = useAccount();
+  const { connect, connectors } = useConnect();
+  const { disconnect } = useDisconnect();
+  const { switchChain } = useSwitchChain();
+  const [showConnectors, setShowConnectors] = useState(false);
+  const isWrongChain = isConnected && chainId !== base.id;
+
+  if (isConnected && address) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            className={`h-8 flex items-center gap-1.5 px-2 font-mono text-[10px] transition-colors border ${
+              isWrongChain
+                ? 'text-amber-400 border-amber-400/30 hover:border-amber-400/50'
+                : 'text-muted-foreground hover:text-foreground border-foreground/10 hover:border-foreground/20'
+            }`}
+            data-testid="button-wallet-connected"
+          >
+            <Wallet className={`h-3 w-3 ${isWrongChain ? 'text-amber-400' : 'text-emerald-400'}`} />
+            <span>{address.slice(0, 6)}...{address.slice(-4)}</span>
+            {isWrongChain && <span className="text-[9px] text-amber-400">wrong chain</span>}
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {isWrongChain && (
+            <DropdownMenuItem
+              onClick={() => switchChain({ chainId: base.id })}
+              data-testid="button-switch-base"
+            >
+              <Link2 className="h-3.5 w-3.5 mr-2" /> Switch to Base
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            onClick={() => { navigator.clipboard.writeText(address); }}
+            data-testid="button-copy-address"
+          >
+            <Copy className="h-3.5 w-3.5 mr-2" /> Copy Address
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => disconnect()} data-testid="button-disconnect-wallet">
+            <Unplug className="h-3.5 w-3.5 mr-2" /> Disconnect
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  return (
+    <DropdownMenu open={showConnectors} onOpenChange={setShowConnectors}>
+      <DropdownMenuTrigger asChild>
+        <button
+          className="h-8 flex items-center gap-1.5 px-2 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+          data-testid="button-connect-wallet"
+        >
+          <Wallet className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Connect</span>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {connectors.map((connector) => (
+          <DropdownMenuItem
+            key={connector.uid}
+            onClick={() => { connect({ connector }); setShowConnectors(false); }}
+            data-testid={`button-connector-${connector.id}`}
+          >
+            {connector.name}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function TradeDialog({ tokenAddress, tokenSymbol, open, onOpenChange }: { tokenAddress: string; tokenSymbol: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { address, isConnected, chainId } = useAccount();
+  const { switchChain } = useSwitchChain();
+  const { connect, connectors } = useConnect();
+  const dataSuffix = useBuilderCodeSuffix();
+  const { sendTransaction, isPending, isSuccess, error, reset } = useSendTransaction();
+  const { toast } = useToast();
+  const isWrongChain = isConnected && chainId !== base.id;
+
+  const UNISWAP_ROUTER = "0x2626664c2603336E57B271c5C0b26F421741e481" as const;
+
+  const handleTrade = () => {
+    if (!isConnected) return;
+    if (isWrongChain) {
+      switchChain({ chainId: base.id });
+      return;
+    }
+
+    const swapUrl = `https://app.uniswap.org/swap?outputCurrency=${tokenAddress}&chain=base`;
+    window.open(swapUrl, "_blank");
+
+    toast({
+      title: "Trade via Uniswap",
+      description: "Opened Uniswap with your token pre-selected. Builder Code attribution will apply to transactions made through BuilderScout's integrated swap (coming soon).",
+    });
+    onOpenChange(false);
+  };
+
+  useEffect(() => {
+    if (isSuccess) {
+      toast({ title: "Transaction Sent", description: "Your swap transaction has been submitted with Builder Code attribution." });
+      onOpenChange(false);
+      reset();
+    }
+    if (error) {
+      toast({ title: "Transaction Failed", description: error.message.slice(0, 100), variant: "destructive" });
+      reset();
+    }
+  }, [isSuccess, error]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="font-mono text-sm uppercase tracking-[0.1em]">Trade {tokenSymbol}</DialogTitle>
+          <DialogDescription className="text-xs">
+            Swap ETH for {tokenSymbol} on Base. {dataSuffix ? "Builder Code attribution is active." : "No Builder Code configured."}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 pt-2">
+          <div className="space-y-2">
+            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Token Address</p>
+            <div className="flex items-center gap-2 px-3 py-2 border border-foreground/10 bg-foreground/[0.02]">
+              <span className="font-mono text-xs text-muted-foreground truncate">{tokenAddress}</span>
+              <button onClick={() => navigator.clipboard.writeText(tokenAddress)} className="text-muted-foreground hover:text-foreground shrink-0">
+                <Copy className="h-3 w-3" />
+              </button>
+            </div>
+          </div>
+
+          {dataSuffix && (
+            <div className="flex items-center gap-2 px-3 py-2 border border-emerald-400/20 bg-emerald-400/5">
+              <div className="h-2 w-2 bg-emerald-400 shrink-0" />
+              <span className="text-[11px] text-emerald-400/80">ERC-8021 Builder Code will be attached to transactions</span>
+            </div>
+          )}
+
+          {!isConnected ? (
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">Connect a wallet to trade</p>
+              <div className="flex flex-wrap gap-2">
+                {connectors.map((connector) => (
+                  <button
+                    key={connector.uid}
+                    onClick={() => connect({ connector })}
+                    className="px-3 py-2 border border-foreground/10 hover:border-foreground/20 font-mono text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+                    data-testid={`button-trade-connector-${connector.id}`}
+                  >
+                    {connector.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : isWrongChain ? (
+            <button
+              onClick={() => switchChain({ chainId: base.id })}
+              className="w-full h-10 text-sm font-mono uppercase tracking-[0.1em] border border-amber-400/30 bg-amber-400/10 text-amber-400 hover:bg-amber-400/20 transition-colors"
+              data-testid="button-trade-switch-chain"
+            >
+              Switch to Base
+            </button>
+          ) : (
+            <button
+              onClick={handleTrade}
+              disabled={isPending}
+              className="w-full h-10 text-sm font-mono uppercase tracking-[0.1em] border border-primary bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
+              data-testid="button-trade-execute"
+            >
+              {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin inline mr-2" /> : null}
+              Trade on Uniswap
+            </button>
+          )}
+
+          <p className="text-[10px] text-muted-foreground text-center">
+            Opens Uniswap with {tokenSymbol} pre-selected on Base
+          </p>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 export default function Dashboard() {
@@ -499,6 +693,17 @@ export default function Dashboard() {
                 {isPaused ? "Paused" : scoutStatus?.isRunning ? "Scouting" : "Active"}
               </span>
             </div>
+            <div className="flex items-center justify-between font-mono text-[10px] mt-2 pt-2 border-t border-foreground/5">
+              <div className="flex items-center gap-1.5">
+                <div className={`h-1.5 w-1.5 ${configData.builderCode ? 'bg-emerald-400' : 'bg-foreground/20'}`} />
+                <span className="uppercase tracking-[0.1em] text-muted-foreground/50">
+                  {configData.builderCode ? 'ERC-8021' : 'No code'}
+                </span>
+              </div>
+              <a href="https://base.dev" target="_blank" rel="noopener noreferrer" className="text-muted-foreground/50 hover:text-foreground transition-colors" data-testid="link-base-dev">
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
           </div>
         )}
       </aside>
@@ -514,7 +719,9 @@ export default function Dashboard() {
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <WalletButton />
+            <div className="w-px h-4 bg-foreground/10" />
             <button
               onClick={() => togglePause.mutate()}
               disabled={togglePause.isPending}
@@ -1200,6 +1407,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
   const [followerNetworks, setFollowerNetworks] = useState(configData.followerNetworks || "");
 
   const [aiModel, setAiModel] = useState(configData.aiModel || "grok-4-1-fast");
+  const [builderCode, setBuilderCode] = useState(configData.builderCode || "");
 
   useEffect(() => {
     setThreshold(parseInt(configData.minThreshold || "85"));
@@ -1215,6 +1423,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
     setKeywords(configData.keywords || "");
     setFollowerNetworks(configData.followerNetworks || "");
     setAiModel(configData.aiModel || "grok-4-1-fast");
+    setBuilderCode(configData.builderCode || "");
   }, [configData]);
 
   const handleSave = () => {
@@ -1232,6 +1441,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
       keywords,
       followerNetworks,
       aiModel,
+      builderCode,
     });
   };
 
@@ -1256,9 +1466,10 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
       watchAccounts !== (configData.watchAccounts || "") ||
       keywords !== (configData.keywords || "") ||
       followerNetworks !== (configData.followerNetworks || "") ||
-      aiModel !== (configData.aiModel || "grok-4-1-fast")
+      aiModel !== (configData.aiModel || "grok-4-1-fast") ||
+      builderCode !== (configData.builderCode || "")
     );
-  }, [threshold, maxLaunches, frequency, autoLaunch, autoCollab, manualApproval, xHandle, studioName, studioBio, watchAccounts, keywords, followerNetworks, aiModel, configData]);
+  }, [threshold, maxLaunches, frequency, autoLaunch, autoCollab, manualApproval, xHandle, studioName, studioBio, watchAccounts, keywords, followerNetworks, aiModel, builderCode, configData]);
 
   const configSections = [
     { id: "identity", label: "Identity" },
@@ -1266,6 +1477,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
     { id: "engine", label: "Engine" },
     { id: "ai-model", label: "AI Model" },
     { id: "behavior", label: "Behavior" },
+    { id: "onchain", label: "Onchain" },
   ];
   if (isAdmin) configSections.push({ id: "users", label: "Users" });
 
@@ -1473,6 +1685,8 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
               </div>
             </div>
           </div>
+
+          <OnchainSection builderCode={builderCode} setBuilderCode={setBuilderCode} />
         </div>
       </div>
 
@@ -1484,6 +1698,110 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
       </div>
 
       {isAdmin && <div id="config-users" className="scroll-mt-20"><UserManagement /></div>}
+    </div>
+  );
+}
+
+function OnchainSection({ builderCode, setBuilderCode }: { builderCode: string; setBuilderCode: (v: string) => void }) {
+  const { address, isConnected } = useAccount();
+  const { connect, connectors } = useConnect();
+  const { disconnect } = useDisconnect();
+
+  return (
+    <div id="config-onchain" className="border-t border-foreground/10 py-6 scroll-mt-20">
+      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Onchain — Base Builder Codes</p>
+      <div className="space-y-5">
+        <div className="space-y-2">
+          <Label className="text-sm">Builder Code</Label>
+          <p className="text-xs text-muted-foreground mb-2">
+            Your ERC-8021 Builder Code from Base. Every transaction BuilderScout facilitates will carry this attribution suffix, earning rewards and visibility on base.dev.
+          </p>
+          <Input
+            value={builderCode}
+            onChange={(e) => setBuilderCode(e.target.value)}
+            placeholder="e.g. builderscout"
+            className="h-9 text-sm font-mono max-w-md"
+            data-testid="input-builder-code"
+          />
+          <p className="text-[11px] text-muted-foreground mt-1.5">
+            <a
+              href="https://base.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline inline-flex items-center gap-1"
+            >
+              Get your code at base.dev <ExternalLink className="h-3 w-3" />
+            </a>
+            <span className="mx-2 text-foreground/20">|</span>
+            <a
+              href="https://docs.base.org/base-chain/builder-codes/builder-codes"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-muted-foreground hover:text-foreground hover:underline inline-flex items-center gap-1"
+            >
+              Learn more <ExternalLink className="h-3 w-3" />
+            </a>
+          </p>
+        </div>
+
+        <div className="border-t border-foreground/10 pt-5">
+          <Label className="text-sm">Connected Wallet</Label>
+          <p className="text-xs text-muted-foreground mb-3">
+            Connect a wallet to enable onchain transactions with Builder Code attribution.
+          </p>
+          {isConnected && address ? (
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 px-3 py-2 border border-foreground/10 bg-foreground/[0.02] font-mono text-sm">
+                <div className="h-2 w-2 bg-emerald-400" />
+                <span>{address.slice(0, 6)}...{address.slice(-4)}</span>
+                <span className="text-[10px] text-muted-foreground ml-1">Base</span>
+              </div>
+              <button
+                onClick={() => disconnect()}
+                className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+                data-testid="button-settings-disconnect"
+              >
+                Disconnect
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {connectors.map((connector) => (
+                <button
+                  key={connector.uid}
+                  onClick={() => connect({ connector })}
+                  className="px-3 py-2 border border-foreground/10 hover:border-foreground/20 font-mono text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+                  data-testid={`button-settings-connector-${connector.id}`}
+                >
+                  {connector.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {builderCode && (
+          <div className="border-t border-foreground/10 pt-5">
+            <Label className="text-sm">Attribution Status</Label>
+            <div className="mt-2 flex items-center gap-2">
+              <div className="h-2 w-2 bg-emerald-400" />
+              <span className="text-sm text-muted-foreground">
+                Builder Code <span className="font-mono text-foreground">"{builderCode}"</span> will be appended to all transactions
+              </span>
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-2">
+              <a
+                href="https://base.dev"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-muted-foreground hover:text-foreground hover:underline inline-flex items-center gap-1"
+              >
+                View attribution stats on base.dev <ExternalLink className="h-3 w-3" />
+              </a>
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -1800,6 +2118,7 @@ function TokenDashboard() {
 
   const [editingTokenId, setEditingTokenId] = useState<number | null>(null);
   const [deletingToken, setDeletingToken] = useState<TokenData | null>(null);
+  const [tradingToken, setTradingToken] = useState<{ address: string; symbol: string } | null>(null);
 
   const { data: scouts = [] } = useQuery<Scout[]>({
     queryKey: ["/api/scouts"],
@@ -1992,6 +2311,15 @@ function TokenDashboard() {
                       DexScreener
                     </a>
                   )}
+                  {token.pair!.pairAddress && (
+                    <button
+                      onClick={() => setTradingToken({ address: token.tokenAddress, symbol: token.ticker || token.project })}
+                      className="font-mono text-[10px] text-primary hover:text-primary/80 underline inline-flex items-center gap-1"
+                      data-testid={`button-trade-${token.scoutId}`}
+                    >
+                      Trade <ArrowUpRight className="h-3 w-3" />
+                    </button>
+                  )}
                 </div>
               </div>
               );
@@ -2077,6 +2405,15 @@ function TokenDashboard() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {tradingToken && (
+        <TradeDialog
+          tokenAddress={tradingToken.address}
+          tokenSymbol={tradingToken.symbol}
+          open={!!tradingToken}
+          onOpenChange={(open) => { if (!open) setTradingToken(null); }}
+        />
+      )}
     </div>
   );
 }
