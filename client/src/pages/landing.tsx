@@ -102,6 +102,11 @@ export default function Landing() {
                   <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Launch</span>
                 </div>
                 <span className="text-foreground/20 mx-0 hidden sm:inline">|</span>
+                <div className="px-0 sm:px-8" data-testid="stat-base">
+                  <span className="text-xl sm:text-2xl font-bold text-foreground">Base</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Native</span>
+                </div>
+                <span className="text-foreground/20 mx-0 hidden sm:inline">|</span>
                 <div className="pl-0 sm:pl-8" data-testid="stat-scout">
                   <span className="text-xl sm:text-2xl font-bold text-primary">$SCOUT</span>
                   <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Builder Index</span>
@@ -118,7 +123,7 @@ export default function Landing() {
               From builder to self-sustainable
             </h2>
             <p className="text-muted-foreground max-w-lg mb-16" data-testid="text-how-description">
-              Four steps. Potential-based. Community-driven.
+              Five steps. Potential-based. Community-driven.
             </p>
 
             <div className="space-y-0">
@@ -142,6 +147,11 @@ export default function Landing() {
                   step: "04",
                   title: "Sustain",
                   description: "Community supports the builder by participating. The market reacts in real-time to innovation and growth. Trading fees flow continuously — builders become self-sustainable.",
+                },
+                {
+                  step: "05",
+                  title: "Graduate",
+                  description: "Tokens that prove real traction graduate to Coinbase Token Manager for enterprise-grade vesting, community airdrops, and $SCOUT LP pairing — connecting every successful builder to the broader ecosystem.",
                 },
               ].map((item) => (
                 <div key={item.step} className="border-t border-foreground/10 py-8 flex items-start gap-8 md:gap-12" data-testid={`card-step-${item.step}`}>
@@ -194,6 +204,16 @@ export default function Landing() {
                   label: "MARKET",
                   title: "Real-Time Signal",
                   description: "Price and volume reflect builder innovation, growth, and community engagement in real-time. The market becomes the feedback loop.",
+                },
+                {
+                  label: "ONCHAIN",
+                  title: "ERC-8021 Builder Codes",
+                  description: "Every transaction carries builder attribution via Base Builder Codes. Fully onchain identity — linking trading activity directly to the builders who earn it.",
+                },
+                {
+                  label: "LIFECYCLE",
+                  title: "Token Manager Integration",
+                  description: "Graduated tokens enter Coinbase Token Manager for enterprise-grade vesting schedules, community airdrops to thousands of supporters, and compliance-ready distribution.",
                 },
               ].map((feature, i) => (
                 <div key={i} className="border-t border-foreground/10 py-6 pr-8" data-testid={`card-feature-${i}`}>
