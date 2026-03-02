@@ -102,11 +102,6 @@ export default function Landing() {
                   <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Launch</span>
                 </div>
                 <span className="text-foreground/20 mx-0 hidden sm:inline">|</span>
-                <div className="px-0 sm:px-8" data-testid="stat-base">
-                  <span className="text-xl sm:text-2xl font-bold text-foreground">Base</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Native</span>
-                </div>
-                <span className="text-foreground/20 mx-0 hidden sm:inline">|</span>
                 <div className="pl-0 sm:pl-8" data-testid="stat-scout">
                   <span className="text-xl sm:text-2xl font-bold text-primary">$SCOUT</span>
                   <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Builder Index</span>
