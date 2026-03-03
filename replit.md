@@ -4,7 +4,7 @@
 
 BuilderScout helps builders achieve self-sustainability by discovering talent on X, evaluating their potential, and launching community-driven fair tokens on Base via @bankrbot. Trading fees from these tokens provide an ongoing income stream for builders and their communities. The platform allows the market to react in real-time to builder growth and engagement. The $SCOUT token serves as a builder index token, tying together all graduated projects.
 
-The application is a full-stack TypeScript project featuring a React frontend and an Express backend, utilizing PostgreSQL for data storage. The dashboard includes a collapsible sidebar navigation and organizes content into sections such as Scouting (Scout Feed, Chat), Market (Launches, Graduated), Intelligence (Discover, Decision Log), and System (Settings, How It Works). Key actions like "Scan Now" and "Add Project" are integrated within the Scout Feed.
+The application is a full-stack TypeScript project featuring a React frontend and an Express backend, utilizing PostgreSQL for data storage. The dashboard includes a collapsible sidebar navigation and organizes content into sections such as Scouting (Scout Feed, Chat), Market (Launches, Graduated), Intelligence (Discover, Decision Log), and System (Settings, Bankr Agent, How It Works). Key actions like "Scan Now" and "Add Project" are integrated within the Scout Feed.
 
 ## User Preferences
 
@@ -28,6 +28,7 @@ The project is a full-stack TypeScript application.
 - **AI Deep Review**: Integrates X tweets and GitHub data for comprehensive builder analysis using Grok AI.
 - **Traction Analysis**: Evaluates builder project traction by analyzing GitHub repos (activity, community health), X social buzz, Hacker News mentions, Tranco traffic, npm downloads, and Wayback Machine presence.
 - **Coinbase Token Manager Integration**: The Graduated tab tracks token lifecycle post-launch — vesting status (pending → submitted → active → completed), airdrop status (none → planned → distributed), and links to Coinbase Token Manager (tokenmanager.coinbase.com) for enterprise token operations. The `winners` table stores tokenAddress, volumeAtGraduation, vestingStatus, airdropStatus, tokenManagerUrl, and graduatedAt fields. A dedicated API endpoint (`PATCH /api/winners/:id/token-manager`) manages status transitions.
+- **Bankr Agent API Integration**: The Bankr Agent tab (`server/services/bankr.ts`) connects to the Bankr Agent API (`https://api.bankr.bot`) using the `BANKR_API_KEY` secret. It provides wallet info, token balances, and a natural language prompt interface to interact with the Bankr AI agent (check prices, view launched tokens, query fees). The primary token launch mechanism remains the X reply to @bankrbot — the Agent API is used for monitoring and interaction. API routes: `GET /api/bankr/status`, `GET /api/bankr/info`, `GET /api/bankr/balances`, `POST /api/bankr/prompt`, `GET /api/bankr/job/:jobId`.
 
 ## External Dependencies
 
@@ -51,3 +52,4 @@ The project is a full-stack TypeScript application.
 - **GitHub API**: Accesses public profile and repository data for builder credibility scoring.
 - **DexScreener API**: Offers token pair search, price, volume, and liquidity data, specifically for the Base chain.
 - **xAI Grok API**: Powers natural language chat interactions with the agent, using the `grok-4-1-fast` model.
+- **Bankr Agent API**: Wallet monitoring, token balances, and natural language agent interaction via `BANKR_API_KEY`. X reply to @bankrbot remains the primary token launch method.

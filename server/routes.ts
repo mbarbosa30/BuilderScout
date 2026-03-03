@@ -11,6 +11,7 @@ import * as dexscreener from "./services/dexscreener";
 import * as scout from "./services/scout";
 import * as review from "./services/review";
 import * as traction from "./services/traction";
+import * as bankr from "./services/bankr";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -690,6 +691,61 @@ export async function registerRoutes(
       res.json(results);
     } catch (err: any) {
       res.status(500).json({ error: err.message || "Failed to fetch token data" });
+    }
+  });
+
+  // --- Bankr Agent API ---
+  app.get("/api/bankr/status", isAuthenticated, async (_req, res) => {
+    res.json({ configured: bankr.isConfigured() });
+  });
+
+  app.get("/api/bankr/info", isAuthenticated, async (_req, res) => {
+    try {
+      if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
+      const info = await bankr.getUserInfo();
+      res.json(info);
+    } catch (err: any) {
+      console.error("Bankr user info error:", err);
+      res.status(500).json({ error: "Failed to fetch Bankr user info" });
+    }
+  });
+
+  app.get("/api/bankr/balances", isAuthenticated, async (req, res) => {
+    try {
+      if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
+      const chain = req.query.chain as string | undefined;
+      const balances = await bankr.getBalances(chain);
+      res.json(balances);
+    } catch (err: any) {
+      console.error("Bankr balances error:", err);
+      res.status(500).json({ error: "Failed to fetch Bankr balances" });
+    }
+  });
+
+  app.post("/api/bankr/prompt", isAuthenticated, async (req, res) => {
+    try {
+      if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
+      const schema = z.object({ prompt: z.string().min(1).max(1000) });
+      const { prompt } = schema.parse(req.body);
+      const result = await bankr.submitPrompt(prompt);
+      res.json(result);
+    } catch (err: any) {
+      if (err.name === "ZodError") return res.status(400).json({ error: "Invalid prompt" });
+      console.error("Bankr prompt error:", err);
+      res.status(500).json({ error: "Failed to submit prompt" });
+    }
+  });
+
+  app.get("/api/bankr/job/:jobId", isAuthenticated, async (req, res) => {
+    try {
+      if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
+      const jobId = req.params.jobId;
+      if (!/^[\w-]+$/.test(jobId)) return res.status(400).json({ error: "Invalid job ID" });
+      const status = await bankr.getJobStatus(jobId);
+      res.json(status);
+    } catch (err: any) {
+      console.error("Bankr job status error:", err);
+      res.status(500).json({ error: "Failed to fetch job status" });
     }
   });
 

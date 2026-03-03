@@ -74,6 +74,7 @@ import {
   Wallet,
   Link2,
   Unplug,
+  Terminal,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -611,6 +612,7 @@ export default function Dashboard() {
       label: "System",
       items: [
         { id: "config", label: "Settings", icon: Settings, count: null },
+        { id: "bankr", label: "Bankr Agent", icon: Terminal, count: null },
         { id: "how-it-works", label: "How It Works", icon: HelpCircle, count: null },
       ],
     },
@@ -1233,6 +1235,10 @@ export default function Dashboard() {
 
             {activeTab === "discover" && (
               <DiscoverBuildersPanel />
+            )}
+
+            {activeTab === "bankr" && (
+              <BankrAgentPanel />
             )}
 
             {activeTab === "how-it-works" && (
@@ -3852,6 +3858,345 @@ function BuilderActivityDialog({ builderId, builderName, open, onOpenChange }: {
   );
 }
 
+function BankrAgentPanel() {
+  const { toast } = useToast();
+  const [promptText, setPromptText] = useState("");
+  const [jobResponse, setJobResponse] = useState<string | null>(null);
+  const [isPolling, setIsPolling] = useState(false);
+  const pollingRef = useRef<{ cancelled: boolean }>({ cancelled: false });
+
+  useEffect(() => {
+    return () => {
+      pollingRef.current.cancelled = true;
+    };
+  }, []);
+
+  const { data: bankrStatus } = useQuery({
+    queryKey: ["/api/bankr/status"],
+    queryFn: () => apiRequest("GET", "/api/bankr/status").then(r => r.json()),
+  });
+
+  const { data: bankrInfo, isLoading: infoLoading } = useQuery({
+    queryKey: ["/api/bankr/info"],
+    queryFn: () => apiRequest("GET", "/api/bankr/info").then(r => r.json()),
+    enabled: !!bankrStatus?.configured,
+  });
+
+  const { data: bankrBalances, isLoading: balancesLoading } = useQuery({
+    queryKey: ["/api/bankr/balances"],
+    queryFn: () => apiRequest("GET", "/api/bankr/balances").then(r => r.json()),
+    enabled: !!bankrStatus?.configured,
+  });
+
+  const promptMutation = useMutation({
+    mutationFn: async (prompt: string) => {
+      const res = await apiRequest("POST", "/api/bankr/prompt", { prompt });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.jobId) {
+        pollingRef.current.cancelled = true;
+        setIsPolling(true);
+        setJobResponse(null);
+        pollJob(data.jobId);
+      }
+    },
+    onError: (err: any) => {
+      toast({ title: "Prompt failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const pollJob = useCallback(async (jobId: string) => {
+    const tracker = { cancelled: false };
+    pollingRef.current = tracker;
+    let attempts = 0;
+    const maxAttempts = 30;
+    const interval = 2000;
+
+    const poll = async () => {
+      if (tracker.cancelled) return;
+      try {
+        const res = await apiRequest("GET", `/api/bankr/job/${jobId}`);
+        const data = await res.json();
+        if (tracker.cancelled) return;
+        if (data.status === "completed") {
+          setJobResponse(data.response || JSON.stringify(data, null, 2));
+          setIsPolling(false);
+          return;
+        }
+        if (data.status === "failed" || data.status === "error") {
+          setJobResponse(`Error: ${data.response || "Job failed"}`);
+          setIsPolling(false);
+          return;
+        }
+        attempts++;
+        if (attempts < maxAttempts) {
+          setTimeout(poll, interval);
+        } else {
+          setJobResponse("Timed out waiting for response.");
+          setIsPolling(false);
+        }
+      } catch {
+        if (tracker.cancelled) return;
+        setJobResponse("Failed to poll job status.");
+        setIsPolling(false);
+      }
+    };
+
+    poll();
+  }, []);
+
+  const handleSubmitPrompt = () => {
+    if (!promptText.trim()) return;
+    promptMutation.mutate(promptText.trim());
+    setPromptText("");
+  };
+
+  const configured = bankrStatus?.configured;
+  const wallets = bankrInfo?.wallets || [];
+  const socials = bankrInfo?.socialAccounts || [];
+  const balances = bankrBalances?.balances || {};
+
+  return (
+    <div className="space-y-0" data-testid="panel-bankr">
+      <div className="mb-8">
+        <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Bankr Agent</h2>
+        <p className="text-sm text-muted-foreground mt-1">Monitor your Bankr agent wallet, token balances, and interact with the Bankr AI agent directly.</p>
+      </div>
+
+      <div className="border-t border-foreground/10 py-6">
+        <div className="flex items-center gap-3 mb-4">
+          <div className={`w-2 h-2 rounded-full ${configured ? 'bg-green-500' : 'bg-red-500'}`} />
+          <p className="font-mono text-xs uppercase tracking-[0.1em] font-medium">
+            {configured ? "Connected" : "Not Connected"}
+          </p>
+        </div>
+        {!configured && (
+          <p className="text-sm text-muted-foreground">
+            Add your BANKR_API_KEY in Secrets to connect. Get your API key from{" "}
+            <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-primary underline">bankr.bot</a>.
+          </p>
+        )}
+      </div>
+
+      {configured && (
+        <>
+          <div className="border-t border-foreground/10 py-6">
+            <p className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-4">Account Info</p>
+            {infoLoading ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="w-3 h-3 animate-spin" />
+                Loading...
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {wallets.length > 0 && (
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-2">Wallets</p>
+                    <div className="space-y-1">
+                      {wallets.map((w: any, i: number) => (
+                        <div key={i} className="flex items-center gap-2 text-sm" data-testid={`bankr-wallet-${i}`}>
+                          <Wallet className="w-3 h-3 text-muted-foreground" />
+                          <span className="font-mono text-xs">{w.chain}</span>
+                          <span className="font-mono text-[10px] text-muted-foreground truncate max-w-[300px]">{w.address}</span>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-5 w-5"
+                            onClick={() => {
+                              navigator.clipboard.writeText(w.address);
+                              toast({ title: "Copied", description: "Address copied to clipboard" });
+                            }}
+                            data-testid={`button-copy-wallet-${i}`}
+                          >
+                            <Copy className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {socials.length > 0 && (
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-2">Linked Accounts</p>
+                    <div className="space-y-1">
+                      {socials.map((s: any, i: number) => (
+                        <div key={i} className="flex items-center gap-2 text-sm" data-testid={`bankr-social-${i}`}>
+                          <User className="w-3 h-3 text-muted-foreground" />
+                          <span className="font-mono text-xs uppercase">{s.platform}</span>
+                          <span className="text-xs text-muted-foreground">@{s.username}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {bankrInfo?.bankrClub && (
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">Bankr Club</p>
+                    <Badge variant={bankrInfo.bankrClub.active ? "default" : "secondary"} data-testid="bankr-club-status">
+                      {bankrInfo.bankrClub.active ? "Active" : "Inactive"}
+                      {bankrInfo.bankrClub.subscriptionType && ` — ${bankrInfo.bankrClub.subscriptionType}`}
+                    </Badge>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-foreground/10 py-6">
+            <p className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-4">Token Balances</p>
+            {balancesLoading ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="w-3 h-3 animate-spin" />
+                Loading balances...
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {typeof balances === "object" && !Array.isArray(balances) ? (
+                  Object.entries(balances).map(([chain, chainData]: [string, any]) => (
+                    <div key={chain} className="border border-foreground/10 p-3">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="font-mono text-xs uppercase tracking-[0.1em] font-medium">{chain}</span>
+                        {chainData?.nativeUsd && (
+                          <span className="font-mono text-xs text-muted-foreground">${parseFloat(chainData.nativeUsd).toFixed(2)}</span>
+                        )}
+                      </div>
+                      {chainData?.nativeBalance && (
+                        <p className="text-xs text-muted-foreground mb-2">
+                          Native: {parseFloat(chainData.nativeBalance).toFixed(6)}
+                        </p>
+                      )}
+                      {chainData?.tokenBalances && Array.isArray(chainData.tokenBalances) && chainData.tokenBalances.length > 0 && (
+                        <div className="space-y-1">
+                          {chainData.tokenBalances.slice(0, 10).map((tb: any, i: number) => (
+                            <div key={i} className="flex items-center justify-between text-xs">
+                              <span className="text-muted-foreground truncate max-w-[200px]">
+                                {tb.token?.baseToken?.symbol || tb.token?.baseToken?.name || "Unknown"}
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono">{typeof tb.token?.balance === "number" ? tb.token.balance.toFixed(4) : tb.token?.balance}</span>
+                                {tb.token?.balanceUSD != null && (
+                                  <span className="text-muted-foreground font-mono">${parseFloat(tb.token.balanceUSD).toFixed(2)}</span>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {(!chainData?.tokenBalances || chainData.tokenBalances.length === 0) && !chainData?.nativeBalance && (
+                        <p className="text-xs text-muted-foreground">No tokens found</p>
+                      )}
+                    </div>
+                  ))
+                ) : Array.isArray(balances) && balances.length > 0 ? (
+                  balances.map((b: any, i: number) => (
+                    <div key={i} className="flex items-center justify-between text-sm border-b border-foreground/5 pb-1">
+                      <span className="font-mono text-xs">{b.symbol || b.token}</span>
+                      <span className="font-mono text-xs text-muted-foreground">{b.balance} ({b.chain})</span>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-xs text-muted-foreground">No balance data available</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-foreground/10 py-6">
+            <p className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-2">Agent Prompt</p>
+            <p className="text-xs text-muted-foreground mb-4">
+              Send natural language commands to the Bankr agent — check prices, view launched tokens, query fees, or perform swaps.
+            </p>
+            <div className="flex gap-2 mb-4">
+              <Input
+                value={promptText}
+                onChange={(e) => setPromptText(e.target.value)}
+                placeholder="e.g. show my launched tokens, check fees for TOKEN..."
+                className="font-mono text-xs"
+                onKeyDown={(e) => e.key === "Enter" && handleSubmitPrompt()}
+                disabled={promptMutation.isPending || isPolling}
+                data-testid="input-bankr-prompt"
+              />
+              <Button
+                onClick={handleSubmitPrompt}
+                disabled={!promptText.trim() || promptMutation.isPending || isPolling}
+                size="sm"
+                data-testid="button-bankr-submit"
+              >
+                {promptMutation.isPending || isPolling ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Send className="w-3 h-3" />
+                )}
+              </Button>
+            </div>
+            <div className="flex flex-wrap gap-1 mb-4">
+              {["show my launched tokens", "what is the price of ETH?", "check my balances", "show my fees"].map((q) => (
+                <Button
+                  key={q}
+                  variant="outline"
+                  size="sm"
+                  className="text-[10px] h-6 font-mono"
+                  onClick={() => {
+                    setPromptText(q);
+                  }}
+                  disabled={promptMutation.isPending || isPolling}
+                  data-testid={`button-bankr-quick-${q.replace(/\s+/g, "-")}`}
+                >
+                  {q}
+                </Button>
+              ))}
+            </div>
+            {isPolling && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground border border-foreground/10 p-3" data-testid="bankr-polling">
+                <Loader2 className="w-3 h-3 animate-spin" />
+                Processing...
+              </div>
+            )}
+            {jobResponse && !isPolling && (
+              <div className="border border-foreground/10 p-3" data-testid="bankr-response">
+                <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground mb-2">Response</p>
+                <pre className="text-xs whitespace-pre-wrap text-foreground leading-relaxed">{jobResponse}</pre>
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-foreground/10 py-6">
+            <p className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-2">Fee Economics</p>
+            <div className="space-y-2 text-sm text-muted-foreground">
+              <div className="flex justify-between border-b border-foreground/5 pb-1">
+                <span>Swap Fee</span>
+                <span className="font-mono text-foreground">1.2%</span>
+              </div>
+              <div className="flex justify-between border-b border-foreground/5 pb-1">
+                <span>Builder Share</span>
+                <span className="font-mono text-foreground">57%</span>
+              </div>
+              <div className="flex justify-between border-b border-foreground/5 pb-1">
+                <span>Bankr</span>
+                <span className="font-mono text-foreground">36.1%</span>
+              </div>
+              <div className="flex justify-between border-b border-foreground/5 pb-1">
+                <span>Ecosystem</span>
+                <span className="font-mono text-foreground">1.9%</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Protocol</span>
+                <span className="font-mono text-foreground">5%</span>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground mt-3">
+              Fees are claimed in ETH/WETH. Use the prompt above or visit{" "}
+              <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-primary underline">bankr.bot</a>{" "}
+              to claim earned fees.
+            </p>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function HowItWorksPanel() {
   return (
     <div className="space-y-0" data-testid="panel-how-it-works">
@@ -3863,7 +4208,7 @@ function HowItWorksPanel() {
       <div className="border-t border-foreground/10 py-6">
         <p className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-2">The Vision</p>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          BuilderScout exists to help builders become self-sustainable. Powered by Zeno and Talent Protocol, it discovers great builders on X, evaluates their work on potential, and launches community-driven fair tokens for qualifying projects on Base. Trading fees from every token flow back to builders and their communities — turning real innovation into an ongoing income stream. The market reacts in real-time to builder growth and engagement, creating a direct feedback loop between building and value.
+          BuilderScout exists to help builders become self-sustainable. Powered by Zeno and Talent Protocol, it discovers great builders on X, evaluates their work on potential, and launches community-driven fair tokens for qualifying projects through Bankr on Base. A 1.2% swap fee on every trade — with 57% flowing directly to the builder — turns real innovation into an ongoing income stream. ERC-8021 Builder Codes provide transparent onchain attribution for every transaction. Graduated tokens unlock Coinbase Token Manager for vesting schedules, community airdrops, and $SCOUT LP pairing. The market reacts in real-time to builder growth and engagement, creating a direct feedback loop between building and value.
         </p>
       </div>
 
@@ -3877,7 +4222,7 @@ function HowItWorksPanel() {
             { label: "Discover", desc: "Find great builders" },
             { label: "Launch", desc: "Fair community token" },
             { label: "Support", desc: "Community participates" },
-            { label: "Sustain", desc: "Fees fund builders" },
+            { label: "Graduate", desc: "Fees fund builders" },
           ].map((item, i) => (
             <div key={item.label} className="flex-1 text-center py-3 border border-foreground/10">
               <p className="font-mono text-xs uppercase tracking-[0.1em] font-medium">{item.label}</p>
@@ -3961,15 +4306,20 @@ function HowItWorksPanel() {
           </div>
         </PipelineStep>
 
-        <PipelineStep step={4} title="Launch — Community-Driven Fair Token" icon={Rocket}>
-          <p>Qualifying builders receive a community-driven fair token launch on Base — no presale, no insiders:</p>
+        <PipelineStep step={4} title="Launch — Community-Driven Fair Token through Bankr" icon={Rocket}>
+          <p>Qualifying builders receive a community-driven fair token launch through Bankr — no presale, no insiders:</p>
           <ul className="list-disc list-inside space-y-1 ml-1">
             <li>The agent replies to the builder's X post with a @bankrbot command to create the token</li>
-            <li>Fair launch on Base — the community participates from the start</li>
-            <li>The builder gets an ongoing income stream from trading fees from day one</li>
+            <li>Fair launch through Bankr on Base — the community participates from the start</li>
+            <li>1.2% swap fee on every trade — 57% flows directly to the builder</li>
+            <li>ERC-8021 Builder Codes provide onchain attribution, linking every trade back to the builder</li>
             <li>Every decision logged with full reasoning for transparency and trust</li>
           </ul>
           <div className="border-l-2 border-foreground/10 pl-3 mt-3">
+            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-1">Fee Economics</p>
+            <p className="text-xs text-muted-foreground">Each swap incurs a 1.2% fee — 57% goes to the builder, the rest supports the protocol and liquidity. ERC-8021 Builder Codes ensure transparent, verifiable onchain attribution.</p>
+          </div>
+          <div className="border-l-2 border-foreground/10 pl-3 mt-2">
             <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-1">Safety</p>
             <p className="text-xs text-muted-foreground">Manual approval mode available. Daily caps and cooldowns ensure sustainable, thoughtful launches.</p>
           </div>
@@ -3992,6 +4342,10 @@ function HowItWorksPanel() {
             <li>Each graduation strengthens the $SCOUT builder index</li>
             <li>Builders showcased in the portfolio — recognized for real work</li>
           </ul>
+          <div className="border-l-2 border-foreground/10 pl-3 mt-3">
+            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-1">Coinbase Token Manager</p>
+            <p className="text-xs text-muted-foreground">Graduated tokens unlock advanced token management through Coinbase Token Manager — vesting schedules for builder allocations, community airdrops to reward early supporters, and $SCOUT LP pairing for deep, sustainable liquidity.</p>
+          </div>
         </PipelineStep>
       </div>
 
@@ -4010,6 +4364,7 @@ function HowItWorksPanel() {
             <li><span className="font-medium text-foreground">Talent Protocol</span> — Potential-based builder reputation and verified credentials</li>
             <li><span className="font-medium text-foreground">@bankrbot</span> — Community-driven fair token launches on Base</li>
             <li><span className="font-medium text-foreground">xAI Grok</span> — AI evaluation ensuring only genuine builders qualify</li>
+            <li><span className="font-medium text-foreground">Coinbase Token Manager</span> — Vesting schedules, community airdrops, and $SCOUT LP pairing for graduated tokens</li>
             <li><span className="font-medium text-foreground">DexScreener</span> — Real-time market signal tracking for builder tokens</li>
           </ul>
         </div>
