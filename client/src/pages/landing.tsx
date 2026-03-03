@@ -149,13 +149,11 @@ export default function Landing() {
             <div className="flex items-center justify-between mb-6">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-metrics">$SCOUT Live</p>
               <a
-                href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f"
-                target="_blank"
-                rel="noopener noreferrer"
+                href="/dashboard"
                 className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
-                data-testid="link-metrics-dexscreener"
+                data-testid="link-metrics-dashboard"
               >
-                DexScreener &rarr;
+                Dashboard &rarr;
               </a>
             </div>
             <div className="flex flex-wrap items-baseline gap-6 sm:gap-0 font-mono">
