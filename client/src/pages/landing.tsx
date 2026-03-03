@@ -136,11 +136,11 @@ export default function Landing() {
                 {
                   step: "03",
                   title: "Launch",
-                  description: "Community-driven fair token launch on Base. The builder gets a tradeable token and an ongoing income stream from trading fees from day one.",
+                  description: "Community-driven fair token launch through Bankr. The builder gets a tradeable token and an ongoing income stream from trading fees from day one.",
                 },
                 {
                   step: "04",
-                  title: "Sustain",
+                  title: "Support",
                   description: "Community supports the builder by participating. The market reacts in real-time to innovation and growth. Trading fees flow continuously — builders become self-sustainable.",
                 },
                 {
