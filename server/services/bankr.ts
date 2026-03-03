@@ -132,3 +132,106 @@ export async function getJobStatus(jobId: string): Promise<BankrJobStatus> {
 export function isConfigured(): boolean {
   return !!process.env.BANKR_API_KEY;
 }
+
+function getPartnerKey(): string {
+  const key = process.env.BANKR_PARTNER_KEY;
+  if (!key) {
+    throw new Error("BANKR_PARTNER_KEY is not configured");
+  }
+  return key;
+}
+
+async function partnerRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const partnerKey = getPartnerKey();
+  const url = `${BASE_URL}${path}`;
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      "X-Partner-Key": partnerKey,
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    console.error(`Bankr Partner API error ${res.status} on ${path}: ${body || res.statusText}`);
+    throw new Error(`Bankr Partner API request failed (${res.status})`);
+  }
+
+  return res.json() as Promise<T>;
+}
+
+export interface FeeRecipient {
+  type: "x" | "wallet" | "farcaster" | "ens";
+  value: string;
+}
+
+export interface DeployTokenParams {
+  tokenName: string;
+  tokenSymbol?: string;
+  description?: string;
+  image?: string;
+  tweetUrl?: string;
+  websiteUrl?: string;
+  feeRecipient: FeeRecipient;
+  simulateOnly?: boolean;
+}
+
+export interface DeployTokenResponse {
+  success: boolean;
+  tokenAddress: string;
+  poolId: string;
+  txHash?: string;
+  activityId: string;
+  chain: string;
+  feeDistribution: {
+    creator?: { percentage: number; recipient: string };
+    bankr?: { percentage: number };
+    partner?: { percentage: number; recipient: string };
+    ecosystem?: { percentage: number };
+    protocol?: { percentage: number };
+  };
+}
+
+export async function deployToken(params: DeployTokenParams): Promise<DeployTokenResponse> {
+  const raw = await partnerRequest<any>("/token-launches/deploy", {
+    method: "POST",
+    body: JSON.stringify({
+      tokenName: params.tokenName,
+      tokenSymbol: params.tokenSymbol,
+      description: params.description,
+      image: params.image,
+      tweetUrl: params.tweetUrl,
+      websiteUrl: params.websiteUrl,
+      feeRecipient: params.feeRecipient,
+      simulateOnly: params.simulateOnly || false,
+    }),
+  });
+  return {
+    success: !!raw.success,
+    tokenAddress: raw.tokenAddress || "",
+    poolId: raw.poolId || "",
+    txHash: raw.txHash,
+    activityId: raw.activityId || "",
+    chain: raw.chain || "base",
+    feeDistribution: raw.feeDistribution || {},
+  };
+}
+
+export async function simulateToken(params: Omit<DeployTokenParams, "simulateOnly">): Promise<DeployTokenResponse> {
+  return deployToken({ ...params, simulateOnly: true });
+}
+
+export function isPartnerConfigured(): boolean {
+  return !!process.env.BANKR_PARTNER_KEY;
+}
+
+export function getPartnerInfo() {
+  return {
+    configured: isPartnerConfigured(),
+    deployWallet: process.env.BANKR_DEPLOY_WALLET || null,
+    feeWallet: process.env.BANKR_FEE_WALLET || null,
+    feeSplit: process.env.BANKR_FEE_SPLIT || "50",
+  };
+}

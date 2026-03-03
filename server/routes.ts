@@ -749,6 +749,97 @@ export async function registerRoutes(
     }
   });
 
+  // --- Bankr Partner API ---
+  app.get("/api/bankr/partner-status", isAuthenticated, async (_req, res) => {
+    res.json(bankr.getPartnerInfo());
+  });
+
+  app.post("/api/bankr/simulate", isAuthenticated, async (req, res) => {
+    try {
+      if (!bankr.isPartnerConfigured()) return res.status(503).json({ error: "Bankr Partner API not configured" });
+      const schema = z.object({
+        tokenName: z.string().min(1).max(100),
+        tokenSymbol: z.string().min(1).max(10).optional(),
+        description: z.string().max(500).optional(),
+        image: z.string().url().optional(),
+        tweetUrl: z.string().url().optional(),
+        websiteUrl: z.string().url().optional(),
+        feeRecipient: z.object({
+          type: z.enum(["x", "wallet", "farcaster", "ens"]),
+          value: z.string().min(1),
+        }),
+      });
+      const params = schema.parse(req.body);
+      const result = await bankr.simulateToken(params);
+      res.json(result);
+    } catch (err: any) {
+      if (err.name === "ZodError") return res.status(400).json({ error: "Invalid deploy parameters" });
+      console.error("Bankr simulate error:", err);
+      res.status(500).json({ error: "Failed to simulate token deploy" });
+    }
+  });
+
+  app.post("/api/bankr/deploy", isAuthenticated, async (req, res) => {
+    try {
+      if (await isSystemPaused()) return res.status(403).json({ error: "System is paused" });
+      if (!bankr.isPartnerConfigured()) return res.status(503).json({ error: "Bankr Partner API not configured" });
+      const schema = z.object({
+        tokenName: z.string().min(1).max(100),
+        tokenSymbol: z.string().min(1).max(10).optional(),
+        description: z.string().max(500).optional(),
+        image: z.string().url().optional(),
+        tweetUrl: z.string().url().optional(),
+        websiteUrl: z.string().url().optional(),
+        feeRecipient: z.object({
+          type: z.enum(["x", "wallet", "farcaster", "ens"]),
+          value: z.string().min(1),
+        }).refine((r) => {
+          if (r.type === "wallet") return /^0x[a-fA-F0-9]{40}$/.test(r.value);
+          if (r.type === "x") return /^[a-zA-Z0-9_]{1,15}$/.test(r.value);
+          return true;
+        }, { message: "Invalid fee recipient value for the specified type" }),
+        scoutId: z.number().optional(),
+      });
+      const { scoutId, ...deployParams } = schema.parse(req.body);
+      const result = await bankr.deployToken(deployParams);
+
+      if (result.success && scoutId) {
+        try {
+          await storage.updateScout(scoutId, {
+            tokenAddress: result.tokenAddress,
+            type: "launch",
+          });
+        } catch (e) {
+          console.error("Failed to update scout with token address:", e);
+        }
+      }
+
+      if (result.success) {
+        try {
+          await storage.createHistoryLog({
+            action: "token_deployed",
+            details: `Deployed token "${deployParams.tokenName}" on Base via Bankr Partner API. Token: ${result.tokenAddress}, Pool: ${result.poolId}`,
+            metadata: {
+              tokenAddress: result.tokenAddress,
+              poolId: result.poolId,
+              txHash: result.txHash,
+              chain: result.chain,
+              scoutId: scoutId || null,
+            },
+          });
+        } catch (e) {
+          console.error("Failed to log deploy:", e);
+        }
+      }
+
+      res.status(201).json(result);
+    } catch (err: any) {
+      if (err.name === "ZodError") return res.status(400).json({ error: "Invalid deploy parameters" });
+      console.error("Bankr deploy error:", err);
+      res.status(500).json({ error: "Failed to deploy token" });
+    }
+  });
+
   // --- Scouting Service ---
   app.get("/api/scout/status", isAuthenticated, async (_req, res) => {
     res.json(scout.getScoutStatus());
