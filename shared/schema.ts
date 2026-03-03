@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, boolean, timestamp, jsonb, serial } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, jsonb, serial, real } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -116,3 +116,19 @@ export const builderReviews = pgTable("builder_reviews", {
 export const insertBuilderReviewSchema = createInsertSchema(builderReviews).omit({ id: true, reviewedAt: true });
 export type InsertBuilderReview = z.infer<typeof insertBuilderReviewSchema>;
 export type BuilderReview = typeof builderReviews.$inferSelect;
+
+export const tokenSnapshots = pgTable("token_snapshots", {
+  id: serial("id").primaryKey(),
+  tokenAddress: text("token_address").notNull(),
+  symbol: text("symbol"),
+  priceUsd: text("price_usd"),
+  marketCap: real("market_cap"),
+  volume24h: real("volume_24h"),
+  liquidity: real("liquidity"),
+  priceChange24h: real("price_change_24h"),
+  snapshotAt: timestamp("snapshot_at").defaultNow().notNull(),
+});
+
+export const insertTokenSnapshotSchema = createInsertSchema(tokenSnapshots).omit({ id: true, snapshotAt: true });
+export type InsertTokenSnapshot = z.infer<typeof insertTokenSnapshotSchema>;
+export type TokenSnapshot = typeof tokenSnapshots.$inferSelect;

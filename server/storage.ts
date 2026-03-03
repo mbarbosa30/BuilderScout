@@ -5,7 +5,8 @@ import {
   type HistoryLog, type InsertHistoryLog, historyLogs,
   type Config, type InsertConfig, config,
   type Builder, type InsertBuilder, builders,
-  type BuilderReview, type InsertBuilderReview, builderReviews
+  type BuilderReview, type InsertBuilderReview, builderReviews,
+  type TokenSnapshot, type InsertTokenSnapshot, tokenSnapshots
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, gte, isNotNull, ilike, or, sql, count as drizzleCount } from "drizzle-orm";
@@ -56,6 +57,9 @@ export interface IStorage {
   createBuilderReview(review: InsertBuilderReview): Promise<BuilderReview>;
   getBuilderReview(builderId: number): Promise<BuilderReview | undefined>;
   getBuilderReviews(builderId: number): Promise<BuilderReview[]>;
+
+  createTokenSnapshot(snapshot: InsertTokenSnapshot): Promise<TokenSnapshot>;
+  getTokenSnapshots(tokenAddress: string, since: Date): Promise<TokenSnapshot[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -288,6 +292,20 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(builderReviews)
       .where(eq(builderReviews.builderId, builderId))
       .orderBy(desc(builderReviews.reviewedAt));
+  }
+
+  async createTokenSnapshot(snapshot: InsertTokenSnapshot): Promise<TokenSnapshot> {
+    const [created] = await db.insert(tokenSnapshots).values(snapshot).returning();
+    return created;
+  }
+
+  async getTokenSnapshots(tokenAddress: string, since: Date): Promise<TokenSnapshot[]> {
+    return db.select().from(tokenSnapshots)
+      .where(and(
+        eq(tokenSnapshots.tokenAddress, tokenAddress.toLowerCase()),
+        gte(tokenSnapshots.snapshotAt, since)
+      ))
+      .orderBy(asc(tokenSnapshots.snapshotAt));
   }
 }
 

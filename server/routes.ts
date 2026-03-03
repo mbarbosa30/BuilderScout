@@ -694,6 +694,120 @@ export async function registerRoutes(
     }
   });
 
+  // --- $SCOUT Token Analytics ---
+  const SCOUT_TOKEN_ADDRESS = process.env.SCOUT_TOKEN_ADDRESS || "0x8fe435d4f6900bbbe6b48431b91833f69beacba3";
+  const SCOUT_POOL_WALLET = process.env.SCOUT_POOL_WALLET || "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2";
+
+  app.get("/api/scout-token", isAuthenticated, async (_req, res) => {
+    try {
+      const pairs = await dexscreener.getTokenPairs(SCOUT_TOKEN_ADDRESS);
+      const basePairs = pairs.filter(p => p.chainId === "base");
+
+      const mainPair = basePairs.length > 0
+        ? basePairs.reduce((best, p) => (p.liquidity?.usd || 0) > (best.liquidity?.usd || 0) ? p : best, basePairs[0])
+        : null;
+
+      const totalVolume24h = basePairs.reduce((sum, p) => sum + (p.volume?.h24 || 0), 0);
+      const totalLiquidity = basePairs.reduce((sum, p) => sum + (p.liquidity?.usd || 0), 0);
+      const totalVolume1h = basePairs.reduce((sum, p) => sum + (p.volume?.h1 || 0), 0);
+      const totalVolume6h = basePairs.reduce((sum, p) => sum + (p.volume?.h6 || 0), 0);
+
+      res.json({
+        tokenAddress: SCOUT_TOKEN_ADDRESS,
+        poolWallet: SCOUT_POOL_WALLET,
+        price: mainPair?.priceUsd || null,
+        marketCap: mainPair?.marketCap || null,
+        fdv: mainPair?.fdv || null,
+        priceChange: mainPair?.priceChange || null,
+        txns: mainPair?.txns || null,
+        totalVolume: { h1: totalVolume1h, h6: totalVolume6h, h24: totalVolume24h },
+        totalLiquidity,
+        pairCount: basePairs.length,
+        pairs: basePairs,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: "Failed to fetch SCOUT token data" });
+    }
+  });
+
+  app.get("/api/scout-token/portfolio", isAuthenticated, async (_req, res) => {
+    try {
+      const allWinners = await storage.getWinners();
+      const withTokens = allWinners.filter(w => w.tokenAddress);
+      const scoutPairs = await dexscreener.getTokenPairs(SCOUT_TOKEN_ADDRESS);
+      const scoutMainPair = scoutPairs.find(p => p.chainId === "base" && (p.liquidity?.usd || 0) > 0);
+      const scoutChange24h = scoutMainPair?.priceChange?.h24 ?? null;
+
+      const portfolio = [];
+      for (const winner of withTokens) {
+        try {
+          const pairs = await dexscreener.getTokenPairs(winner.tokenAddress!);
+          const basePair = pairs.find(p => p.chainId === "base") || pairs[0] || null;
+          portfolio.push({
+            id: winner.id,
+            name: winner.name,
+            ticker: winner.ticker,
+            tokenAddress: winner.tokenAddress,
+            author: winner.author,
+            graduatedAt: winner.graduatedAt,
+            pair: basePair,
+            scoutChange24h,
+          });
+        } catch {
+          portfolio.push({
+            id: winner.id,
+            name: winner.name,
+            ticker: winner.ticker,
+            tokenAddress: winner.tokenAddress,
+            author: winner.author,
+            graduatedAt: winner.graduatedAt,
+            pair: null,
+            scoutChange24h,
+          });
+        }
+      }
+
+      res.json(portfolio);
+    } catch (err: any) {
+      res.status(500).json({ error: "Failed to fetch portfolio data" });
+    }
+  });
+
+  app.get("/api/scout-token/history", isAuthenticated, async (req, res) => {
+    try {
+      const days = Math.min(Math.max(parseInt(req.query.days as string) || 7, 1), 90);
+      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      const snapshots = await storage.getTokenSnapshots(SCOUT_TOKEN_ADDRESS, since);
+      res.json(snapshots);
+    } catch (err: any) {
+      res.status(500).json({ error: "Failed to fetch SCOUT history" });
+    }
+  });
+
+  app.get("/api/scout-token/portfolio-history", isAuthenticated, async (req, res) => {
+    try {
+      const days = Math.min(Math.max(parseInt(req.query.days as string) || 7, 1), 90);
+      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+      const allWinners = await storage.getWinners();
+      const withTokens = allWinners.filter(w => w.tokenAddress);
+
+      const result: Record<string, any> = {};
+      for (const winner of withTokens) {
+        const snapshots = await storage.getTokenSnapshots(winner.tokenAddress!, since);
+        result[winner.tokenAddress!.toLowerCase()] = {
+          name: winner.name,
+          ticker: winner.ticker,
+          snapshots,
+        };
+      }
+
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: "Failed to fetch portfolio history" });
+    }
+  });
+
   // --- Bankr Agent API ---
   app.get("/api/bankr/status", isAuthenticated, async (_req, res) => {
     res.json({ configured: bankr.isConfigured() });
