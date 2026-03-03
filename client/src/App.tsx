@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/use-auth";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Landing from "@/pages/landing";
+import ScoutPage from "@/pages/scout";
 import { Loader2 } from "lucide-react";
 
 const GRID_DARK = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M 48 0 L 0 0 0 48' fill='none' stroke='rgba(255,255,255,0.03)' stroke-width='1'/%3E%3C/svg%3E\")";
@@ -62,19 +63,25 @@ function Router() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
-      </div>
+      <Switch>
+        <Route path="/scout" component={ScoutPage} />
+        <Route>
+          <div className="min-h-screen flex items-center justify-center bg-background">
+            <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
+          </div>
+        </Route>
+      </Switch>
     );
-  }
-
-  if (!isAuthenticated) {
-    return <Landing />;
   }
 
   return (
     <Switch>
-      <Route path="/" component={Dashboard} />
+      <Route path="/scout" component={ScoutPage} />
+      {isAuthenticated ? (
+        <Route path="/" component={Dashboard} />
+      ) : (
+        <Route path="/" component={Landing} />
+      )}
       <Route component={NotFound} />
     </Switch>
   );

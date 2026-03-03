@@ -149,11 +149,11 @@ export default function Landing() {
             <div className="flex items-center justify-between mb-6">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-metrics">$SCOUT Live</p>
               <a
-                href="/dashboard"
+                href="/scout"
                 className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
-                data-testid="link-metrics-dashboard"
+                data-testid="link-metrics-scout-analytics"
               >
-                Dashboard &rarr;
+                Analytics &rarr;
               </a>
             </div>
             <div className="flex flex-wrap items-baseline gap-6 sm:gap-0 font-mono">

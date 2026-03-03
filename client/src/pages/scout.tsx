@@ -1,0 +1,807 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import {
+  TrendingUp,
+  TrendingDown,
+  ExternalLink,
+  Copy,
+  ArrowLeft,
+} from "lucide-react";
+
+interface ScoutTokenData {
+  tokenAddress: string;
+  poolWallet: string;
+  price: string | null;
+  marketCap: number | null;
+  fdv: number | null;
+  priceChange: { h1: number | null; h6: number | null; h24: number | null } | null;
+  txns: { h1: { buys: number; sells: number }; h24: { buys: number; sells: number } } | null;
+  totalVolume: { h1: number; h6: number; h24: number };
+  totalLiquidity: number;
+  pairCount: number;
+  pairs: Array<{
+    pairAddress: string;
+    url: string;
+    baseToken: { address: string; name: string; symbol: string };
+    quoteToken: { address: string; name: string; symbol: string };
+    priceUsd: string | null;
+    volume: { h1: number | null; h6: number | null; h24: number | null };
+    priceChange: { h1: number | null; h6: number | null; h24: number | null };
+    liquidity: { usd: number | null };
+    txns: { h1: { buys: number; sells: number }; h24: { buys: number; sells: number } };
+    marketCap: number | null;
+  }>;
+}
+
+interface PortfolioItem {
+  id: number;
+  name: string;
+  ticker: string;
+  tokenAddress: string;
+  author: string;
+  graduatedAt: string | null;
+  pair: {
+    priceUsd: string | null;
+    volume: { h24: number | null };
+    priceChange: { h24: number | null };
+    liquidity: { usd: number | null };
+    url: string;
+  } | null;
+  scoutChange24h: number | null;
+}
+
+interface SnapshotPoint {
+  id: number;
+  tokenAddress: string;
+  symbol: string | null;
+  priceUsd: string | null;
+  marketCap: number | null;
+  volume24h: number | null;
+  liquidity: number | null;
+  priceChange24h: number | null;
+  snapshotAt: string;
+}
+
+interface AnalyticsData {
+  liquidityDepth: number | null;
+  volumeLiquidityRatio: number | null;
+  buyPressure: { h1: number | null; h24: number | null };
+  hhi: number;
+  poolDominance: Array<{ pair: string; quote: string; share: number; liquidity: number }>;
+  mcLiquidityRatio: number | null;
+}
+
+interface HistoricalAnalytics {
+  vwap: number | null;
+  volatility: number | null;
+  priceVsVwap: number | null;
+  currentPrice: number | null;
+  snapshotCount: number;
+  builderBetas: Array<{ name: string; ticker: string; beta: number | null; tokenAddress: string }>;
+}
+
+interface ValuationsData {
+  nav: {
+    portfolioValue: number;
+    portfolioTokens: Array<{ name: string; ticker: string; marketCap: number | null }>;
+    navPremiumDiscount: number | null;
+    graduatedCount: number;
+  };
+  feeYield: {
+    annualizedFees: number;
+    feeYieldPercent: number | null;
+    pFeeRatio: number | null;
+    dailyFees: number;
+    swapFeeRate: number;
+  };
+  volumeBased: {
+    volumeMcRatio: number | null;
+    currentVolume24h: number;
+    projections: Array<{ label: string; projectedVolume: number; impliedMc: number | null }>;
+  };
+  builderGrowth: {
+    currentBuilders: number;
+    valuePerBuilder: number | null;
+    projections: Array<{ label: string; totalBuilders: number; impliedMc: number | null }>;
+  };
+  liquidityCoverage: {
+    ratio: number | null;
+    health: string;
+    marketCap: number;
+    totalLiquidity: number;
+  };
+  summary: { price: number; marketCap: number; fdv: number };
+}
+
+function formatUsd(val: number | null | undefined): string {
+  if (val == null) return "\u2014";
+  if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(2)}M`;
+  if (val >= 1_000) return `$${(val / 1_000).toFixed(1)}K`;
+  return `$${val.toFixed(2)}`;
+}
+
+function formatPrice(val: string | null | undefined): string {
+  if (!val) return "\u2014";
+  const num = parseFloat(val);
+  if (num < 0.0001) return `$${num.toExponential(2)}`;
+  if (num < 1) return `$${num.toFixed(6)}`;
+  return `$${num.toFixed(2)}`;
+}
+
+function PriceChange({ value }: { value: number | null }) {
+  if (value == null) return <span className="text-muted-foreground text-xs">{"\u2014"}</span>;
+  const isPositive = value >= 0;
+  return (
+    <span className={`text-xs font-medium flex items-center gap-0.5 ${isPositive ? "text-green-600" : "text-red-600"}`}>
+      {isPositive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+      {isPositive ? "+" : ""}{value.toFixed(1)}%
+    </span>
+  );
+}
+
+function MiniChart({ data, dataKey, color = "currentColor", height = 48 }: { data: SnapshotPoint[]; dataKey: "priceUsd" | "volume24h" | "liquidity"; color?: string; height?: number }) {
+  if (data.length < 2) {
+    return (
+      <div className="flex items-center justify-center text-muted-foreground/40 font-mono text-[10px]" style={{ height }}>
+        collecting data...
+      </div>
+    );
+  }
+
+  const values = data.map(d => {
+    if (dataKey === "priceUsd") return parseFloat(d.priceUsd || "0");
+    return (d[dataKey] as number) || 0;
+  });
+
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = max - min || 1;
+  const w = 300;
+
+  const points = values.map((v, i) => {
+    const x = (i / (values.length - 1)) * w;
+    const y = height - ((v - min) / range) * (height - 4) - 2;
+    return `${x},${y}`;
+  }).join(" ");
+
+  const lastVal = values[values.length - 1];
+  const firstVal = values[0];
+  const trending = lastVal >= firstVal;
+
+  return (
+    <svg viewBox={`0 0 ${w} ${height}`} className="w-full" style={{ height }} preserveAspectRatio="none" data-testid="chart-mini">
+      <polyline
+        points={points}
+        fill="none"
+        stroke={color === "currentColor" ? (trending ? "#16a34a" : "#dc2626") : color}
+        strokeWidth="2"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function SkeletonRow({ lines = 2, className = "" }: { lines?: number; className?: string }) {
+  return (
+    <div className={`border-t border-foreground/10 py-5 animate-pulse ${className}`} data-testid="skeleton-row">
+      <div className="flex justify-between items-start gap-4">
+        <div className="flex-1 space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="h-4 w-32 bg-foreground/[0.06]" />
+            <div className="h-3 w-16 bg-foreground/[0.04]" />
+          </div>
+          <div className="h-3 w-24 bg-foreground/[0.04]" />
+          {lines >= 2 && <div className="h-3 w-full max-w-md bg-foreground/[0.04]" />}
+          {lines >= 3 && <div className="h-3 w-3/4 max-w-sm bg-foreground/[0.04]" />}
+        </div>
+        <div className="h-6 w-8 bg-foreground/[0.06]" />
+      </div>
+    </div>
+  );
+}
+
+function HealthBadge({ value, thresholds, format = "percent" }: { value: number | null; thresholds: [number, number]; format?: "percent" | "ratio" | "number" }) {
+  if (value == null) return <span className="font-mono text-[10px] text-muted-foreground/40">{"\u2014"}</span>;
+  let color: string;
+  if (format === "ratio") {
+    color = value <= thresholds[0] ? "text-green-600" : value <= thresholds[1] ? "text-amber-500" : "text-red-500";
+  } else {
+    color = value >= thresholds[1] ? "text-green-600" : value >= thresholds[0] ? "text-amber-500" : "text-red-500";
+  }
+  const display = format === "percent" ? `${(value * 100).toFixed(1)}%` : value.toFixed(2);
+  return <span className={`font-mono text-xs font-medium ${color}`}>{display}</span>;
+}
+
+export default function ScoutPage() {
+  const { toast } = useToast();
+  const [historyDays, setHistoryDays] = useState(7);
+
+  const { data: scoutData, isLoading } = useQuery<ScoutTokenData>({
+    queryKey: ["/api/scout-token"],
+    refetchInterval: 60000,
+  });
+
+  const { data: portfolio = [] } = useQuery<PortfolioItem[]>({
+    queryKey: ["/api/scout-token/portfolio"],
+    refetchInterval: 60000,
+  });
+
+  const { data: history = [] } = useQuery<SnapshotPoint[]>({
+    queryKey: ["/api/scout-token/history", historyDays],
+    queryFn: async () => {
+      const res = await fetch(`/api/scout-token/history?days=${historyDays}`);
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    refetchInterval: 300000,
+  });
+
+  const { data: analytics } = useQuery<AnalyticsData>({
+    queryKey: ["/api/scout-token/analytics"],
+    refetchInterval: 60000,
+  });
+
+  const { data: historicalAnalytics } = useQuery<HistoricalAnalytics>({
+    queryKey: ["/api/scout-token/analytics/historical", historyDays],
+    queryFn: async () => {
+      const res = await fetch(`/api/scout-token/analytics/historical?days=${historyDays}`);
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    refetchInterval: 300000,
+  });
+
+  const { data: valuations } = useQuery<ValuationsData>({
+    queryKey: ["/api/scout-token/valuations"],
+    refetchInterval: 300000,
+  });
+
+  const copyAddress = (address: string) => {
+    navigator.clipboard.writeText(address);
+    toast({ title: "Copied", description: "Address copied to clipboard." });
+  };
+
+  const sortedPairs = scoutData ? [...scoutData.pairs].sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0)) : [];
+  const portfolioWithPairs = portfolio.filter(p => p.pair);
+
+  return (
+    <div className="min-h-screen bg-background relative" style={{ zIndex: 1 }}>
+      <header className="border-b border-foreground/10">
+        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <a href="/" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-back-home">
+              <ArrowLeft className="h-4 w-4" />
+            </a>
+            <span className="font-mono text-sm font-medium tracking-tight">BuilderScout</span>
+            <span className="text-foreground/20 font-mono">|</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">$SCOUT Analytics</span>
+          </div>
+          <a
+            href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+            data-testid="link-dexscreener"
+          >
+            DexScreener <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
+      </header>
+
+      <main className="max-w-4xl mx-auto px-6 py-8">
+        {isLoading ? (
+          <div className="space-y-6" data-testid="panel-scout-token">
+            <div>
+              <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">$SCOUT Analytics</h2>
+              <p className="text-sm text-muted-foreground mt-1">Loading token data...</p>
+            </div>
+            <SkeletonRow lines={3} />
+            <SkeletonRow lines={3} />
+            <SkeletonRow lines={3} />
+          </div>
+        ) : !scoutData ? (
+          <div className="space-y-6" data-testid="panel-scout-token">
+            <div>
+              <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">$SCOUT Analytics</h2>
+              <p className="text-sm text-muted-foreground mt-1">Unable to load token data. Try again later.</p>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-6" data-testid="panel-scout-token">
+            <div className="flex items-start justify-between">
+              <div>
+                <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">$SCOUT Analytics</h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Builder index token on Base. {scoutData.pairCount} active pools. Data from DexScreener, refreshes every 60s.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => copyAddress(scoutData.tokenAddress)}
+                  className="text-[10px] font-mono text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
+                  data-testid="button-copy-scout-address"
+                >
+                  <Copy className="h-3 w-3" />
+                  {scoutData.tokenAddress.slice(0, 6)}...{scoutData.tokenAddress.slice(-4)}
+                </button>
+                <a
+                  href={`https://dexscreener.com/base/${scoutData.tokenAddress}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-muted-foreground hover:text-foreground transition-colors"
+                  data-testid="link-dexscreener-scout"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-baseline gap-4 sm:gap-8 border-t border-foreground/10 py-4">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Price</p>
+                <p className="font-mono text-2xl sm:text-3xl font-bold" data-testid="text-scout-price">{formatPrice(scoutData.price)}</p>
+              </div>
+              <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Cap</p>
+                <p className="font-mono text-lg sm:text-2xl font-bold" data-testid="text-scout-mcap">{formatUsd(scoutData.marketCap)}</p>
+              </div>
+              <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
+                <p className="font-mono text-lg sm:text-2xl font-bold" data-testid="text-scout-volume">{formatUsd(scoutData.totalVolume.h24)}</p>
+              </div>
+              <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
+                <p className="font-mono text-lg sm:text-2xl font-bold" data-testid="text-scout-liquidity">{formatUsd(scoutData.totalLiquidity)}</p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-6 border-t border-foreground/10 py-4">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">1h</p>
+                <PriceChange value={scoutData.priceChange?.h1 ?? null} />
+              </div>
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">6h</p>
+                <PriceChange value={scoutData.priceChange?.h6 ?? null} />
+              </div>
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h</p>
+                <PriceChange value={scoutData.priceChange?.h24 ?? null} />
+              </div>
+              <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">FDV</p>
+                <p className="font-mono text-sm font-medium" data-testid="text-scout-fdv">{formatUsd(scoutData.fdv)}</p>
+              </div>
+              {scoutData.txns && (
+                <>
+                  <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Txns 1h</p>
+                    <p className="font-mono text-sm">
+                      <span className="text-green-600">{scoutData.txns.h1.buys}B</span>
+                      <span className="text-muted-foreground/30 mx-1">/</span>
+                      <span className="text-red-600">{scoutData.txns.h1.sells}S</span>
+                    </p>
+                  </div>
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Txns 24h</p>
+                    <p className="font-mono text-sm">
+                      <span className="text-green-600">{scoutData.txns.h24.buys}B</span>
+                      <span className="text-muted-foreground/30 mx-1">/</span>
+                      <span className="text-red-600">{scoutData.txns.h24.sells}S</span>
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="border-t border-foreground/10 py-4">
+              <div className="flex items-center justify-between mb-3">
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Price History</p>
+                <div className="flex items-center gap-1">
+                  {[1, 7, 30].map(d => (
+                    <button
+                      key={d}
+                      onClick={() => setHistoryDays(d)}
+                      className={`font-mono text-[10px] px-2 py-0.5 transition-colors ${historyDays === d ? "text-foreground bg-foreground/10" : "text-muted-foreground hover:text-foreground"}`}
+                      data-testid={`button-history-${d}d`}
+                    >
+                      {d}D
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <MiniChart data={history} dataKey="priceUsd" height={64} />
+              {history.length >= 2 && (
+                <div className="flex justify-between mt-1">
+                  <span className="font-mono text-[9px] text-muted-foreground/50">
+                    {new Date(history[0].snapshotAt).toLocaleDateString()}
+                  </span>
+                  <span className="font-mono text-[9px] text-muted-foreground/50">
+                    {new Date(history[history.length - 1].snapshotAt).toLocaleDateString()}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-foreground/10 py-4">
+              <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">
+                Pool Breakdown ({sortedPairs.length} pools)
+              </p>
+              <div className="space-y-0">
+                {sortedPairs.map((pair, idx) => (
+                  <div
+                    key={pair.pairAddress}
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-foreground/5 first:border-t-0 hover:bg-foreground/[0.02] transition-colors"
+                    data-testid={`row-pool-${idx}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-xs font-medium">{pair.baseToken.symbol}</span>
+                        <span className="text-muted-foreground/30 font-mono text-[10px]">/</span>
+                        <span className="font-mono text-xs text-muted-foreground">{pair.quoteToken.symbol}</span>
+                      </div>
+                      <a
+                        href={pair.url || `https://dexscreener.com/base/${pair.pairAddress}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-muted-foreground/40 hover:text-foreground transition-colors"
+                        data-testid={`link-pool-${idx}`}
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                    <div className="flex items-center gap-4 sm:gap-6 text-right">
+                      <div>
+                        <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60">Price</p>
+                        <p className="font-mono text-xs">{formatPrice(pair.priceUsd)}</p>
+                      </div>
+                      <div>
+                        <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60">Vol 24h</p>
+                        <p className="font-mono text-xs">{formatUsd(pair.volume?.h24)}</p>
+                      </div>
+                      <div>
+                        <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60">Liq</p>
+                        <p className="font-mono text-xs">{formatUsd(pair.liquidity?.usd)}</p>
+                      </div>
+                      <div>
+                        <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60">24h</p>
+                        <PriceChange value={pair.priceChange?.h24 ?? null} />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="border-t border-foreground/10 py-4">
+              <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Volume Breakdown</p>
+              <div className="flex items-baseline gap-6 mt-2">
+                <div>
+                  <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">1h</p>
+                  <p className="font-mono text-sm font-medium" data-testid="text-scout-vol-1h">{formatUsd(scoutData.totalVolume.h1)}</p>
+                </div>
+                <div>
+                  <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">6h</p>
+                  <p className="font-mono text-sm font-medium" data-testid="text-scout-vol-6h">{formatUsd(scoutData.totalVolume.h6)}</p>
+                </div>
+                <div>
+                  <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">24h</p>
+                  <p className="font-mono text-sm font-medium" data-testid="text-scout-vol-24h">{formatUsd(scoutData.totalVolume.h24)}</p>
+                </div>
+              </div>
+              <MiniChart data={history} dataKey="volume24h" color="#6366f1" height={48} />
+            </div>
+
+            {portfolio.length > 0 && (
+              <div className="border-t border-foreground/10 py-4">
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">
+                  Portfolio Exposure ({portfolioWithPairs.length} tokens)
+                </p>
+                <p className="text-[10px] text-muted-foreground/60 mb-3">
+                  Graduated builder tokens paired with $SCOUT in liquidity pools. Shows correlation between each token and SCOUT 24h performance.
+                </p>
+                <div className="space-y-0">
+                  {portfolioWithPairs.map((item) => {
+                    const itemChange = item.pair?.priceChange?.h24 ?? null;
+                    const scoutChange = item.scoutChange24h;
+                    const sameDirection = itemChange !== null && scoutChange !== null && ((itemChange >= 0 && scoutChange >= 0) || (itemChange < 0 && scoutChange < 0));
+
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-foreground/5 first:border-t-0 hover:bg-foreground/[0.02] transition-colors"
+                        data-testid={`row-portfolio-${item.id}`}
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-medium">{item.name}</span>
+                            <span className="font-mono text-[10px] text-primary">{item.ticker}</span>
+                          </div>
+                          <p className="font-mono text-[10px] text-muted-foreground mt-0.5">{item.author}</p>
+                        </div>
+                        <div className="flex items-center gap-4 sm:gap-6">
+                          <div className="text-right">
+                            <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60">Price</p>
+                            <p className="font-mono text-xs">{formatPrice(item.pair?.priceUsd)}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60">Vol 24h</p>
+                            <p className="font-mono text-xs">{formatUsd(item.pair?.volume?.h24)}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60">24h</p>
+                            <PriceChange value={itemChange} />
+                          </div>
+                          <div className="text-right">
+                            <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60">Corr</p>
+                            {itemChange !== null && scoutChange !== null ? (
+                              <span className={`font-mono text-[10px] font-medium ${sameDirection ? "text-green-600" : "text-amber-500"}`}>
+                                {sameDirection ? "aligned" : "diverged"}
+                              </span>
+                            ) : (
+                              <span className="font-mono text-[10px] text-muted-foreground/40">{"\u2014"}</span>
+                            )}
+                          </div>
+                          {item.pair?.url && (
+                            <a
+                              href={item.pair.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-muted-foreground/40 hover:text-foreground transition-colors"
+                              data-testid={`link-portfolio-${item.id}`}
+                            >
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                {portfolio.filter(p => !p.pair).length > 0 && (
+                  <p className="font-mono text-[10px] text-muted-foreground/40 mt-2">
+                    {portfolio.filter(p => !p.pair).length} token(s) without market data
+                  </p>
+                )}
+              </div>
+            )}
+
+            {analytics && (
+              <div className="border-t border-foreground/10 py-4">
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Health Metrics</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                  <div data-testid="metric-liquidity-depth">
+                    <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Liquidity Depth</p>
+                    <HealthBadge value={analytics.liquidityDepth} thresholds={[0.05, 0.15]} />
+                    <p className="font-mono text-[8px] text-muted-foreground/30 mt-0.5">liq / mcap</p>
+                  </div>
+                  <div data-testid="metric-volume-liquidity">
+                    <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Trading Velocity</p>
+                    <HealthBadge value={analytics.volumeLiquidityRatio} thresholds={[1, 5]} format="number" />
+                    <p className="font-mono text-[8px] text-muted-foreground/30 mt-0.5">vol / liq</p>
+                  </div>
+                  <div data-testid="metric-buy-pressure">
+                    <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Buy Pressure 24h</p>
+                    {analytics.buyPressure.h24 != null ? (
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <div className="flex-1 h-1.5 bg-foreground/5 overflow-hidden">
+                            <div
+                              className={`h-full transition-all ${analytics.buyPressure.h24 >= 0.5 ? "bg-green-600" : "bg-red-500"}`}
+                              style={{ width: `${analytics.buyPressure.h24 * 100}%` }}
+                            />
+                          </div>
+                          <span className={`font-mono text-[10px] font-medium ${analytics.buyPressure.h24 >= 0.5 ? "text-green-600" : "text-red-500"}`}>
+                            {(analytics.buyPressure.h24 * 100).toFixed(0)}%
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="font-mono text-[10px] text-muted-foreground/40">{"\u2014"}</span>
+                    )}
+                  </div>
+                  <div data-testid="metric-hhi">
+                    <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Pool Concentration</p>
+                    <HealthBadge value={analytics.hhi} thresholds={[0.25, 0.15]} format="number" />
+                    <p className="font-mono text-[8px] text-muted-foreground/30 mt-0.5">HHI (lower = diverse)</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {historicalAnalytics && (
+              <div className="border-t border-foreground/10 py-4">
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Technical Indicators</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                  <div data-testid="metric-vwap">
+                    <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">VWAP</p>
+                    {historicalAnalytics.vwap != null ? (
+                      <div>
+                        <p className="font-mono text-xs font-medium">{formatPrice(String(historicalAnalytics.vwap))}</p>
+                        {historicalAnalytics.priceVsVwap != null && (
+                          <span className={`font-mono text-[10px] ${historicalAnalytics.priceVsVwap >= 0 ? "text-green-600" : "text-red-500"}`}>
+                            {historicalAnalytics.priceVsVwap >= 0 ? "above" : "below"} VWAP ({historicalAnalytics.priceVsVwap >= 0 ? "+" : ""}{historicalAnalytics.priceVsVwap.toFixed(1)}%)
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="font-mono text-[10px] text-muted-foreground/40">collecting data...</p>
+                    )}
+                  </div>
+                  <div data-testid="metric-volatility">
+                    <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Rolling Volatility</p>
+                    {historicalAnalytics.volatility != null ? (
+                      <div>
+                        <p className="font-mono text-xs font-medium">{historicalAnalytics.volatility.toFixed(1)}%</p>
+                        <div className="w-full h-1.5 bg-foreground/5 mt-1 overflow-hidden">
+                          <div
+                            className={`h-full transition-all ${historicalAnalytics.volatility < 5 ? "bg-green-600" : historicalAnalytics.volatility < 20 ? "bg-amber-500" : "bg-red-500"}`}
+                            style={{ width: `${Math.min(historicalAnalytics.volatility, 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="font-mono text-[10px] text-muted-foreground/40">collecting data...</p>
+                    )}
+                  </div>
+                  <div data-testid="metric-snapshots">
+                    <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Data Points</p>
+                    <p className="font-mono text-xs font-medium">{historicalAnalytics.snapshotCount} snapshots</p>
+                    <p className="font-mono text-[8px] text-muted-foreground/30 mt-0.5">1 per hour</p>
+                  </div>
+                </div>
+
+                {historicalAnalytics.builderBetas.length > 0 && (
+                  <div className="mt-4">
+                    <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Builder Beta</p>
+                    <p className="text-[8px] text-muted-foreground/40 mb-2">&gt;1 amplified · &lt;1 dampened · negative = inverse to SCOUT</p>
+                    <div className="space-y-0">
+                      {historicalAnalytics.builderBetas.map((b) => (
+                        <div key={b.tokenAddress} className="flex items-center justify-between py-1.5 border-t border-foreground/5 first:border-t-0" data-testid={`row-beta-${b.ticker}`}>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-[10px] font-medium">{b.name}</span>
+                            <span className="font-mono text-[9px] text-primary">{b.ticker}</span>
+                          </div>
+                          {b.beta != null ? (
+                            <span className={`font-mono text-[10px] font-medium ${b.beta > 1 ? "text-red-500" : b.beta > 0 ? "text-green-600" : "text-amber-500"}`}>
+                              {b.beta.toFixed(2)}x
+                            </span>
+                          ) : (
+                            <span className="font-mono text-[10px] text-muted-foreground/40">{"\u2014"}</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {analytics && analytics.poolDominance.length > 0 && (
+              <div className="border-t border-foreground/10 py-4">
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Pool Dominance</p>
+                <div className="flex h-4 w-full overflow-hidden bg-foreground/5" data-testid="chart-pool-dominance">
+                  {analytics.poolDominance.map((p, i) => {
+                    const colors = ["bg-primary", "bg-blue-500", "bg-indigo-500", "bg-purple-500", "bg-pink-500", "bg-emerald-500", "bg-amber-500", "bg-red-500"];
+                    return (
+                      <div
+                        key={i}
+                        className={`h-full ${colors[i % colors.length]} transition-all`}
+                        style={{ width: `${p.share}%` }}
+                        title={`${p.pair}: ${p.share.toFixed(1)}%`}
+                      />
+                    );
+                  })}
+                </div>
+                <div className="flex flex-wrap gap-3 mt-2">
+                  {analytics.poolDominance.map((p, i) => {
+                    const colors = ["text-primary", "text-blue-500", "text-indigo-500", "text-purple-500", "text-pink-500", "text-emerald-500", "text-amber-500", "text-red-500"];
+                    return (
+                      <div key={i} className="flex items-center gap-1">
+                        <span className={`text-[8px] ${colors[i % colors.length]}`}>{"\u25CF"}</span>
+                        <span className="font-mono text-[9px] text-muted-foreground">{p.pair} {p.share.toFixed(1)}%</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {valuations && (
+              <div className="border-t border-foreground/10 py-4">
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Valuations</p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                  <div className="border border-foreground/5 p-3" data-testid="valuation-nav">
+                    <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Net Asset Value</p>
+                    <p className="font-mono text-sm font-medium">{formatUsd(valuations.nav.portfolioValue)}</p>
+                    <p className="font-mono text-[9px] text-muted-foreground mt-1">{valuations.nav.graduatedCount} builder tokens</p>
+                    {valuations.nav.navPremiumDiscount != null && (
+                      <p className={`font-mono text-[10px] mt-1 ${valuations.nav.navPremiumDiscount >= 0 ? "text-amber-500" : "text-green-600"}`}>
+                        {valuations.nav.navPremiumDiscount >= 0 ? "+" : ""}{valuations.nav.navPremiumDiscount.toFixed(1)}% {valuations.nav.navPremiumDiscount >= 0 ? "premium" : "discount"} to NAV
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="border border-foreground/5 p-3" data-testid="valuation-fee-yield">
+                    <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Fee Yield</p>
+                    <div className="flex items-baseline gap-3">
+                      <div>
+                        <p className="font-mono text-sm font-medium">{valuations.feeYield.feeYieldPercent != null ? `${valuations.feeYield.feeYieldPercent.toFixed(1)}%` : "\u2014"}</p>
+                        <p className="font-mono text-[8px] text-muted-foreground/30">annual yield</p>
+                      </div>
+                      <div>
+                        <p className="font-mono text-xs">{valuations.feeYield.pFeeRatio != null ? `${valuations.feeYield.pFeeRatio.toFixed(1)}x` : "\u2014"}</p>
+                        <p className="font-mono text-[8px] text-muted-foreground/30">P/Fee</p>
+                      </div>
+                    </div>
+                    <p className="font-mono text-[9px] text-muted-foreground mt-1">
+                      {formatUsd(valuations.feeYield.dailyFees)}/day · {formatUsd(valuations.feeYield.annualizedFees)}/yr
+                    </p>
+                    <p className="font-mono text-[8px] text-muted-foreground/30 mt-0.5">{(valuations.feeYield.swapFeeRate * 100).toFixed(1)}% swap fee</p>
+                  </div>
+                </div>
+
+                <div className="border border-foreground/5 p-3 mb-4" data-testid="valuation-liquidity">
+                  <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Liquidity Coverage</p>
+                  <div className="flex items-baseline gap-4">
+                    <div>
+                      <p className="font-mono text-sm font-medium">{valuations.liquidityCoverage.ratio?.toFixed(1) ?? "\u2014"}x</p>
+                      <p className="font-mono text-[8px] text-muted-foreground/30">MC / liquidity</p>
+                    </div>
+                    <span className={`font-mono text-[10px] font-medium ${
+                      valuations.liquidityCoverage.health === "strong" ? "text-green-600" :
+                      valuations.liquidityCoverage.health === "moderate" ? "text-amber-500" : "text-red-500"
+                    }`}>
+                      {valuations.liquidityCoverage.health}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="border border-foreground/5 p-3 mb-4" data-testid="valuation-projections">
+                  <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Growth Projections</p>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="font-mono text-[8px] uppercase text-muted-foreground/40 mb-1.5">Volume Scenarios</p>
+                      {valuations.volumeBased.projections.map((p) => (
+                        <div key={p.label} className="flex items-center justify-between py-1 border-t border-foreground/5 first:border-t-0">
+                          <span className="font-mono text-[9px] text-muted-foreground">{p.label}</span>
+                          <span className="font-mono text-[10px] font-medium">{p.impliedMc != null ? formatUsd(p.impliedMc) : "\u2014"}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div>
+                      <p className="font-mono text-[8px] uppercase text-muted-foreground/40 mb-1.5">Builder Expansion</p>
+                      {valuations.builderGrowth.projections.map((p) => (
+                        <div key={p.label} className="flex items-center justify-between py-1 border-t border-foreground/5 first:border-t-0">
+                          <span className="font-mono text-[9px] text-muted-foreground">{p.label} ({p.totalBuilders})</span>
+                          <span className="font-mono text-[10px] font-medium">{p.impliedMc != null ? formatUsd(p.impliedMc) : "\u2014"}</span>
+                        </div>
+                      ))}
+                      <p className="font-mono text-[8px] text-muted-foreground/30 mt-1">
+                        {formatUsd(valuations.builderGrowth.valuePerBuilder)} per builder
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="border-t border-foreground/10 py-3">
+              <p className="text-[10px] text-muted-foreground/40">
+                Pool wallet: {scoutData.poolWallet} · Token: {scoutData.tokenAddress}
+              </p>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

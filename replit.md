@@ -58,7 +58,8 @@ The project is a full-stack TypeScript application.
 ### $SCOUT Token Analytics
 - **Token Address**: `0x8fe435d4f6900bbbe6b48431b91833f69beacba3` (env: `SCOUT_TOKEN_ADDRESS`)
 - **Pool Wallet**: `0x3fe8269bb22ea3901dfe4db18b241a87807f95d2` (env: `SCOUT_POOL_WALLET`)
-- **Landing Page**: Live $SCOUT metrics section (price, volume, liquidity, market cap, 24h change) fetched from public `GET /api/scout-token/summary` endpoint, refreshes every 60s.
+- **Landing Page**: Live $SCOUT metrics section (price, volume, liquidity, market cap, 24h change) fetched from public `GET /api/scout-token/summary` endpoint, refreshes every 60s. "Analytics →" link navigates to `/scout`.
+- **Public Analytics Page**: Standalone page at `/scout` (`client/src/pages/scout.tsx`) accessible without login. Shows the full $SCOUT analytics panel with all metrics, charts, health indicators, and valuations. Registered as a public route in `App.tsx`.
 - **Dashboard Tab**: "$SCOUT" tab in the Market section with:
   - Real-time price, market cap, FDV, volume, liquidity from DexScreener
   - Price momentum (1h, 6h, 24h changes) and transaction activity (buy/sell counts)
@@ -73,9 +74,9 @@ The project is a full-stack TypeScript application.
 - **API Routes**:
   - `GET /api/scout-token` (public) — full SCOUT data with all pairs
   - `GET /api/scout-token/summary` (public) — lightweight price/volume/liquidity summary
-  - `GET /api/scout-token/analytics` (auth) — health metrics, HHI, pool dominance
-  - `GET /api/scout-token/analytics/historical` (auth) — VWAP, volatility, builder beta
-  - `GET /api/scout-token/valuations` (auth) — NAV, fee yield, growth projections
-  - `GET /api/scout-token/portfolio` (auth) — graduated tokens with correlation
-  - `GET /api/scout-token/history?days=N` (auth) — historical snapshots
-  - `GET /api/scout-token/portfolio-history?days=N` (auth) — portfolio snapshots
+  - `GET /api/scout-token/analytics` (public) — health metrics, HHI, pool dominance
+  - `GET /api/scout-token/analytics/historical` (public) — VWAP, volatility, builder beta
+  - `GET /api/scout-token/valuations` (public) — NAV, fee yield, growth projections
+  - `GET /api/scout-token/portfolio` (public) — graduated tokens with correlation
+  - `GET /api/scout-token/history?days=N` (public) — historical snapshots
+  - `GET /api/scout-token/portfolio-history?days=N` (public) — portfolio snapshots

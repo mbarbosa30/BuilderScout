@@ -749,7 +749,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/scout-token/analytics", isAuthenticated, async (_req, res) => {
+  app.get("/api/scout-token/analytics", async (_req, res) => {
     try {
       const pairs = await dexscreener.getTokenPairs(SCOUT_TOKEN_ADDRESS);
       const { basePairs, mainPair, totalVolume24h, totalLiquidity } = getScoutBasePairs(pairs);
@@ -798,7 +798,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/scout-token/analytics/historical", isAuthenticated, async (req, res) => {
+  app.get("/api/scout-token/analytics/historical", async (req, res) => {
     try {
       const days = Math.min(Math.max(parseInt(req.query.days as string) || 7, 1), 90);
       const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
@@ -891,7 +891,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/scout-token/valuations", isAuthenticated, async (_req, res) => {
+  app.get("/api/scout-token/valuations", async (_req, res) => {
     try {
       const pairs = await dexscreener.getTokenPairs(SCOUT_TOKEN_ADDRESS);
       const { mainPair, totalVolume24h, totalLiquidity } = getScoutBasePairs(pairs);
@@ -989,7 +989,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/scout-token/portfolio", isAuthenticated, async (_req, res) => {
+  app.get("/api/scout-token/portfolio", async (_req, res) => {
     try {
       const allWinners = await storage.getWinners();
       const withTokens = allWinners.filter(w => w.tokenAddress);
@@ -1032,7 +1032,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/scout-token/history", isAuthenticated, async (req, res) => {
+  app.get("/api/scout-token/history", async (req, res) => {
     try {
       const days = Math.min(Math.max(parseInt(req.query.days as string) || 7, 1), 90);
       const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
@@ -1043,7 +1043,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/scout-token/portfolio-history", isAuthenticated, async (req, res) => {
+  app.get("/api/scout-token/portfolio-history", async (req, res) => {
     try {
       const days = Math.min(Math.max(parseInt(req.query.days as string) || 7, 1), 90);
       const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
