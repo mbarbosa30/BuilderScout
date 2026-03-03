@@ -4811,6 +4811,69 @@ function MiniChart({ data, dataKey, color = "currentColor", height = 48 }: { dat
   );
 }
 
+interface AnalyticsData {
+  liquidityDepth: number | null;
+  volumeLiquidityRatio: number | null;
+  buyPressure: { h1: number | null; h24: number | null };
+  hhi: number;
+  poolDominance: Array<{ pair: string; quote: string; share: number; liquidity: number }>;
+  mcLiquidityRatio: number | null;
+}
+
+interface HistoricalAnalytics {
+  vwap: number | null;
+  volatility: number | null;
+  priceVsVwap: number | null;
+  currentPrice: number | null;
+  snapshotCount: number;
+  builderBetas: Array<{ name: string; ticker: string; beta: number | null; tokenAddress: string }>;
+}
+
+interface ValuationsData {
+  nav: {
+    portfolioValue: number;
+    portfolioTokens: Array<{ name: string; ticker: string; marketCap: number | null }>;
+    navPremiumDiscount: number | null;
+    graduatedCount: number;
+  };
+  feeYield: {
+    annualizedFees: number;
+    feeYieldPercent: number | null;
+    pFeeRatio: number | null;
+    dailyFees: number;
+    swapFeeRate: number;
+  };
+  volumeBased: {
+    volumeMcRatio: number | null;
+    currentVolume24h: number;
+    projections: Array<{ label: string; projectedVolume: number; impliedMc: number | null }>;
+  };
+  builderGrowth: {
+    currentBuilders: number;
+    valuePerBuilder: number | null;
+    projections: Array<{ label: string; totalBuilders: number; impliedMc: number | null }>;
+  };
+  liquidityCoverage: {
+    ratio: number | null;
+    health: string;
+    marketCap: number;
+    totalLiquidity: number;
+  };
+  summary: { price: number; marketCap: number; fdv: number };
+}
+
+function HealthBadge({ value, thresholds, format = "percent" }: { value: number | null; thresholds: [number, number]; format?: "percent" | "ratio" | "number" }) {
+  if (value == null) return <span className="font-mono text-[10px] text-muted-foreground/40">—</span>;
+  let color: string;
+  if (format === "ratio") {
+    color = value <= thresholds[0] ? "text-green-600" : value <= thresholds[1] ? "text-amber-500" : "text-red-500";
+  } else {
+    color = value >= thresholds[1] ? "text-green-600" : value >= thresholds[0] ? "text-amber-500" : "text-red-500";
+  }
+  const display = format === "percent" ? `${(value * 100).toFixed(1)}%` : value.toFixed(2);
+  return <span className={`font-mono text-xs font-medium ${color}`}>{display}</span>;
+}
+
 function ScoutTokenPanel() {
   const { toast } = useToast();
   const [historyDays, setHistoryDays] = useState(7);
@@ -4832,6 +4895,26 @@ function ScoutTokenPanel() {
       if (!res.ok) throw new Error("Failed");
       return res.json();
     },
+    refetchInterval: 300000,
+  });
+
+  const { data: analytics } = useQuery<AnalyticsData>({
+    queryKey: ["/api/scout-token/analytics"],
+    refetchInterval: 60000,
+  });
+
+  const { data: historicalAnalytics } = useQuery<HistoricalAnalytics>({
+    queryKey: ["/api/scout-token/analytics/historical"],
+    queryFn: async () => {
+      const res = await fetch(`/api/scout-token/analytics/historical?days=${historyDays}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    refetchInterval: 300000,
+  });
+
+  const { data: valuations } = useQuery<ValuationsData>({
+    queryKey: ["/api/scout-token/valuations"],
     refetchInterval: 300000,
   });
 
@@ -5130,6 +5213,227 @@ function ScoutTokenPanel() {
               {portfolio.filter(p => !p.pair).length} token(s) without market data
             </p>
           )}
+        </div>
+      )}
+
+      {analytics && (
+        <div className="border-t border-foreground/10 py-4">
+          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Health Metrics</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div data-testid="metric-liquidity-depth">
+              <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Liquidity Depth</p>
+              <HealthBadge value={analytics.liquidityDepth} thresholds={[0.05, 0.15]} />
+              <p className="font-mono text-[8px] text-muted-foreground/30 mt-0.5">liq / mcap</p>
+            </div>
+            <div data-testid="metric-volume-liquidity">
+              <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Trading Velocity</p>
+              <HealthBadge value={analytics.volumeLiquidityRatio} thresholds={[1, 5]} format="number" />
+              <p className="font-mono text-[8px] text-muted-foreground/30 mt-0.5">vol / liq</p>
+            </div>
+            <div data-testid="metric-buy-pressure">
+              <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Buy Pressure 24h</p>
+              {analytics.buyPressure.h24 != null ? (
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <div className="flex-1 h-1.5 bg-foreground/5 overflow-hidden">
+                      <div
+                        className={`h-full transition-all ${analytics.buyPressure.h24 >= 0.5 ? "bg-green-600" : "bg-red-500"}`}
+                        style={{ width: `${analytics.buyPressure.h24 * 100}%` }}
+                      />
+                    </div>
+                    <span className={`font-mono text-[10px] font-medium ${analytics.buyPressure.h24 >= 0.5 ? "text-green-600" : "text-red-500"}`}>
+                      {(analytics.buyPressure.h24 * 100).toFixed(0)}%
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <span className="font-mono text-[10px] text-muted-foreground/40">—</span>
+              )}
+            </div>
+            <div data-testid="metric-hhi">
+              <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Pool Concentration</p>
+              <HealthBadge value={analytics.hhi} thresholds={[0.25, 0.15]} format="number" />
+              <p className="font-mono text-[8px] text-muted-foreground/30 mt-0.5">HHI (lower = diverse)</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {historicalAnalytics && (
+        <div className="border-t border-foreground/10 py-4">
+          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Technical Indicators</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <div data-testid="metric-vwap">
+              <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">VWAP</p>
+              {historicalAnalytics.vwap != null ? (
+                <div>
+                  <p className="font-mono text-xs font-medium">{formatPrice(String(historicalAnalytics.vwap))}</p>
+                  {historicalAnalytics.priceVsVwap != null && (
+                    <span className={`font-mono text-[10px] ${historicalAnalytics.priceVsVwap >= 0 ? "text-green-600" : "text-red-500"}`}>
+                      {historicalAnalytics.priceVsVwap >= 0 ? "above" : "below"} VWAP ({historicalAnalytics.priceVsVwap >= 0 ? "+" : ""}{historicalAnalytics.priceVsVwap.toFixed(1)}%)
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <p className="font-mono text-[10px] text-muted-foreground/40">collecting data...</p>
+              )}
+            </div>
+            <div data-testid="metric-volatility">
+              <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Rolling Volatility</p>
+              {historicalAnalytics.volatility != null ? (
+                <div>
+                  <p className="font-mono text-xs font-medium">{historicalAnalytics.volatility.toFixed(1)}%</p>
+                  <div className="w-full h-1.5 bg-foreground/5 mt-1 overflow-hidden">
+                    <div
+                      className={`h-full transition-all ${historicalAnalytics.volatility < 5 ? "bg-green-600" : historicalAnalytics.volatility < 20 ? "bg-amber-500" : "bg-red-500"}`}
+                      style={{ width: `${Math.min(historicalAnalytics.volatility, 100)}%` }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <p className="font-mono text-[10px] text-muted-foreground/40">collecting data...</p>
+              )}
+            </div>
+            <div data-testid="metric-snapshots">
+              <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Data Points</p>
+              <p className="font-mono text-xs font-medium">{historicalAnalytics.snapshotCount} snapshots</p>
+              <p className="font-mono text-[8px] text-muted-foreground/30 mt-0.5">1 per hour</p>
+            </div>
+          </div>
+
+          {historicalAnalytics.builderBetas.length > 0 && (
+            <div className="mt-4">
+              <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Builder Beta</p>
+              <p className="text-[8px] text-muted-foreground/40 mb-2">&gt;1 amplified · &lt;1 dampened · negative = inverse to SCOUT</p>
+              <div className="space-y-0">
+                {historicalAnalytics.builderBetas.map((b) => (
+                  <div key={b.tokenAddress} className="flex items-center justify-between py-1.5 border-t border-foreground/5 first:border-t-0" data-testid={`row-beta-${b.ticker}`}>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[10px] font-medium">{b.name}</span>
+                      <span className="font-mono text-[9px] text-primary">{b.ticker}</span>
+                    </div>
+                    {b.beta != null ? (
+                      <span className={`font-mono text-[10px] font-medium ${b.beta > 1 ? "text-red-500" : b.beta > 0 ? "text-green-600" : "text-amber-500"}`}>
+                        {b.beta.toFixed(2)}x
+                      </span>
+                    ) : (
+                      <span className="font-mono text-[10px] text-muted-foreground/40">—</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {analytics && analytics.poolDominance.length > 0 && (
+        <div className="border-t border-foreground/10 py-4">
+          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Pool Dominance</p>
+          <div className="flex h-4 w-full overflow-hidden bg-foreground/5" data-testid="chart-pool-dominance">
+            {analytics.poolDominance.map((p, i) => {
+              const colors = ["bg-primary", "bg-blue-500", "bg-indigo-500", "bg-purple-500", "bg-pink-500", "bg-emerald-500", "bg-amber-500", "bg-red-500"];
+              return (
+                <div
+                  key={i}
+                  className={`h-full ${colors[i % colors.length]} transition-all`}
+                  style={{ width: `${p.share}%` }}
+                  title={`${p.pair}: ${p.share.toFixed(1)}%`}
+                />
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap gap-3 mt-2">
+            {analytics.poolDominance.map((p, i) => {
+              const colors = ["text-primary", "text-blue-500", "text-indigo-500", "text-purple-500", "text-pink-500", "text-emerald-500", "text-amber-500", "text-red-500"];
+              return (
+                <div key={i} className="flex items-center gap-1">
+                  <span className={`text-[8px] ${colors[i % colors.length]}`}>●</span>
+                  <span className="font-mono text-[9px] text-muted-foreground">{p.pair} {p.share.toFixed(1)}%</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {valuations && (
+        <div className="border-t border-foreground/10 py-4">
+          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Valuations</p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+            <div className="border border-foreground/5 p-3" data-testid="valuation-nav">
+              <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Net Asset Value</p>
+              <p className="font-mono text-sm font-medium">{formatUsd(valuations.nav.portfolioValue)}</p>
+              <p className="font-mono text-[9px] text-muted-foreground mt-1">{valuations.nav.graduatedCount} builder tokens</p>
+              {valuations.nav.navPremiumDiscount != null && (
+                <p className={`font-mono text-[10px] mt-1 ${valuations.nav.navPremiumDiscount >= 0 ? "text-amber-500" : "text-green-600"}`}>
+                  {valuations.nav.navPremiumDiscount >= 0 ? "+" : ""}{valuations.nav.navPremiumDiscount.toFixed(1)}% {valuations.nav.navPremiumDiscount >= 0 ? "premium" : "discount"} to NAV
+                </p>
+              )}
+            </div>
+
+            <div className="border border-foreground/5 p-3" data-testid="valuation-fee-yield">
+              <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Fee Yield</p>
+              <div className="flex items-baseline gap-3">
+                <div>
+                  <p className="font-mono text-sm font-medium">{valuations.feeYield.feeYieldPercent != null ? `${valuations.feeYield.feeYieldPercent.toFixed(1)}%` : "—"}</p>
+                  <p className="font-mono text-[8px] text-muted-foreground/30">annual yield</p>
+                </div>
+                <div>
+                  <p className="font-mono text-xs">{valuations.feeYield.pFeeRatio != null ? `${valuations.feeYield.pFeeRatio.toFixed(1)}x` : "—"}</p>
+                  <p className="font-mono text-[8px] text-muted-foreground/30">P/Fee</p>
+                </div>
+              </div>
+              <p className="font-mono text-[9px] text-muted-foreground mt-1">
+                {formatUsd(valuations.feeYield.dailyFees)}/day · {formatUsd(valuations.feeYield.annualizedFees)}/yr
+              </p>
+              <p className="font-mono text-[8px] text-muted-foreground/30 mt-0.5">{(valuations.feeYield.swapFeeRate * 100).toFixed(1)}% swap fee</p>
+            </div>
+          </div>
+
+          <div className="border border-foreground/5 p-3 mb-4" data-testid="valuation-liquidity">
+            <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Liquidity Coverage</p>
+            <div className="flex items-baseline gap-4">
+              <div>
+                <p className="font-mono text-sm font-medium">{valuations.liquidityCoverage.ratio?.toFixed(1) ?? "—"}x</p>
+                <p className="font-mono text-[8px] text-muted-foreground/30">MC / liquidity</p>
+              </div>
+              <span className={`font-mono text-[10px] font-medium ${
+                valuations.liquidityCoverage.health === "strong" ? "text-green-600" :
+                valuations.liquidityCoverage.health === "moderate" ? "text-amber-500" : "text-red-500"
+              }`}>
+                {valuations.liquidityCoverage.health}
+              </span>
+            </div>
+          </div>
+
+          <div className="border border-foreground/5 p-3 mb-4" data-testid="valuation-projections">
+            <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Growth Projections</p>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <p className="font-mono text-[8px] uppercase text-muted-foreground/40 mb-1.5">Volume Scenarios</p>
+                {valuations.volumeBased.projections.map((p) => (
+                  <div key={p.label} className="flex items-center justify-between py-1 border-t border-foreground/5 first:border-t-0">
+                    <span className="font-mono text-[9px] text-muted-foreground">{p.label}</span>
+                    <span className="font-mono text-[10px] font-medium">{p.impliedMc != null ? formatUsd(p.impliedMc) : "—"}</span>
+                  </div>
+                ))}
+              </div>
+              <div>
+                <p className="font-mono text-[8px] uppercase text-muted-foreground/40 mb-1.5">Builder Expansion</p>
+                {valuations.builderGrowth.projections.map((p) => (
+                  <div key={p.label} className="flex items-center justify-between py-1 border-t border-foreground/5 first:border-t-0">
+                    <span className="font-mono text-[9px] text-muted-foreground">{p.label} ({p.totalBuilders})</span>
+                    <span className="font-mono text-[10px] font-medium">{p.impliedMc != null ? formatUsd(p.impliedMc) : "—"}</span>
+                  </div>
+                ))}
+                <p className="font-mono text-[8px] text-muted-foreground/30 mt-1">
+                  {formatUsd(valuations.builderGrowth.valuePerBuilder)} per builder
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

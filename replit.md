@@ -4,7 +4,7 @@
 
 BuilderScout helps builders achieve self-sustainability by discovering talent on X, evaluating their potential, and launching community-driven fair tokens on Base via @bankrbot. Trading fees from these tokens provide an ongoing income stream for builders and their communities. The platform allows the market to react in real-time to builder growth and engagement. The $SCOUT token serves as a builder index token, tying together all graduated projects.
 
-The application is a full-stack TypeScript project featuring a React frontend and an Express backend, utilizing PostgreSQL for data storage. The dashboard includes a collapsible sidebar navigation and organizes content into sections such as Scouting (Scout Feed, Chat), Market (Launches, Graduated), Intelligence (Discover, Decision Log), and System (Settings, Bankr Agent, How It Works). Key actions like "Scan Now" and "Add Project" are integrated within the Scout Feed.
+The application is a full-stack TypeScript project featuring a React frontend and an Express backend, utilizing PostgreSQL for data storage. The dashboard includes a collapsible sidebar navigation and organizes content into sections such as Scouting (Scout Feed, Chat), Market ($SCOUT, Launches, Graduated), Intelligence (Discover, Decision Log), and System (Settings, Bankr Agent, How It Works). Key actions like "Scan Now" and "Add Project" are integrated within the Scout Feed.
 
 ## User Preferences
 
@@ -19,7 +19,7 @@ The application dashboard features a dark-first UI, suitable for the crypto/agen
 The project is a full-stack TypeScript application.
 - **Frontend**: React 18, bundled with Vite, uses Wouter for routing, and TanStack React Query for server state management. Local React state handles UI.
 - **Backend**: Node.js with Express 5, using a RESTful JSON API (`/api/` prefix). Development uses Vite dev server with HMR, while production builds client assets to `dist/public/` and bundles the server to `dist/index.cjs` with esbuild.
-- **Database**: PostgreSQL is the primary database, utilizing Drizzle ORM with `drizzle-zod` for schema validation. A shared schema (`shared/schema.ts`) ensures type safety across the stack. Database tables include `scouts`, `winners`, `messages`, `history_logs`, `config`, `builders`, and `builder_reviews`.
+- **Database**: PostgreSQL is the primary database, utilizing Drizzle ORM with `drizzle-zod` for schema validation. A shared schema (`shared/schema.ts`) ensures type safety across the stack. Database tables include `scouts`, `winners`, `messages`, `history_logs`, `config`, `builders`, `builder_reviews`, and `token_snapshots`.
 - **Authentication**: Custom email/password authentication with bcrypt hashing, using `connect-pg-simple` for session storage in PostgreSQL. The first registered user becomes an admin, and subsequent public registration is closed. Admins can manage users via dedicated API endpoints and a UI in the Settings tab.
 - **Onchain Integration**: Utilizes Wagmi v2 with injected and Coinbase Wallet connectors, focused on the Base chain. It supports ERC-8021 Builder Codes and integrates wallet connection and attribution status into the UI.
 
@@ -54,3 +54,28 @@ The project is a full-stack TypeScript application.
 - **DexScreener API**: Offers token pair search, price, volume, and liquidity data, specifically for the Base chain.
 - **xAI Grok API**: Powers natural language chat interactions with the agent, using the `grok-4-1-fast` model.
 - **Bankr Agent API**: Wallet monitoring, token balances, and natural language agent interaction via `BANKR_API_KEY`. X reply to @bankrbot remains the primary token launch method.
+
+### $SCOUT Token Analytics
+- **Token Address**: `0x8fe435d4f6900bbbe6b48431b91833f69beacba3` (env: `SCOUT_TOKEN_ADDRESS`)
+- **Pool Wallet**: `0x3fe8269bb22ea3901dfe4db18b241a87807f95d2` (env: `SCOUT_POOL_WALLET`)
+- **Landing Page**: Live $SCOUT metrics section (price, volume, liquidity, market cap, 24h change) fetched from public `GET /api/scout-token/summary` endpoint, refreshes every 60s.
+- **Dashboard Tab**: "$SCOUT" tab in the Market section with:
+  - Real-time price, market cap, FDV, volume, liquidity from DexScreener
+  - Price momentum (1h, 6h, 24h changes) and transaction activity (buy/sell counts)
+  - Historical price and volume charts from stored snapshots (SVG line charts)
+  - Pool breakdown showing all SCOUT pairs with individual stats
+  - Portfolio exposure showing graduated builder tokens with correlation indicator
+  - **Health Metrics**: Liquidity depth (liq/mcap), trading velocity (vol/liq), buy/sell pressure gauge, HHI pool concentration
+  - **Technical Indicators**: VWAP with above/below signal, rolling volatility, builder beta (covariance-based)
+  - **Pool Dominance**: Stacked bar chart of liquidity distribution across pools
+  - **Valuations**: NAV (portfolio value + premium/discount), fee yield (annualized from 1.2% swap fee), volume projections (2x/5x/10x), builder growth model (value per builder × projected count), liquidity coverage ratio
+- **Token Snapshots**: Background service (`server/services/token-snapshots.ts`) captures hourly snapshots of SCOUT and portfolio token data (price, volume, liquidity, market cap) into `token_snapshots` table for historical charts and analytics.
+- **API Routes**:
+  - `GET /api/scout-token` (public) — full SCOUT data with all pairs
+  - `GET /api/scout-token/summary` (public) — lightweight price/volume/liquidity summary
+  - `GET /api/scout-token/analytics` (auth) — health metrics, HHI, pool dominance
+  - `GET /api/scout-token/analytics/historical` (auth) — VWAP, volatility, builder beta
+  - `GET /api/scout-token/valuations` (auth) — NAV, fee yield, growth projections
+  - `GET /api/scout-token/portfolio` (auth) — graduated tokens with correlation
+  - `GET /api/scout-token/history?days=N` (auth) — historical snapshots
+  - `GET /api/scout-token/portfolio-history?days=N` (auth) — portfolio snapshots

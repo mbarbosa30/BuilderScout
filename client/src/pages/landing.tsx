@@ -4,7 +4,30 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
-import { Loader2, AlertCircle, Sun, Moon } from "lucide-react";
+import { Loader2, AlertCircle, Sun, Moon, TrendingUp, TrendingDown } from "lucide-react";
+
+interface ScoutSummary {
+  price: string | null;
+  priceChange24h: number | null;
+  volume24h: number;
+  liquidity: number;
+  marketCap: number | null;
+}
+
+function formatTickerUsd(val: number | null | undefined): string {
+  if (val == null) return "—";
+  if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(2)}M`;
+  if (val >= 1_000) return `$${(val / 1_000).toFixed(1)}K`;
+  return `$${val.toFixed(2)}`;
+}
+
+function formatTickerPrice(val: string | null | undefined): string {
+  if (!val) return "—";
+  const num = parseFloat(val);
+  if (num < 0.0001) return `$${num.toExponential(2)}`;
+  if (num < 1) return `$${num.toFixed(6)}`;
+  return `$${num.toFixed(2)}`;
+}
 
 function scrollTo(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
@@ -19,6 +42,16 @@ export default function Landing() {
     },
   });
   const registrationOpen = regStatus?.open ?? false;
+
+  const { data: scoutSummary } = useQuery<ScoutSummary>({
+    queryKey: ["/api/scout-token/summary"],
+    queryFn: async () => {
+      const res = await fetch("/api/scout-token/summary");
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    refetchInterval: 60000,
+  });
 
   const [mode, setMode] = useState<"login" | "register">(registrationOpen ? "register" : "login");
   const [email, setEmail] = useState("");
@@ -106,6 +139,54 @@ export default function Landing() {
                   <a href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f" target="_blank" rel="noopener noreferrer" className="text-xl sm:text-2xl font-bold text-primary hover:underline">$SCOUT</a>
                   <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Builder Index</span>
                 </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="border-t border-foreground/10" data-testid="section-scout-metrics">
+          <div className="max-w-5xl mx-auto px-6 py-12 md:py-16">
+            <div className="flex items-center justify-between mb-6">
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-metrics">$SCOUT Live</p>
+              <a
+                href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+                data-testid="link-metrics-dexscreener"
+              >
+                DexScreener &rarr;
+              </a>
+            </div>
+            <div className="flex flex-wrap items-baseline gap-6 sm:gap-0 font-mono">
+              <div className="pr-6 sm:pr-10" data-testid="stat-scout-price">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Price</p>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl sm:text-3xl font-bold text-foreground">
+                    {scoutSummary ? formatTickerPrice(scoutSummary.price) : "—"}
+                  </span>
+                  {scoutSummary?.priceChange24h != null && (
+                    <span className={`text-xs font-medium inline-flex items-center gap-0.5 ${scoutSummary.priceChange24h >= 0 ? "text-green-600" : "text-red-600"}`}>
+                      {scoutSummary.priceChange24h >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                      {scoutSummary.priceChange24h >= 0 ? "+" : ""}{scoutSummary.priceChange24h.toFixed(1)}%
+                    </span>
+                  )}
+                </div>
+              </div>
+              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <div className="px-0 sm:px-10" data-testid="stat-scout-volume">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
+                <span className="text-xl sm:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.volume24h) : "—"}</span>
+              </div>
+              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <div className="px-0 sm:px-10" data-testid="stat-scout-liquidity">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
+                <span className="text-xl sm:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.liquidity) : "—"}</span>
+              </div>
+              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <div className="pl-0 sm:pl-10" data-testid="stat-scout-mcap">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Cap</p>
+                <span className="text-xl sm:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.marketCap) : "—"}</span>
               </div>
             </div>
           </div>
