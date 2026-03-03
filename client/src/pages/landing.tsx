@@ -299,7 +299,7 @@ export default function Landing() {
 
       <footer className="border-t border-foreground/10 py-6">
         <div className="max-w-5xl mx-auto px-6 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-          BuilderScout by Zeno &times; Talent Protocol &mdash; {new Date().getFullYear()}
+          BuilderScout by <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors underline">Zeno</a> &times; <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors underline">Talent</a> &mdash; {new Date().getFullYear()}
         </div>
       </footer>
     </div>
