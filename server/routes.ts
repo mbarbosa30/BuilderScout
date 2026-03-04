@@ -753,7 +753,11 @@ export async function registerRoutes(
         totalVolume: { h1: totalVolume1h, h6: totalVolume6h, h24: totalVolume24h },
         totalLiquidity,
         pairCount: basePairs.length,
-        pairs: basePairs,
+        pairs: basePairs.map(p => {
+          const liq = p.liquidity?.usd || 0;
+          const vol = p.volume?.h24 || 0;
+          return { ...p, capitalEfficiency: liq > 0 ? (vol * 0.012 / liq) * 365 * 100 : null };
+        }),
       });
     } catch (err: any) {
       res.status(500).json({ error: "Failed to fetch SCOUT token data" });
@@ -1224,6 +1228,18 @@ export async function registerRoutes(
       else if (liquidityCoverage < 10) liquidityHealth = "moderate";
       else liquidityHealth = "thin";
 
+      const dailyVolume = totalVolume24h;
+      const nvtRatio = dailyVolume > 0 ? marketCap / (dailyVolume * 365) : null;
+      let nvtSignal: string;
+      if (nvtRatio === null) nvtSignal = "unknown";
+      else if (nvtRatio < 15) nvtSignal = "undervalued";
+      else if (nvtRatio < 25) nvtSignal = "fair";
+      else nvtSignal = "overvalued";
+
+      const revenuePerBuilder = graduatedCount > 0 ? totalAnnualizedFees / graduatedCount : null;
+      const liquidityPerBuilder = graduatedCount > 0 ? totalLiquidity / graduatedCount : null;
+      const fairLaunchPremium = liquidityCoverage != null && liquidityCoverage > 0 ? 1 - (1 / liquidityCoverage) : null;
+
       res.json({
         treasury: {
           totalValue: totalTreasuryValue,
@@ -1260,6 +1276,16 @@ export async function registerRoutes(
           marketCap,
           totalLiquidity,
         },
+        nvt: {
+          ratio: nvtRatio,
+          signal: nvtSignal,
+        },
+        platformMetrics: {
+          revenuePerBuilder,
+          liquidityPerBuilder,
+          fairLaunchPremium,
+          graduatedCount,
+        },
         advancedProjections: {
           liquidityTargets,
           diversifiedMcEstimate: diversifiedMc,
@@ -1272,6 +1298,67 @@ export async function registerRoutes(
       });
     } catch (err: any) {
       res.status(500).json({ error: "Failed to compute valuations" });
+    }
+  });
+
+  app.get("/api/scout-token/fair-launch-score", async (_req, res) => {
+    try {
+      const pairs = await dexscreener.getTokenPairs(SCOUT_TOKEN_ADDRESS);
+      const { basePairs, mainPair, totalVolume24h, totalLiquidity } = getScoutBasePairs(pairs);
+      const marketCap = mainPair?.marketCap || 0;
+
+      const liquidityDepthRaw = marketCap > 0 ? totalLiquidity / marketCap : 0;
+      const liquidityDepthScore = Math.min(100, liquidityDepthRaw * 500);
+
+      const SWAP_FEE = 0.012;
+      const annualFees = totalVolume24h * 365 * SWAP_FEE;
+      const feeYieldPct = marketCap > 0 ? (annualFees / marketCap) * 100 : 0;
+      const feeGenerationScore = Math.min(100, feeYieldPct * 2);
+
+      const totalLiq = totalLiquidity || 1;
+      const shares = basePairs.map(p => ((p.liquidity?.usd || 0) / totalLiq));
+      const hhi = shares.reduce((sum, s) => sum + s * s, 0);
+      const distributionScore = Math.min(100, (1 - hhi) * 150);
+
+      const sinceDate = new Date(Date.now() - 168 * 60 * 60 * 1000);
+      const snapshots = await storage.getTokenSnapshots(SCOUT_TOKEN_ADDRESS, sinceDate);
+      let volatilityPct = 0;
+      if (snapshots.length >= 2) {
+        const returns: number[] = [];
+        for (let i = 1; i < snapshots.length; i++) {
+          const prev = parseFloat(snapshots[i - 1].priceUsd || "0");
+          const curr = parseFloat(snapshots[i].priceUsd || "0");
+          if (prev > 0 && curr > 0) returns.push((curr - prev) / prev);
+        }
+        if (returns.length >= 2) {
+          const mean = returns.reduce((a, b) => a + b, 0) / returns.length;
+          const variance = returns.reduce((s, r) => s + (r - mean) ** 2, 0) / (returns.length - 1);
+          volatilityPct = Math.sqrt(variance) * Math.sqrt(8760) * 100;
+        }
+      }
+      const priceStabilityScore = Math.min(100, Math.max(0, 100 - volatilityPct * 0.4));
+
+      const tokenVelocity = marketCap > 0 ? totalVolume24h / marketCap : 0;
+      const holderConvictionScore = Math.min(100, Math.max(0, 100 - tokenVelocity * 20));
+
+      const organicGrowthScore = Math.min(100, basePairs.length * 20);
+
+      const scores = [
+        { name: "Liquidity Depth", score: liquidityDepthScore, benchmark: 5, raw: `${(liquidityDepthRaw * 100).toFixed(1)}%` },
+        { name: "Fee Generation", score: feeGenerationScore, benchmark: 10, raw: `${feeYieldPct.toFixed(0)}% APY` },
+        { name: "Distribution", score: distributionScore, benchmark: 20, raw: `HHI ${hhi.toFixed(2)}` },
+        { name: "Price Stability", score: priceStabilityScore, benchmark: 40, raw: `${volatilityPct.toFixed(0)}% vol` },
+        { name: "Holder Conviction", score: holderConvictionScore, benchmark: 50, raw: `${tokenVelocity.toFixed(2)} vel` },
+        { name: "Organic Growth", score: organicGrowthScore, benchmark: 30, raw: `${basePairs.length} pairs` },
+      ];
+
+      const overall = scores.reduce((sum, s) => sum + s.score, 0) / scores.length;
+      const grade = overall > 70 ? "strong" : overall > 40 ? "developing" : "early";
+
+      res.json({ scores, overall, grade });
+    } catch (err: any) {
+      console.error("[fair-launch-score] Error:", err?.message || err);
+      res.status(500).json({ error: "Failed to compute fair launch score" });
     }
   });
 

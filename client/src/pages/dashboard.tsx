@@ -4736,6 +4736,7 @@ interface ScoutTokenData {
     liquidity: { usd: number | null };
     txns: { h1: { buys: number; sells: number }; h24: { buys: number; sells: number } };
     marketCap: number | null;
+    capitalEfficiency: number | null;
   }>;
 }
 
@@ -4985,11 +4986,165 @@ interface ValuationsData {
     marketCap: number;
     totalLiquidity: number;
   };
+  nvt: {
+    ratio: number | null;
+    signal: string;
+  };
+  platformMetrics: {
+    revenuePerBuilder: number | null;
+    liquidityPerBuilder: number | null;
+    fairLaunchPremium: number | null;
+    graduatedCount: number;
+  };
   advancedProjections: {
     liquidityTargets: Array<{ label: string; targetLiquidity: number; growthNeeded: number | null; impliedMcAtCurrentRatio: number | null; impliedAnnualFees: number }>;
     diversifiedMcEstimate: number | null;
   };
   summary: { price: number; marketCap: number; fdv: number };
+}
+
+interface FairLaunchScore {
+  scores: Array<{ name: string; score: number; benchmark: number; raw: string }>;
+  overall: number;
+  grade: string;
+}
+
+function RadarChart({ scores, overall, grade }: FairLaunchScore) {
+  const size = 240;
+  const cx = size / 2;
+  const cy = size / 2;
+  const maxR = 90;
+  const levels = [25, 50, 75, 100];
+  const n = scores.length;
+  const angleStep = (2 * Math.PI) / n;
+  const startAngle = -Math.PI / 2;
+
+  const getPoint = (index: number, value: number) => {
+    const angle = startAngle + index * angleStep;
+    const r = (value / 100) * maxR;
+    return { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
+  };
+
+  const polygonPoints = scores.map((s, i) => getPoint(i, s.score)).map(p => `${p.x},${p.y}`).join(" ");
+  const benchmarkPoints = scores.map((s, i) => getPoint(i, s.benchmark)).map(p => `${p.x},${p.y}`).join(" ");
+
+  const fillColor = overall > 70 ? "#16a34a" : overall > 40 ? "#f59e0b" : "#dc2626";
+
+  return (
+    <div className="flex flex-col items-center">
+      <svg viewBox={`0 0 ${size} ${size}`} className="w-full max-w-[240px]" data-testid="chart-radar">
+        {levels.map(level => {
+          const pts = Array.from({ length: n }, (_, i) => getPoint(i, level));
+          return <polygon key={level} points={pts.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke="currentColor" strokeWidth="0.5" className="text-foreground/10" />;
+        })}
+        {scores.map((_, i) => {
+          const end = getPoint(i, 100);
+          return <line key={i} x1={cx} y1={cy} x2={end.x} y2={end.y} stroke="currentColor" strokeWidth="0.5" className="text-foreground/10" />;
+        })}
+        <polygon points={benchmarkPoints} fill="none" stroke="#94a3b8" strokeWidth="1" strokeDasharray="3,3" opacity="0.4" />
+        <polygon points={polygonPoints} fill={fillColor} fillOpacity="0.15" stroke={fillColor} strokeWidth="1.5" />
+        {scores.map((s, i) => {
+          const p = getPoint(i, s.score);
+          return <circle key={i} cx={p.x} cy={p.y} r="3" fill={fillColor} />;
+        })}
+        {scores.map((s, i) => {
+          const labelR = maxR + 18;
+          const angle = startAngle + i * angleStep;
+          const lx = cx + labelR * Math.cos(angle);
+          const ly = cy + labelR * Math.sin(angle);
+          const anchor = Math.abs(angle) < 0.1 || Math.abs(angle - Math.PI) < 0.1 ? "middle" : angle > -Math.PI / 2 && angle < Math.PI / 2 ? "start" : "end";
+          return (
+            <text key={i} x={lx} y={ly} textAnchor={anchor} dominantBaseline="middle" className="fill-muted-foreground" fontSize="8" fontFamily="monospace">
+              {s.name}
+            </text>
+          );
+        })}
+        <text x={cx} y={cy - 6} textAnchor="middle" dominantBaseline="middle" fill={fillColor} fontSize="18" fontFamily="monospace" fontWeight="bold">
+          {overall.toFixed(0)}
+        </text>
+        <text x={cx} y={cy + 10} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground" fontSize="9" fontFamily="monospace">
+          {grade}
+        </text>
+      </svg>
+    </div>
+  );
+}
+
+function DonutChart({ segments, totalValue }: { segments: Array<{ label: string; value: number; percent: number; color: string; apy?: number | null }>; totalValue: number }) {
+  const [hovered, setHovered] = useState<number | null>(null);
+  const size = 200;
+  const cx = size / 2;
+  const cy = size / 2;
+  const outerR = 80;
+  const innerR = 55;
+
+  const arcs: Array<{ d: string; color: string; idx: number }> = [];
+  let cumAngle = -Math.PI / 2;
+
+  segments.forEach((seg, idx) => {
+    const sweep = (seg.percent / 100) * 2 * Math.PI;
+    const startX = cx + outerR * Math.cos(cumAngle);
+    const startY = cy + outerR * Math.sin(cumAngle);
+    const endAngle = cumAngle + sweep;
+    const endX = cx + outerR * Math.cos(endAngle);
+    const endY = cy + outerR * Math.sin(endAngle);
+    const innerStartX = cx + innerR * Math.cos(endAngle);
+    const innerStartY = cy + innerR * Math.sin(endAngle);
+    const innerEndX = cx + innerR * Math.cos(cumAngle);
+    const innerEndY = cy + innerR * Math.sin(cumAngle);
+    const large = sweep > Math.PI ? 1 : 0;
+    const d = `M ${startX} ${startY} A ${outerR} ${outerR} 0 ${large} 1 ${endX} ${endY} L ${innerStartX} ${innerStartY} A ${innerR} ${innerR} 0 ${large} 0 ${innerEndX} ${innerEndY} Z`;
+    arcs.push({ d, color: seg.color, idx });
+    cumAngle = endAngle;
+  });
+
+  return (
+    <div className="flex items-center gap-4">
+      <div className="relative flex-shrink-0">
+        <svg viewBox={`0 0 ${size} ${size}`} className="w-[180px] h-[180px]" data-testid="chart-donut">
+          {arcs.map((arc) => (
+            <path
+              key={arc.idx}
+              d={arc.d}
+              fill={arc.color}
+              opacity={hovered === null || hovered === arc.idx ? 1 : 0.4}
+              className="transition-opacity cursor-pointer"
+              onMouseEnter={() => setHovered(arc.idx)}
+              onMouseLeave={() => setHovered(null)}
+            />
+          ))}
+          <text x={cx} y={cy - 6} textAnchor="middle" dominantBaseline="middle" className="fill-foreground" fontSize="14" fontFamily="monospace" fontWeight="bold">
+            {formatUsd(totalValue)}
+          </text>
+          <text x={cx} y={cy + 10} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground" fontSize="8" fontFamily="monospace">
+            total value
+          </text>
+        </svg>
+      </div>
+      <div className="flex-1 space-y-1">
+        {segments.map((seg, i) => (
+          <div
+            key={i}
+            className={`flex items-center justify-between py-1 transition-opacity ${hovered !== null && hovered !== i ? "opacity-40" : ""}`}
+            onMouseEnter={() => setHovered(i)}
+            onMouseLeave={() => setHovered(null)}
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: seg.color }} />
+              <span className="font-mono text-[11px]">{seg.label}</span>
+            </div>
+            <div className="flex items-center gap-2 font-mono text-[11px]">
+              <span className="text-muted-foreground/60">{formatUsd(seg.value)}</span>
+              {seg.apy != null && (
+                <span className={seg.apy > 100 ? "text-green-600" : "text-muted-foreground/40"}>{seg.apy.toFixed(0)}%</span>
+              )}
+              <span className="font-medium w-10 text-right">{seg.percent.toFixed(1)}%</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function HealthBadge({ value, thresholds, format = "percent" }: { value: number | null; thresholds: [number, number]; format?: "percent" | "ratio" | "number" }) {
@@ -5058,6 +5213,11 @@ function ScoutTokenPanel() {
 
   const { data: valuations } = useQuery<ValuationsData>({
     queryKey: ["/api/scout-token/valuations"],
+    refetchInterval: 300000,
+  });
+
+  const { data: fairLaunchScore } = useQuery<FairLaunchScore>({
+    queryKey: ["/api/scout-token/fair-launch-score"],
     refetchInterval: 300000,
   });
 
@@ -5281,6 +5441,17 @@ function ScoutTokenPanel() {
                   <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Liq</p>
                   <p className="font-mono text-xs">{formatUsd(pair.liquidity?.usd)}</p>
                 </div>
+                {pair.capitalEfficiency != null && (
+                  <div>
+                    <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">APY</p>
+                    <p className={`font-mono text-xs font-medium ${
+                      pair.capitalEfficiency > 100 ? "text-green-600" :
+                      pair.capitalEfficiency > 50 ? "text-amber-500" : "text-muted-foreground"
+                    }`}>
+                      {pair.capitalEfficiency.toFixed(0)}%
+                    </p>
+                  </div>
+                )}
                 <div>
                   <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">24h</p>
                   <PriceChange value={pair.priceChange?.h24 ?? null} />
@@ -5447,6 +5618,9 @@ function ScoutTokenPanel() {
               <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Liquidity Depth</p>
               <HealthBadge value={analytics.liquidityDepth} thresholds={[0.05, 0.15]} />
               <p className="font-mono text-[10px] text-muted-foreground/30 mt-0.5">liq / mcap</p>
+              {analytics.liquidityDepth != null && analytics.liquidityDepth > 0.33 && (
+                <p className="font-mono text-[10px] text-green-600/60 mt-0.5">Strong organic backing</p>
+              )}
             </div>
             <div data-testid="metric-volume-liquidity">
               <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Trading Velocity</p>
@@ -5483,6 +5657,9 @@ function ScoutTokenPanel() {
                   analytics.concentrationRisk === "concentrated" ? "text-amber-500" : "text-red-500"
                 }`}>{analytics.concentrationRisk}</span>
               </div>
+              {analytics.concentrationRisk === "diversified" && (
+                <p className="font-mono text-[10px] text-green-600/60 mt-0.5">Organic market-making</p>
+              )}
             </div>
           </div>
         </div>
@@ -5614,6 +5791,9 @@ function ScoutTokenPanel() {
                   <p className="font-mono text-[10px] text-muted-foreground/30 mt-0.5">
                     {historicalAnalytics.tokenVelocity > 5 ? "speculative" : historicalAnalytics.tokenVelocity >= 1 ? "active" : "holder"}
                   </p>
+                  {historicalAnalytics.tokenVelocity < 1 && (
+                    <p className="font-mono text-[10px] text-green-600/60 mt-0.5">Community-driven, not speculative</p>
+                  )}
                 </div>
               ) : (
                 <span className="font-mono text-xs text-muted-foreground/40">—</span>
@@ -5725,40 +5905,93 @@ function ScoutTokenPanel() {
         </div>
       )}
 
+      {fairLaunchScore && (
+        <div className="border-t border-foreground/10 py-4">
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">Fair Launch Health</p>
+          <p className="text-xs text-muted-foreground/40 mb-4">
+            Multi-dimensional scoring vs typical fair launch benchmarks (dashed line). No pre-mine, no VC allocation, 100% community-driven.
+          </p>
+          <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-4" data-testid="fair-launch-health">
+            <RadarChart scores={fairLaunchScore.scores} overall={fairLaunchScore.overall} grade={fairLaunchScore.grade} />
+            <div className="mt-3 pt-3 border-t border-foreground/5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {fairLaunchScore.scores.map((s) => (
+                  <div key={s.name} className="flex items-center justify-between">
+                    <span className="font-mono text-[11px] text-muted-foreground/60">{s.name}</span>
+                    <div className="flex items-center gap-2">
+                      <span className={`font-mono text-[11px] font-medium ${s.score > 70 ? "text-green-600" : s.score > 40 ? "text-amber-500" : "text-red-500"}`}>
+                        {s.score.toFixed(0)}
+                      </span>
+                      <span className="font-mono text-[10px] text-muted-foreground/30">{s.raw}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {valuations && (
         <div className="border-t border-foreground/10 py-4">
           <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-4">Treasury</p>
 
-          <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="treasury-composition">
-            <div className="flex items-baseline justify-between mb-2">
+          <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-4 mb-4" data-testid="treasury-composition">
+            <div className="flex items-baseline justify-between mb-3">
               <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Pool Composition</p>
-              <p className="font-mono text-xs font-medium">{formatUsd(valuations.treasury.totalValue)}</p>
             </div>
-            <div className="flex h-3 w-full overflow-hidden bg-foreground/5 mb-2">
-              {valuations.treasury.composition.map((c, i) => {
-                const colors = ["bg-primary", "bg-blue-500", "bg-indigo-500", "bg-purple-500"];
-                return (
-                  <div key={i} className={`h-full ${colors[i % colors.length]} transition-all`} style={{ width: `${c.allocationPercent}%` }} title={`${c.pool}: ${c.allocationPercent.toFixed(1)}%`} />
-                );
-              })}
-            </div>
-            <div className="space-y-0">
-              {valuations.treasury.composition.map((c, i) => (
-                <div key={i} className="flex items-center justify-between py-1.5 border-t border-foreground/5 first:border-t-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-medium">{c.pool}</span>
-                    <span className="font-mono text-[10px] text-muted-foreground/40">{c.allocationPercent.toFixed(1)}%</span>
+            {valuations.treasury.composition.length > 0 && (
+              <DonutChart
+                totalValue={valuations.treasury.totalValue}
+                segments={valuations.treasury.composition.map((c, i) => {
+                  const colors = ["#6366f1", "#3b82f6", "#8b5cf6", "#a855f7", "#ec4899", "#10b981"];
+                  return {
+                    label: c.pool,
+                    value: c.liquidity,
+                    percent: c.allocationPercent,
+                    color: colors[i % colors.length],
+                    apy: c.feeYieldPercent,
+                  };
+                })}
+              />
+            )}
+          </div>
+
+          {valuations.treasury.partnerExposure.length > 0 && (
+            <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="partner-exposure">
+              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Partner Token Exposure</p>
+              {valuations.treasury.partnerExposure.map((pe) => (
+                <div key={pe.address} className="py-2 border-t border-foreground/5 first:border-t-0">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-medium">{pe.symbol}</span>
+                      <span className="font-mono text-xs text-muted-foreground/40">{pe.portfolioWeight.toFixed(1)}% weight</span>
+                      {pe.correlationToScout && (
+                        <span className={`font-mono text-xs px-1 ${pe.correlationToScout === "aligned" ? "bg-green-600/10 text-green-600" : "bg-amber-500/10 text-amber-500"}`}>
+                          {pe.correlationToScout}
+                        </span>
+                      )}
+                    </div>
+                    <span className={`font-mono text-[11px] ${(pe.priceChange24h ?? 0) >= 0 ? "text-green-600" : "text-red-500"}`}>
+                      {pe.priceChange24h != null ? `${pe.priceChange24h >= 0 ? "+" : ""}${pe.priceChange24h.toFixed(1)}%` : ""}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-3 text-[11px] font-mono">
-                    <span className="text-muted-foreground/60">{formatUsd(c.liquidity)}</span>
-                    {c.feeYieldPercent != null && (
-                      <span className={c.feeYieldPercent > 100 ? "text-green-600" : "text-muted-foreground"}>{c.feeYieldPercent.toFixed(0)}% APY</span>
-                    )}
+                  <div className="flex gap-3 text-xs text-muted-foreground/50">
+                    <span>Exposure: {formatUsd(pe.scoutLiquidityExposure)}</span>
+                    {pe.marketCap != null && <span>MCap: {formatUsd(pe.marketCap)}</span>}
+                  </div>
+                  <div className="flex gap-2 mt-1.5">
+                    {pe.impactScenarios.map((s) => (
+                      <div key={s.label} className="flex-1 bg-foreground/5 p-1.5 text-center">
+                        <p className="font-mono text-xs text-muted-foreground/40">{s.label} {pe.symbol}</p>
+                        <p className="font-mono text-[11px] font-medium">{formatUsd(s.impliedPoolValue)}</p>
+                      </div>
+                    ))}
                   </div>
                 </div>
               ))}
             </div>
-          </div>
+          )}
 
           <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-4 mt-6">Valuations</p>
 
@@ -5789,16 +6022,80 @@ function ScoutTokenPanel() {
               <p className="font-mono text-[11px] text-muted-foreground mt-1">
                 {formatUsd(valuations.feeYield.dailyFees)}/day · {formatUsd(valuations.feeYield.annualizedFees)}/yr
               </p>
-              <p className="font-mono text-[10px] text-muted-foreground/30 mt-0.5">{(valuations.feeYield.swapFeeRate * 100).toFixed(1)}% swap fee</p>
+              <p className="font-mono text-xs text-muted-foreground/30 mt-0.5">{(valuations.feeYield.swapFeeRate * 100).toFixed(1)}% swap fee</p>
+              <p className="font-mono text-[10px] text-green-600/60 mt-1">Revenue flows to community LPs, not team/VCs</p>
             </div>
           </div>
+
+          {valuations.nvt && (
+            <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="valuation-nvt">
+              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Network Value to Transactions (NVT)</p>
+              <div className="flex items-baseline gap-3">
+                <div>
+                  <p className="font-mono text-sm font-medium">{valuations.nvt.ratio != null ? valuations.nvt.ratio.toFixed(2) : "\u2014"}</p>
+                  <p className="font-mono text-xs text-muted-foreground/30">NVT ratio</p>
+                </div>
+                <span className={`font-mono text-xs font-medium px-1.5 py-0.5 ${
+                  valuations.nvt.signal === "undervalued" ? "bg-green-600/10 text-green-600" :
+                  valuations.nvt.signal === "fair" ? "bg-amber-500/10 text-amber-500" :
+                  "bg-red-500/10 text-red-500"
+                }`}>
+                  {valuations.nvt.signal}
+                </span>
+              </div>
+              <p className="font-mono text-[11px] text-muted-foreground/40 mt-1">
+                {valuations.nvt.signal === "undervalued" ? "High transaction activity relative to market cap" :
+                 valuations.nvt.signal === "fair" ? "Transaction activity proportional to valuation" :
+                 "Speculative premium exceeds transaction volume"}
+              </p>
+            </div>
+          )}
+
+          {valuations.platformMetrics && (
+            <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="platform-metrics">
+              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Platform Metrics</p>
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <p className="font-mono text-xs text-muted-foreground/40 mb-0.5">Revenue / Builder</p>
+                  {valuations.platformMetrics.revenuePerBuilder != null ? (
+                    <p className="font-mono text-sm font-medium">{formatUsd(valuations.platformMetrics.revenuePerBuilder)}<span className="text-muted-foreground/30 text-xs">/yr</span></p>
+                  ) : (
+                    <p className="font-mono text-xs text-muted-foreground/40">Awaiting first graduation</p>
+                  )}
+                </div>
+                <div>
+                  <p className="font-mono text-xs text-muted-foreground/40 mb-0.5">Liquidity / Builder</p>
+                  {valuations.platformMetrics.liquidityPerBuilder != null ? (
+                    <p className="font-mono text-sm font-medium">{formatUsd(valuations.platformMetrics.liquidityPerBuilder)}</p>
+                  ) : (
+                    <p className="font-mono text-xs text-muted-foreground/40">Awaiting first graduation</p>
+                  )}
+                </div>
+                <div>
+                  <p className="font-mono text-xs text-muted-foreground/40 mb-0.5">Fair Launch Premium</p>
+                  {valuations.platformMetrics.fairLaunchPremium != null ? (
+                    <div>
+                      <p className={`font-mono text-sm font-medium ${valuations.platformMetrics.fairLaunchPremium > 0 ? "text-green-600" : "text-amber-500"}`}>
+                        {(valuations.platformMetrics.fairLaunchPremium * 100).toFixed(1)}%
+                      </p>
+                      <p className="font-mono text-[10px] text-muted-foreground/30">
+                        {valuations.platformMetrics.fairLaunchPremium > 0 ? "MC exceeds liquidity backing" : "MC below liquidity backing"}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="font-mono text-xs text-muted-foreground/40">{"\u2014"}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           {valuations.feeYield.poolFees && valuations.feeYield.poolFees.length > 0 && (
             <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="pool-fee-breakdown">
               <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Pool Fee Breakdown</p>
               <div className="space-y-0">
                 {valuations.feeYield.poolFees.map((pf, i) => (
-                  <div key={i} className="flex items-center justify-between py-1.5 border-t border-foreground/5 first:border-t-0">
+                  <div key={i} className="flex items-center justify-between py-1.5 border-t border-foreground/5 first:border-t-0" data-testid={`fee-pool-${i}`}>
                     <span className="font-mono text-[11px]">{pf.pair}</span>
                     <div className="flex items-center gap-3 font-mono text-[11px]">
                       <span className="text-muted-foreground/60">{formatUsd(pf.dailyFees)}/d</span>
@@ -5825,6 +6122,9 @@ function ScoutTokenPanel() {
                 {valuations.liquidityCoverage.health}
               </span>
             </div>
+            {valuations.liquidityCoverage.health === "strong" && (
+              <p className="font-mono text-[10px] text-green-600/60 mt-1">Strong organic backing — fair launch advantage</p>
+            )}
           </div>
 
           <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="valuation-projections">
@@ -5870,10 +6170,20 @@ function ScoutTokenPanel() {
                     </div>
                     <div className="flex items-center gap-3 font-mono text-[11px]">
                       <span className="text-muted-foreground/60">fees: {formatUsd(t.impliedAnnualFees)}/yr</span>
+                      {t.impliedMcAtCurrentRatio != null && (
+                        <span className="font-medium">MC: {formatUsd(t.impliedMcAtCurrentRatio)}</span>
+                      )}
                     </div>
                   </div>
                 ))}
               </div>
+              {valuations.advancedProjections.diversifiedMcEstimate != null && (
+                <div className="mt-2 pt-2 border-t border-foreground/5">
+                  <p className="font-mono text-xs text-muted-foreground/40">
+                    Diversified MC estimate (equal volume distribution): <span className="text-foreground font-medium">{formatUsd(valuations.advancedProjections.diversifiedMcEstimate)}</span>
+                  </p>
+                </div>
+              )}
             </div>
           )}
         </div>
