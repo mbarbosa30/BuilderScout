@@ -270,7 +270,7 @@ function MiniChart({ data, dataKey, color = "currentColor", height = 48, bands }
 
   if (data.length < 2) {
     return (
-      <div className="flex items-center justify-center text-muted-foreground/40 font-mono text-xs" style={{ height }}>
+      <div className="flex items-center justify-center text-muted-foreground/60 font-mono text-xs" style={{ height }}>
         collecting data...
       </div>
     );
@@ -373,8 +373,8 @@ function MiniChart({ data, dataKey, color = "currentColor", height = 48, bands }
             <circle cx={pointCoords[hoverIndex].x} cy={pointCoords[hoverIndex].y} r="3" fill={lineColor} stroke="#fff" strokeWidth="1" />
           </>
         )}
-        <text x={w - 2} y={10} textAnchor="end" className="fill-muted-foreground/40" fontSize="8" fontFamily="monospace">{formatVal(max)}</text>
-        <text x={w - 2} y={height - 2} textAnchor="end" className="fill-muted-foreground/40" fontSize="8" fontFamily="monospace">{formatVal(min)}</text>
+        <text x={w - 2} y={10} textAnchor="end" className="fill-muted-foreground/70" fontSize="9" fontFamily="monospace">{formatVal(max)}</text>
+        <text x={w - 2} y={height - 2} textAnchor="end" className="fill-muted-foreground/70" fontSize="9" fontFamily="monospace">{formatVal(min)}</text>
       </svg>
       {hoverIndex !== null && (
         <div
@@ -385,7 +385,7 @@ function MiniChart({ data, dataKey, color = "currentColor", height = 48, bands }
           }}
         >
           <div className="font-medium">{formatVal(pointCoords[hoverIndex].value)}</div>
-          <div className="text-muted-foreground/50 text-[10px]">{new Date(data[hoverIndex].snapshotAt).toLocaleString()}</div>
+          <div className="text-muted-foreground/70 text-[10px]">{new Date(data[hoverIndex].snapshotAt).toLocaleString()}</div>
         </div>
       )}
     </div>
@@ -395,7 +395,7 @@ function MiniChart({ data, dataKey, color = "currentColor", height = 48, bands }
 function LiquidityFlowChart({ data, height = 64 }: { data: LiquidityFlowPoint[]; height?: number }) {
   if (data.length < 2) {
     return (
-      <div className="flex items-center justify-center text-muted-foreground/40 font-mono text-xs" style={{ height }}>
+      <div className="flex items-center justify-center text-muted-foreground/60 font-mono text-xs" style={{ height }}>
         collecting data...
       </div>
     );
@@ -481,7 +481,7 @@ function SkeletonRow({ lines = 2, className = "" }: { lines?: number; className?
 }
 
 function HealthBadge({ value, thresholds, format = "percent" }: { value: number | null; thresholds: [number, number]; format?: "percent" | "ratio" | "number" }) {
-  if (value == null) return <span className="font-mono text-sm text-muted-foreground/40">{"\u2014"}</span>;
+  if (value == null) return <span className="font-mono text-sm text-muted-foreground/60">{"\u2014"}</span>;
   let color: string;
   if (format === "ratio") {
     color = value <= thresholds[0] ? "text-green-600" : value <= thresholds[1] ? "text-amber-500" : "text-red-500";
@@ -538,7 +538,7 @@ function RadarChart({ scores, overall, grade }: FairLaunchScore) {
           const ly = cy + labelR * Math.sin(angle);
           const anchor = Math.abs(angle + Math.PI / 2) < 0.1 || Math.abs(angle - Math.PI / 2) < 0.1 ? "middle" : Math.cos(angle) > 0 ? "start" : "end";
           return (
-            <text key={i} x={lx} y={ly} textAnchor={anchor} dominantBaseline="middle" className="fill-muted-foreground" fontSize="9" fontFamily="monospace">
+            <text key={i} x={lx} y={ly} textAnchor={anchor} dominantBaseline="middle" className="fill-muted-foreground" fontSize="10" fontFamily="monospace">
               {s.name}
             </text>
           );
@@ -546,7 +546,7 @@ function RadarChart({ scores, overall, grade }: FairLaunchScore) {
         <text x={cx} y={cy - 6} textAnchor="middle" dominantBaseline="middle" fill={fillColor} fontSize="18" fontFamily="monospace" fontWeight="bold">
           {overall.toFixed(0)}
         </text>
-        <text x={cx} y={cy + 10} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground" fontSize="9" fontFamily="monospace">
+        <text x={cx} y={cy + 10} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground" fontSize="10" fontFamily="monospace">
           {grade}
         </text>
       </svg>
@@ -600,7 +600,7 @@ function DonutChart({ segments, totalValue }: { segments: Array<{ label: string;
           <text x={cx} y={cy - 6} textAnchor="middle" dominantBaseline="middle" className="fill-foreground" fontSize="14" fontFamily="monospace" fontWeight="bold">
             {formatUsd(totalValue)}
           </text>
-          <text x={cx} y={cy + 10} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground" fontSize="8" fontFamily="monospace">
+          <text x={cx} y={cy + 10} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground" fontSize="9" fontFamily="monospace">
             total value
           </text>
         </svg>
@@ -620,7 +620,7 @@ function DonutChart({ segments, totalValue }: { segments: Array<{ label: string;
             <div className="flex items-center gap-2 font-mono text-[11px]">
               <span className="text-muted-foreground/60">{formatUsd(seg.value)}</span>
               {seg.apy != null && (
-                <span className={seg.apy > 100 ? "text-green-600" : "text-muted-foreground/40"}>{seg.apy.toFixed(0)}%</span>
+                <span className={seg.apy > 100 ? "text-green-600" : "text-muted-foreground/60"}>{seg.apy.toFixed(0)}%</span>
               )}
               <span className="font-medium w-10 text-right">{seg.percent.toFixed(1)}%</span>
             </div>
@@ -647,7 +647,7 @@ function DataFreshness({ dataUpdatedAt }: { dataUpdatedAt: number | undefined })
   const label = secondsAgo < 60 ? `${secondsAgo}s ago` : `${Math.floor(secondsAgo / 60)}m ago`;
 
   return (
-    <span className="font-mono text-[11px] text-muted-foreground/40 ml-2" data-testid="text-data-freshness">
+    <span className="font-mono text-[11px] text-muted-foreground/60 ml-2" data-testid="text-data-freshness">
       Updated {label}
     </span>
   );
@@ -842,17 +842,17 @@ export default function ScoutPage() {
                 <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Price</p>
                 <p className="font-mono text-2xl sm:text-3xl font-bold" data-testid="text-scout-price">{formatPrice(scoutData.price)}</p>
               </div>
-              <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
+              <span className="text-muted-foreground/50 font-mono hidden sm:inline">|</span>
               <div>
                 <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Cap</p>
                 <p className="font-mono text-lg sm:text-2xl font-bold" data-testid="text-scout-mcap">{formatUsd(scoutData.marketCap)}</p>
               </div>
-              <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
+              <span className="text-muted-foreground/50 font-mono hidden sm:inline">|</span>
               <div>
                 <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
                 <p className="font-mono text-lg sm:text-2xl font-bold" data-testid="text-scout-volume">{formatUsd(scoutData.totalVolume.h24)}</p>
               </div>
-              <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
+              <span className="text-muted-foreground/50 font-mono hidden sm:inline">|</span>
               <div>
                 <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
                 <p className="font-mono text-lg sm:text-2xl font-bold" data-testid="text-scout-liquidity">{formatUsd(scoutData.totalLiquidity)}</p>
@@ -872,19 +872,19 @@ export default function ScoutPage() {
                 <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">24h</p>
                 <PriceChange value={scoutData.priceChange?.h24 ?? null} />
               </div>
-              <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
+              <span className="text-muted-foreground/50 font-mono hidden sm:inline">|</span>
               <div>
                 <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">FDV</p>
                 <p className="font-mono text-sm font-medium" data-testid="text-scout-fdv">{formatUsd(scoutData.fdv)}</p>
               </div>
               {scoutData.txns && (
                 <>
-                  <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
+                  <span className="text-muted-foreground/50 font-mono hidden sm:inline">|</span>
                   <div>
                     <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Txns 1h</p>
                     <p className="font-mono text-sm">
                       <span className="text-green-600">{scoutData.txns.h1.buys}B</span>
-                      <span className="text-muted-foreground/30 mx-1">/</span>
+                      <span className="text-muted-foreground/50 mx-1">/</span>
                       <span className="text-red-600">{scoutData.txns.h1.sells}S</span>
                     </p>
                   </div>
@@ -892,7 +892,7 @@ export default function ScoutPage() {
                     <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Txns 24h</p>
                     <p className="font-mono text-sm">
                       <span className="text-green-600">{scoutData.txns.h24.buys}B</span>
-                      <span className="text-muted-foreground/30 mx-1">/</span>
+                      <span className="text-muted-foreground/50 mx-1">/</span>
                       <span className="text-red-600">{scoutData.txns.h24.sells}S</span>
                     </p>
                   </div>
@@ -944,20 +944,20 @@ export default function ScoutPage() {
                 {sortedPairs.map((pair, idx) => (
                   <div
                     key={pair.pairAddress}
-                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-foreground/5 first:border-t-0 hover:bg-foreground/[0.02] transition-colors"
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-foreground/8 first:border-t-0 hover:bg-foreground/[0.03] transition-colors"
                     data-testid={`row-pool-${idx}`}
                   >
                     <div className="flex items-center gap-3">
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono text-xs font-medium">{pair.baseToken.symbol}</span>
-                        <span className="text-muted-foreground/30 font-mono text-xs">/</span>
+                        <span className="text-muted-foreground/50 font-mono text-xs">/</span>
                         <span className="font-mono text-xs text-muted-foreground">{pair.quoteToken.symbol}</span>
                       </div>
                       <a
                         href={pair.url || `https://dexscreener.com/base/${pair.pairAddress}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-muted-foreground/40 hover:text-foreground transition-colors"
+                        className="text-muted-foreground/60 hover:text-foreground transition-colors"
                         data-testid={`link-pool-${idx}`}
                       >
                         <ExternalLink className="h-3 w-3" />
@@ -1040,7 +1040,7 @@ export default function ScoutPage() {
                     return (
                       <div
                         key={item.id}
-                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-foreground/5 first:border-t-0 hover:bg-foreground/[0.02] transition-colors"
+                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-foreground/8 first:border-t-0 hover:bg-foreground/[0.03] transition-colors"
                         data-testid={`row-portfolio-${item.id}`}
                       >
                         <div>
@@ -1070,7 +1070,7 @@ export default function ScoutPage() {
                                 {sameDirection ? "aligned" : "diverged"}
                               </span>
                             ) : (
-                              <span className="font-mono text-xs text-muted-foreground/40">{"\u2014"}</span>
+                              <span className="font-mono text-xs text-muted-foreground/60">{"\u2014"}</span>
                             )}
                           </div>
                           {item.pair?.url && (
@@ -1078,7 +1078,7 @@ export default function ScoutPage() {
                               href={item.pair.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-muted-foreground/40 hover:text-foreground transition-colors"
+                              className="text-muted-foreground/60 hover:text-foreground transition-colors"
                               data-testid={`link-portfolio-${item.id}`}
                             >
                               <ExternalLink className="h-3 w-3" />
@@ -1090,7 +1090,7 @@ export default function ScoutPage() {
                   })}
                 </div>
                 {portfolio.filter(p => !p.pair).length > 0 && (
-                  <p className="font-mono text-xs text-muted-foreground/40 mt-2">
+                  <p className="font-mono text-xs text-muted-foreground/60 mt-2">
                     {portfolio.filter(p => !p.pair).length} token(s) without market data
                   </p>
                 )}
@@ -1104,15 +1104,15 @@ export default function ScoutPage() {
                   <div data-testid="metric-liquidity-depth">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Liquidity Depth</p>
                     <HealthBadge value={analytics.liquidityDepth} thresholds={[0.05, 0.15]} />
-                    <p className="font-mono text-xs text-muted-foreground/30 mt-0.5">liq / mcap</p>
+                    <p className="font-mono text-xs text-muted-foreground/50 mt-0.5">liq / mcap</p>
                     {analytics.liquidityDepth != null && analytics.liquidityDepth > 0.33 && (
-                      <p className="font-mono text-[10px] text-green-600/60 mt-0.5">Strong organic backing</p>
+                      <p className="font-mono text-[10px] text-green-600 mt-0.5">Strong organic backing</p>
                     )}
                   </div>
                   <div data-testid="metric-volume-liquidity">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Trading Velocity</p>
                     <HealthBadge value={analytics.volumeLiquidityRatio} thresholds={[1, 5]} format="number" />
-                    <p className="font-mono text-xs text-muted-foreground/30 mt-0.5">vol / liq</p>
+                    <p className="font-mono text-xs text-muted-foreground/50 mt-0.5">vol / liq</p>
                   </div>
                   <div data-testid="metric-buy-pressure">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Buy Pressure 24h</p>
@@ -1131,21 +1131,21 @@ export default function ScoutPage() {
                         </div>
                       </div>
                     ) : (
-                      <span className="font-mono text-xs text-muted-foreground/40">{"\u2014"}</span>
+                      <span className="font-mono text-xs text-muted-foreground/60">{"\u2014"}</span>
                     )}
                   </div>
                   <div data-testid="metric-hhi">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Pool Concentration</p>
-                    <HealthBadge value={analytics.hhi} thresholds={[0.25, 0.15]} format="number" />
+                    <HealthBadge value={analytics.hhi} thresholds={[0.5, 0.9]} format="ratio" />
                     <div className="flex items-center gap-1.5 mt-0.5">
-                      <p className="font-mono text-xs text-muted-foreground/30">HHI</p>
+                      <p className="font-mono text-xs text-muted-foreground/50">HHI</p>
                       <span className={`font-mono text-xs font-medium ${
                         analytics.concentrationRisk === "diversified" ? "text-green-600" :
                         analytics.concentrationRisk === "concentrated" ? "text-amber-500" : "text-red-500"
                       }`}>{analytics.concentrationRisk}</span>
                     </div>
                     {analytics.concentrationRisk === "diversified" && (
-                      <p className="font-mono text-[10px] text-green-600/60 mt-0.5">Organic market-making</p>
+                      <p className="font-mono text-[10px] text-green-600 mt-0.5">Organic market-making</p>
                     )}
                   </div>
                 </div>
@@ -1168,7 +1168,7 @@ export default function ScoutPage() {
                         )}
                       </div>
                     ) : (
-                      <p className="font-mono text-xs text-muted-foreground/40">collecting data...</p>
+                      <p className="font-mono text-xs text-muted-foreground/60">collecting data...</p>
                     )}
                   </div>
                   <div data-testid="metric-volatility">
@@ -1184,13 +1184,13 @@ export default function ScoutPage() {
                         </div>
                       </div>
                     ) : (
-                      <p className="font-mono text-xs text-muted-foreground/40">collecting data...</p>
+                      <p className="font-mono text-xs text-muted-foreground/60">collecting data...</p>
                     )}
                   </div>
                   <div data-testid="metric-snapshots">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Data Points</p>
                     <p className="font-mono text-xs font-medium">{historicalAnalytics.snapshotCount} snapshots</p>
-                    <p className="font-mono text-xs text-muted-foreground/30 mt-0.5">1 per hour</p>
+                    <p className="font-mono text-xs text-muted-foreground/50 mt-0.5">1 per hour</p>
                   </div>
                   <div data-testid="metric-rsi">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">RSI (14)</p>
@@ -1215,13 +1215,13 @@ export default function ScoutPage() {
                         </div>
                         <p className={`font-mono text-xs mt-1 ${
                           historicalAnalytics.rsi < 30 ? "text-green-600" :
-                          historicalAnalytics.rsi > 70 ? "text-red-500" : "text-muted-foreground/40"
+                          historicalAnalytics.rsi > 70 ? "text-red-500" : "text-muted-foreground/60"
                         }`}>
                           {historicalAnalytics.rsi < 30 ? "oversold" : historicalAnalytics.rsi > 70 ? "overbought" : "neutral"}
                         </p>
                       </div>
                     ) : (
-                      <p className="font-mono text-xs text-muted-foreground/40">collecting data...</p>
+                      <p className="font-mono text-xs text-muted-foreground/60">collecting data...</p>
                     )}
                   </div>
                 </div>
@@ -1229,10 +1229,10 @@ export default function ScoutPage() {
                 {historicalAnalytics.builderBetas.length > 0 && (
                   <div className="mt-4">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Builder Beta</p>
-                    <p className="text-xs text-muted-foreground/40 mb-2">&gt;1 amplified · &lt;1 dampened · negative = inverse to SCOUT</p>
+                    <p className="text-xs text-muted-foreground/60 mb-2">&gt;1 amplified · &lt;1 dampened · negative = inverse to SCOUT</p>
                     <div className="space-y-0">
                       {historicalAnalytics.builderBetas.map((b) => (
-                        <div key={b.tokenAddress} className="flex items-center justify-between py-1.5 border-t border-foreground/5 first:border-t-0" data-testid={`row-beta-${b.ticker}`}>
+                        <div key={b.tokenAddress} className="flex items-center justify-between py-1.5 border-t border-foreground/8 first:border-t-0" data-testid={`row-beta-${b.ticker}`}>
                           <div className="flex items-center gap-2">
                             <span className="font-mono text-xs font-medium">{b.name}</span>
                             <span className="font-mono text-[11px] text-primary">{b.ticker}</span>
@@ -1242,7 +1242,7 @@ export default function ScoutPage() {
                               {b.beta.toFixed(2)}x
                             </span>
                           ) : (
-                            <span className="font-mono text-xs text-muted-foreground/40">{"\u2014"}</span>
+                            <span className="font-mono text-xs text-muted-foreground/60">{"\u2014"}</span>
                           )}
                         </div>
                       ))}
@@ -1261,10 +1261,10 @@ export default function ScoutPage() {
                     {historicalAnalytics.maxDrawdown != null ? (
                       <div>
                         <p className="font-mono text-sm font-medium text-red-500">{historicalAnalytics.maxDrawdown.toFixed(1)}%</p>
-                        <p className="font-mono text-xs text-muted-foreground/30 mt-0.5">peak-to-trough</p>
+                        <p className="font-mono text-xs text-muted-foreground/50 mt-0.5">peak-to-trough</p>
                       </div>
                     ) : (
-                      <p className="font-mono text-xs text-muted-foreground/40">{"\u2014"}</p>
+                      <p className="font-mono text-xs text-muted-foreground/60">{"\u2014"}</p>
                     )}
                   </div>
                   <div data-testid="metric-sharpe-ratio">
@@ -1277,12 +1277,12 @@ export default function ScoutPage() {
                         }`}>
                           {historicalAnalytics.sharpeRatio.toFixed(2)}
                         </p>
-                        <p className="font-mono text-xs text-muted-foreground/30 mt-0.5">
+                        <p className="font-mono text-xs text-muted-foreground/50 mt-0.5">
                           {historicalAnalytics.sharpeRatio > 1 ? "good risk-adjusted" : historicalAnalytics.sharpeRatio >= 0 ? "moderate" : "negative returns"}
                         </p>
                       </div>
                     ) : (
-                      <p className="font-mono text-xs text-muted-foreground/40">{"\u2014"}</p>
+                      <p className="font-mono text-xs text-muted-foreground/60">{"\u2014"}</p>
                     )}
                   </div>
                   <div data-testid="metric-token-velocity">
@@ -1295,15 +1295,15 @@ export default function ScoutPage() {
                         }`}>
                           {historicalAnalytics.tokenVelocity.toFixed(2)}
                         </p>
-                        <p className="font-mono text-xs text-muted-foreground/30 mt-0.5">
+                        <p className="font-mono text-xs text-muted-foreground/50 mt-0.5">
                           {historicalAnalytics.tokenVelocity > 5 ? "speculative" : historicalAnalytics.tokenVelocity >= 1 ? "active" : "holder"}
                         </p>
                         {historicalAnalytics.tokenVelocity < 1 && (
-                          <p className="font-mono text-[10px] text-green-600/60 mt-0.5">Community-driven, not speculative</p>
+                          <p className="font-mono text-[10px] text-green-600 mt-0.5">Community-driven, not speculative</p>
                         )}
                       </div>
                     ) : (
-                      <p className="font-mono text-xs text-muted-foreground/40">{"\u2014"}</p>
+                      <p className="font-mono text-xs text-muted-foreground/60">{"\u2014"}</p>
                     )}
                   </div>
                 </div>
@@ -1331,7 +1331,7 @@ export default function ScoutPage() {
                     const colors = ["text-primary", "text-blue-500", "text-indigo-500", "text-purple-500", "text-pink-500", "text-emerald-500", "text-amber-500", "text-red-500"];
                     const isTopEfficiency = p.capitalEfficiency != null && p.capitalEfficiency === maxCapEff && maxCapEff > 0;
                     return (
-                      <div key={i} className="flex items-center justify-between py-1 border-t border-foreground/5 first:border-t-0" data-testid={`row-pool-${i}`}>
+                      <div key={i} className="flex items-center justify-between py-1 border-t border-foreground/8 first:border-t-0" data-testid={`row-pool-${i}`}>
                         <div className="flex items-center gap-1.5">
                           <span className={`text-xs ${colors[i % colors.length]}`}>{"\u25CF"}</span>
                           <span className="font-mono text-[11px] text-muted-foreground">{p.pair}</span>
@@ -1352,8 +1352,8 @@ export default function ScoutPage() {
                   })}
                 </div>
                 {analytics.aggregateByQuote && analytics.aggregateByQuote.length > 1 && (
-                  <div className="mt-3 pt-2 border-t border-foreground/5">
-                    <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/40 mb-1.5">By Quote Asset</p>
+                  <div className="mt-3 pt-2 border-t border-foreground/8">
+                    <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-1.5">By Quote Asset</p>
                     <div className="flex flex-wrap gap-3">
                       {analytics.aggregateByQuote.map((q) => (
                         <div key={q.quote} className="font-mono text-[11px] text-muted-foreground">
@@ -1371,7 +1371,7 @@ export default function ScoutPage() {
                 <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">Partner Token Analytics</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {analytics.partnerAnalytics.map((pa) => (
-                    <div key={pa.partnerToken.address} className="border border-foreground/5 p-3" data-testid={`partner-${pa.partnerToken.symbol}`}>
+                    <div key={pa.partnerToken.address} className="border border-foreground/8 p-3" data-testid={`partner-${pa.partnerToken.symbol}`}>
                       <div className="flex items-center justify-between mb-2">
                         <span className="font-mono text-xs font-medium">{pa.pairLabel}</span>
                         {pa.correlationDirection && (
@@ -1382,31 +1382,31 @@ export default function ScoutPage() {
                       </div>
                       <div className="grid grid-cols-2 gap-2 mb-2">
                         <div>
-                          <p className="font-mono text-xs text-muted-foreground/40">Price</p>
+                          <p className="font-mono text-xs text-muted-foreground/60">Price</p>
                           <p className="font-mono text-xs">{pa.price ? `$${parseFloat(pa.price).toFixed(6)}` : "\u2014"}</p>
                         </div>
                         <div>
-                          <p className="font-mono text-xs text-muted-foreground/40">24h Change</p>
+                          <p className="font-mono text-xs text-muted-foreground/60">24h Change</p>
                           <p className={`font-mono text-xs ${(pa.priceChange24h ?? 0) >= 0 ? "text-green-600" : "text-red-500"}`}>
                             {pa.priceChange24h != null ? `${pa.priceChange24h >= 0 ? "+" : ""}${pa.priceChange24h.toFixed(1)}%` : "\u2014"}
                           </p>
                         </div>
                         <div>
-                          <p className="font-mono text-xs text-muted-foreground/40">Liquidity</p>
+                          <p className="font-mono text-xs text-muted-foreground/60">Liquidity</p>
                           <p className="font-mono text-xs">{formatUsd(pa.liquidity)}</p>
                         </div>
                         <div>
-                          <p className="font-mono text-xs text-muted-foreground/40">Volume 24h</p>
+                          <p className="font-mono text-xs text-muted-foreground/60">Volume 24h</p>
                           <p className="font-mono text-xs">{formatUsd(pa.volume24h)}</p>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between text-xs text-muted-foreground/50 border-t border-foreground/5 pt-1.5">
+                      <div className="flex items-center justify-between text-xs text-muted-foreground/50 border-t border-foreground/8 pt-1.5">
                         <span>{pa.poolShare.toFixed(1)}% of liq</span>
                         <span>{pa.volumeShare.toFixed(1)}% of vol</span>
                         <span>{pa.buys24h}B / {pa.sells24h}S</span>
                       </div>
                       {(pa.priceImpact100 != null || pa.priceImpact1000 != null) && (
-                        <div className="flex gap-3 mt-1.5 text-xs text-muted-foreground/40">
+                        <div className="flex gap-3 mt-1.5 text-xs text-muted-foreground/60">
                           {pa.priceImpact100 != null && <span>$100 impact: {pa.priceImpact100.toFixed(2)}%</span>}
                           {pa.priceImpact1000 != null && <span>$1K impact: {pa.priceImpact1000.toFixed(2)}%</span>}
                         </div>
@@ -1420,12 +1420,12 @@ export default function ScoutPage() {
             {fairLaunchScore && (
               <div className="border-t border-foreground/10 py-4">
                 <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">Fair Launch Health</p>
-                <p className="text-xs text-muted-foreground/40 mb-4">
+                <p className="text-xs text-muted-foreground/60 mb-4">
                   Multi-dimensional scoring vs typical fair launch benchmarks (dashed line). No pre-mine, no VC allocation, 100% community-driven.
                 </p>
-                <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-4" data-testid="fair-launch-health">
+                <div className="bg-foreground/[0.03] border border-foreground/8 rounded-sm p-4" data-testid="fair-launch-health">
                   <RadarChart scores={fairLaunchScore.scores} overall={fairLaunchScore.overall} grade={fairLaunchScore.grade} />
-                  <div className="mt-3 pt-3 border-t border-foreground/5">
+                  <div className="mt-3 pt-3 border-t border-foreground/8">
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {fairLaunchScore.scores.map((s) => (
                         <div key={s.name} className="flex items-center justify-between">
@@ -1434,7 +1434,7 @@ export default function ScoutPage() {
                             <span className={`font-mono text-[11px] font-medium ${s.score > 70 ? "text-green-600" : s.score > 40 ? "text-amber-500" : "text-red-500"}`}>
                               {s.score.toFixed(0)}
                             </span>
-                            <span className="font-mono text-[10px] text-muted-foreground/30">{s.raw}</span>
+                            <span className="font-mono text-[10px] text-muted-foreground/50">{s.raw}</span>
                           </div>
                         </div>
                       ))}
@@ -1578,10 +1578,10 @@ export default function ScoutPage() {
                   <div className="overflow-x-auto">
                     <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full" style={{ minWidth: svgW, maxHeight: 400 }}>
                       {tokens.map((t, i) => (
-                        <text key={`xt-${i}`} x={labelWidth + i * cellSize + cellSize / 2} y={labelHeight - 5} textAnchor="middle" className="fill-muted-foreground" fontSize="9" fontFamily="monospace">{t}</text>
+                        <text key={`xt-${i}`} x={labelWidth + i * cellSize + cellSize / 2} y={labelHeight - 5} textAnchor="middle" className="fill-muted-foreground" fontSize="10" fontFamily="monospace">{t}</text>
                       ))}
                       {tokens.map((t, i) => (
-                        <text key={`yt-${i}`} x={labelWidth - 5} y={labelHeight + i * cellSize + cellSize / 2 + 3} textAnchor="end" className="fill-muted-foreground" fontSize="9" fontFamily="monospace">{t}</text>
+                        <text key={`yt-${i}`} x={labelWidth - 5} y={labelHeight + i * cellSize + cellSize / 2 + 3} textAnchor="end" className="fill-muted-foreground" fontSize="10" fontFamily="monospace">{t}</text>
                       ))}
                       {matrix.map((row, ri) =>
                         row.map((val, ci) => (
@@ -1602,7 +1602,7 @@ export default function ScoutPage() {
                               y={labelHeight + ri * cellSize + cellSize / 2 + 3}
                               textAnchor="middle"
                               className="fill-foreground"
-                              fontSize="8"
+                              fontSize="9"
                               fontFamily="monospace"
                             >
                               {val.toFixed(2)}
@@ -1643,7 +1643,7 @@ export default function ScoutPage() {
                       const isCurrentLevel = currentPrice != null && i === closestIdx;
                       return (
                         <g key={i}>
-                          <text x={labelW - 5} y={y + barH / 2 + 3} textAnchor="end" className="fill-muted-foreground" fontSize="8" fontFamily="monospace">
+                          <text x={labelW - 5} y={y + barH / 2 + 3} textAnchor="end" className="fill-muted-foreground" fontSize="9" fontFamily="monospace">
                             {formatPrice(String(v.priceLevel))}
                           </text>
                           <rect
@@ -1656,7 +1656,7 @@ export default function ScoutPage() {
                             rx={1}
                           />
                           {isCurrentLevel && (
-                            <text x={labelW + barW + 4} y={y + barH / 2 + 3} className="fill-blue-500" fontSize="8" fontFamily="monospace">◄ current</text>
+                            <text x={labelW + barW + 4} y={y + barH / 2 + 3} className="fill-blue-500" fontSize="9" fontFamily="monospace">◄ current</text>
                           )}
                         </g>
                       );
@@ -1677,15 +1677,15 @@ export default function ScoutPage() {
                     Builder Revenue ({(br.builderFeeShare * 100).toFixed(0)}% Fee Share)
                   </p>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
-                    <div className="bg-foreground/[0.02] border border-foreground/5 p-3" data-testid="stat-daily-revenue">
+                    <div className="bg-foreground/[0.03] border border-foreground/8 p-3" data-testid="stat-daily-revenue">
                       <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Daily Revenue</p>
                       <p className="font-mono text-sm font-medium text-green-600">{formatUsd(br.totalDailyRevenue)}</p>
                     </div>
-                    <div className="bg-foreground/[0.02] border border-foreground/5 p-3" data-testid="stat-annual-revenue">
+                    <div className="bg-foreground/[0.03] border border-foreground/8 p-3" data-testid="stat-annual-revenue">
                       <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Annualized</p>
                       <p className="font-mono text-sm font-medium">{formatUsd(br.totalAnnualizedRevenue)}</p>
                     </div>
-                    <div className="bg-foreground/[0.02] border border-foreground/5 p-3" data-testid="stat-ecosystem-fees">
+                    <div className="bg-foreground/[0.03] border border-foreground/8 p-3" data-testid="stat-ecosystem-fees">
                       <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Ecosystem Fees/Day</p>
                       <p className="font-mono text-sm font-medium">{formatUsd(br.scoutEcosystemDailyFees)}</p>
                     </div>
@@ -1698,10 +1698,10 @@ export default function ScoutPage() {
                           const barW = maxRev > 0 ? (b.dailyRevenue / maxRev) * (barChartW - 160) : 0;
                           return (
                             <g key={b.tokenAddress}>
-                              <text x={0} y={y + 12} className="fill-muted-foreground" fontSize="9" fontFamily="monospace">{b.name}</text>
-                              <text x={75} y={y + 12} className="fill-primary" fontSize="8" fontFamily="monospace">{b.ticker}</text>
+                              <text x={0} y={y + 12} className="fill-muted-foreground" fontSize="10" fontFamily="monospace">{b.name}</text>
+                              <text x={75} y={y + 12} className="fill-primary" fontSize="9" fontFamily="monospace">{b.ticker}</text>
                               <rect x={110} y={y + 2} width={barW} height={16} fill="#16a34a" opacity={0.5} rx={1} />
-                              <text x={115 + barW} y={y + 13} className="fill-foreground" fontSize="8" fontFamily="monospace">{formatUsd(b.dailyRevenue)}/d</text>
+                              <text x={115 + barW} y={y + 13} className="fill-foreground" fontSize="9" fontFamily="monospace">{formatUsd(b.dailyRevenue)}/d</text>
                             </g>
                           );
                         })}
@@ -1747,7 +1747,7 @@ export default function ScoutPage() {
                       <span className="w-3 h-0.5 bg-[#627eea] inline-block" />
                       ETH <span className={ethLast >= 100 ? "text-green-600" : "text-red-500"}>{ethLast.toFixed(1)}</span>
                     </span>
-                    <span className="font-mono text-xs text-muted-foreground/40">100 = starting point</span>
+                    <span className="font-mono text-xs text-muted-foreground/60">100 = starting point</span>
                   </div>
                 </div>
               );
@@ -1774,16 +1774,16 @@ export default function ScoutPage() {
                               const impactColor = imp.priceImpactPercent < 1 ? "#16a34a" : imp.priceImpactPercent < 5 ? "#f59e0b" : "#dc2626";
                               return (
                                 <g key={i}>
-                                  <text x={0} y={y + 13} className="fill-muted-foreground" fontSize="9" fontFamily="monospace">{label}</text>
+                                  <text x={0} y={y + 13} className="fill-muted-foreground" fontSize="10" fontFamily="monospace">{label}</text>
                                   <rect x={50} y={y + 2} width={barW} height={16} fill={impactColor} opacity={0.5} rx={1} />
-                                  <text x={55 + barW} y={y + 13} fill={impactColor} fontSize="8" fontFamily="monospace">{imp.priceImpactPercent.toFixed(2)}%</text>
+                                  <text x={55 + barW} y={y + 13} fill={impactColor} fontSize="9" fontFamily="monospace">{imp.priceImpactPercent.toFixed(2)}%</text>
                                 </g>
                               );
                             })}
                           </svg>
                         );
                       })()}
-                      <p className="font-mono text-xs text-muted-foreground/30 mt-1">Total liquidity: {formatUsd(priceImpact.totalLiquidity)}</p>
+                      <p className="font-mono text-xs text-muted-foreground/50 mt-1">Total liquidity: {formatUsd(priceImpact.totalLiquidity)}</p>
                     </div>
                   )}
                   {holders && holders.holders.length > 0 && (
@@ -1795,8 +1795,8 @@ export default function ScoutPage() {
                         {holders.holders.slice(0, 20).map((h, i) => {
                           const truncAddr = `${h.address.slice(0, 6)}...${h.address.slice(-4)}`;
                           return (
-                            <div key={i} className="flex items-center gap-2 py-1 border-t border-foreground/5 first:border-t-0" data-testid={`row-holder-${i}`}>
-                              <span className="font-mono text-[10px] text-muted-foreground/40 w-5 text-right">{i + 1}</span>
+                            <div key={i} className="flex items-center gap-2 py-1 border-t border-foreground/8 first:border-t-0" data-testid={`row-holder-${i}`}>
+                              <span className="font-mono text-[10px] text-muted-foreground/60 w-5 text-right">{i + 1}</span>
                               <span className="font-mono text-[11px] text-muted-foreground w-24 truncate">{truncAddr}</span>
                               <div className="flex-1 h-2 bg-foreground/5 overflow-hidden">
                                 <div className="h-full bg-primary/60" style={{ width: `${Math.min(h.percentage, 100)}%` }} />
@@ -1816,7 +1816,7 @@ export default function ScoutPage() {
               <div className="border-t border-foreground/10 py-4">
                 <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-4">Treasury</p>
 
-                <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-4 mb-4" data-testid="treasury-composition">
+                <div className="bg-foreground/[0.03] border border-foreground/8 rounded-sm p-4 mb-4" data-testid="treasury-composition">
                   <div className="flex items-baseline justify-between mb-3">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Pool Composition</p>
                   </div>
@@ -1838,14 +1838,14 @@ export default function ScoutPage() {
                 </div>
 
                 {valuations.treasury.partnerExposure.length > 0 && (
-                  <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="partner-exposure">
+                  <div className="bg-foreground/[0.03] border border-foreground/8 rounded-sm p-3 mb-4" data-testid="partner-exposure">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Partner Token Exposure</p>
                     {valuations.treasury.partnerExposure.map((pe) => (
-                      <div key={pe.address} className="py-2 border-t border-foreground/5 first:border-t-0">
+                      <div key={pe.address} className="py-2 border-t border-foreground/8 first:border-t-0">
                         <div className="flex items-center justify-between mb-1.5">
                           <div className="flex items-center gap-2">
                             <span className="font-mono text-xs font-medium">{pe.symbol}</span>
-                            <span className="font-mono text-xs text-muted-foreground/40">{pe.portfolioWeight.toFixed(1)}% weight</span>
+                            <span className="font-mono text-xs text-muted-foreground/60">{pe.portfolioWeight.toFixed(1)}% weight</span>
                             {pe.correlationToScout && (
                               <span className={`font-mono text-xs px-1 ${pe.correlationToScout === "aligned" ? "bg-green-600/10 text-green-600" : "bg-amber-500/10 text-amber-500"}`}>
                                 {pe.correlationToScout}
@@ -1863,7 +1863,7 @@ export default function ScoutPage() {
                         <div className="flex gap-2 mt-1.5">
                           {pe.impactScenarios.map((s) => (
                             <div key={s.label} className="flex-1 bg-foreground/5 p-1.5 text-center">
-                              <p className="font-mono text-xs text-muted-foreground/40">{s.label} {pe.symbol}</p>
+                              <p className="font-mono text-xs text-muted-foreground/60">{s.label} {pe.symbol}</p>
                               <p className="font-mono text-[11px] font-medium">{formatUsd(s.impliedPoolValue)}</p>
                             </div>
                           ))}
@@ -1876,7 +1876,7 @@ export default function ScoutPage() {
                 <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-4 mt-6">Valuations</p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                  <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3" data-testid="valuation-nav">
+                  <div className="bg-foreground/[0.03] border border-foreground/8 rounded-sm p-3" data-testid="valuation-nav">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Net Asset Value</p>
                     <p className="font-mono text-sm font-medium">{formatUsd(valuations.nav.portfolioValue)}</p>
                     <p className="font-mono text-[11px] text-muted-foreground mt-1">{valuations.nav.graduatedCount} builder tokens</p>
@@ -1887,33 +1887,33 @@ export default function ScoutPage() {
                     )}
                   </div>
 
-                  <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3" data-testid="valuation-fee-yield">
+                  <div className="bg-foreground/[0.03] border border-foreground/8 rounded-sm p-3" data-testid="valuation-fee-yield">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Fee Yield</p>
                     <div className="flex items-baseline gap-3">
                       <div>
                         <p className="font-mono text-sm font-medium">{valuations.feeYield.feeYieldPercent != null ? `${valuations.feeYield.feeYieldPercent.toFixed(1)}%` : "\u2014"}</p>
-                        <p className="font-mono text-xs text-muted-foreground/30">annual yield</p>
+                        <p className="font-mono text-xs text-muted-foreground/50">annual yield</p>
                       </div>
                       <div>
                         <p className="font-mono text-xs">{valuations.feeYield.pFeeRatio != null ? `${valuations.feeYield.pFeeRatio.toFixed(1)}x` : "\u2014"}</p>
-                        <p className="font-mono text-xs text-muted-foreground/30">P/Fee</p>
+                        <p className="font-mono text-xs text-muted-foreground/50">P/Fee</p>
                       </div>
                     </div>
                     <p className="font-mono text-[11px] text-muted-foreground mt-1">
                       {formatUsd(valuations.feeYield.dailyFees)}/day · {formatUsd(valuations.feeYield.annualizedFees)}/yr
                     </p>
-                    <p className="font-mono text-xs text-muted-foreground/30 mt-0.5">{(valuations.feeYield.swapFeeRate * 100).toFixed(1)}% swap fee</p>
-                    <p className="font-mono text-[10px] text-green-600/60 mt-1">Revenue flows to community LPs, not team/VCs</p>
+                    <p className="font-mono text-xs text-muted-foreground/50 mt-0.5">{(valuations.feeYield.swapFeeRate * 100).toFixed(1)}% swap fee</p>
+                    <p className="font-mono text-[10px] text-green-600 mt-1">Revenue flows to community LPs, not team/VCs</p>
                   </div>
                 </div>
 
                 {valuations.nvt && (
-                  <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="valuation-nvt">
+                  <div className="bg-foreground/[0.03] border border-foreground/8 rounded-sm p-3 mb-4" data-testid="valuation-nvt">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Network Value to Transactions (NVT)</p>
                     <div className="flex items-baseline gap-3">
                       <div>
                         <p className="font-mono text-sm font-medium">{valuations.nvt.ratio != null ? valuations.nvt.ratio.toFixed(2) : "\u2014"}</p>
-                        <p className="font-mono text-xs text-muted-foreground/30">NVT ratio</p>
+                        <p className="font-mono text-xs text-muted-foreground/50">NVT ratio</p>
                       </div>
                       <span className={`font-mono text-xs font-medium px-1.5 py-0.5 ${
                         valuations.nvt.signal === "undervalued" ? "bg-green-600/10 text-green-600" :
@@ -1923,7 +1923,7 @@ export default function ScoutPage() {
                         {valuations.nvt.signal}
                       </span>
                     </div>
-                    <p className="font-mono text-[11px] text-muted-foreground/40 mt-1">
+                    <p className="font-mono text-[11px] text-muted-foreground/60 mt-1">
                       {valuations.nvt.signal === "undervalued" ? "High transaction activity relative to market cap" :
                        valuations.nvt.signal === "fair" ? "Transaction activity proportional to valuation" :
                        "Speculative premium exceeds transaction volume"}
@@ -1932,38 +1932,38 @@ export default function ScoutPage() {
                 )}
 
                 {valuations.platformMetrics && (
-                  <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="platform-metrics">
+                  <div className="bg-foreground/[0.03] border border-foreground/8 rounded-sm p-3 mb-4" data-testid="platform-metrics">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Platform Metrics</p>
                     <div className="grid grid-cols-3 gap-4">
                       <div>
-                        <p className="font-mono text-xs text-muted-foreground/40 mb-0.5">Revenue / Builder</p>
+                        <p className="font-mono text-xs text-muted-foreground/60 mb-0.5">Revenue / Builder</p>
                         {valuations.platformMetrics.revenuePerBuilder != null ? (
-                          <p className="font-mono text-sm font-medium">{formatUsd(valuations.platformMetrics.revenuePerBuilder)}<span className="text-muted-foreground/30 text-xs">/yr</span></p>
+                          <p className="font-mono text-sm font-medium">{formatUsd(valuations.platformMetrics.revenuePerBuilder)}<span className="text-muted-foreground/50 text-xs">/yr</span></p>
                         ) : (
-                          <p className="font-mono text-xs text-muted-foreground/40">Awaiting first graduation</p>
+                          <p className="font-mono text-xs text-muted-foreground/60">Awaiting first graduation</p>
                         )}
                       </div>
                       <div>
-                        <p className="font-mono text-xs text-muted-foreground/40 mb-0.5">Liquidity / Builder</p>
+                        <p className="font-mono text-xs text-muted-foreground/60 mb-0.5">Liquidity / Builder</p>
                         {valuations.platformMetrics.liquidityPerBuilder != null ? (
                           <p className="font-mono text-sm font-medium">{formatUsd(valuations.platformMetrics.liquidityPerBuilder)}</p>
                         ) : (
-                          <p className="font-mono text-xs text-muted-foreground/40">Awaiting first graduation</p>
+                          <p className="font-mono text-xs text-muted-foreground/60">Awaiting first graduation</p>
                         )}
                       </div>
                       <div>
-                        <p className="font-mono text-xs text-muted-foreground/40 mb-0.5">Fair Launch Premium</p>
+                        <p className="font-mono text-xs text-muted-foreground/60 mb-0.5">Fair Launch Premium</p>
                         {valuations.platformMetrics.fairLaunchPremium != null ? (
                           <div>
                             <p className={`font-mono text-sm font-medium ${valuations.platformMetrics.fairLaunchPremium > 0 ? "text-green-600" : "text-amber-500"}`}>
                               {(valuations.platformMetrics.fairLaunchPremium * 100).toFixed(1)}%
                             </p>
-                            <p className="font-mono text-[10px] text-muted-foreground/30">
+                            <p className="font-mono text-[10px] text-muted-foreground/50">
                               {valuations.platformMetrics.fairLaunchPremium > 0 ? "MC exceeds liquidity backing" : "MC below liquidity backing"}
                             </p>
                           </div>
                         ) : (
-                          <p className="font-mono text-xs text-muted-foreground/40">{"\u2014"}</p>
+                          <p className="font-mono text-xs text-muted-foreground/60">{"\u2014"}</p>
                         )}
                       </div>
                     </div>
@@ -1971,11 +1971,11 @@ export default function ScoutPage() {
                 )}
 
                 {valuations.feeYield.poolFees && valuations.feeYield.poolFees.length > 0 && (
-                  <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="pool-fee-breakdown">
+                  <div className="bg-foreground/[0.03] border border-foreground/8 rounded-sm p-3 mb-4" data-testid="pool-fee-breakdown">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Pool Fee Breakdown</p>
                     <div className="space-y-0">
                       {valuations.feeYield.poolFees.map((pf, i) => (
-                        <div key={i} className="flex items-center justify-between py-1.5 border-t border-foreground/5 first:border-t-0" data-testid={`fee-pool-${i}`}>
+                        <div key={i} className="flex items-center justify-between py-1.5 border-t border-foreground/8 first:border-t-0" data-testid={`fee-pool-${i}`}>
                           <span className="font-mono text-[11px]">{pf.pair}</span>
                           <div className="flex items-center gap-3 font-mono text-[11px]">
                             <span className="text-muted-foreground/60">{formatUsd(pf.dailyFees)}/d</span>
@@ -1988,12 +1988,12 @@ export default function ScoutPage() {
                   </div>
                 )}
 
-                <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="valuation-liquidity">
+                <div className="bg-foreground/[0.03] border border-foreground/8 rounded-sm p-3 mb-4" data-testid="valuation-liquidity">
                   <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Liquidity Coverage</p>
                   <div className="flex items-baseline gap-4">
                     <div>
                       <p className="font-mono text-sm font-medium">{valuations.liquidityCoverage.ratio?.toFixed(1) ?? "\u2014"}x</p>
-                      <p className="font-mono text-xs text-muted-foreground/30">MC / liquidity</p>
+                      <p className="font-mono text-xs text-muted-foreground/50">MC / liquidity</p>
                     </div>
                     <span className={`font-mono text-xs font-medium ${
                       valuations.liquidityCoverage.health === "strong" ? "text-green-600" :
@@ -2003,31 +2003,31 @@ export default function ScoutPage() {
                     </span>
                   </div>
                   {valuations.liquidityCoverage.health === "strong" && (
-                    <p className="font-mono text-[10px] text-green-600/60 mt-1">Strong organic backing — fair launch advantage</p>
+                    <p className="font-mono text-[10px] text-green-600 mt-1">Strong organic backing — fair launch advantage</p>
                   )}
                 </div>
 
-                <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="valuation-projections">
+                <div className="bg-foreground/[0.03] border border-foreground/8 rounded-sm p-3 mb-4" data-testid="valuation-projections">
                   <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Growth Projections</p>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <p className="font-mono text-xs uppercase text-muted-foreground/40 mb-1.5">Volume Scenarios</p>
+                      <p className="font-mono text-xs uppercase text-muted-foreground/60 mb-1.5">Volume Scenarios</p>
                       {valuations.volumeBased.projections.map((p) => (
-                        <div key={p.label} className="flex items-center justify-between py-1 border-t border-foreground/5 first:border-t-0">
+                        <div key={p.label} className="flex items-center justify-between py-1 border-t border-foreground/8 first:border-t-0">
                           <span className="font-mono text-[11px] text-muted-foreground">{p.label}</span>
                           <span className="font-mono text-xs font-medium">{p.impliedMc != null ? formatUsd(p.impliedMc) : "\u2014"}</span>
                         </div>
                       ))}
                     </div>
                     <div>
-                      <p className="font-mono text-xs uppercase text-muted-foreground/40 mb-1.5">Builder Expansion</p>
+                      <p className="font-mono text-xs uppercase text-muted-foreground/60 mb-1.5">Builder Expansion</p>
                       {valuations.builderGrowth.projections.map((p) => (
-                        <div key={p.label} className="flex items-center justify-between py-1 border-t border-foreground/5 first:border-t-0">
+                        <div key={p.label} className="flex items-center justify-between py-1 border-t border-foreground/8 first:border-t-0">
                           <span className="font-mono text-[11px] text-muted-foreground">{p.label} ({p.totalBuilders})</span>
                           <span className="font-mono text-xs font-medium">{p.impliedMc != null ? formatUsd(p.impliedMc) : "\u2014"}</span>
                         </div>
                       ))}
-                      <p className="font-mono text-xs text-muted-foreground/30 mt-1">
+                      <p className="font-mono text-xs text-muted-foreground/50 mt-1">
                         {formatUsd(valuations.builderGrowth.valuePerBuilder)} per builder
                       </p>
                     </div>
@@ -2035,15 +2035,15 @@ export default function ScoutPage() {
                 </div>
 
                 {valuations.advancedProjections && (
-                  <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="advanced-projections">
+                  <div className="bg-foreground/[0.03] border border-foreground/8 rounded-sm p-3 mb-4" data-testid="advanced-projections">
                     <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Liquidity Growth Targets</p>
                     <div className="space-y-0">
                       {valuations.advancedProjections.liquidityTargets.map((t, i) => (
-                        <div key={i} className="flex items-center justify-between py-1.5 border-t border-foreground/5 first:border-t-0">
+                        <div key={i} className="flex items-center justify-between py-1.5 border-t border-foreground/8 first:border-t-0">
                           <div>
                             <span className="font-mono text-xs font-medium">{t.label} liquidity</span>
                             {t.growthNeeded != null && (
-                              <span className="font-mono text-xs text-muted-foreground/40 ml-2">
+                              <span className="font-mono text-xs text-muted-foreground/60 ml-2">
                                 {t.growthNeeded > 0 ? "+" : ""}{t.growthNeeded.toFixed(0)}% growth
                               </span>
                             )}
@@ -2058,8 +2058,8 @@ export default function ScoutPage() {
                       ))}
                     </div>
                     {valuations.advancedProjections.diversifiedMcEstimate != null && (
-                      <div className="mt-2 pt-2 border-t border-foreground/5">
-                        <p className="font-mono text-xs text-muted-foreground/40">
+                      <div className="mt-2 pt-2 border-t border-foreground/8">
+                        <p className="font-mono text-xs text-muted-foreground/60">
                           Diversified MC estimate (equal volume distribution): <span className="text-foreground font-medium">{formatUsd(valuations.advancedProjections.diversifiedMcEstimate)}</span>
                         </p>
                       </div>
