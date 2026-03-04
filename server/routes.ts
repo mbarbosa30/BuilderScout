@@ -700,8 +700,33 @@ export async function registerRoutes(
 
   const MIN_POOL_LIQUIDITY = 500;
 
+  function normalizeToScoutBase(pair: dexscreener.DexPair): dexscreener.DexPair {
+    const isScoutBase = pair.baseToken.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase();
+    if (isScoutBase) return pair;
+
+    const nativePrice = parseFloat(pair.priceNative || "0");
+    const usdPrice = parseFloat(pair.priceUsd || "0");
+    const scoutUsdPrice = nativePrice > 0 ? usdPrice / nativePrice : 0;
+    const scoutNativePrice = nativePrice > 0 ? 1 / nativePrice : 0;
+
+    return {
+      ...pair,
+      baseToken: pair.quoteToken,
+      quoteToken: pair.baseToken,
+      priceUsd: scoutUsdPrice > 0 ? String(scoutUsdPrice) : null,
+      priceNative: scoutNativePrice > 0 ? String(scoutNativePrice) : null,
+      priceChange: {
+        h1: pair.priceChange.h1 != null ? -pair.priceChange.h1 : null,
+        h6: pair.priceChange.h6 != null ? -pair.priceChange.h6 : null,
+        h24: pair.priceChange.h24 != null ? -pair.priceChange.h24 : null,
+      },
+    };
+  }
+
   function getScoutBasePairs(pairs: dexscreener.DexPair[]) {
-    const basePairs = pairs.filter(p => p.chainId === "base" && (p.liquidity?.usd || 0) >= MIN_POOL_LIQUIDITY);
+    const basePairs = pairs
+      .filter(p => p.chainId === "base" && (p.liquidity?.usd || 0) >= MIN_POOL_LIQUIDITY)
+      .map(normalizeToScoutBase);
     const mainPair = basePairs.length > 0
       ? basePairs.reduce((best, p) => (p.liquidity?.usd || 0) > (best.liquidity?.usd || 0) ? p : best, basePairs[0])
       : null;
@@ -1042,23 +1067,25 @@ export async function registerRoutes(
       }
       poolFees.sort((a, b) => b.annualizedFees - a.annualizedFees);
 
+      const wethLikeSymbols = new Set(["WETH", "ETH", "USDC", "USDT", "DAI"]);
+
       const treasuryComposition: Array<{
         pool: string; quote: string; liquidity: number; scoutSideValue: number;
         partnerSideValue: number; allocationPercent: number; feeYieldPercent: number | null;
       }> = [];
       let totalTreasuryValue = 0;
       for (const p of basePairs) {
+        const partnerSymbol = p.quoteToken.symbol;
+        if (wethLikeSymbols.has(partnerSymbol)) continue;
         const liq = p.liquidity?.usd || 0;
         const scoutSide = liq / 2;
         const partnerSide = liq / 2;
         totalTreasuryValue += liq;
-        const isScoutBase = p.baseToken.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase();
-        const treasuryPartner = isScoutBase ? p.quoteToken.symbol : p.baseToken.symbol;
         const vol = p.volume?.h24 || 0;
         const poolAnnualFees = vol * 365 * SWAP_FEE_RATE;
         treasuryComposition.push({
-          pool: `${treasuryPartner}/SCOUT`,
-          quote: treasuryPartner,
+          pool: `${partnerSymbol}/SCOUT`,
+          quote: partnerSymbol,
           liquidity: liq,
           scoutSideValue: scoutSide,
           partnerSideValue: partnerSide,
@@ -1070,8 +1097,6 @@ export async function registerRoutes(
         tc.allocationPercent = totalTreasuryValue > 0 ? (tc.liquidity / totalTreasuryValue) * 100 : 0;
       }
       treasuryComposition.sort((a, b) => b.liquidity - a.liquidity);
-
-      const wethLikeSymbols = new Set(["WETH", "ETH", "USDC", "USDT", "DAI"]);
       const partnerExposure: Array<{
         symbol: string; address: string; marketCap: number | null;
         scoutLiquidityExposure: number; portfolioWeight: number;
