@@ -4768,7 +4768,10 @@ interface SnapshotPoint {
   snapshotAt: string;
 }
 
-function MiniChart({ data, dataKey, color = "currentColor", height = 48 }: { data: SnapshotPoint[]; dataKey: "priceUsd" | "volume24h" | "liquidity"; color?: string; height?: number }) {
+function MiniChart({ data, dataKey, color = "currentColor", height = 48, bands }: { data: SnapshotPoint[]; dataKey: "priceUsd" | "volume24h" | "liquidity"; color?: string; height?: number; bands?: Array<{sma: number; upper: number; lower: number}> }) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+
   if (data.length < 2) {
     return (
       <div className="flex items-center justify-center text-muted-foreground/40 font-mono text-[10px]" style={{ height }}>
@@ -4786,28 +4789,107 @@ function MiniChart({ data, dataKey, color = "currentColor", height = 48 }: { dat
   const max = Math.max(...values);
   const range = max - min || 1;
   const w = 300;
+  const pad = 2;
 
-  const points = values.map((v, i) => {
-    const x = (i / (values.length - 1)) * w;
-    const y = height - ((v - min) / range) * (height - 4) - 2;
-    return `${x},${y}`;
-  }).join(" ");
+  const getY = (v: number) => height - ((v - min) / range) * (height - pad * 2) - pad;
+
+  const pointCoords = values.map((v, i) => ({
+    x: (i / (values.length - 1)) * w,
+    y: getY(v),
+  }));
+
+  const points = pointCoords.map(p => `${p.x},${p.y}`).join(" ");
 
   const lastVal = values[values.length - 1];
   const firstVal = values[0];
   const trending = lastVal >= firstVal;
+  const strokeColor = color === "currentColor" ? (trending ? "#16a34a" : "#dc2626") : color;
+  const gradId = `grad-${dataKey}-${trending ? "up" : "down"}`;
+
+  const areaPoints = `0,${height} ${points} ${w},${height}`;
+
+  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (!svgRef.current) return;
+    const rect = svgRef.current.getBoundingClientRect();
+    const mouseX = ((e.clientX - rect.left) / rect.width) * w;
+    let closest = 0;
+    let closestDist = Infinity;
+    for (let i = 0; i < pointCoords.length; i++) {
+      const dist = Math.abs(pointCoords[i].x - mouseX);
+      if (dist < closestDist) { closestDist = dist; closest = i; }
+    }
+    setHoverIdx(closest);
+  };
+
+  const handleMouseLeave = () => setHoverIdx(null);
+
+  const bandsData = bands && bands.length === values.length ? bands : null;
+  const bandSmaPoints = bandsData ? bandsData.map((b, i) => `${(i / (bandsData.length - 1)) * w},${getY(b.sma)}`).join(" ") : null;
+  const bandUpperPoints = bandsData ? bandsData.map((b, i) => `${(i / (bandsData.length - 1)) * w},${getY(b.upper)}`).join(" ") : null;
+  const bandLowerPoints = bandsData ? bandsData.map((b, i) => `${(i / (bandsData.length - 1)) * w},${getY(b.lower)}`).join(" ") : null;
+
+  const formatVal = (v: number) => {
+    if (v >= 1000000) return `${(v / 1000000).toFixed(1)}M`;
+    if (v >= 1000) return `${(v / 1000).toFixed(1)}K`;
+    if (v < 0.01) return v.toFixed(6);
+    if (v < 1) return v.toFixed(4);
+    return v.toFixed(2);
+  };
 
   return (
-    <svg viewBox={`0 0 ${w} ${height}`} className="w-full" style={{ height }} preserveAspectRatio="none" data-testid="chart-mini">
-      <polyline
-        points={points}
-        fill="none"
-        stroke={color === "currentColor" ? (trending ? "#16a34a" : "#dc2626") : color}
-        strokeWidth="2"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-    </svg>
+    <div className="relative">
+      <svg
+        ref={svgRef}
+        viewBox={`0 0 ${w} ${height}`}
+        className="w-full"
+        style={{ height }}
+        preserveAspectRatio="none"
+        data-testid="chart-mini"
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+      >
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={trending ? "#16a34a" : "#dc2626"} stopOpacity="0.3" />
+            <stop offset="100%" stopColor={trending ? "#16a34a" : "#dc2626"} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <polygon points={areaPoints} fill={`url(#${gradId})`} />
+        {bandsData && bandUpperPoints && (
+          <polyline points={bandUpperPoints} fill="none" stroke="#6366f1" strokeWidth="1" strokeDasharray="4,3" opacity="0.4" />
+        )}
+        {bandsData && bandLowerPoints && (
+          <polyline points={bandLowerPoints} fill="none" stroke="#6366f1" strokeWidth="1" strokeDasharray="4,3" opacity="0.4" />
+        )}
+        {bandsData && bandSmaPoints && (
+          <polyline points={bandSmaPoints} fill="none" stroke="#6366f1" strokeWidth="1.5" opacity="0.5" strokeLinejoin="round" />
+        )}
+        <polyline
+          points={points}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth="2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+        {hoverIdx !== null && pointCoords[hoverIdx] && (
+          <>
+            <line x1={pointCoords[hoverIdx].x} y1={0} x2={pointCoords[hoverIdx].x} y2={height} stroke={strokeColor} strokeWidth="1" opacity="0.4" strokeDasharray="2,2" />
+            <circle cx={pointCoords[hoverIdx].x} cy={pointCoords[hoverIdx].y} r="3" fill={strokeColor} stroke="white" strokeWidth="1" />
+          </>
+        )}
+        <text x="2" y="10" fontSize="8" fill="currentColor" opacity="0.3" className="font-mono">{formatVal(max)}</text>
+        <text x="2" y={height - 2} fontSize="8" fill="currentColor" opacity="0.3" className="font-mono">{formatVal(min)}</text>
+      </svg>
+      {hoverIdx !== null && pointCoords[hoverIdx] && (
+        <div
+          className="absolute top-0 pointer-events-none bg-background/90 border border-foreground/10 px-1.5 py-0.5 font-mono text-[10px]"
+          style={{ left: `${(pointCoords[hoverIdx].x / w) * 100}%`, transform: "translateX(-50%)" }}
+        >
+          {formatVal(values[hoverIdx])}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -4817,7 +4899,7 @@ interface AnalyticsData {
   buyPressure: { h1: number | null; h24: number | null };
   hhi: number;
   concentrationRisk: string;
-  poolDominance: Array<{ pair: string; quote: string; share: number; liquidity: number; volume24h: number; volumeShare: number }>;
+  poolDominance: Array<{ pair: string; quote: string; share: number; liquidity: number; volume24h: number; volumeShare: number; capitalEfficiency: number | null }>;
   mcLiquidityRatio: number | null;
   partnerAnalytics: Array<{
     partnerToken: { symbol: string; address: string; name: string };
@@ -4852,6 +4934,10 @@ interface HistoricalAnalytics {
   priceVsVwap: number | null;
   currentPrice: number | null;
   snapshotCount: number;
+  rsi: number | null;
+  maxDrawdown: number | null;
+  sharpeRatio: number | null;
+  tokenVelocity: number | null;
   builderBetas: Array<{ name: string; ticker: string; beta: number | null; tokenAddress: string }>;
 }
 
@@ -4918,11 +5004,18 @@ function HealthBadge({ value, thresholds, format = "percent" }: { value: number 
   return <span className={`font-mono text-xs font-medium ${color}`}>{display}</span>;
 }
 
+interface HistoryResponse {
+  snapshots: SnapshotPoint[];
+  liquidityFlow: Array<{ timestamp: string; delta: number; cumulativeFlow: number }>;
+  bollingerBands: Array<{ timestamp: string; sma: number; upper: number; lower: number }>;
+}
+
 function ScoutTokenPanel() {
   const { toast } = useToast();
   const [historyDays, setHistoryDays] = useState(7);
+  const [showBB, setShowBB] = useState(false);
 
-  const { data: scoutData, isLoading } = useQuery<ScoutTokenData>({
+  const { data: scoutData, isLoading, dataUpdatedAt } = useQuery<ScoutTokenData>({
     queryKey: ["/api/scout-token"],
     refetchInterval: 60000,
   });
@@ -4932,15 +5025,21 @@ function ScoutTokenPanel() {
     refetchInterval: 60000,
   });
 
-  const { data: history = [] } = useQuery<SnapshotPoint[]>({
+  const { data: historyRaw } = useQuery<HistoryResponse>({
     queryKey: ["/api/scout-token/history", historyDays],
     queryFn: async () => {
       const res = await fetch(`/api/scout-token/history?days=${historyDays}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed");
-      return res.json();
+      const json = await res.json();
+      if (Array.isArray(json)) return { snapshots: json, liquidityFlow: [], bollingerBands: [] };
+      return json;
     },
     refetchInterval: 300000,
   });
+
+  const history = historyRaw?.snapshots ?? [];
+  const liquidityFlow = historyRaw?.liquidityFlow ?? [];
+  const bollingerBands = historyRaw?.bollingerBands ?? [];
 
   const { data: analytics } = useQuery<AnalyticsData>({
     queryKey: ["/api/scout-token/analytics"],
@@ -4967,11 +5066,18 @@ function ScoutTokenPanel() {
     toast({ title: "Copied", description: "Address copied to clipboard." });
   };
 
+  const updatedAgo = dataUpdatedAt ? (() => {
+    const diff = Math.floor((Date.now() - dataUpdatedAt) / 1000);
+    if (diff < 60) return `${diff}s ago`;
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    return `${Math.floor(diff / 3600)}h ago`;
+  })() : null;
+
   if (isLoading) {
     return (
       <div className="space-y-6" data-testid="panel-scout-token">
         <div>
-          <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">$SCOUT Analytics</h2>
+          <h2 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">$SCOUT Analytics</h2>
           <p className="text-sm text-muted-foreground mt-1">Loading token data...</p>
         </div>
         <SkeletonRow lines={3} />
@@ -4985,7 +5091,7 @@ function ScoutTokenPanel() {
     return (
       <div className="space-y-6" data-testid="panel-scout-token">
         <div>
-          <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">$SCOUT Analytics</h2>
+          <h2 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">$SCOUT Analytics</h2>
           <p className="text-sm text-muted-foreground mt-1">Unable to load token data. Try again later.</p>
         </div>
       </div>
@@ -4999,7 +5105,12 @@ function ScoutTokenPanel() {
     <div className="space-y-6" data-testid="panel-scout-token">
       <div className="flex items-start justify-between">
         <div>
-          <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">$SCOUT Analytics</h2>
+          <div className="flex items-center gap-3">
+            <h2 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">$SCOUT Analytics</h2>
+            {updatedAgo && (
+              <span className="font-mono text-[10px] text-muted-foreground/40" data-testid="text-data-freshness">Updated {updatedAgo}</span>
+            )}
+          </div>
           <p className="text-sm text-muted-foreground mt-1">
             Builder index token on Base. {scoutData.pairCount} active pools. Data from DexScreener, refreshes every 60s.
           </p>
@@ -5027,49 +5138,49 @@ function ScoutTokenPanel() {
 
       <div className="flex flex-wrap items-baseline gap-4 sm:gap-8 border-t border-foreground/10 py-4">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Price</p>
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">Price</p>
           <p className="font-mono text-2xl sm:text-3xl font-bold" data-testid="text-scout-price">{formatPrice(scoutData.price)}</p>
         </div>
         <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Cap</p>
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Cap</p>
           <p className="font-mono text-lg sm:text-2xl font-bold" data-testid="text-scout-mcap">{formatUsd(scoutData.marketCap)}</p>
         </div>
         <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
           <p className="font-mono text-lg sm:text-2xl font-bold" data-testid="text-scout-volume">{formatUsd(scoutData.totalVolume.h24)}</p>
         </div>
         <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
           <p className="font-mono text-lg sm:text-2xl font-bold" data-testid="text-scout-liquidity">{formatUsd(scoutData.totalLiquidity)}</p>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-6 border-t border-foreground/10 py-4">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">1h</p>
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">1h</p>
           <PriceChange value={scoutData.priceChange?.h1 ?? null} />
         </div>
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">6h</p>
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">6h</p>
           <PriceChange value={scoutData.priceChange?.h6 ?? null} />
         </div>
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">24h</p>
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">24h</p>
           <PriceChange value={scoutData.priceChange?.h24 ?? null} />
         </div>
         <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">FDV</p>
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">FDV</p>
           <p className="font-mono text-sm font-medium" data-testid="text-scout-fdv">{formatUsd(scoutData.fdv)}</p>
         </div>
         {scoutData.txns && (
           <>
             <span className="text-muted-foreground/30 font-mono hidden sm:inline">|</span>
             <div>
-              <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Txns 1h</p>
+              <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">Txns 1h</p>
               <p className="font-mono text-sm">
                 <span className="text-green-600">{scoutData.txns.h1.buys}B</span>
                 <span className="text-muted-foreground/30 mx-1">/</span>
@@ -5077,7 +5188,7 @@ function ScoutTokenPanel() {
               </p>
             </div>
             <div>
-              <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Txns 24h</p>
+              <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">Txns 24h</p>
               <p className="font-mono text-sm">
                 <span className="text-green-600">{scoutData.txns.h24.buys}B</span>
                 <span className="text-muted-foreground/30 mx-1">/</span>
@@ -5090,7 +5201,7 @@ function ScoutTokenPanel() {
 
       <div className="border-t border-foreground/10 py-4">
         <div className="flex items-center justify-between mb-3">
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground">Price History</p>
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground">Price History</p>
           <div className="flex items-center gap-1">
             {[1, 7, 30].map(d => (
               <button
@@ -5102,9 +5213,22 @@ function ScoutTokenPanel() {
                 {d}D
               </button>
             ))}
+            <button
+              onClick={() => setShowBB(!showBB)}
+              className={`font-mono text-xs px-2 py-0.5 ml-1 transition-colors ${showBB ? "text-indigo-400 bg-indigo-400/10" : "text-muted-foreground hover:text-foreground"}`}
+              data-testid="button-toggle-bb"
+            >
+              BB
+            </button>
           </div>
         </div>
-        <MiniChart data={history} dataKey="priceUsd" height={64} />
+        <MiniChart data={history} dataKey="priceUsd" height={64} bands={showBB && bollingerBands.length > 0 ? (() => {
+          const offset = history.length - bollingerBands.length;
+          return history.map((_, i) => {
+            const b = i < offset ? bollingerBands[0] : bollingerBands[i - offset];
+            return { sma: b.sma, upper: b.upper, lower: b.lower };
+          });
+        })() : undefined} />
         {history.length >= 2 && (
           <div className="flex justify-between mt-1">
             <span className="font-mono text-[11px] text-muted-foreground/50">
@@ -5118,7 +5242,7 @@ function ScoutTokenPanel() {
       </div>
 
       <div className="border-t border-foreground/10 py-4">
-        <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-3">
+        <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
           Pool Breakdown ({sortedPairs.length} pools)
         </p>
         <div className="space-y-0">
@@ -5168,7 +5292,7 @@ function ScoutTokenPanel() {
       </div>
 
       <div className="border-t border-foreground/10 py-4">
-        <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Volume Breakdown</p>
+        <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">Volume Breakdown</p>
         <div className="flex items-baseline gap-6 mt-2">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">1h</p>
@@ -5186,9 +5310,64 @@ function ScoutTokenPanel() {
         <MiniChart data={history} dataKey="volume24h" color="#6366f1" height={48} />
       </div>
 
+      {liquidityFlow.length >= 2 && (
+        <div className="border-t border-foreground/10 py-4" data-testid="section-liquidity-flow">
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">Liquidity Flow</p>
+          {(() => {
+            const flowValues = liquidityFlow.map(f => f.delta);
+            const flowMax = Math.max(...flowValues.map(Math.abs), 1);
+            const flowW = 300;
+            const flowH = 48;
+            const mid = flowH / 2;
+            const netFlow = flowValues.reduce((a, b) => a + b, 0);
+
+            return (
+              <div>
+                <svg viewBox={`0 0 ${flowW} ${flowH}`} className="w-full" style={{ height: flowH }} preserveAspectRatio="none" data-testid="chart-liquidity-flow">
+                  <defs>
+                    <linearGradient id="flow-green" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#16a34a" stopOpacity="0.5" />
+                      <stop offset="100%" stopColor="#16a34a" stopOpacity="0" />
+                    </linearGradient>
+                    <linearGradient id="flow-red" x1="0" y1="1" x2="0" y2="0">
+                      <stop offset="0%" stopColor="#dc2626" stopOpacity="0.5" />
+                      <stop offset="100%" stopColor="#dc2626" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  <line x1="0" y1={mid} x2={flowW} y2={mid} stroke="currentColor" strokeWidth="0.5" opacity="0.1" />
+                  {flowValues.map((v, i) => {
+                    const x = flowValues.length > 1 ? (i / (flowValues.length - 1)) * flowW : 0;
+                    const barH = (Math.abs(v) / flowMax) * (flowH / 2 - 2);
+                    const y = v >= 0 ? mid - barH : mid;
+                    const barW = Math.max(flowW / flowValues.length - 1, 1);
+                    return (
+                      <rect
+                        key={i}
+                        x={x - barW / 2}
+                        y={y}
+                        width={barW}
+                        height={barH}
+                        fill={v >= 0 ? "#16a34a" : "#dc2626"}
+                        opacity="0.6"
+                      />
+                    );
+                  })}
+                </svg>
+                <p className="font-mono text-[11px] mt-1">
+                  <span className="text-muted-foreground/60">Net flow: </span>
+                  <span className={`font-medium ${netFlow >= 0 ? "text-green-600" : "text-red-500"}`}>
+                    {netFlow >= 0 ? "+" : ""}{formatUsd(netFlow)}
+                  </span>
+                </p>
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
       {portfolio.length > 0 && (
         <div className="border-t border-foreground/10 py-4">
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-3">
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
             Portfolio Exposure ({portfolioWithPairs.length} tokens)
           </p>
           <p className="text-xs text-muted-foreground/60 mb-3">
@@ -5262,7 +5441,7 @@ function ScoutTokenPanel() {
 
       {analytics && (
         <div className="border-t border-foreground/10 py-4">
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-3">Health Metrics</p>
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">Health Metrics</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div data-testid="metric-liquidity-depth">
               <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Liquidity Depth</p>
@@ -5311,7 +5490,7 @@ function ScoutTokenPanel() {
 
       {historicalAnalytics && (
         <div className="border-t border-foreground/10 py-4">
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-3">Technical Indicators</p>
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">Technical Indicators</p>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
             <div data-testid="metric-vwap">
               <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">VWAP</p>
@@ -5339,6 +5518,29 @@ function ScoutTokenPanel() {
                       style={{ width: `${Math.min(historicalAnalytics.volatility, 100)}%` }}
                     />
                   </div>
+                </div>
+              ) : (
+                <p className="font-mono text-xs text-muted-foreground/40">collecting data...</p>
+              )}
+            </div>
+            <div data-testid="metric-rsi">
+              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">RSI (14)</p>
+              {historicalAnalytics.rsi != null ? (
+                <div>
+                  <p className={`font-mono text-xs font-medium ${historicalAnalytics.rsi < 30 ? "text-green-600" : historicalAnalytics.rsi > 70 ? "text-red-500" : "text-amber-500"}`}>
+                    {historicalAnalytics.rsi.toFixed(1)}
+                  </p>
+                  <div className="relative w-full h-1.5 bg-foreground/5 mt-1 overflow-hidden">
+                    <div className="absolute left-[30%] top-0 w-px h-full bg-foreground/10" />
+                    <div className="absolute left-[70%] top-0 w-px h-full bg-foreground/10" />
+                    <div
+                      className={`absolute top-0 h-full w-1.5 rounded-full ${historicalAnalytics.rsi < 30 ? "bg-green-600" : historicalAnalytics.rsi > 70 ? "bg-red-500" : "bg-amber-500"}`}
+                      style={{ left: `${Math.min(Math.max(historicalAnalytics.rsi, 0), 100)}%`, transform: "translateX(-50%)" }}
+                    />
+                  </div>
+                  <p className="font-mono text-[10px] text-muted-foreground/30 mt-0.5">
+                    {historicalAnalytics.rsi < 30 ? "oversold" : historicalAnalytics.rsi > 70 ? "overbought" : "neutral"}
+                  </p>
                 </div>
               ) : (
                 <p className="font-mono text-xs text-muted-foreground/40">collecting data...</p>
@@ -5377,9 +5579,55 @@ function ScoutTokenPanel() {
         </div>
       )}
 
-      {analytics && analytics.poolDominance.length > 0 && (
+      {historicalAnalytics && (historicalAnalytics.maxDrawdown != null || historicalAnalytics.sharpeRatio != null || historicalAnalytics.tokenVelocity != null) && (
+        <div className="border-t border-foreground/10 py-4" data-testid="section-risk-metrics">
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">Risk Metrics</p>
+          <div className="grid grid-cols-3 gap-4">
+            <div data-testid="metric-max-drawdown">
+              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Max Drawdown</p>
+              {historicalAnalytics.maxDrawdown != null ? (
+                <div>
+                  <span className="font-mono text-xs font-medium px-1.5 py-0.5 bg-red-500/10 text-red-500">
+                    {historicalAnalytics.maxDrawdown.toFixed(1)}%
+                  </span>
+                  <p className="font-mono text-[10px] text-muted-foreground/30 mt-0.5">peak-to-trough</p>
+                </div>
+              ) : (
+                <span className="font-mono text-xs text-muted-foreground/40">—</span>
+              )}
+            </div>
+            <div data-testid="metric-sharpe-ratio">
+              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Sharpe Ratio</p>
+              {historicalAnalytics.sharpeRatio != null ? (
+                <p className={`font-mono text-xs font-medium ${historicalAnalytics.sharpeRatio > 1 ? "text-green-600" : historicalAnalytics.sharpeRatio >= 0 ? "text-amber-500" : "text-red-500"}`}>
+                  {historicalAnalytics.sharpeRatio.toFixed(2)}
+                </p>
+              ) : (
+                <span className="font-mono text-xs text-muted-foreground/40">—</span>
+              )}
+            </div>
+            <div data-testid="metric-token-velocity">
+              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Token Velocity</p>
+              {historicalAnalytics.tokenVelocity != null ? (
+                <div>
+                  <p className="font-mono text-xs font-medium">{historicalAnalytics.tokenVelocity.toFixed(2)}</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/30 mt-0.5">
+                    {historicalAnalytics.tokenVelocity > 5 ? "speculative" : historicalAnalytics.tokenVelocity >= 1 ? "active" : "holder"}
+                  </p>
+                </div>
+              ) : (
+                <span className="font-mono text-xs text-muted-foreground/40">—</span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {analytics && analytics.poolDominance.length > 0 && (() => {
+        const topPoolIdx = analytics.poolDominance.reduce((best, p, i, arr) => (p.share > arr[best].share ? i : best), 0);
+        return (
         <div className="border-t border-foreground/10 py-4">
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-3">Pool Dominance</p>
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">Pool Dominance</p>
           <div className="flex h-4 w-full overflow-hidden bg-foreground/5" data-testid="chart-pool-dominance">
             {analytics.poolDominance.map((p, i) => {
               const colors = ["bg-primary", "bg-blue-500", "bg-indigo-500", "bg-purple-500", "bg-pink-500", "bg-emerald-500", "bg-amber-500", "bg-red-500"];
@@ -5396,13 +5644,18 @@ function ScoutTokenPanel() {
           <div className="mt-2 space-y-0">
             {analytics.poolDominance.map((p, i) => {
               const colors = ["text-primary", "text-blue-500", "text-indigo-500", "text-purple-500", "text-pink-500", "text-emerald-500", "text-amber-500", "text-red-500"];
+              const isTop = i === topPoolIdx;
               return (
-                <div key={i} className="flex items-center justify-between py-1 border-t border-foreground/5 first:border-t-0" data-testid={`row-pool-${i}`}>
+                <div key={i} className={`flex items-center justify-between py-1 border-t border-foreground/5 first:border-t-0 ${isTop ? "bg-foreground/[0.03]" : ""}`} data-testid={`row-pool-${i}`}>
                   <div className="flex items-center gap-1.5">
                     <span className={`text-[10px] ${colors[i % colors.length]}`}>{"\u25CF"}</span>
                     <span className="font-mono text-[11px] text-muted-foreground">{p.pair}</span>
+                    {isTop && <span className="font-mono text-[9px] text-primary px-1 bg-primary/10">TOP</span>}
                   </div>
                   <div className="flex items-center gap-3">
+                    {p.capitalEfficiency != null && (
+                      <span className="font-mono text-[10px] px-1 py-0.5 bg-emerald-400/10 text-emerald-400">{p.capitalEfficiency.toFixed(0)}% APY</span>
+                    )}
                     <span className="font-mono text-[11px] text-muted-foreground/60">{formatUsd(p.liquidity)} liq</span>
                     <span className="font-mono text-[11px] text-muted-foreground/60">{formatUsd(p.volume24h)} vol</span>
                     <span className="font-mono text-[11px] font-medium">{p.share.toFixed(1)}%</span>
@@ -5424,11 +5677,12 @@ function ScoutTokenPanel() {
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {analytics && analytics.partnerAnalytics && analytics.partnerAnalytics.length > 0 && (
         <div className="border-t border-foreground/10 py-4">
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-3">Partner Token Analytics</p>
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">Partner Token Analytics</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {analytics.partnerAnalytics.map((pa) => (
               <div key={pa.partnerToken.address} className="border border-foreground/5 p-3" data-testid={`partner-${pa.partnerToken.symbol}`}>
@@ -5473,9 +5727,9 @@ function ScoutTokenPanel() {
 
       {valuations && (
         <div className="border-t border-foreground/10 py-4">
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-4">Treasury</p>
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-4">Treasury</p>
 
-          <div className="border border-foreground/5 p-3 mb-4" data-testid="treasury-composition">
+          <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="treasury-composition">
             <div className="flex items-baseline justify-between mb-2">
               <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Pool Composition</p>
               <p className="font-mono text-xs font-medium">{formatUsd(valuations.treasury.totalValue)}</p>
@@ -5506,10 +5760,10 @@ function ScoutTokenPanel() {
             </div>
           </div>
 
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-4 mt-6">Valuations</p>
+          <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-4 mt-6">Valuations</p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-            <div className="border border-foreground/5 p-3" data-testid="valuation-nav">
+            <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3" data-testid="valuation-nav">
               <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Net Asset Value</p>
               <p className="font-mono text-sm font-medium">{formatUsd(valuations.nav.portfolioValue)}</p>
               <p className="font-mono text-[11px] text-muted-foreground mt-1">{valuations.nav.graduatedCount} builder tokens</p>
@@ -5520,7 +5774,7 @@ function ScoutTokenPanel() {
               )}
             </div>
 
-            <div className="border border-foreground/5 p-3" data-testid="valuation-fee-yield">
+            <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3" data-testid="valuation-fee-yield">
               <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Fee Yield</p>
               <div className="flex items-baseline gap-3">
                 <div>
@@ -5540,7 +5794,7 @@ function ScoutTokenPanel() {
           </div>
 
           {valuations.feeYield.poolFees && valuations.feeYield.poolFees.length > 0 && (
-            <div className="border border-foreground/5 p-3 mb-4" data-testid="pool-fee-breakdown">
+            <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="pool-fee-breakdown">
               <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Pool Fee Breakdown</p>
               <div className="space-y-0">
                 {valuations.feeYield.poolFees.map((pf, i) => (
@@ -5557,7 +5811,7 @@ function ScoutTokenPanel() {
             </div>
           )}
 
-          <div className="border border-foreground/5 p-3 mb-4" data-testid="valuation-liquidity">
+          <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="valuation-liquidity">
             <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Liquidity Coverage</p>
             <div className="flex items-baseline gap-4">
               <div>
@@ -5573,7 +5827,7 @@ function ScoutTokenPanel() {
             </div>
           </div>
 
-          <div className="border border-foreground/5 p-3 mb-4" data-testid="valuation-projections">
+          <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="valuation-projections">
             <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Growth Projections</p>
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -5601,7 +5855,7 @@ function ScoutTokenPanel() {
           </div>
 
           {valuations.advancedProjections && (
-            <div className="border border-foreground/5 p-3 mb-4" data-testid="advanced-projections">
+            <div className="bg-foreground/[0.02] border border-foreground/5 rounded-sm p-3 mb-4" data-testid="advanced-projections">
               <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Liquidity Growth Targets</p>
               <div className="space-y-0">
                 {valuations.advancedProjections.liquidityTargets.map((t, i) => (

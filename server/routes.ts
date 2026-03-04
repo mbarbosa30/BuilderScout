@@ -798,15 +798,16 @@ export async function registerRoutes(
       const buyPressure24h = allTotal24h > 0 ? totalBuys24h / allTotal24h : null;
 
       let hhi = 0;
-      const poolDominance: Array<{ pair: string; quote: string; share: number; liquidity: number; volume24h: number; volumeShare: number }> = [];
+      const SWAP_FEE_RATE_ANALYTICS = 0.012;
+      const poolDominance: Array<{ pair: string; quote: string; share: number; liquidity: number; volume24h: number; volumeShare: number; capitalEfficiency: number | null }> = [];
       if (totalLiquidity > 0) {
         for (const p of basePairs) {
           const liq = p.liquidity?.usd || 0;
           const vol = p.volume?.h24 || 0;
           const share = liq / totalLiquidity;
           hhi += share * share;
-          const isScoutBase = p.baseToken.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase();
-          const partnerSymbol = isScoutBase ? p.quoteToken.symbol : p.baseToken.symbol;
+          const partnerSymbol = p.quoteToken.symbol;
+          const capEff = liq > 0 ? (vol * SWAP_FEE_RATE_ANALYTICS / liq) * 365 * 100 : null;
           poolDominance.push({
             pair: `SCOUT/${partnerSymbol}`,
             quote: partnerSymbol,
@@ -814,6 +815,7 @@ export async function registerRoutes(
             liquidity: liq,
             volume24h: vol,
             volumeShare: totalVolume24h > 0 ? (vol / totalVolume24h) * 100 : 0,
+            capitalEfficiency: capEff,
           });
         }
       }
@@ -843,8 +845,7 @@ export async function registerRoutes(
       const scoutChange24h = mainPair?.priceChange?.h24 ?? null;
 
       for (const p of basePairs) {
-        const isScoutBase = p.baseToken.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase();
-        const partnerSide = isScoutBase ? p.quoteToken : p.baseToken;
+        const partnerSide = p.quoteToken;
         if (wethLikeSymbols.has(partnerSide.symbol)) continue;
 
         const liq = p.liquidity?.usd || 0;
@@ -883,8 +884,7 @@ export async function registerRoutes(
       const aggregateByQuote: Array<{ quote: string; poolCount: number; totalLiquidity: number; totalVolume24h: number; liquidityShare: number; volumeShare: number }> = [];
       const quoteGroups: Record<string, { count: number; liq: number; vol: number }> = {};
       for (const p of basePairs) {
-        const isScoutBase = p.baseToken.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase();
-        const quoteSymbol = isScoutBase ? p.quoteToken.symbol : p.baseToken.symbol;
+        const quoteSymbol = p.quoteToken.symbol;
         if (!quoteGroups[quoteSymbol]) quoteGroups[quoteSymbol] = { count: 0, liq: 0, vol: 0 };
         quoteGroups[quoteSymbol].count++;
         quoteGroups[quoteSymbol].liq += p.liquidity?.usd || 0;
@@ -998,6 +998,57 @@ export async function registerRoutes(
         }
       }
 
+      let rsi: number | null = null;
+      if (returns.length >= 14) {
+        const period = 14;
+        let avgGain = 0;
+        let avgLoss = 0;
+        for (let i = 0; i < period; i++) {
+          if (returns[i] > 0) avgGain += returns[i];
+          else avgLoss += Math.abs(returns[i]);
+        }
+        avgGain /= period;
+        avgLoss /= period;
+        for (let i = period; i < returns.length; i++) {
+          if (returns[i] > 0) {
+            avgGain = (avgGain * (period - 1) + returns[i]) / period;
+            avgLoss = (avgLoss * (period - 1)) / period;
+          } else {
+            avgGain = (avgGain * (period - 1)) / period;
+            avgLoss = (avgLoss * (period - 1) + Math.abs(returns[i])) / period;
+          }
+        }
+        rsi = avgLoss === 0 ? 100 : 100 - (100 / (1 + avgGain / avgLoss));
+      }
+
+      let maxDrawdown: number | null = null;
+      if (snapshots.length >= 2) {
+        let peak = 0;
+        let worstDrawdown = 0;
+        for (const s of snapshots) {
+          const price = parseFloat(s.priceUsd || "0");
+          if (price <= 0) continue;
+          if (price > peak) peak = price;
+          const dd = (peak - price) / peak;
+          if (dd > worstDrawdown) worstDrawdown = dd;
+        }
+        maxDrawdown = worstDrawdown * 100;
+      }
+
+      let sharpeRatio: number | null = null;
+      if (returns.length >= 2) {
+        const mean = returns.reduce((a, b) => a + b, 0) / returns.length;
+        const variance = returns.reduce((sum, r) => sum + (r - mean) ** 2, 0) / (returns.length - 1);
+        const stdDev = Math.sqrt(variance);
+        sharpeRatio = stdDev > 0 ? (mean / stdDev) * Math.sqrt(8760) : null;
+      }
+
+      const livePairs = await dexscreener.getTokenPairs(SCOUT_TOKEN_ADDRESS);
+      const { totalVolume24h: liveVolume24h } = getScoutBasePairs(livePairs);
+      const liveMainPair = getScoutBasePairs(livePairs).mainPair;
+      const liveMc = liveMainPair?.marketCap || 0;
+      const tokenVelocity = liveMc > 0 ? liveVolume24h / liveMc : null;
+
       res.json({
         vwap,
         volatility,
@@ -1005,6 +1056,10 @@ export async function registerRoutes(
         currentPrice,
         snapshotCount: snapshots.length,
         builderBetas,
+        rsi,
+        maxDrawdown,
+        sharpeRatio,
+        tokenVelocity,
       });
     } catch (err: any) {
       res.status(500).json({ error: "Failed to compute historical analytics" });
@@ -1053,8 +1108,7 @@ export async function registerRoutes(
         const vol = p.volume?.h24 || 0;
         const daily = vol * SWAP_FEE_RATE;
         const annual = daily * 365;
-        const isScoutBase = p.baseToken.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase();
-        const feePartner = isScoutBase ? p.quoteToken.symbol : p.baseToken.symbol;
+        const feePartner = p.quoteToken.symbol;
         poolFees.push({
           pair: `SCOUT/${feePartner}`,
           quote: feePartner,
@@ -1107,8 +1161,7 @@ export async function registerRoutes(
       const scoutChange24h = mainPair?.priceChange?.h24 ?? null;
 
       for (const p of basePairs) {
-        const isScoutBase = p.baseToken.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase();
-        const partnerSide = isScoutBase ? p.quoteToken : p.baseToken;
+        const partnerSide = p.quoteToken;
         if (wethLikeSymbols.has(partnerSide.symbol)) continue;
 
         const liq = p.liquidity?.usd || 0;
@@ -1270,7 +1323,39 @@ export async function registerRoutes(
       const days = Math.min(Math.max(parseInt(req.query.days as string) || 7, 1), 90);
       const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
       const snapshots = await storage.getTokenSnapshots(SCOUT_TOKEN_ADDRESS, since);
-      res.json(snapshots);
+
+      const liquidityFlow: Array<{ timestamp: string; delta: number; cumulativeFlow: number }> = [];
+      let cumulative = 0;
+      for (let i = 1; i < snapshots.length; i++) {
+        const prevLiq = snapshots[i - 1].liquidity || 0;
+        const currLiq = snapshots[i].liquidity || 0;
+        const delta = currLiq - prevLiq;
+        cumulative += delta;
+        liquidityFlow.push({
+          timestamp: snapshots[i].snapshotAt instanceof Date ? snapshots[i].snapshotAt.toISOString() : String(snapshots[i].snapshotAt),
+          delta,
+          cumulativeFlow: cumulative,
+        });
+      }
+
+      const bbPeriod = 20;
+      const bbMultiplier = 2;
+      const bollingerBands: Array<{ timestamp: string; sma: number; upper: number; lower: number }> = [];
+      const prices = snapshots.map(s => parseFloat(s.priceUsd || "0"));
+      for (let i = bbPeriod - 1; i < prices.length; i++) {
+        const window = prices.slice(i - bbPeriod + 1, i + 1);
+        const sma = window.reduce((a, b) => a + b, 0) / bbPeriod;
+        const variance = window.reduce((sum, p) => sum + (p - sma) ** 2, 0) / bbPeriod;
+        const stdDev = Math.sqrt(variance);
+        bollingerBands.push({
+          timestamp: snapshots[i].snapshotAt instanceof Date ? snapshots[i].snapshotAt.toISOString() : String(snapshots[i].snapshotAt),
+          sma,
+          upper: sma + bbMultiplier * stdDev,
+          lower: sma - bbMultiplier * stdDev,
+        });
+      }
+
+      res.json({ snapshots, liquidityFlow, bollingerBands });
     } catch (err: any) {
       res.status(500).json({ error: "Failed to fetch SCOUT history" });
     }

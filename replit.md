@@ -80,9 +80,11 @@ The project is a full-stack TypeScript application.
 - **API Routes**:
   - `GET /api/scout-token` (public) — full SCOUT data with all pairs
   - `GET /api/scout-token/summary` (public) — lightweight price/volume/liquidity summary
-  - `GET /api/scout-token/analytics` (public) — health metrics, HHI, pool dominance, partner token analytics, quote asset aggregation, concentration risk
-  - `GET /api/scout-token/analytics/historical` (public) — VWAP, volatility, builder beta
-  - `GET /api/scout-token/valuations` (public) — treasury composition, partner exposure with impact scenarios, NAV, pool-level fee yield, advanced liquidity projections
+  - `GET /api/scout-token/analytics` (public) — health metrics, HHI, pool dominance with capital efficiency per pool, partner token analytics, quote asset aggregation, concentration risk
+  - `GET /api/scout-token/analytics/historical` (public) — VWAP, volatility, builder beta, RSI-14, Sharpe ratio, max drawdown, token velocity
+  - `GET /api/scout-token/valuations` (public) — treasury composition (partner pools only, excludes WETH/ETH/stablecoins), partner exposure with impact scenarios, NAV, pool-level fee yield, advanced liquidity projections
   - `GET /api/scout-token/portfolio` (public) — graduated tokens with correlation
-  - `GET /api/scout-token/history?days=N` (public) — historical snapshots
+  - `GET /api/scout-token/history?days=N` (public) — historical snapshots, liquidity flow deltas, Bollinger Bands (20-period SMA ± 2σ)
   - `GET /api/scout-token/portfolio-history?days=N` (public) — portfolio snapshots
+- **Pair Normalization**: All DexScreener pairs are normalized in `getScoutBasePairs()` so SCOUT is always `baseToken`. For pairs where SCOUT is the quoteToken (e.g., TALENT/SCOUT), the function swaps tokens, derives SCOUT's USD price, inverts priceNative, and negates priceChange values.
+- **Enhanced Charts**: MiniChart component features SVG gradient fill (green/red based on trend), hover tooltips with value/date, min/max labels, and optional Bollinger Bands overlay. Liquidity Flow chart shows inflow/outflow as bar chart with green (positive) and red (negative) deltas.
