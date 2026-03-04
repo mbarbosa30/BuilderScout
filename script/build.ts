@@ -1,6 +1,10 @@
 import { build as esbuild } from "esbuild";
 import { build as viteBuild } from "vite";
 import { rm, readFile } from "fs/promises";
+import v8 from "v8";
+
+const heapStats = v8.getHeapStatistics();
+console.log(`Heap limit: ${Math.round(heapStats.heap_size_limit / 1024 / 1024)}MB`);
 
 // server deps to bundle to reduce openat(2) syscalls
 // which helps cold start times
