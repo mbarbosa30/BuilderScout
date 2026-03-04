@@ -1229,11 +1229,11 @@ export async function registerRoutes(
       else liquidityHealth = "thin";
 
       const dailyVolume = totalVolume24h;
-      const nvtRatio = dailyVolume > 0 ? marketCap / (dailyVolume * 365) : null;
+      const nvtRatio = dailyVolume > 0 ? marketCap / dailyVolume : null;
       let nvtSignal: string;
       if (nvtRatio === null) nvtSignal = "unknown";
-      else if (nvtRatio < 15) nvtSignal = "undervalued";
-      else if (nvtRatio < 25) nvtSignal = "fair";
+      else if (nvtRatio < 1) nvtSignal = "undervalued";
+      else if (nvtRatio < 5) nvtSignal = "fair";
       else nvtSignal = "overvalued";
 
       const revenuePerBuilder = graduatedCount > 0 ? totalAnnualizedFees / graduatedCount : null;

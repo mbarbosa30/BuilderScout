@@ -1642,11 +1642,6 @@ export default function ScoutPage() {
               </div>
             )}
 
-            <div className="border-t border-foreground/10 py-3">
-              <p className="text-xs text-muted-foreground/40">
-                Pool wallet: {scoutData.poolWallet} · Token: {scoutData.tokenAddress}
-              </p>
-            </div>
           </div>
         )}
       </main>
