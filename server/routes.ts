@@ -698,7 +698,7 @@ export async function registerRoutes(
   const SCOUT_TOKEN_ADDRESS = process.env.SCOUT_TOKEN_ADDRESS || "0x8fe435d4f6900bbbe6b48431b91833f69beacba3";
   const SCOUT_POOL_WALLET = process.env.SCOUT_POOL_WALLET || "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2";
 
-  const MIN_POOL_LIQUIDITY = 1000;
+  const MIN_POOL_LIQUIDITY = 500;
 
   function getScoutBasePairs(pairs: dexscreener.DexPair[]) {
     const basePairs = pairs.filter(p => p.chainId === "base" && (p.liquidity?.usd || 0) >= MIN_POOL_LIQUIDITY);

@@ -66,7 +66,7 @@ The project is a full-stack TypeScript application.
   - Historical price and volume charts from stored snapshots (SVG line charts)
   - Pool breakdown showing all SCOUT pairs with individual stats
   - Portfolio exposure showing graduated builder tokens with correlation indicator
-  - **Pool Filtering**: Pools with <$1K liquidity are filtered out across all endpoints (`MIN_POOL_LIQUIDITY = 1000` in `getScoutBasePairs()`)
+  - **Pool Filtering**: Pools with <$500 liquidity are filtered out across all endpoints (`MIN_POOL_LIQUIDITY = 500` in `getScoutBasePairs()`)
   - **Health Metrics**: Liquidity depth (liq/mcap), trading velocity (vol/liq), buy/sell pressure gauge, HHI pool concentration with concentration risk label (diversified/concentrated/critical)
   - **Technical Indicators**: VWAP with above/below signal, rolling volatility, builder beta (covariance-based)
   - **Pool Dominance**: Stacked bar chart with per-pool liquidity, volume, and share; aggregate breakdown by quote asset (WETH/TALENT/SELFCLAW)

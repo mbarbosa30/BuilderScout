@@ -5130,9 +5130,9 @@ function ScoutTokenPanel() {
             >
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-xs font-medium">{pair.baseToken.symbol}</span>
+                  <span className="font-mono text-xs font-medium">{pair.baseToken.symbol === "SCOUT" ? pair.baseToken.symbol : pair.quoteToken.symbol}</span>
                   <span className="text-muted-foreground/30 font-mono text-[10px]">/</span>
-                  <span className="font-mono text-xs text-muted-foreground">{pair.quoteToken.symbol}</span>
+                  <span className="font-mono text-xs text-muted-foreground">{pair.baseToken.symbol === "SCOUT" ? pair.quoteToken.symbol : pair.baseToken.symbol}</span>
                 </div>
                 <a
                   href={pair.url || `https://dexscreener.com/base/${pair.pairAddress}`}
