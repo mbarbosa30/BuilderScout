@@ -62,3 +62,15 @@ The project is a full-stack TypeScript application.
 - **DexScreener API**: Offers token pair search, price, volume, and liquidity data for the Base chain.
 - **xAI Grok API**: Powers natural language chat interactions.
 - **Bankr Agent API**: For wallet monitoring and natural language agent interaction.
+
+### Bankr Agent Profile
+- **Slug**: `builderscout` (at bankr.bot/agents/builderscout)
+- **Status**: Created, pending approval
+- **Token**: Not yet linked (requires deployer/fee beneficiary wallet match)
+
+### Installed Agent Skills (`.agents/skills/`)
+49 skills installed from 4 repositories:
+- **Bankr (15)**: bankr, bankr-signals, base, botchan, clanker, endaoment, ens-primary-name, erc-8004, neynar, onchainkit, qrcoin, siwa, veil, yoink, zapper
+- **Uniswap (5)**: uniswap-trading, uniswap-hooks, uniswap-viem, uniswap-cca, uniswap-driver
+- **Base (5)**: base-account, base-deploy, base-minikit, base-network, base-node
+- **EthSkills (24)**: ethskills-overview, ethskills-addresses, ethskills-audit, ethskills-building-blocks, ethskills-concepts, ethskills-contracts, ethskills-defi, ethskills-frontend-playbook, ethskills-frontend-ux, ethskills-gas, ethskills-indexing, ethskills-l2, ethskills-l2s, ethskills-layer2, ethskills-openclaw-skill, ethskills-orchestration, ethskills-qa, ethskills-security, ethskills-ship, ethskills-standards, ethskills-testing, ethskills-tools, ethskills-wallets, ethskills-why
