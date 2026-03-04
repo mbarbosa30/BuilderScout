@@ -780,9 +780,11 @@ export async function registerRoutes(
           const vol = p.volume?.h24 || 0;
           const share = liq / totalLiquidity;
           hhi += share * share;
+          const isScoutBase = p.baseToken.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase();
+          const partnerSymbol = isScoutBase ? p.quoteToken.symbol : p.baseToken.symbol;
           poolDominance.push({
-            pair: `${p.baseToken.symbol}/${p.quoteToken.symbol}`,
-            quote: p.quoteToken.symbol,
+            pair: `SCOUT/${partnerSymbol}`,
+            quote: partnerSymbol,
             share: share * 100,
             liquidity: liq,
             volume24h: vol,
@@ -836,7 +838,7 @@ export async function registerRoutes(
 
         partnerAnalytics.push({
           partnerToken: { symbol: partnerSide.symbol, address: partnerSide.address, name: partnerSide.name },
-          pairLabel: `${p.baseToken.symbol}/${p.quoteToken.symbol}`,
+          pairLabel: `${partnerSide.symbol}/SCOUT`,
           price: p.priceUsd,
           volume24h: vol,
           liquidity: liq,
@@ -1027,9 +1029,10 @@ export async function registerRoutes(
         const daily = vol * SWAP_FEE_RATE;
         const annual = daily * 365;
         const isScoutBase = p.baseToken.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase();
+        const feePartner = isScoutBase ? p.quoteToken.symbol : p.baseToken.symbol;
         poolFees.push({
-          pair: `${p.baseToken.symbol}/${p.quoteToken.symbol}`,
-          quote: isScoutBase ? p.quoteToken.symbol : p.baseToken.symbol,
+          pair: `SCOUT/${feePartner}`,
+          quote: feePartner,
           volume24h: vol,
           dailyFees: daily,
           annualizedFees: annual,
@@ -1050,11 +1053,12 @@ export async function registerRoutes(
         const partnerSide = liq / 2;
         totalTreasuryValue += liq;
         const isScoutBase = p.baseToken.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase();
+        const treasuryPartner = isScoutBase ? p.quoteToken.symbol : p.baseToken.symbol;
         const vol = p.volume?.h24 || 0;
         const poolAnnualFees = vol * 365 * SWAP_FEE_RATE;
         treasuryComposition.push({
-          pool: `${p.baseToken.symbol}/${p.quoteToken.symbol}`,
-          quote: isScoutBase ? p.quoteToken.symbol : p.baseToken.symbol,
+          pool: `${treasuryPartner}/SCOUT`,
+          quote: treasuryPartner,
           liquidity: liq,
           scoutSideValue: scoutSide,
           partnerSideValue: partnerSide,
