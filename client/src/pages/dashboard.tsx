@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useAccount, useConnect, useDisconnect, useSwitchChain, useSendTransaction } from "wagmi";
 import { base } from "wagmi/chains";
 import { parseEther } from "viem";
-import { useBuilderCodeSuffix } from "@/lib/builder-code";
+import { useBuilderCodeSuffix, useTokenBuilderCode } from "@/lib/builder-code";
 import { 
   Activity, 
   MessageSquare, 
@@ -75,6 +75,7 @@ import {
   Link2,
   Unplug,
   Terminal,
+  Shield,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -236,7 +237,9 @@ function TradeDialog({ tokenAddress, tokenSymbol, open, onOpenChange }: { tokenA
   const { address, isConnected, chainId } = useAccount();
   const { switchChain } = useSwitchChain();
   const { connect, connectors } = useConnect();
-  const dataSuffix = useBuilderCodeSuffix();
+  const { data: tokenBuilderCode } = useTokenBuilderCode(tokenAddress);
+  const activeCode = tokenBuilderCode?.builderCode || undefined;
+  const dataSuffix = useBuilderCodeSuffix(activeCode);
   const { sendTransaction, isPending, isSuccess, error, reset } = useSendTransaction();
   const { toast } = useToast();
   const isWrongChain = isConnected && chainId !== base.id;
@@ -294,9 +297,18 @@ function TradeDialog({ tokenAddress, tokenSymbol, open, onOpenChange }: { tokenA
           </div>
 
           {dataSuffix && (
-            <div className="flex items-center gap-2 px-3 py-2 border border-emerald-400/20 bg-emerald-400/5">
-              <div className="h-2 w-2 bg-emerald-400 shrink-0" />
-              <span className="text-[11px] text-emerald-400/80">ERC-8021 Builder Code will be attached to transactions</span>
+            <div className="space-y-2 px-3 py-2 border border-emerald-400/20 bg-emerald-400/5">
+              <div className="flex items-center gap-2">
+                <div className="h-2 w-2 bg-emerald-400 shrink-0" />
+                <span className="text-[11px] text-emerald-400/80">ERC-8021 Builder Code attribution active</span>
+              </div>
+              {tokenBuilderCode && (
+                <div className="text-[10px] text-emerald-400/60 font-mono pl-4">
+                  {tokenBuilderCode.source === "builder" && tokenBuilderCode.twitterHandle
+                    ? `Attributing to @${tokenBuilderCode.twitterHandle} (${tokenBuilderCode.builderCode})`
+                    : `Global code: ${tokenBuilderCode.builderCode}`}
+                </div>
+              )}
             </div>
           )}
 
@@ -3453,6 +3465,8 @@ function DiscoverBuildersPanel() {
   const [reviewBuilder, setReviewBuilder] = useState<{ id: number; name: string } | null>(null);
   const [tractionBuilder, setTractionBuilder] = useState<{ id: number; name: string; githubHandle: string } | null>(null);
   const [activityBuilder, setActivityBuilder] = useState<{ id: number; name: string; hasTalent: boolean } | null>(null);
+  const [codeRegistryOpen, setCodeRegistryOpen] = useState(false);
+  const [managingBuilder, setManagingBuilder] = useState<BuilderRecord | null>(null);
   const pageSize = 50;
 
   const { data: stats } = useQuery<BuilderStats>({
@@ -3580,6 +3594,8 @@ function DiscoverBuildersPanel() {
           </div>
         </div>
       )}
+
+      <BuilderCodeRegistrySection />
 
       <div className="border-t border-foreground/10 py-4 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -3852,6 +3868,16 @@ function DiscoverBuildersPanel() {
                         {builder.mainWallet.slice(0, 6)}...{builder.mainWallet.slice(-4)}
                       </span>
                     )}
+                    {(builder as any).walletVerified && (
+                      <span className="font-mono text-[10px] text-emerald-400 flex items-center gap-0.5">
+                        <Shield className="h-2.5 w-2.5" /> verified
+                      </span>
+                    )}
+                    {(builder as any).builderCode && (
+                      <span className="font-mono text-[10px] text-primary/80">
+                        {(builder as any).builderCode}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -3883,6 +3909,14 @@ function DiscoverBuildersPanel() {
                       Activity
                     </button>
                   )}
+
+                  <button
+                    onClick={() => setManagingBuilder(builder)}
+                    className="font-mono text-[10px] text-primary hover:text-primary/80 underline"
+                    data-testid={`button-manage-code-${builder.id}`}
+                  >
+                    Builder Code
+                  </button>
 
                   {builder.twitterHandle ? (
                     <a
@@ -3971,7 +4005,286 @@ function DiscoverBuildersPanel() {
           onOpenChange={(open) => { if (!open) setActivityBuilder(null); }}
         />
       )}
+
+      {managingBuilder && (
+        <BuilderCodeManageDialog
+          builder={managingBuilder}
+          open={!!managingBuilder}
+          onOpenChange={(open) => { if (!open) setManagingBuilder(null); }}
+        />
+      )}
     </div>
+  );
+}
+
+function BuilderCodeRegistrySection() {
+  const { data: registry } = useQuery<{
+    total: number;
+    withCodes: number;
+    withVerifiedWallets: number;
+    withTalentProfiles: number;
+    builders: Array<{
+      id: number;
+      displayName: string;
+      twitterHandle: string | null;
+      imageUrl: string | null;
+      builderCode: string | null;
+      walletVerified: boolean;
+      mainWallet: string | null;
+      score: number | null;
+      humanCheckmark: boolean;
+      talentLinked: boolean;
+    }>;
+  }>({
+    queryKey: ["/api/builders/code-registry"],
+  });
+
+  if (!registry) return null;
+
+  const buildersWithCodes = registry.builders.filter(b => b.builderCode);
+  if (buildersWithCodes.length === 0 && registry.withVerifiedWallets === 0) return null;
+
+  return (
+    <div className="border-t border-foreground/10 py-4 space-y-3" data-testid="section-code-registry">
+      <div className="flex items-center justify-between">
+        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Builder Code Registry</p>
+      </div>
+
+      <div className="flex items-baseline gap-6">
+        <div>
+          <p className="font-mono text-lg font-bold text-primary">{registry.withCodes}</p>
+          <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Codes</p>
+        </div>
+        <span className="text-muted-foreground/30 font-mono">|</span>
+        <div>
+          <p className="font-mono text-lg font-bold text-emerald-400">{registry.withVerifiedWallets}</p>
+          <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Verified</p>
+        </div>
+        <span className="text-muted-foreground/30 font-mono">|</span>
+        <div>
+          <p className="font-mono text-lg font-bold">{registry.withTalentProfiles}</p>
+          <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Talent Linked</p>
+        </div>
+      </div>
+
+      {buildersWithCodes.length > 0 && (
+        <div className="space-y-1">
+          {buildersWithCodes.map(b => (
+            <div key={b.id} className="flex items-center gap-3 py-1.5 px-2 bg-foreground/[0.02] border border-foreground/5" data-testid={`registry-builder-${b.id}`}>
+              {b.imageUrl ? (
+                <img src={b.imageUrl} alt="" className="h-5 w-5 rounded-full shrink-0" />
+              ) : (
+                <div className="h-5 w-5 rounded-full bg-foreground/10 shrink-0" />
+              )}
+              <span className="text-xs font-medium truncate">{b.displayName}</span>
+              {b.twitterHandle && (
+                <span className="font-mono text-[10px] text-muted-foreground">@{b.twitterHandle}</span>
+              )}
+              <span className="font-mono text-[10px] text-primary ml-auto">{b.builderCode}</span>
+              {b.walletVerified && <Shield className="h-3 w-3 text-emerald-400 shrink-0" />}
+              {b.score !== null && (
+                <span className="font-mono text-[10px] text-muted-foreground">{b.score}</span>
+              )}
+              {b.humanCheckmark && <CheckCircle2 className="h-3 w-3 text-primary shrink-0" />}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BuilderCodeManageDialog({ builder, open, onOpenChange }: { builder: BuilderRecord; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const { address, isConnected } = useAccount();
+  const [codeInput, setCodeInput] = useState((builder as any).builderCode || "");
+  const [verifyStatus, setVerifyStatus] = useState<"idle" | "signing" | "verifying" | "success" | "error">("idle");
+  const [talentResult, setTalentResult] = useState<any>(null);
+
+  const isVerified = (builder as any).walletVerified;
+
+  const setCodeMutation = useMutation({
+    mutationFn: async (builderCode: string) => {
+      const res = await fetch(`/api/builders/${builder.id}/builder-code`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ builderCode }),
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to set builder code");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Builder Code Set", description: `Code ${codeInput} saved for ${builder.displayName || builder.name}` });
+      queryClient.invalidateQueries({ queryKey: ["/api/builders"] });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const handleVerifyWallet = async () => {
+    if (!isConnected || !address) {
+      toast({ title: "Connect Wallet", description: "Please connect your wallet first.", variant: "destructive" });
+      return;
+    }
+
+    try {
+      setVerifyStatus("signing");
+      const message = `Verify wallet ownership for BuilderScout builder #${builder.id}\nWallet: ${address}`;
+
+      const { signMessage } = await import("@wagmi/core");
+      const { wagmiConfig } = await import("@/lib/web3");
+      const signature = await signMessage(wagmiConfig, { message });
+
+      setVerifyStatus("verifying");
+      const res = await fetch(`/api/builders/${builder.id}/verify-wallet`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wallet: address, signature, message }),
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Verification failed");
+      }
+
+      const data = await res.json();
+      setVerifyStatus("success");
+      setTalentResult(data.talentCorrelation);
+      toast({ title: "Wallet Verified", description: `${address.slice(0, 6)}...${address.slice(-4)} verified for ${builder.displayName || builder.name}` });
+      queryClient.invalidateQueries({ queryKey: ["/api/builders"] });
+    } catch (err: any) {
+      setVerifyStatus("error");
+      toast({ title: "Verification Failed", description: err.message || "Could not verify wallet", variant: "destructive" });
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="font-mono text-sm uppercase tracking-[0.1em]">
+            Builder Code — {builder.displayName || builder.name}
+          </DialogTitle>
+          <DialogDescription className="text-xs">
+            Register an ERC-8021 Builder Code and verify wallet ownership for on-chain attribution.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-5 pt-2">
+          <div className="space-y-3">
+            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Wallet Verification</p>
+            {isVerified || verifyStatus === "success" ? (
+              <div className="flex items-center gap-2 px-3 py-2 border border-emerald-400/20 bg-emerald-400/5">
+                <Shield className="h-3.5 w-3.5 text-emerald-400" />
+                <span className="text-[11px] text-emerald-400">
+                  Wallet verified: {builder.mainWallet ? `${builder.mainWallet.slice(0, 6)}...${builder.mainWallet.slice(-4)}` : "Connected"}
+                </span>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">
+                  Connect your wallet and sign a message to verify ownership. This links the wallet to the builder's Talent Protocol profile.
+                </p>
+                {!isConnected ? (
+                  <p className="text-xs text-amber-400">Connect a wallet using the header button first.</p>
+                ) : (
+                  <button
+                    onClick={handleVerifyWallet}
+                    disabled={verifyStatus === "signing" || verifyStatus === "verifying"}
+                    className="w-full h-9 text-xs font-mono uppercase tracking-[0.1em] border border-foreground/10 hover:border-foreground/20 transition-colors disabled:opacity-50"
+                    data-testid="button-verify-wallet"
+                  >
+                    {verifyStatus === "signing" ? (
+                      <><Loader2 className="h-3 w-3 animate-spin inline mr-1.5" /> Sign Message...</>
+                    ) : verifyStatus === "verifying" ? (
+                      <><Loader2 className="h-3 w-3 animate-spin inline mr-1.5" /> Verifying...</>
+                    ) : (
+                      <><Shield className="h-3 w-3 inline mr-1.5" /> Verify Wallet ({address?.slice(0, 6)}...{address?.slice(-4)})</>
+                    )}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {talentResult?.found && (
+              <div className="flex items-center gap-2 px-3 py-2 border border-primary/20 bg-primary/5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
+                <span className="text-[11px] text-primary">
+                  Linked to Talent Protocol: {talentResult.displayName} (Score: {talentResult.score ?? "N/A"})
+                </span>
+              </div>
+            )}
+            {talentResult && !talentResult.found && (
+              <div className="flex items-center gap-2 px-3 py-2 border border-foreground/10 bg-foreground/[0.02]">
+                <span className="text-[11px] text-muted-foreground">
+                  No Talent Protocol profile found for this wallet
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3 border-t border-foreground/10 pt-4">
+            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">ERC-8021 Builder Code</p>
+            <p className="text-xs text-muted-foreground">
+              Enter the builder code from{" "}
+              <a href="https://base.dev" target="_blank" rel="noopener noreferrer" className="text-primary underline">base.dev</a>.
+              Trades of this builder's token will carry their code for attribution.
+            </p>
+            <div className="flex items-center gap-2">
+              <Input
+                placeholder="bc_xxxxxxxx"
+                value={codeInput}
+                onChange={(e) => setCodeInput(e.target.value)}
+                className="h-8 text-xs font-mono flex-1"
+                data-testid="input-builder-code"
+              />
+              <Button
+                onClick={() => setCodeMutation.mutate(codeInput)}
+                disabled={setCodeMutation.isPending || !codeInput.startsWith("bc_")}
+                variant="outline"
+                className="h-8 px-3 text-xs font-mono uppercase tracking-[0.1em]"
+                data-testid="button-save-builder-code"
+              >
+                {setCodeMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Save"}
+              </Button>
+            </div>
+            {codeInput && !codeInput.startsWith("bc_") && (
+              <p className="text-[10px] text-amber-400">Builder code must start with "bc_"</p>
+            )}
+          </div>
+
+          {builder.score !== null && builder.score !== undefined && (
+            <div className="border-t border-foreground/10 pt-3">
+              <div className="flex items-center gap-4">
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Talent Score</p>
+                  <p className="font-mono text-xl font-bold">{builder.score}</p>
+                </div>
+                {builder.rankPosition && (
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Rank</p>
+                    <p className="font-mono text-xl font-bold">#{builder.rankPosition}</p>
+                  </div>
+                )}
+                {builder.humanCheckmark && (
+                  <div className="flex items-center gap-1">
+                    <CheckCircle2 className="h-4 w-4 text-primary" />
+                    <span className="font-mono text-[10px] text-primary">Human</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

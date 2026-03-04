@@ -53,6 +53,10 @@ export interface IStorage {
 
   updateBuilderTraction(id: number, traction: any): Promise<Builder | undefined>;
   updateBuilderCredentials(id: number, credentials: any): Promise<Builder | undefined>;
+  getBuilderByWallet(wallet: string): Promise<Builder | undefined>;
+  updateBuilderCode(id: number, builderCode: string): Promise<Builder | undefined>;
+  updateBuilderWalletVerified(id: number, wallet: string, verified: boolean): Promise<Builder | undefined>;
+  getBuilderCodeForToken(tokenAddress: string): Promise<{ builderCode: string | null; builderName: string | null; twitterHandle: string | null } | null>;
 
   createBuilderReview(review: InsertBuilderReview): Promise<BuilderReview>;
   getBuilderReview(builderId: number): Promise<BuilderReview | undefined>;
@@ -273,6 +277,59 @@ export class DatabaseStorage implements IStorage {
       .where(eq(builders.id, id))
       .returning();
     return updated;
+  }
+
+  async getBuilderByWallet(wallet: string): Promise<Builder | undefined> {
+    const [found] = await db.select().from(builders).where(eq(builders.mainWallet, wallet.toLowerCase()));
+    if (found) return found;
+    const [foundUpper] = await db.select().from(builders).where(eq(builders.mainWallet, wallet));
+    return foundUpper;
+  }
+
+  async updateBuilderCode(id: number, builderCode: string): Promise<Builder | undefined> {
+    const [updated] = await db.update(builders)
+      .set({ builderCode, updatedAt: new Date() })
+      .where(eq(builders.id, id))
+      .returning();
+    return updated;
+  }
+
+  async updateBuilderWalletVerified(id: number, wallet: string, verified: boolean): Promise<Builder | undefined> {
+    const [updated] = await db.update(builders)
+      .set({ mainWallet: wallet, walletVerified: verified, updatedAt: new Date() })
+      .where(eq(builders.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getBuilderCodeForToken(tokenAddress: string): Promise<{ builderCode: string | null; builderName: string | null; twitterHandle: string | null } | null> {
+    const allWinners = await this.getWinners();
+    const winner = allWinners.find(w => w.tokenAddress?.toLowerCase() === tokenAddress.toLowerCase());
+    if (!winner) return null;
+
+    if (winner.builderCode) {
+      const builder = await this.getBuilderByTwitterHandle(winner.author);
+      return {
+        builderCode: winner.builderCode,
+        builderName: builder?.displayName || winner.author,
+        twitterHandle: builder?.twitterHandle || winner.author,
+      };
+    }
+
+    const builder = await this.getBuilderByTwitterHandle(winner.author);
+    if (builder?.builderCode) {
+      return {
+        builderCode: builder.builderCode,
+        builderName: builder.displayName,
+        twitterHandle: builder.twitterHandle || winner.author,
+      };
+    }
+
+    return {
+      builderCode: null,
+      builderName: builder?.displayName || winner.author,
+      twitterHandle: builder?.twitterHandle || winner.author,
+    };
   }
 
   async createBuilderReview(review: InsertBuilderReview): Promise<BuilderReview> {

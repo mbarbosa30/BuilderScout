@@ -37,6 +37,7 @@ export const winners = pgTable("winners", {
   vestingStatus: text("vesting_status").notNull().default("pending"),
   airdropStatus: text("airdrop_status").notNull().default("none"),
   tokenManagerUrl: text("token_manager_url"),
+  builderCode: text("builder_code"),
   graduatedAt: timestamp("graduated_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -86,6 +87,8 @@ export const builders = pgTable("builders", {
   imageUrl: text("image_url"),
   mainWallet: text("main_wallet"),
   humanCheckmark: boolean("human_checkmark").notNull().default(false),
+  walletVerified: boolean("wallet_verified").notNull().default(false),
+  builderCode: text("builder_code"),
   tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
   mainRole: text("main_role"),
   rankPosition: integer("rank_position"),

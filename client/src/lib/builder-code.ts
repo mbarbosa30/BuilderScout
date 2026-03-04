@@ -8,8 +8,9 @@ export function useBuilderCode(): string | undefined {
   return configData.builderCode || undefined;
 }
 
-export function useBuilderCodeSuffix(): `0x${string}` | undefined {
-  const code = useBuilderCode();
+export function useBuilderCodeSuffix(codeOverride?: string): `0x${string}` | undefined {
+  const globalCode = useBuilderCode();
+  const code = codeOverride || globalCode;
   if (!code) return undefined;
 
   try {
@@ -17,4 +18,24 @@ export function useBuilderCodeSuffix(): `0x${string}` | undefined {
   } catch {
     return undefined;
   }
+}
+
+export interface TokenBuilderCode {
+  builderCode: string | null;
+  builderName: string | null;
+  twitterHandle: string | null;
+  source: "builder" | "global";
+}
+
+export function useTokenBuilderCode(tokenAddress?: string) {
+  return useQuery<TokenBuilderCode>({
+    queryKey: ["/api/token", tokenAddress, "builder-code"],
+    queryFn: async () => {
+      if (!tokenAddress) throw new Error("No token address");
+      const res = await fetch(`/api/token/${tokenAddress}/builder-code`);
+      if (!res.ok) throw new Error("Failed to fetch builder code");
+      return res.json();
+    },
+    enabled: !!tokenAddress,
+  });
 }

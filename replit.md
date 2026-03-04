@@ -27,9 +27,17 @@ The project is a full-stack TypeScript application.
 - **Automated Scouting**: A background service identifies and scores X tweets using Grok AI, enriches data with Talent Protocol scores, and adds qualifying projects to a feed.
 - **AI Deep Review**: Conducts comprehensive builder analysis using Grok AI, integrating data from X and GitHub.
 - **Traction Analysis**: Assesses builder project traction by analyzing GitHub repositories, X social buzz, Hacker News mentions, Tranco traffic, npm downloads, and Wayback Machine presence.
+- **Per-Builder ERC-8021 Code Registration**: Each builder can register their own ERC-8021 builder code (`bc_` prefix). Codes are stored in both the `builders` and `winners` tables. When a token is traded, the system looks up the builder behind that token and uses their specific code for attribution, falling back to the global code.
+- **Builder Wallet Verification**: Builders can connect their wallet and sign a message to verify ownership. The backend uses `viem.verifyMessage` to validate signatures. On verification, the system auto-correlates with Talent Protocol by wallet lookup (`getProfile(wallet, "wallet")`), pulling updated scores and credentials.
+- **Builder Code Registry Dashboard**: Shows summary stats (codes registered, wallets verified, Talent-linked) and a per-builder list with code, verification status, Talent score, and human checkmark.
+- **Per-Token Builder Code Attribution**: The `TradeDialog` fetches builder-specific codes via `GET /api/token/:address/builder-code` and uses them for ERC-8021 `dataSuffix` attribution, showing which builder benefits from each trade.
 - **Coinbase Token Manager Integration**: Tracks the lifecycle of launched tokens, including vesting and airdrop statuses, and links to the Coinbase Token Manager for enterprise operations.
 - **Bankr Agent API Integration**: Connects to the Bankr Agent API for wallet information, token balances, and natural language interaction with the Bankr AI agent.
 - **Bankr Partner API Integration**: Enables programmatic token launches, including simulation previews, and updates scout entries upon successful deployment.
+
+### Fee Configuration
+- **Swap Fee Rate**: 1% (0.01) matching the actual Uniswap v4 pool fee tier for all SCOUT pairs.
+- **Builder Share**: 57% of swap fees attributed to builders.
 
 ## External Dependencies
 

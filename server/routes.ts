@@ -561,6 +561,170 @@ export async function registerRoutes(
     }
   });
 
+  // --- Builder Wallet Verification & Code Registration ---
+  app.post("/api/builders/:id/verify-wallet", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const builder = await storage.getBuilderById(id);
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+
+      const { wallet, signature, message } = req.body;
+      if (!wallet || !signature || !message) {
+        return res.status(400).json({ error: "wallet, signature, and message are required" });
+      }
+
+      const ethRegex = /^0x[a-fA-F0-9]{40}$/;
+      if (!ethRegex.test(wallet)) {
+        return res.status(400).json({ error: "Invalid wallet address" });
+      }
+
+      if (!message.includes(`builder #${id}`) || !message.toLowerCase().includes(wallet.toLowerCase())) {
+        return res.status(400).json({ error: "Message must reference the builder ID and wallet address" });
+      }
+
+      const { verifyMessage } = await import("viem");
+      const valid = await verifyMessage({
+        address: wallet as `0x${string}`,
+        message,
+        signature: signature as `0x${string}`,
+      });
+
+      if (!valid) {
+        return res.status(401).json({ error: "Signature verification failed" });
+      }
+
+      await storage.updateBuilderWalletVerified(id, wallet, true);
+
+      let talentCorrelation: any = null;
+      try {
+        const profile = await talent.getProfile(wallet, "wallet");
+        if (profile) {
+          talentCorrelation = {
+            found: true,
+            displayName: profile.displayName,
+            score: profile.score,
+            humanCheckmark: profile.humanCheckmark,
+            mainWallet: profile.mainWallet,
+          };
+          if (profile.score !== undefined && profile.score !== null) {
+            await storage.upsertBuilder({
+              ...builder,
+              mainWallet: wallet,
+              walletVerified: true,
+              score: profile.score,
+              humanCheckmark: profile.humanCheckmark ?? builder.humanCheckmark,
+            });
+          }
+        }
+      } catch (talentErr) {
+        console.log("[Builder] Talent Protocol correlation failed:", talentErr);
+      }
+
+      const updated = await storage.getBuilderById(id);
+      res.json({
+        success: true,
+        builder: updated,
+        talentCorrelation: talentCorrelation || { found: false },
+      });
+    } catch (err: any) {
+      console.error("Wallet verification error:", err);
+      res.status(500).json({ error: err.message || "Failed to verify wallet" });
+    }
+  });
+
+  app.post("/api/builders/:id/builder-code", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const builder = await storage.getBuilderById(id);
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+
+      const { builderCode } = req.body;
+      if (!builderCode || typeof builderCode !== "string") {
+        return res.status(400).json({ error: "builderCode is required" });
+      }
+      if (!builderCode.startsWith("bc_")) {
+        return res.status(400).json({ error: "Builder code must start with 'bc_'" });
+      }
+
+      const updated = await storage.updateBuilderCode(id, builderCode);
+
+      if (builder.twitterHandle) {
+        const allWinners = await storage.getWinners();
+        const matchedWinners = allWinners.filter(w =>
+          w.author.replace(/^@/, "").toLowerCase() === builder.twitterHandle!.toLowerCase()
+        );
+        for (const w of matchedWinners) {
+          await storage.updateWinner(w.id, { builderCode });
+        }
+      }
+
+      res.json({ success: true, builder: updated });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to set builder code" });
+    }
+  });
+
+  app.get("/api/token/:address/builder-code", async (req, res) => {
+    try {
+      const address = req.params.address;
+      if (!address) return res.status(400).json({ error: "Token address required" });
+
+      const result = await storage.getBuilderCodeForToken(address);
+      if (!result) {
+        const globalConfig = await storage.getConfig();
+        const globalCode = globalConfig.find(c => c.key === "builderCode")?.value || null;
+        return res.json({ builderCode: globalCode, builderName: null, twitterHandle: null, source: "global" });
+      }
+
+      if (!result.builderCode) {
+        const globalConfig = await storage.getConfig();
+        const globalCode = globalConfig.find(c => c.key === "builderCode")?.value || null;
+        return res.json({
+          builderCode: globalCode,
+          builderName: result.builderName,
+          twitterHandle: result.twitterHandle,
+          source: "global",
+        });
+      }
+
+      res.json({ ...result, source: "builder" });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to get builder code for token" });
+    }
+  });
+
+  app.get("/api/builders/code-registry", isAuthenticated, async (_req, res) => {
+    try {
+      const allBuilders = await storage.getBuilders();
+      const withCodes = allBuilders.filter(b => b.builderCode);
+      const withVerifiedWallets = allBuilders.filter(b => b.walletVerified);
+      const withTalentProfiles = allBuilders.filter(b => b.talentId && !b.talentId.startsWith("manual_"));
+
+      res.json({
+        total: allBuilders.length,
+        withCodes: withCodes.length,
+        withVerifiedWallets: withVerifiedWallets.length,
+        withTalentProfiles: withTalentProfiles.length,
+        builders: allBuilders.map(b => ({
+          id: b.id,
+          displayName: b.displayName,
+          twitterHandle: b.twitterHandle,
+          imageUrl: b.imageUrl,
+          builderCode: b.builderCode,
+          walletVerified: b.walletVerified,
+          mainWallet: b.mainWallet,
+          score: b.score,
+          humanCheckmark: b.humanCheckmark,
+          talentLinked: b.talentId && !b.talentId.startsWith("manual_"),
+        })),
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to get builder code registry" });
+    }
+  });
+
   // --- Events API ---
   app.get("/api/builders/:id/events", isAuthenticated, async (req, res) => {
     try {
@@ -756,7 +920,7 @@ export async function registerRoutes(
         pairs: basePairs.map(p => {
           const liq = p.liquidity?.usd || 0;
           const vol = p.volume?.h24 || 0;
-          return { ...p, capitalEfficiency: liq > 0 ? (vol * 0.012 / liq) * 365 * 100 : null };
+          return { ...p, capitalEfficiency: liq > 0 ? (vol * 0.01 / liq) * 365 * 100 : null };
         }),
       });
     } catch (err: any) {
@@ -802,7 +966,7 @@ export async function registerRoutes(
       const buyPressure24h = allTotal24h > 0 ? totalBuys24h / allTotal24h : null;
 
       let hhi = 0;
-      const SWAP_FEE_RATE_ANALYTICS = 0.012;
+      const SWAP_FEE_RATE_ANALYTICS = 0.01;
       const poolDominance: Array<{ pair: string; quote: string; share: number; liquidity: number; volume24h: number; volumeShare: number; capitalEfficiency: number | null }> = [];
       if (totalLiquidity > 0) {
         for (const p of basePairs) {
@@ -1191,7 +1355,7 @@ export async function registerRoutes(
         ? ((marketCap - portfolioValue) / portfolioValue) * 100
         : null;
 
-      const SWAP_FEE_RATE = 0.012;
+      const SWAP_FEE_RATE = 0.01;
       const totalAnnualizedFees = totalVolume24h * 365 * SWAP_FEE_RATE;
       const feeYield = marketCap > 0 ? (totalAnnualizedFees / marketCap) * 100 : null;
       const pFeeRatio = totalAnnualizedFees > 0 ? marketCap / totalAnnualizedFees : null;
@@ -1399,7 +1563,7 @@ export async function registerRoutes(
       const liquidityDepthRaw = marketCap > 0 ? totalLiquidity / marketCap : 0;
       const liquidityDepthScore = Math.min(100, liquidityDepthRaw * 500);
 
-      const SWAP_FEE = 0.012;
+      const SWAP_FEE = 0.01;
       const annualFees = totalVolume24h * 365 * SWAP_FEE;
       const feeYieldPct = marketCap > 0 ? (annualFees / marketCap) * 100 : 0;
       const feeGenerationScore = Math.min(100, feeYieldPct * 2);
@@ -1531,7 +1695,7 @@ export async function registerRoutes(
         });
       }
 
-      const SWAP_FEE_RATE_H = 0.012;
+      const SWAP_FEE_RATE_H = 0.01;
       const volumeFlow: Array<{ timestamp: string; value: number }> = [];
       let vfCumulative = 0;
       for (let i = 1; i < snapshots.length; i++) {
@@ -1657,7 +1821,7 @@ export async function registerRoutes(
 
   app.get("/api/scout-token/builder-revenue", async (_req, res) => {
     try {
-      const SWAP_FEE_RATE_BR = 0.012;
+      const SWAP_FEE_RATE_BR = 0.01;
       const BUILDER_SHARE = 0.57;
       const allWinners = await storage.getWinners();
       const withTokens = allWinners.filter(w => w.tokenAddress);
