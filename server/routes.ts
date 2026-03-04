@@ -698,8 +698,10 @@ export async function registerRoutes(
   const SCOUT_TOKEN_ADDRESS = process.env.SCOUT_TOKEN_ADDRESS || "0x8fe435d4f6900bbbe6b48431b91833f69beacba3";
   const SCOUT_POOL_WALLET = process.env.SCOUT_POOL_WALLET || "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2";
 
+  const MIN_POOL_LIQUIDITY = 1000;
+
   function getScoutBasePairs(pairs: dexscreener.DexPair[]) {
-    const basePairs = pairs.filter(p => p.chainId === "base");
+    const basePairs = pairs.filter(p => p.chainId === "base" && (p.liquidity?.usd || 0) >= MIN_POOL_LIQUIDITY);
     const mainPair = basePairs.length > 0
       ? basePairs.reduce((best, p) => (p.liquidity?.usd || 0) > (best.liquidity?.usd || 0) ? p : best, basePairs[0])
       : null;
@@ -758,21 +760,24 @@ export async function registerRoutes(
       const liquidityDepth = marketCap > 0 ? totalLiquidity / marketCap : null;
       const volumeLiquidityRatio = totalLiquidity > 0 ? totalVolume24h / totalLiquidity : null;
 
-      const buys1h = mainPair?.txns?.h1?.buys || 0;
-      const sells1h = mainPair?.txns?.h1?.sells || 0;
-      const total1h = buys1h + sells1h;
-      const buyPressure1h = total1h > 0 ? buys1h / total1h : null;
-
-      const buys24h = mainPair?.txns?.h24?.buys || 0;
-      const sells24h = mainPair?.txns?.h24?.sells || 0;
-      const total24h = buys24h + sells24h;
-      const buyPressure24h = total24h > 0 ? buys24h / total24h : null;
+      let totalBuys1h = 0, totalSells1h = 0, totalBuys24h = 0, totalSells24h = 0;
+      for (const p of basePairs) {
+        totalBuys1h += p.txns?.h1?.buys || 0;
+        totalSells1h += p.txns?.h1?.sells || 0;
+        totalBuys24h += p.txns?.h24?.buys || 0;
+        totalSells24h += p.txns?.h24?.sells || 0;
+      }
+      const allTotal1h = totalBuys1h + totalSells1h;
+      const allTotal24h = totalBuys24h + totalSells24h;
+      const buyPressure1h = allTotal1h > 0 ? totalBuys1h / allTotal1h : null;
+      const buyPressure24h = allTotal24h > 0 ? totalBuys24h / allTotal24h : null;
 
       let hhi = 0;
-      const poolDominance: Array<{ pair: string; quote: string; share: number; liquidity: number }> = [];
+      const poolDominance: Array<{ pair: string; quote: string; share: number; liquidity: number; volume24h: number; volumeShare: number }> = [];
       if (totalLiquidity > 0) {
         for (const p of basePairs) {
           const liq = p.liquidity?.usd || 0;
+          const vol = p.volume?.h24 || 0;
           const share = liq / totalLiquidity;
           hhi += share * share;
           poolDominance.push({
@@ -780,18 +785,106 @@ export async function registerRoutes(
             quote: p.quoteToken.symbol,
             share: share * 100,
             liquidity: liq,
+            volume24h: vol,
+            volumeShare: totalVolume24h > 0 ? (vol / totalVolume24h) * 100 : 0,
           });
         }
       }
       poolDominance.sort((a, b) => b.share - a.share);
+
+      const concentrationRisk = hhi > 0.9 ? "critical" : hhi > 0.5 ? "concentrated" : "diversified";
+
+      const wethLikeSymbols = new Set(["WETH", "ETH", "USDC", "USDT", "DAI"]);
+      const partnerAnalytics: Array<{
+        partnerToken: { symbol: string; address: string; name: string };
+        pairLabel: string;
+        price: string | null;
+        volume24h: number;
+        liquidity: number;
+        priceChange24h: number | null;
+        buys24h: number;
+        sells24h: number;
+        poolShare: number;
+        volumeShare: number;
+        liquidityDepth: number | null;
+        priceImpact100: number | null;
+        priceImpact1000: number | null;
+        scoutPriceChange24h: number | null;
+        correlationDirection: string | null;
+      }> = [];
+
+      const scoutChange24h = mainPair?.priceChange?.h24 ?? null;
+
+      for (const p of basePairs) {
+        const isScoutBase = p.baseToken.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase();
+        const partnerSide = isScoutBase ? p.quoteToken : p.baseToken;
+        if (wethLikeSymbols.has(partnerSide.symbol)) continue;
+
+        const liq = p.liquidity?.usd || 0;
+        const vol = p.volume?.h24 || 0;
+        const pairChange = p.priceChange?.h24 ?? null;
+        const pairMc = p.marketCap || 0;
+
+        let corrDirection: string | null = null;
+        if (pairChange !== null && scoutChange24h !== null) {
+          if ((pairChange >= 0 && scoutChange24h >= 0) || (pairChange < 0 && scoutChange24h < 0)) {
+            corrDirection = "aligned";
+          } else {
+            corrDirection = "diverged";
+          }
+        }
+
+        partnerAnalytics.push({
+          partnerToken: { symbol: partnerSide.symbol, address: partnerSide.address, name: partnerSide.name },
+          pairLabel: `${p.baseToken.symbol}/${p.quoteToken.symbol}`,
+          price: p.priceUsd,
+          volume24h: vol,
+          liquidity: liq,
+          priceChange24h: pairChange,
+          buys24h: p.txns?.h24?.buys || 0,
+          sells24h: p.txns?.h24?.sells || 0,
+          poolShare: totalLiquidity > 0 ? (liq / totalLiquidity) * 100 : 0,
+          volumeShare: totalVolume24h > 0 ? (vol / totalVolume24h) * 100 : 0,
+          liquidityDepth: pairMc > 0 ? liq / pairMc : null,
+          priceImpact100: liq > 0 ? (100 / liq) * 100 : null,
+          priceImpact1000: liq > 0 ? (1000 / liq) * 100 : null,
+          scoutPriceChange24h: scoutChange24h,
+          correlationDirection: corrDirection,
+        });
+      }
+
+      const aggregateByQuote: Array<{ quote: string; poolCount: number; totalLiquidity: number; totalVolume24h: number; liquidityShare: number; volumeShare: number }> = [];
+      const quoteGroups: Record<string, { count: number; liq: number; vol: number }> = {};
+      for (const p of basePairs) {
+        const isScoutBase = p.baseToken.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase();
+        const quoteSymbol = isScoutBase ? p.quoteToken.symbol : p.baseToken.symbol;
+        if (!quoteGroups[quoteSymbol]) quoteGroups[quoteSymbol] = { count: 0, liq: 0, vol: 0 };
+        quoteGroups[quoteSymbol].count++;
+        quoteGroups[quoteSymbol].liq += p.liquidity?.usd || 0;
+        quoteGroups[quoteSymbol].vol += p.volume?.h24 || 0;
+      }
+      for (const [quote, g] of Object.entries(quoteGroups)) {
+        aggregateByQuote.push({
+          quote,
+          poolCount: g.count,
+          totalLiquidity: g.liq,
+          totalVolume24h: g.vol,
+          liquidityShare: totalLiquidity > 0 ? (g.liq / totalLiquidity) * 100 : 0,
+          volumeShare: totalVolume24h > 0 ? (g.vol / totalVolume24h) * 100 : 0,
+        });
+      }
+      aggregateByQuote.sort((a, b) => b.totalLiquidity - a.totalLiquidity);
 
       res.json({
         liquidityDepth,
         volumeLiquidityRatio,
         buyPressure: { h1: buyPressure1h, h24: buyPressure24h },
         hhi,
+        concentrationRisk,
         poolDominance,
         mcLiquidityRatio: totalLiquidity > 0 ? marketCap / totalLiquidity : null,
+        partnerAnalytics,
+        aggregateByQuote,
       });
     } catch (err: any) {
       res.status(500).json({ error: "Failed to compute analytics" });
@@ -894,7 +987,7 @@ export async function registerRoutes(
   app.get("/api/scout-token/valuations", async (_req, res) => {
     try {
       const pairs = await dexscreener.getTokenPairs(SCOUT_TOKEN_ADDRESS);
-      const { mainPair, totalVolume24h, totalLiquidity } = getScoutBasePairs(pairs);
+      const { basePairs, mainPair, totalVolume24h, totalLiquidity } = getScoutBasePairs(pairs);
 
       const marketCap = mainPair?.marketCap || 0;
       const fdv = mainPair?.fdv || 0;
@@ -905,16 +998,17 @@ export async function registerRoutes(
       const graduatedCount = withTokens.length;
 
       let portfolioValue = 0;
-      const portfolioTokens: Array<{ name: string; ticker: string; marketCap: number | null }> = [];
+      const portfolioTokens: Array<{ name: string; ticker: string; marketCap: number | null; liquidityExposure: number | null }> = [];
       for (const winner of withTokens) {
         try {
           const tokenPairs = await dexscreener.getTokenPairs(winner.tokenAddress!);
           const basePair = tokenPairs.find(p => p.chainId === "base") || tokenPairs[0];
           const mc = basePair?.marketCap || 0;
+          const liqExposure = basePair?.liquidity?.usd || 0;
           portfolioValue += mc;
-          portfolioTokens.push({ name: winner.name, ticker: winner.ticker, marketCap: mc || null });
+          portfolioTokens.push({ name: winner.name, ticker: winner.ticker, marketCap: mc || null, liquidityExposure: liqExposure || null });
         } catch {
-          portfolioTokens.push({ name: winner.name, ticker: winner.ticker, marketCap: null });
+          portfolioTokens.push({ name: winner.name, ticker: winner.ticker, marketCap: null, liquidityExposure: null });
         }
       }
 
@@ -923,9 +1017,98 @@ export async function registerRoutes(
         : null;
 
       const SWAP_FEE_RATE = 0.012;
-      const annualizedFees = totalVolume24h * 365 * SWAP_FEE_RATE;
-      const feeYield = marketCap > 0 ? (annualizedFees / marketCap) * 100 : null;
-      const pFeeRatio = annualizedFees > 0 ? marketCap / annualizedFees : null;
+      const totalAnnualizedFees = totalVolume24h * 365 * SWAP_FEE_RATE;
+      const feeYield = marketCap > 0 ? (totalAnnualizedFees / marketCap) * 100 : null;
+      const pFeeRatio = totalAnnualizedFees > 0 ? marketCap / totalAnnualizedFees : null;
+
+      const poolFees: Array<{ pair: string; quote: string; volume24h: number; dailyFees: number; annualizedFees: number; feeShare: number; liquidity: number }> = [];
+      for (const p of basePairs) {
+        const vol = p.volume?.h24 || 0;
+        const daily = vol * SWAP_FEE_RATE;
+        const annual = daily * 365;
+        const isScoutBase = p.baseToken.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase();
+        poolFees.push({
+          pair: `${p.baseToken.symbol}/${p.quoteToken.symbol}`,
+          quote: isScoutBase ? p.quoteToken.symbol : p.baseToken.symbol,
+          volume24h: vol,
+          dailyFees: daily,
+          annualizedFees: annual,
+          feeShare: totalAnnualizedFees > 0 ? (annual / totalAnnualizedFees) * 100 : 0,
+          liquidity: p.liquidity?.usd || 0,
+        });
+      }
+      poolFees.sort((a, b) => b.annualizedFees - a.annualizedFees);
+
+      const treasuryComposition: Array<{
+        pool: string; quote: string; liquidity: number; scoutSideValue: number;
+        partnerSideValue: number; allocationPercent: number; feeYieldPercent: number | null;
+      }> = [];
+      let totalTreasuryValue = 0;
+      for (const p of basePairs) {
+        const liq = p.liquidity?.usd || 0;
+        const scoutSide = liq / 2;
+        const partnerSide = liq / 2;
+        totalTreasuryValue += liq;
+        const isScoutBase = p.baseToken.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase();
+        const vol = p.volume?.h24 || 0;
+        const poolAnnualFees = vol * 365 * SWAP_FEE_RATE;
+        treasuryComposition.push({
+          pool: `${p.baseToken.symbol}/${p.quoteToken.symbol}`,
+          quote: isScoutBase ? p.quoteToken.symbol : p.baseToken.symbol,
+          liquidity: liq,
+          scoutSideValue: scoutSide,
+          partnerSideValue: partnerSide,
+          allocationPercent: 0,
+          feeYieldPercent: liq > 0 ? (poolAnnualFees / liq) * 100 : null,
+        });
+      }
+      for (const tc of treasuryComposition) {
+        tc.allocationPercent = totalTreasuryValue > 0 ? (tc.liquidity / totalTreasuryValue) * 100 : 0;
+      }
+      treasuryComposition.sort((a, b) => b.liquidity - a.liquidity);
+
+      const wethLikeSymbols = new Set(["WETH", "ETH", "USDC", "USDT", "DAI"]);
+      const partnerExposure: Array<{
+        symbol: string; address: string; marketCap: number | null;
+        scoutLiquidityExposure: number; portfolioWeight: number;
+        priceChange24h: number | null; correlationToScout: string | null;
+        impactScenarios: Array<{ label: string; multiplier: number; impliedPoolValue: number }>;
+      }> = [];
+
+      const scoutChange24h = mainPair?.priceChange?.h24 ?? null;
+
+      for (const p of basePairs) {
+        const isScoutBase = p.baseToken.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase();
+        const partnerSide = isScoutBase ? p.quoteToken : p.baseToken;
+        if (wethLikeSymbols.has(partnerSide.symbol)) continue;
+
+        const liq = p.liquidity?.usd || 0;
+        const partnerMc = p.marketCap || null;
+        const pairChange = p.priceChange?.h24 ?? null;
+
+        let corrDir: string | null = null;
+        if (pairChange !== null && scoutChange24h !== null) {
+          corrDir = ((pairChange >= 0 && scoutChange24h >= 0) || (pairChange < 0 && scoutChange24h < 0)) ? "aligned" : "diverged";
+        }
+
+        const partnerSideValue = liq / 2;
+        const scenarios = [2, 5, 10].map(mult => ({
+          label: `${mult}x`,
+          multiplier: mult,
+          impliedPoolValue: (partnerSideValue * mult) + (liq / 2),
+        }));
+
+        partnerExposure.push({
+          symbol: partnerSide.symbol,
+          address: partnerSide.address,
+          marketCap: partnerMc,
+          scoutLiquidityExposure: liq,
+          portfolioWeight: totalLiquidity > 0 ? (liq / totalLiquidity) * 100 : 0,
+          priceChange24h: pairChange,
+          correlationToScout: corrDir,
+          impactScenarios: scenarios,
+        });
+      }
 
       const volumeMcRatio = marketCap > 0 ? totalVolume24h / marketCap : null;
       const volumeProjections = [2, 5, 10].map(multiplier => ({
@@ -941,6 +1124,17 @@ export async function registerRoutes(
         impliedMc: valuePerBuilder ? valuePerBuilder * (graduatedCount + additional) : null,
       }));
 
+      const liquidityTargets = [500000, 1000000, 5000000].map(target => ({
+        label: `$${(target / 1000000).toFixed(target >= 1000000 ? 0 : 1)}M`,
+        targetLiquidity: target,
+        growthNeeded: totalLiquidity > 0 ? ((target - totalLiquidity) / totalLiquidity) * 100 : null,
+        impliedMcAtCurrentRatio: volumeMcRatio && volumeMcRatio > 0 && totalLiquidity > 0 ? target * (marketCap / totalLiquidity) : null,
+        impliedAnnualFees: totalLiquidity > 0 ? target * (totalVolume24h / totalLiquidity) * 365 * SWAP_FEE_RATE : 0,
+      }));
+
+      const equalDistVol = totalVolume24h / (basePairs.length || 1);
+      const diversifiedMc = volumeMcRatio && volumeMcRatio > 0 ? (equalDistVol * basePairs.length) / volumeMcRatio : null;
+
       const liquidityCoverage = totalLiquidity > 0 ? marketCap / totalLiquidity : null;
       let liquidityHealth: string;
       if (liquidityCoverage === null) liquidityHealth = "unknown";
@@ -949,6 +1143,11 @@ export async function registerRoutes(
       else liquidityHealth = "thin";
 
       res.json({
+        treasury: {
+          totalValue: totalTreasuryValue,
+          composition: treasuryComposition,
+          partnerExposure,
+        },
         nav: {
           portfolioValue,
           portfolioTokens,
@@ -956,11 +1155,12 @@ export async function registerRoutes(
           graduatedCount,
         },
         feeYield: {
-          annualizedFees,
+          annualizedFees: totalAnnualizedFees,
           feeYieldPercent: feeYield,
           pFeeRatio,
           dailyFees: totalVolume24h * SWAP_FEE_RATE,
           swapFeeRate: SWAP_FEE_RATE,
+          poolFees,
         },
         volumeBased: {
           volumeMcRatio,
@@ -977,6 +1177,10 @@ export async function registerRoutes(
           health: liquidityHealth,
           marketCap,
           totalLiquidity,
+        },
+        advancedProjections: {
+          liquidityTargets,
+          diversifiedMcEstimate: diversifiedMc,
         },
         summary: {
           price,

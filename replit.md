@@ -66,17 +66,23 @@ The project is a full-stack TypeScript application.
   - Historical price and volume charts from stored snapshots (SVG line charts)
   - Pool breakdown showing all SCOUT pairs with individual stats
   - Portfolio exposure showing graduated builder tokens with correlation indicator
-  - **Health Metrics**: Liquidity depth (liq/mcap), trading velocity (vol/liq), buy/sell pressure gauge, HHI pool concentration
+  - **Pool Filtering**: Pools with <$1K liquidity are filtered out across all endpoints (`MIN_POOL_LIQUIDITY = 1000` in `getScoutBasePairs()`)
+  - **Health Metrics**: Liquidity depth (liq/mcap), trading velocity (vol/liq), buy/sell pressure gauge, HHI pool concentration with concentration risk label (diversified/concentrated/critical)
   - **Technical Indicators**: VWAP with above/below signal, rolling volatility, builder beta (covariance-based)
-  - **Pool Dominance**: Stacked bar chart of liquidity distribution across pools
+  - **Pool Dominance**: Stacked bar chart with per-pool liquidity, volume, and share; aggregate breakdown by quote asset (WETH/TALENT/SELFCLAW)
+  - **Partner Token Analytics**: Per non-WETH pool cards showing partner token price, 24h change, liquidity, volume, pool/volume share, buy/sell counts, price impact estimates ($100/$1K), and correlation direction to SCOUT
+  - **Treasury Composition**: Pool-weighted value breakdown showing SCOUT-side and partner-side values per pool, allocation percentages, per-pool APY; visual allocation bar chart
+  - **Partner Token Exposure**: Per-partner weight, correlation, and 2x/5x/10x growth impact scenarios on pool value
+  - **Pool Fee Breakdown**: Per-pool daily/annual fee generation and fee share percentages
   - **Valuations**: NAV (portfolio value + premium/discount), fee yield (annualized from 1.2% swap fee), volume projections (2x/5x/10x), builder growth model (value per builder × projected count), liquidity coverage ratio
+  - **Advanced Projections**: Liquidity growth targets ($0.5M/$1M/$5M) with implied MC and annual fees; diversified MC estimate (equal volume distribution scenario)
 - **Token Snapshots**: Background service (`server/services/token-snapshots.ts`) captures hourly snapshots of SCOUT and portfolio token data (price, volume, liquidity, market cap) into `token_snapshots` table for historical charts and analytics.
 - **API Routes**:
   - `GET /api/scout-token` (public) — full SCOUT data with all pairs
   - `GET /api/scout-token/summary` (public) — lightweight price/volume/liquidity summary
-  - `GET /api/scout-token/analytics` (public) — health metrics, HHI, pool dominance
+  - `GET /api/scout-token/analytics` (public) — health metrics, HHI, pool dominance, partner token analytics, quote asset aggregation, concentration risk
   - `GET /api/scout-token/analytics/historical` (public) — VWAP, volatility, builder beta
-  - `GET /api/scout-token/valuations` (public) — NAV, fee yield, growth projections
+  - `GET /api/scout-token/valuations` (public) — treasury composition, partner exposure with impact scenarios, NAV, pool-level fee yield, advanced liquidity projections
   - `GET /api/scout-token/portfolio` (public) — graduated tokens with correlation
   - `GET /api/scout-token/history?days=N` (public) — historical snapshots
   - `GET /api/scout-token/portfolio-history?days=N` (public) — portfolio snapshots
