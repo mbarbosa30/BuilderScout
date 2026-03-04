@@ -5010,10 +5010,11 @@ interface FairLaunchScore {
 }
 
 function RadarChart({ scores, overall, grade }: FairLaunchScore) {
-  const size = 240;
-  const cx = size / 2;
-  const cy = size / 2;
-  const maxR = 90;
+  const w = 340;
+  const h = 280;
+  const cx = w / 2;
+  const cy = h / 2;
+  const maxR = 85;
   const levels = [25, 50, 75, 100];
   const n = scores.length;
   const angleStep = (2 * Math.PI) / n;
@@ -5032,7 +5033,7 @@ function RadarChart({ scores, overall, grade }: FairLaunchScore) {
 
   return (
     <div className="flex flex-col items-center">
-      <svg viewBox={`0 0 ${size} ${size}`} className="w-full max-w-[240px]" data-testid="chart-radar">
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full max-w-[320px]" style={{ overflow: "visible" }} data-testid="chart-radar">
         {levels.map(level => {
           const pts = Array.from({ length: n }, (_, i) => getPoint(i, level));
           return <polygon key={level} points={pts.map(p => `${p.x},${p.y}`).join(" ")} fill="none" stroke="currentColor" strokeWidth="0.5" className="text-foreground/10" />;
@@ -5048,13 +5049,13 @@ function RadarChart({ scores, overall, grade }: FairLaunchScore) {
           return <circle key={i} cx={p.x} cy={p.y} r="3" fill={fillColor} />;
         })}
         {scores.map((s, i) => {
-          const labelR = maxR + 18;
+          const labelR = maxR + 22;
           const angle = startAngle + i * angleStep;
           const lx = cx + labelR * Math.cos(angle);
           const ly = cy + labelR * Math.sin(angle);
-          const anchor = Math.abs(angle) < 0.1 || Math.abs(angle - Math.PI) < 0.1 ? "middle" : angle > -Math.PI / 2 && angle < Math.PI / 2 ? "start" : "end";
+          const anchor = Math.abs(angle + Math.PI / 2) < 0.1 || Math.abs(angle - Math.PI / 2) < 0.1 ? "middle" : Math.cos(angle) > 0 ? "start" : "end";
           return (
-            <text key={i} x={lx} y={ly} textAnchor={anchor} dominantBaseline="middle" className="fill-muted-foreground" fontSize="8" fontFamily="monospace">
+            <text key={i} x={lx} y={ly} textAnchor={anchor} dominantBaseline="middle" className="fill-muted-foreground" fontSize="9" fontFamily="monospace">
               {s.name}
             </text>
           );
