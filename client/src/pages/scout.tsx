@@ -81,6 +81,34 @@ interface HistoryResponse {
   snapshots: SnapshotPoint[];
   liquidityFlow: LiquidityFlowPoint[];
   bollingerBands: BollingerBandPoint[];
+  volumeFlow: { timestamp: string; value: number }[];
+  feeRevenue: { timestamp: string; hourlyFees: number; cumulativeFees: number }[];
+}
+
+interface CorrelationMatrixData {
+  tokens: string[];
+  matrix: number[][];
+}
+
+interface BuilderRevenueData {
+  builders: Array<{ name: string; ticker: string; tokenAddress: string; dailyRevenue: number; annualizedRevenue: number; volume24h: number; liquidity: number }>;
+  totalDailyRevenue: number;
+  totalAnnualizedRevenue: number;
+  builderFeeShare: number;
+  swapFeeRate: number;
+  scoutEcosystemDailyFees: number;
+}
+
+interface HoldersData {
+  holders: Array<{ address: string; quantity: number; percentage: number }>;
+  totalHolders: number;
+  topHolderConcentration: number;
+}
+
+interface PriceImpactData {
+  poolImpacts: Array<{ pair: string; tradeSize: number; priceImpactPercent: number }>;
+  aggregateImpacts: Array<{ tradeSize: number; priceImpactPercent: number }>;
+  totalLiquidity: number;
 }
 
 interface AnalyticsData {
@@ -129,6 +157,9 @@ interface HistoricalAnalytics {
   maxDrawdown: number | null;
   sharpeRatio: number | null;
   tokenVelocity: number | null;
+  macd: { timestamps: string[]; line: number[]; signal: number[]; histogram: number[] } | null;
+  volumeProfile: { priceLevel: number; volume: number }[] | null;
+  comparativePerformance: { timestamps: string[]; scoutIndexed: number[]; ethIndexed: number[] } | null;
 }
 
 interface ValuationsData {
@@ -675,6 +706,34 @@ export default function ScoutPage() {
     queryKey: ["/api/scout-token/fair-launch-score"],
     refetchInterval: 300000,
   });
+
+  const { data: correlationMatrix } = useQuery<CorrelationMatrixData>({
+    queryKey: ["/api/scout-token/correlation-matrix", historyDays],
+    queryFn: async () => {
+      const res = await fetch(`/api/scout-token/correlation-matrix?days=${historyDays}`);
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    refetchInterval: 300000,
+  });
+
+  const { data: builderRevenue } = useQuery<BuilderRevenueData>({
+    queryKey: ["/api/scout-token/builder-revenue"],
+    refetchInterval: 300000,
+  });
+
+  const { data: holders } = useQuery<HoldersData>({
+    queryKey: ["/api/scout-token/holders"],
+    refetchInterval: 300000,
+  });
+
+  const { data: priceImpact } = useQuery<PriceImpactData>({
+    queryKey: ["/api/scout-token/price-impact"],
+    refetchInterval: 300000,
+  });
+
+  const volumeFlow = historyData?.volumeFlow ?? [];
+  const feeRevenue = historyData?.feeRevenue ?? [];
 
   const copyAddress = (address: string) => {
     navigator.clipboard.writeText(address);
@@ -1381,6 +1440,374 @@ export default function ScoutPage() {
                       ))}
                     </div>
                   </div>
+                </div>
+              </div>
+            )}
+
+            {historicalAnalytics?.macd && historicalAnalytics.macd.line.length > 1 && (() => {
+              const macd = historicalAnalytics.macd!;
+              const allVals = [...macd.line, ...macd.signal, ...macd.histogram];
+              const macdMin = Math.min(...allVals);
+              const macdMax = Math.max(...allVals);
+              const macdRange = macdMax - macdMin || 1;
+              const w = 600;
+              const h = 120;
+              const n = macd.line.length;
+              const toX = (i: number) => (i / (n - 1)) * w;
+              const toY = (v: number) => h - ((v - macdMin) / macdRange) * (h - 8) - 4;
+              const zeroY = toY(0);
+              const linePoints = macd.line.map((v, i) => `${toX(i)},${toY(v)}`).join(" ");
+              const signalPoints = macd.signal.map((v, i) => `${toX(i)},${toY(v)}`).join(" ");
+              const barWidth = Math.max(w / n * 0.6, 1);
+              return (
+                <div className="border-t border-foreground/10 py-4" data-testid="section-macd">
+                  <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">MACD (12, 26, 9)</p>
+                  <svg viewBox={`0 0 ${w} ${h}`} className="w-full" style={{ height: 120 }} preserveAspectRatio="none">
+                    {macd.histogram.map((v, i) => (
+                      <rect
+                        key={i}
+                        x={toX(i) - barWidth / 2}
+                        y={v >= 0 ? toY(v) : zeroY}
+                        width={barWidth}
+                        height={Math.abs(toY(v) - zeroY)}
+                        fill={v >= 0 ? "#16a34a" : "#dc2626"}
+                        opacity={0.5}
+                      />
+                    ))}
+                    <line x1={0} y1={zeroY} x2={w} y2={zeroY} stroke="#94a3b8" strokeWidth="0.5" opacity="0.3" />
+                    <polyline points={linePoints} fill="none" stroke="#3b82f6" strokeWidth="1.5" strokeLinejoin="round" />
+                    <polyline points={signalPoints} fill="none" stroke="#f97316" strokeWidth="1.5" strokeLinejoin="round" />
+                  </svg>
+                  <div className="flex gap-4 mt-2">
+                    <span className="font-mono text-xs flex items-center gap-1"><span className="w-3 h-0.5 bg-[#3b82f6] inline-block" />MACD</span>
+                    <span className="font-mono text-xs flex items-center gap-1"><span className="w-3 h-0.5 bg-[#f97316] inline-block" />Signal</span>
+                    <span className="font-mono text-xs flex items-center gap-1"><span className="w-3 h-2 bg-[#16a34a]/50 inline-block" />Histogram</span>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {volumeFlow.length > 1 && (() => {
+              const adData = volumeFlow;
+              const values = adData.map(d => d.value);
+              const adMin = Math.min(...values);
+              const adMax = Math.max(...values);
+              const adRange = adMax - adMin || 1;
+              const w = 600;
+              const h = 100;
+              const n = adData.length;
+              const toX = (i: number) => (i / (n - 1)) * w;
+              const toY = (v: number) => h - ((v - adMin) / adRange) * (h - 8) - 4;
+              const points = values.map((v, i) => `${toX(i)},${toY(v)}`).join(" ");
+              const lastVal = values[values.length - 1];
+              const firstVal = values[0];
+              const trending = lastVal >= firstVal;
+              const lineColor = trending ? "#16a34a" : "#dc2626";
+              const areaPoints = `${toX(0)},${h} ${points} ${toX(n - 1)},${h}`;
+              return (
+                <div className="border-t border-foreground/10 py-4" data-testid="section-accumulation-distribution">
+                  <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">Volume Flow</p>
+                  <svg viewBox={`0 0 ${w} ${h}`} className="w-full" style={{ height: 100 }} preserveAspectRatio="none">
+                    <defs>
+                      <linearGradient id="ad-grad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={lineColor} stopOpacity="0.3" />
+                        <stop offset="100%" stopColor={lineColor} stopOpacity="0" />
+                      </linearGradient>
+                    </defs>
+                    <polygon points={areaPoints} fill="url(#ad-grad)" />
+                    <polyline points={points} fill="none" stroke={lineColor} strokeWidth="1.5" strokeLinejoin="round" />
+                  </svg>
+                  <p className={`font-mono text-xs mt-1 ${trending ? "text-green-600" : "text-red-500"}`}>
+                    {trending ? "Accumulation phase" : "Distribution phase"}
+                  </p>
+                </div>
+              );
+            })()}
+
+            {feeRevenue.length > 1 && (() => {
+              const frData = feeRevenue;
+              const cumulativeValues = frData.map(d => d.cumulativeFees);
+              const frMax = Math.max(...cumulativeValues);
+              const frMin = Math.min(...cumulativeValues);
+              const frRange = frMax - frMin || 1;
+              const w = 600;
+              const h = 120;
+              const n = frData.length;
+              const toX = (i: number) => (i / (n - 1)) * w;
+              const toY = (v: number) => h - ((v - frMin) / frRange) * (h - 8) - 4;
+              const points = cumulativeValues.map((v, i) => `${toX(i)},${toY(v)}`).join(" ");
+              const areaPoints = `${toX(0)},${h} ${points} ${toX(n - 1)},${h}`;
+              const totalCumulative = cumulativeValues[cumulativeValues.length - 1];
+              return (
+                <div className="border-t border-foreground/10 py-4" data-testid="section-fee-revenue">
+                  <div className="flex items-baseline justify-between mb-3">
+                    <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground">Fee Revenue</p>
+                    <span className="font-mono text-xs text-green-600 font-medium">{formatUsd(totalCumulative)} total</span>
+                  </div>
+                  <svg viewBox={`0 0 ${w} ${h}`} className="w-full" style={{ height: 120 }} preserveAspectRatio="none">
+                    <defs>
+                      <linearGradient id="fee-grad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#16a34a" stopOpacity="0.4" />
+                        <stop offset="100%" stopColor="#16a34a" stopOpacity="0.05" />
+                      </linearGradient>
+                    </defs>
+                    <polygon points={areaPoints} fill="url(#fee-grad)" />
+                    <polyline points={points} fill="none" stroke="#16a34a" strokeWidth="1.5" strokeLinejoin="round" />
+                  </svg>
+                </div>
+              );
+            })()}
+
+            {correlationMatrix && correlationMatrix.tokens.length > 1 && (() => {
+              const tokens = correlationMatrix.tokens;
+              const matrix = correlationMatrix.matrix;
+              const n = tokens.length;
+              const cellSize = 40;
+              const labelWidth = 50;
+              const labelHeight = 50;
+              const svgW = labelWidth + n * cellSize;
+              const svgH = labelHeight + n * cellSize;
+              const getColor = (v: number) => {
+                if (v > 0) return `rgba(22, 163, 74, ${Math.abs(v) * 0.8})`;
+                if (v < 0) return `rgba(220, 38, 38, ${Math.abs(v) * 0.8})`;
+                return "rgba(148, 163, 184, 0.2)";
+              };
+              return (
+                <div className="border-t border-foreground/10 py-4" data-testid="section-correlation-matrix">
+                  <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">Correlation Matrix</p>
+                  <div className="overflow-x-auto">
+                    <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full" style={{ minWidth: svgW, maxHeight: 400 }}>
+                      {tokens.map((t, i) => (
+                        <text key={`xt-${i}`} x={labelWidth + i * cellSize + cellSize / 2} y={labelHeight - 5} textAnchor="middle" className="fill-muted-foreground" fontSize="9" fontFamily="monospace">{t}</text>
+                      ))}
+                      {tokens.map((t, i) => (
+                        <text key={`yt-${i}`} x={labelWidth - 5} y={labelHeight + i * cellSize + cellSize / 2 + 3} textAnchor="end" className="fill-muted-foreground" fontSize="9" fontFamily="monospace">{t}</text>
+                      ))}
+                      {matrix.map((row, ri) =>
+                        row.map((val, ci) => (
+                          <g key={`cell-${ri}-${ci}`}>
+                            <rect
+                              x={labelWidth + ci * cellSize}
+                              y={labelHeight + ri * cellSize}
+                              width={cellSize}
+                              height={cellSize}
+                              fill={getColor(val)}
+                              stroke="currentColor"
+                              strokeWidth="0.5"
+                              className="text-foreground/5"
+                              data-testid={`cell-corr-${ri}-${ci}`}
+                            />
+                            <text
+                              x={labelWidth + ci * cellSize + cellSize / 2}
+                              y={labelHeight + ri * cellSize + cellSize / 2 + 3}
+                              textAnchor="middle"
+                              className="fill-foreground"
+                              fontSize="8"
+                              fontFamily="monospace"
+                            >
+                              {val.toFixed(2)}
+                            </text>
+                          </g>
+                        ))
+                      )}
+                    </svg>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {historicalAnalytics?.volumeProfile && historicalAnalytics.volumeProfile.length > 0 && (() => {
+              const vp = historicalAnalytics.volumeProfile!;
+              const maxVol = Math.max(...vp.map(v => v.volume));
+              const currentPrice = historicalAnalytics.currentPrice;
+              const barH = 16;
+              const labelW = 70;
+              const chartW = 500;
+              const svgW = labelW + chartW;
+              const svgH = vp.length * (barH + 2) + 4;
+              let closestIdx = 0;
+              if (currentPrice != null) {
+                let minDist = Infinity;
+                vp.forEach((v, i) => {
+                  const dist = Math.abs(v.priceLevel - currentPrice);
+                  if (dist < minDist) { minDist = dist; closestIdx = i; }
+                });
+              }
+              return (
+                <div className="border-t border-foreground/10 py-4" data-testid="section-volume-profile">
+                  <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">Volume Profile</p>
+                  <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full" style={{ maxHeight: 300 }}>
+                    {vp.map((v, i) => {
+                      const y = i * (barH + 2) + 2;
+                      const barW = maxVol > 0 ? (v.volume / maxVol) * (chartW - 10) : 0;
+                      const isCurrentLevel = currentPrice != null && i === closestIdx;
+                      return (
+                        <g key={i}>
+                          <text x={labelW - 5} y={y + barH / 2 + 3} textAnchor="end" className="fill-muted-foreground" fontSize="8" fontFamily="monospace">
+                            {formatPrice(String(v.priceLevel))}
+                          </text>
+                          <rect
+                            x={labelW}
+                            y={y}
+                            width={barW}
+                            height={barH}
+                            fill={isCurrentLevel ? "#3b82f6" : "#6366f1"}
+                            opacity={isCurrentLevel ? 0.8 : 0.4}
+                            rx={1}
+                          />
+                          {isCurrentLevel && (
+                            <text x={labelW + barW + 4} y={y + barH / 2 + 3} className="fill-blue-500" fontSize="8" fontFamily="monospace">◄ current</text>
+                          )}
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
+              );
+            })()}
+
+            {builderRevenue && (() => {
+              const br = builderRevenue;
+              const maxRev = Math.max(...br.builders.map(b => b.dailyRevenue), 0.001);
+              const barChartW = 600;
+              const barChartH = Math.max(br.builders.length * 28 + 10, 60);
+              return (
+                <div className="border-t border-foreground/10 py-4" data-testid="section-builder-revenue">
+                  <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
+                    Builder Revenue ({(br.builderFeeShare * 100).toFixed(0)}% Fee Share)
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
+                    <div className="bg-foreground/[0.02] border border-foreground/5 p-3" data-testid="stat-daily-revenue">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Daily Revenue</p>
+                      <p className="font-mono text-sm font-medium text-green-600">{formatUsd(br.totalDailyRevenue)}</p>
+                    </div>
+                    <div className="bg-foreground/[0.02] border border-foreground/5 p-3" data-testid="stat-annual-revenue">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Annualized</p>
+                      <p className="font-mono text-sm font-medium">{formatUsd(br.totalAnnualizedRevenue)}</p>
+                    </div>
+                    <div className="bg-foreground/[0.02] border border-foreground/5 p-3" data-testid="stat-ecosystem-fees">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Ecosystem Fees/Day</p>
+                      <p className="font-mono text-sm font-medium">{formatUsd(br.scoutEcosystemDailyFees)}</p>
+                    </div>
+                  </div>
+                  {br.builders.length > 0 && (
+                    <div>
+                      <svg viewBox={`0 0 ${barChartW} ${barChartH}`} className="w-full" style={{ maxHeight: 300 }}>
+                        {br.builders.map((b, i) => {
+                          const y = i * 28 + 5;
+                          const barW = maxRev > 0 ? (b.dailyRevenue / maxRev) * (barChartW - 160) : 0;
+                          return (
+                            <g key={b.tokenAddress}>
+                              <text x={0} y={y + 12} className="fill-muted-foreground" fontSize="9" fontFamily="monospace">{b.name}</text>
+                              <text x={75} y={y + 12} className="fill-primary" fontSize="8" fontFamily="monospace">{b.ticker}</text>
+                              <rect x={110} y={y + 2} width={barW} height={16} fill="#16a34a" opacity={0.5} rx={1} />
+                              <text x={115 + barW} y={y + 13} className="fill-foreground" fontSize="8" fontFamily="monospace">{formatUsd(b.dailyRevenue)}/d</text>
+                            </g>
+                          );
+                        })}
+                      </svg>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {historicalAnalytics?.comparativePerformance && historicalAnalytics.comparativePerformance.scoutIndexed.length > 1 && (() => {
+              const cp = historicalAnalytics.comparativePerformance!;
+              const allVals = [...cp.scoutIndexed, ...cp.ethIndexed];
+              const cpMin = Math.min(...allVals);
+              const cpMax = Math.max(...allVals);
+              const cpRange = cpMax - cpMin || 1;
+              const w = 600;
+              const h = 140;
+              const n = cp.scoutIndexed.length;
+              const toX = (i: number) => (i / (n - 1)) * w;
+              const toY = (v: number) => h - ((v - cpMin) / cpRange) * (h - 12) - 6;
+              const baselineY = toY(100);
+              const scoutPoints = cp.scoutIndexed.map((v, i) => `${toX(i)},${toY(v)}`).join(" ");
+              const ethPoints = cp.ethIndexed.map((v, i) => `${toX(i)},${toY(v)}`).join(" ");
+              const scoutLast = cp.scoutIndexed[cp.scoutIndexed.length - 1];
+              const ethLast = cp.ethIndexed[cp.ethIndexed.length - 1];
+              return (
+                <div className="border-t border-foreground/10 py-4" data-testid="section-comparative-performance">
+                  <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">SCOUT vs ETH Performance (Indexed)</p>
+                  <svg viewBox={`0 0 ${w} ${h}`} className="w-full" style={{ height: 140 }} preserveAspectRatio="none">
+                    {baselineY >= 0 && baselineY <= h && (
+                      <line x1={0} y1={baselineY} x2={w} y2={baselineY} stroke="#94a3b8" strokeWidth="0.5" strokeDasharray="4,3" opacity="0.4" />
+                    )}
+                    <polyline points={ethPoints} fill="none" stroke="#627eea" strokeWidth="1.5" strokeLinejoin="round" opacity="0.7" />
+                    <polyline points={scoutPoints} fill="none" stroke="#16a34a" strokeWidth="2" strokeLinejoin="round" />
+                  </svg>
+                  <div className="flex gap-6 mt-2">
+                    <span className="font-mono text-xs flex items-center gap-1">
+                      <span className="w-3 h-0.5 bg-[#16a34a] inline-block" />
+                      SCOUT <span className={scoutLast >= 100 ? "text-green-600" : "text-red-500"}>{scoutLast.toFixed(1)}</span>
+                    </span>
+                    <span className="font-mono text-xs flex items-center gap-1">
+                      <span className="w-3 h-0.5 bg-[#627eea] inline-block" />
+                      ETH <span className={ethLast >= 100 ? "text-green-600" : "text-red-500"}>{ethLast.toFixed(1)}</span>
+                    </span>
+                    <span className="font-mono text-xs text-muted-foreground/40">100 = starting point</span>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {(priceImpact || holders) && (
+              <div className="border-t border-foreground/10 py-4" data-testid="section-liquidity-depth-holders">
+                <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">Liquidity Depth & Distribution</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  {priceImpact && priceImpact.aggregateImpacts.length > 0 && (
+                    <div data-testid="chart-price-impact">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Price Impact (Slippage)</p>
+                      {(() => {
+                        const impacts = priceImpact.aggregateImpacts;
+                        const maxImpact = Math.max(...impacts.map(i => i.priceImpactPercent), 0.01);
+                        const stepW = 400;
+                        const stepH = impacts.length * 28 + 10;
+                        return (
+                          <svg viewBox={`0 0 ${stepW} ${stepH}`} className="w-full" style={{ maxHeight: 200 }}>
+                            {impacts.map((imp, i) => {
+                              const y = i * 28 + 5;
+                              const barW = (imp.priceImpactPercent / maxImpact) * (stepW - 130);
+                              const label = imp.tradeSize >= 1000 ? `$${(imp.tradeSize / 1000).toFixed(0)}K` : `$${imp.tradeSize}`;
+                              const impactColor = imp.priceImpactPercent < 1 ? "#16a34a" : imp.priceImpactPercent < 5 ? "#f59e0b" : "#dc2626";
+                              return (
+                                <g key={i}>
+                                  <text x={0} y={y + 13} className="fill-muted-foreground" fontSize="9" fontFamily="monospace">{label}</text>
+                                  <rect x={50} y={y + 2} width={barW} height={16} fill={impactColor} opacity={0.5} rx={1} />
+                                  <text x={55 + barW} y={y + 13} fill={impactColor} fontSize="8" fontFamily="monospace">{imp.priceImpactPercent.toFixed(2)}%</text>
+                                </g>
+                              );
+                            })}
+                          </svg>
+                        );
+                      })()}
+                      <p className="font-mono text-xs text-muted-foreground/30 mt-1">Total liquidity: {formatUsd(priceImpact.totalLiquidity)}</p>
+                    </div>
+                  )}
+                  {holders && holders.holders.length > 0 && (
+                    <div data-testid="chart-holder-distribution">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">
+                        Top Holders ({holders.totalHolders} total · {holders.topHolderConcentration.toFixed(1)}% top concentration)
+                      </p>
+                      <div className="space-y-0">
+                        {holders.holders.slice(0, 20).map((h, i) => {
+                          const truncAddr = `${h.address.slice(0, 6)}...${h.address.slice(-4)}`;
+                          return (
+                            <div key={i} className="flex items-center gap-2 py-1 border-t border-foreground/5 first:border-t-0" data-testid={`row-holder-${i}`}>
+                              <span className="font-mono text-[10px] text-muted-foreground/40 w-5 text-right">{i + 1}</span>
+                              <span className="font-mono text-[11px] text-muted-foreground w-24 truncate">{truncAddr}</span>
+                              <div className="flex-1 h-2 bg-foreground/5 overflow-hidden">
+                                <div className="h-full bg-primary/60" style={{ width: `${Math.min(h.percentage, 100)}%` }} />
+                              </div>
+                              <span className="font-mono text-[11px] font-medium w-14 text-right">{h.percentage.toFixed(1)}%</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

@@ -1053,6 +1053,92 @@ export async function registerRoutes(
       const liveMc = liveMainPair?.marketCap || 0;
       const tokenVelocity = liveMc > 0 ? liveVolume24h / liveMc : null;
 
+      const validSnapshots = snapshots.filter(s => parseFloat(s.priceUsd || "0") > 0);
+      const prices = validSnapshots.map(s => parseFloat(s.priceUsd || "0"));
+      let macd: { timestamps: string[]; line: number[]; signal: number[]; histogram: number[] } | null = null;
+      if (prices.length >= 26) {
+        const ema = (data: number[], period: number): number[] => {
+          const k = 2 / (period + 1);
+          const result: number[] = [data.slice(0, period).reduce((a, b) => a + b, 0) / period];
+          for (let i = period; i < data.length; i++) {
+            result.push(data[i] * k + result[result.length - 1] * (1 - k));
+          }
+          return result;
+        };
+        const ema12 = ema(prices, 12);
+        const ema26 = ema(prices, 26);
+        const macdLine: number[] = [];
+        const offset = ema12.length - ema26.length;
+        for (let i = 0; i < ema26.length; i++) {
+          macdLine.push(ema12[i + offset] - ema26[i]);
+        }
+        const signalLine = macdLine.length >= 9 ? ema(macdLine, 9) : [];
+        const histogramArr: number[] = [];
+        const sigOffset = macdLine.length - signalLine.length;
+        for (let i = 0; i < signalLine.length; i++) {
+          histogramArr.push(macdLine[i + sigOffset] - signalLine[i]);
+        }
+        const startIdx = validSnapshots.length - signalLine.length;
+        const ts = validSnapshots.slice(startIdx).map(s => s.snapshotAt instanceof Date ? s.snapshotAt.toISOString() : String(s.snapshotAt));
+        macd = {
+          timestamps: ts,
+          line: macdLine.slice(sigOffset),
+          signal: signalLine,
+          histogram: histogramArr,
+        };
+      }
+
+      let volumeProfile: Array<{ priceLevel: number; volume: number }> | null = null;
+      if (prices.length >= 5) {
+        const minP = Math.min(...prices);
+        const maxP = Math.max(...prices);
+        const range = maxP - minP;
+        if (range > 0) {
+          const buckets = 20;
+          const step = range / buckets;
+          const vp: number[] = new Array(buckets).fill(0);
+          for (const s of snapshots) {
+            const p = parseFloat(s.priceUsd || "0");
+            const v = s.volume24h || 0;
+            if (p > 0 && v > 0) {
+              const idx = Math.min(Math.floor((p - minP) / step), buckets - 1);
+              vp[idx] += v;
+            }
+          }
+          volumeProfile = vp.map((vol, i) => ({
+            priceLevel: minP + (i + 0.5) * step,
+            volume: vol,
+          }));
+        }
+      }
+
+      let comparativePerformance: { timestamps: string[]; scoutIndexed: number[]; ethIndexed: number[] } | null = null;
+      try {
+        const wethPairs = await dexscreener.getTokenPairs("0x4200000000000000000000000000000000000006");
+        const wethUsdPair = wethPairs.find(p => p.chainId === "base" && (p.quoteToken.symbol === "USDC" || p.quoteToken.symbol === "USDbC"));
+        if (wethUsdPair && snapshots.length >= 2) {
+          const ethSnapshots = await storage.getTokenSnapshots("0x4200000000000000000000000000000000000006", since);
+          if (ethSnapshots.length >= 2) {
+            const minLen = Math.min(snapshots.length, ethSnapshots.length);
+            const scoutBase = parseFloat(snapshots[0].priceUsd || "0");
+            const ethBase = parseFloat(ethSnapshots[0].priceUsd || "0");
+            if (scoutBase > 0 && ethBase > 0) {
+              const ts: string[] = [];
+              const scoutIdx: number[] = [];
+              const ethIdx: number[] = [];
+              for (let i = 0; i < minLen; i++) {
+                const sp = parseFloat(snapshots[i].priceUsd || "0");
+                const ep = parseFloat(ethSnapshots[i].priceUsd || "0");
+                ts.push(snapshots[i].snapshotAt instanceof Date ? snapshots[i].snapshotAt.toISOString() : String(snapshots[i].snapshotAt));
+                scoutIdx.push(sp > 0 ? (sp / scoutBase) * 100 : scoutIdx.length > 0 ? scoutIdx[scoutIdx.length - 1] : 100);
+                ethIdx.push(ep > 0 ? (ep / ethBase) * 100 : ethIdx.length > 0 ? ethIdx[ethIdx.length - 1] : 100);
+              }
+              comparativePerformance = { timestamps: ts, scoutIndexed: scoutIdx, ethIndexed: ethIdx };
+            }
+          }
+        }
+      } catch {}
+
       res.json({
         vwap,
         volatility,
@@ -1064,6 +1150,9 @@ export async function registerRoutes(
         maxDrawdown,
         sharpeRatio,
         tokenVelocity,
+        macd,
+        volumeProfile,
+        comparativePerformance,
       });
     } catch (err: any) {
       res.status(500).json({ error: "Failed to compute historical analytics" });
@@ -1442,7 +1531,39 @@ export async function registerRoutes(
         });
       }
 
-      res.json({ snapshots, liquidityFlow, bollingerBands });
+      const SWAP_FEE_RATE_H = 0.012;
+      const volumeFlow: Array<{ timestamp: string; value: number }> = [];
+      let vfCumulative = 0;
+      for (let i = 1; i < snapshots.length; i++) {
+        const prev = parseFloat(snapshots[i - 1].priceUsd || "0");
+        const curr = parseFloat(snapshots[i].priceUsd || "0");
+        const vol = snapshots[i].volume24h || 0;
+        if (prev > 0 && curr > 0 && vol > 0) {
+          const change = (curr - prev) / prev;
+          vfCumulative += change * vol;
+        }
+        volumeFlow.push({
+          timestamp: snapshots[i].snapshotAt instanceof Date ? snapshots[i].snapshotAt.toISOString() : String(snapshots[i].snapshotAt),
+          value: vfCumulative,
+        });
+      }
+
+      const feeRevenue: Array<{ timestamp: string; hourlyFees: number; cumulativeFees: number }> = [];
+      let cumFees = 0;
+      for (let i = 1; i < snapshots.length; i++) {
+        const prevVol = snapshots[i - 1].volume24h || 0;
+        const currVol = snapshots[i].volume24h || 0;
+        const deltaVol = Math.max(0, currVol - prevVol);
+        const hourlyFee = deltaVol > 0 ? deltaVol * SWAP_FEE_RATE_H : (currVol * SWAP_FEE_RATE_H) / 24;
+        cumFees += hourlyFee;
+        feeRevenue.push({
+          timestamp: snapshots[i].snapshotAt instanceof Date ? snapshots[i].snapshotAt.toISOString() : String(snapshots[i].snapshotAt),
+          hourlyFees: hourlyFee,
+          cumulativeFees: cumFees,
+        });
+      }
+
+      res.json({ snapshots, liquidityFlow, bollingerBands, volumeFlow, feeRevenue });
     } catch (err: any) {
       res.status(500).json({ error: "Failed to fetch SCOUT history" });
     }
@@ -1469,6 +1590,197 @@ export async function registerRoutes(
       res.json(result);
     } catch (err: any) {
       res.status(500).json({ error: "Failed to fetch portfolio history" });
+    }
+  });
+
+  app.get("/api/scout-token/correlation-matrix", async (req, res) => {
+    try {
+      const days = Math.min(Math.max(parseInt(req.query.days as string) || 7, 1), 90);
+      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      const scoutSnapshots = await storage.getTokenSnapshots(SCOUT_TOKEN_ADDRESS, since);
+      const allWinners = await storage.getWinners();
+      const withTokens = allWinners.filter(w => w.tokenAddress);
+
+      const tokenList = [{ name: "SCOUT", ticker: "SCOUT", address: SCOUT_TOKEN_ADDRESS }];
+      const allReturns: number[][] = [];
+
+      const scoutReturns: number[] = [];
+      for (let i = 1; i < scoutSnapshots.length; i++) {
+        const prev = parseFloat(scoutSnapshots[i - 1].priceUsd || "0");
+        const curr = parseFloat(scoutSnapshots[i].priceUsd || "0");
+        if (prev > 0 && curr > 0) scoutReturns.push((curr - prev) / prev);
+        else scoutReturns.push(0);
+      }
+      allReturns.push(scoutReturns);
+
+      for (const w of withTokens) {
+        tokenList.push({ name: w.name, ticker: w.ticker, address: w.tokenAddress! });
+        const snaps = await storage.getTokenSnapshots(w.tokenAddress!, since);
+        const rets: number[] = [];
+        for (let i = 1; i < snaps.length; i++) {
+          const prev = parseFloat(snaps[i - 1].priceUsd || "0");
+          const curr = parseFloat(snaps[i].priceUsd || "0");
+          if (prev > 0 && curr > 0) rets.push((curr - prev) / prev);
+          else rets.push(0);
+        }
+        allReturns.push(rets);
+      }
+
+      const n = tokenList.length;
+      const matrix: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));
+      for (let i = 0; i < n; i++) {
+        matrix[i][i] = 1;
+        for (let j = i + 1; j < n; j++) {
+          const a = allReturns[i];
+          const b = allReturns[j];
+          const len = Math.min(a.length, b.length);
+          if (len < 3) { matrix[i][j] = 0; matrix[j][i] = 0; continue; }
+          const meanA = a.slice(0, len).reduce((s, v) => s + v, 0) / len;
+          const meanB = b.slice(0, len).reduce((s, v) => s + v, 0) / len;
+          let cov = 0, varA = 0, varB = 0;
+          for (let k = 0; k < len; k++) {
+            cov += (a[k] - meanA) * (b[k] - meanB);
+            varA += (a[k] - meanA) ** 2;
+            varB += (b[k] - meanB) ** 2;
+          }
+          const corr = (varA > 0 && varB > 0) ? cov / Math.sqrt(varA * varB) : 0;
+          matrix[i][j] = corr;
+          matrix[j][i] = corr;
+        }
+      }
+
+      res.json({ tokens: tokenList.map(t => t.ticker), matrix });
+    } catch (err: any) {
+      res.status(500).json({ error: "Failed to compute correlation matrix" });
+    }
+  });
+
+  app.get("/api/scout-token/builder-revenue", async (_req, res) => {
+    try {
+      const SWAP_FEE_RATE_BR = 0.012;
+      const BUILDER_SHARE = 0.57;
+      const allWinners = await storage.getWinners();
+      const withTokens = allWinners.filter(w => w.tokenAddress);
+      const builders: Array<{
+        name: string; ticker: string; tokenAddress: string;
+        dailyRevenue: number; annualizedRevenue: number; volume24h: number;
+        liquidityUsd: number;
+      }> = [];
+
+      let totalDailyRevenue = 0;
+      let totalVolume = 0;
+
+      for (const w of withTokens) {
+        try {
+          const pairs = await dexscreener.getTokenPairs(w.tokenAddress!);
+          const basePair = pairs.find(p => p.chainId === "base") || pairs[0];
+          const vol = basePair?.volume?.h24 || 0;
+          const liq = basePair?.liquidity?.usd || 0;
+          const dailyFees = vol * SWAP_FEE_RATE_BR;
+          const builderDaily = dailyFees * BUILDER_SHARE;
+          totalDailyRevenue += builderDaily;
+          totalVolume += vol;
+          builders.push({
+            name: w.name,
+            ticker: w.ticker,
+            tokenAddress: w.tokenAddress!,
+            dailyRevenue: builderDaily,
+            annualizedRevenue: builderDaily * 365,
+            volume24h: vol,
+            liquidityUsd: liq,
+          });
+        } catch {
+          builders.push({
+            name: w.name, ticker: w.ticker, tokenAddress: w.tokenAddress!,
+            dailyRevenue: 0, annualizedRevenue: 0, volume24h: 0, liquidityUsd: 0,
+          });
+        }
+      }
+      builders.sort((a, b) => b.dailyRevenue - a.dailyRevenue);
+
+      const scoutPairs = await dexscreener.getTokenPairs(SCOUT_TOKEN_ADDRESS);
+      const { totalVolume24h: scoutVol } = getScoutBasePairs(scoutPairs);
+      const scoutDailyFees = scoutVol * SWAP_FEE_RATE_BR;
+
+      res.json({
+        builders,
+        totalDailyRevenue,
+        totalAnnualizedRevenue: totalDailyRevenue * 365,
+        totalBuilderVolume: totalVolume,
+        scoutEcosystemDailyFees: scoutDailyFees,
+        scoutEcosystemAnnualFees: scoutDailyFees * 365,
+        builderFeeShare: BUILDER_SHARE,
+        swapFeeRate: SWAP_FEE_RATE_BR,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: "Failed to compute builder revenue" });
+    }
+  });
+
+  app.get("/api/scout-token/holders", async (_req, res) => {
+    try {
+      const resp = await fetch(
+        `https://api.basescan.org/api?module=token&action=tokenholderlist&contractaddress=${SCOUT_TOKEN_ADDRESS}&page=1&offset=20`,
+        { headers: { "User-Agent": "BuilderScout/1.0" } }
+      );
+      const data = await resp.json() as any;
+      if (data.status === "1" && Array.isArray(data.result)) {
+        const holders = data.result.map((h: any) => ({
+          address: h.TokenHolderAddress,
+          quantity: parseFloat(h.TokenHolderQuantity || "0"),
+        }));
+        const totalSupply = holders.reduce((s: number, h: any) => s + h.quantity, 0);
+        res.json({
+          holders: holders.map((h: any) => ({
+            ...h,
+            percentage: totalSupply > 0 ? (h.quantity / totalSupply) * 100 : 0,
+          })),
+          totalHolders: holders.length,
+          topHolderConcentration: totalSupply > 0 ? (holders.slice(0, 5).reduce((s: number, h: any) => s + h.quantity, 0) / totalSupply) * 100 : 0,
+        });
+      } else {
+        res.json({ holders: [], totalHolders: 0, topHolderConcentration: 0, note: "Basescan API limit or no data" });
+      }
+    } catch (err: any) {
+      res.json({ holders: [], totalHolders: 0, topHolderConcentration: 0, note: "Failed to fetch holder data" });
+    }
+  });
+
+  app.get("/api/scout-token/price-impact", async (_req, res) => {
+    try {
+      const pairs = await dexscreener.getTokenPairs(SCOUT_TOKEN_ADDRESS);
+      const { basePairs } = getScoutBasePairs(pairs);
+      const tradeSizes = [100, 500, 1000, 5000, 10000];
+
+      const poolImpacts: Array<{
+        pair: string; quote: string; liquidity: number;
+        impacts: Array<{ tradeSize: number; priceImpactPercent: number }>;
+      }> = [];
+
+      for (const p of basePairs) {
+        const liq = p.liquidity?.usd || 0;
+        if (liq <= 0) continue;
+        const impacts = tradeSizes.map(size => ({
+          tradeSize: size,
+          priceImpactPercent: (size / (2 * liq)) * 100,
+        }));
+        poolImpacts.push({
+          pair: `SCOUT/${p.quoteToken.symbol}`,
+          quote: p.quoteToken.symbol,
+          liquidity: liq,
+          impacts,
+        });
+      }
+
+      const totalLiq = basePairs.reduce((s, p) => s + (p.liquidity?.usd || 0), 0);
+      const aggregateImpacts = tradeSizes.map(size => ({
+        tradeSize: size,
+        priceImpactPercent: totalLiq > 0 ? (size / (2 * totalLiq)) * 100 : 100,
+      }));
+
+      res.json({ poolImpacts, aggregateImpacts, totalLiquidity: totalLiq });
+    } catch (err: any) {
+      res.status(500).json({ error: "Failed to compute price impact" });
     }
   });
 
