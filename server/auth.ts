@@ -30,6 +30,7 @@ const updateSettingsSchema = z.object({
   profileVisibility: z.enum(["public", "private"]).optional(),
   feedNotifications: z.boolean().optional(),
   displayScore: z.boolean().optional(),
+  bankrConfirmed: z.boolean().optional(),
 });
 import { verifyMessage } from "viem";
 import * as talent from "./services/talent";
@@ -1098,7 +1099,7 @@ Keep responses under 300 words. Focus on actionable next steps.`;
       const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
       if (!builder) return res.status(404).json({ message: "Builder not found" });
 
-      const defaults = { profileVisibility: "public", feedNotifications: true, displayScore: true };
+      const defaults = { profileVisibility: "public", feedNotifications: true, displayScore: true, bankrConfirmed: false };
       const settings = { ...defaults, ...(builder.settings as Record<string, any> || {}) };
       res.json(settings);
     } catch (error) {

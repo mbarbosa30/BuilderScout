@@ -129,6 +129,7 @@ interface BuilderSettings {
   profileVisibility: string;
   feedNotifications: boolean;
   displayScore: boolean;
+  bankrConfirmed: boolean;
 }
 
 interface FeeEarnings {
@@ -971,17 +972,33 @@ export default function BuilderPortal() {
                                   </p>
                                 </div>
                               </div>
-                              <div className="flex items-start gap-3">
-                                <div className="h-5 w-5 shrink-0 border-2 border-muted-foreground/30" />
-                                <div>
-                                  <p className="text-sm font-medium">Create a Bankr account</p>
-                                  <p className="text-xs text-muted-foreground">
-                                    Sign up at{" "}
-                                    <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">bankr.bot</a>
-                                    {" "}with the same X (Twitter) account linked to your Talent profile. This lets you launch tokens directly from BuilderScout.
-                                  </p>
-                                </div>
-                              </div>
+                              {(() => {
+                                const bankrDone = pipelineStatus.launched || settings?.bankrConfirmed;
+                                return (
+                                  <div className="flex items-start gap-3">
+                                    <div className={`h-5 w-5 shrink-0 border-2 flex items-center justify-center ${bankrDone ? "border-green-500 bg-green-500" : "border-muted-foreground/30"}`}>
+                                      {bankrDone && <Check className="h-3 w-3 text-background" />}
+                                    </div>
+                                    <div>
+                                      <p className={`text-sm font-medium ${bankrDone ? "text-muted-foreground line-through" : ""}`}>Set up Bankr account</p>
+                                      <p className="text-xs text-muted-foreground">
+                                        Sign up at{" "}
+                                        <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">bankr.bot</a>
+                                        {" "}with the same X (Twitter) account linked to your Talent profile. This lets you launch tokens directly from BuilderScout.
+                                      </p>
+                                      {!bankrDone && (
+                                        <button
+                                          onClick={() => updateSettingsMutation.mutate({ bankrConfirmed: true })}
+                                          className="mt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-green-500 hover:text-green-400 transition-colors flex items-center gap-1"
+                                          data-testid="button-confirm-bankr"
+                                        >
+                                          <Check className="h-3 w-3" /> I already have an account
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </div>
                         </div>
