@@ -190,3 +190,17 @@ export const postComments = pgTable("post_comments", {
 export const insertPostCommentSchema = createInsertSchema(postComments).omit({ id: true, createdAt: true });
 export type InsertPostComment = z.infer<typeof insertPostCommentSchema>;
 export type PostComment = typeof postComments.$inferSelect;
+
+export const builderNotifications = pgTable("builder_notifications", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").notNull(),
+  type: text("type").notNull(),
+  message: text("message").notNull(),
+  relatedPostId: integer("related_post_id"),
+  read: boolean("read").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertBuilderNotificationSchema = createInsertSchema(builderNotifications).omit({ id: true, createdAt: true });
+export type InsertBuilderNotification = z.infer<typeof insertBuilderNotificationSchema>;
+export type BuilderNotification = typeof builderNotifications.$inferSelect;

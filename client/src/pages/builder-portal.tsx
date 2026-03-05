@@ -34,6 +34,11 @@ import {
   PanelLeftClose,
   PanelLeft,
   User,
+  Bell,
+  Users,
+  DollarSign,
+  BarChart3,
+  Activity,
 } from "lucide-react";
 
 interface BuilderProfile {
@@ -117,6 +122,55 @@ interface BuilderSettings {
   profileVisibility: string;
   feedNotifications: boolean;
   displayScore: boolean;
+}
+
+interface FeeEarnings {
+  totalEstimatedFees: number;
+  dailyFees: number;
+  tokens: { symbol: string; address: string; volume24h: number; estimatedFees: number }[];
+}
+
+interface PipelineStatus {
+  joined: boolean;
+  verified: boolean;
+  scored: boolean;
+  launched: boolean;
+  graduated: boolean;
+}
+
+interface LeaderboardEntry {
+  id: number;
+  displayName: string;
+  imageUrl: string | null;
+  score: number | null;
+  rankPosition: number | null;
+  humanCheckmark: boolean;
+  mainRole: string | null;
+  tags: string[];
+}
+
+interface TokenHistoryPoint {
+  timestamp: string;
+  priceUsd: string | null;
+  volume24h: number | null;
+  liquidity: number | null;
+}
+
+interface BuilderNotification {
+  id: number;
+  builderId: number;
+  type: string;
+  message: string;
+  relatedPostId: number | null;
+  read: boolean;
+  createdAt: string;
+}
+
+interface BuilderAnalytics {
+  totalPosts: number;
+  totalLikes: number;
+  totalComments: number;
+  totalProjects: number;
 }
 
 function formatUsd(val: number | null | undefined): string {
@@ -282,12 +336,69 @@ function PostCard({ post, onLikeToggle }: { post: FeedPost; onLikeToggle: (id: n
   );
 }
 
+function SparklineChart({ data, height = 60 }: { data: TokenHistoryPoint[]; height?: number }) {
+  if (data.length < 2) return null;
+  const prices = data.map(d => parseFloat(d.priceUsd || "0")).filter(p => p > 0);
+  if (prices.length < 2) return null;
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  const range = max - min || 1;
+  const w = 300;
+  const pad = 2;
+  const h = height - pad * 2;
+  const points = prices.map((p, i) => {
+    const x = (i / (prices.length - 1)) * w;
+    const y = pad + h - ((p - min) / range) * h;
+    return `${x},${y}`;
+  });
+  const trend = prices[prices.length - 1] >= prices[0];
+  const color = trend ? "rgb(34,197,94)" : "rgb(239,68,68)";
+  return (
+    <svg viewBox={`0 0 ${w} ${height}`} className="w-full" preserveAspectRatio="none" data-testid="chart-sparkline">
+      <polyline fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" points={points.join(" ")} />
+      <polyline fill={trend ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.1)"} stroke="none" points={`0,${height} ${points.join(" ")} ${w},${height}`} />
+    </svg>
+  );
+}
+
+function PipelineIndicator({ status }: { status: PipelineStatus }) {
+  const steps = [
+    { key: "joined", label: "Joined" },
+    { key: "verified", label: "Verified" },
+    { key: "scored", label: "Scored" },
+    { key: "launched", label: "Launched" },
+    { key: "graduated", label: "Graduated" },
+  ] as const;
+
+  const activeIndex = steps.reduce((acc, step, i) => status[step.key] ? i : acc, 0);
+
+  return (
+    <div className="flex items-center gap-0 w-full" data-testid="pipeline-indicator">
+      {steps.map((step, i) => {
+        const isComplete = status[step.key];
+        const isActive = i === activeIndex && isComplete;
+        return (
+          <div key={step.key} className="flex items-center flex-1 min-w-0">
+            <div className="flex flex-col items-center flex-1 min-w-0">
+              <div className={`h-3 w-3 shrink-0 border-2 transition-colors ${isComplete ? "bg-green-500 border-green-500" : "bg-transparent border-muted-foreground/30"} ${isActive ? "ring-2 ring-green-500/30" : ""}`} data-testid={`pipeline-step-${step.key}`} />
+              <span className={`font-mono text-[9px] uppercase tracking-[0.05em] mt-1.5 text-center truncate w-full ${isComplete ? "text-foreground" : "text-muted-foreground/50"}`}>{step.label}</span>
+            </div>
+            {i < steps.length - 1 && (
+              <div className={`h-[2px] w-full min-w-2 mt-[-14px] ${status[steps[i + 1].key] ? "bg-green-500" : "bg-muted-foreground/15"}`} />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function BuilderPortal() {
   const { user, logout } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"profile" | "projects" | "feed" | "advisor" | "settings">("profile");
+  const [activeTab, setActiveTab] = useState<"profile" | "projects" | "feed" | "builders" | "advisor" | "notifications" | "settings">("profile");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [postContent, setPostContent] = useState("");
@@ -516,6 +627,76 @@ export default function BuilderPortal() {
     },
   });
 
+  const { data: feeEarnings } = useQuery<FeeEarnings>({
+    queryKey: ["/api/builder/fee-earnings"],
+    queryFn: async () => {
+      const res = await fetch("/api/builder/fee-earnings", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: user?.role === "builder",
+  });
+
+  const { data: pipelineStatus } = useQuery<PipelineStatus>({
+    queryKey: ["/api/builder/pipeline-status"],
+    queryFn: async () => {
+      const res = await fetch("/api/builder/pipeline-status", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: user?.role === "builder",
+  });
+
+  const { data: leaderboard = [], isLoading: leaderboardLoading } = useQuery<LeaderboardEntry[]>({
+    queryKey: ["/api/builder/leaderboard"],
+    queryFn: async () => {
+      const res = await fetch("/api/builder/leaderboard", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: user?.role === "builder",
+  });
+
+  const { data: tokenHistory = [] } = useQuery<TokenHistoryPoint[]>({
+    queryKey: ["/api/builder/token-history"],
+    queryFn: async () => {
+      const res = await fetch("/api/builder/token-history", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: user?.role === "builder",
+  });
+
+  const { data: notificationsData } = useQuery<{ notifications: BuilderNotification[]; unreadCount: number }>({
+    queryKey: ["/api/builder/notifications"],
+    queryFn: async () => {
+      const res = await fetch("/api/builder/notifications", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: user?.role === "builder",
+    refetchInterval: 30000,
+  });
+
+  const markNotificationsReadMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/builder/notifications/read", { method: "PATCH", credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/builder/notifications"] }),
+  });
+
+  const { data: analytics } = useQuery<BuilderAnalytics>({
+    queryKey: ["/api/builder/analytics"],
+    queryFn: async () => {
+      const res = await fetch("/api/builder/analytics", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: user?.role === "builder",
+  });
+
   const updateSettingsMutation = useMutation({
     mutationFn: async (updates: Partial<BuilderSettings>) => {
       const res = await fetch("/api/builder/settings", {
@@ -556,11 +737,15 @@ export default function BuilderPortal() {
         .slice(0, 8)
     : [];
 
+  const unreadCount = notificationsData?.unreadCount || 0;
+
   const navItems = [
     { key: "profile" as const, label: "Profile", icon: User },
     { key: "projects" as const, label: "Projects", icon: FolderOpen },
     { key: "feed" as const, label: "Feed", icon: MessageCircle },
+    { key: "builders" as const, label: "Builders", icon: Users },
     { key: "advisor" as const, label: "AI Advisor", icon: Sparkles },
+    { key: "notifications" as const, label: "Notifications", icon: Bell, badge: unreadCount },
     { key: "settings" as const, label: "Settings", icon: Settings },
   ];
 
@@ -615,14 +800,20 @@ export default function BuilderPortal() {
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.key;
+            const badge = "badge" in item ? (item as any).badge : 0;
             return (
               <button
                 key={item.key}
-                onClick={() => { setActiveTab(item.key); setIsMobileMenuOpen(false); }}
+                onClick={() => { setActiveTab(item.key); setIsMobileMenuOpen(false); if (item.key === "notifications" && unreadCount > 0) markNotificationsReadMutation.mutate(); }}
                 className={`w-full flex items-center gap-3 transition-colors ${sidebarOpen ? "px-4 py-2.5" : "px-0 py-2.5 justify-center"} ${isActive ? "text-foreground bg-foreground/[0.05] border-l-2 border-primary" : "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.02] border-l-2 border-transparent"}`}
                 data-testid={`nav-${item.key}`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                <div className="relative shrink-0">
+                  <Icon className="h-4 w-4" />
+                  {badge > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 h-3.5 min-w-3.5 flex items-center justify-center bg-red-500 text-white text-[8px] font-bold px-0.5" data-testid={`badge-${item.key}`}>{badge > 9 ? "9+" : badge}</span>
+                  )}
+                </div>
                 {sidebarOpen && (
                   <span className="font-mono text-[11px] uppercase tracking-[0.08em] flex-1 text-left">{item.label}</span>
                 )}
@@ -848,6 +1039,76 @@ export default function BuilderPortal() {
                           </div>
                         </div>
                       )}
+                      {tokenHistory.length >= 2 && (
+                        <div className="border-t border-foreground/10 pt-3 mt-3">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">7-Day Price Trend</p>
+                          <SparklineChart data={tokenHistory} height={80} />
+                        </div>
+                      )}
+                    </section>
+                  )}
+
+                  {pipelineStatus && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-pipeline">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                        <Activity className="h-4 w-4" /> Builder Pipeline
+                      </h2>
+                      <PipelineIndicator status={pipelineStatus} />
+                    </section>
+                  )}
+
+                  {feeEarnings && (feeEarnings.dailyFees > 0 || feeEarnings.tokens.length > 0) && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-fee-earnings">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                        <DollarSign className="h-4 w-4" /> Fee Earnings
+                      </h2>
+                      <p className="text-xs text-muted-foreground mb-3">Estimated swap fee revenue from your token's trading volume (1% fee, 57% builder share).</p>
+                      <div className="grid grid-cols-2 gap-4 mb-3">
+                        <div className="border border-border p-3" data-testid="stat-daily-fees">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Daily Fees</p>
+                          <p className="font-mono text-lg font-bold">{formatUsd(feeEarnings.dailyFees)}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-total-fees">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Est. Total (30d)</p>
+                          <p className="font-mono text-lg font-bold">{formatUsd(feeEarnings.totalEstimatedFees)}</p>
+                        </div>
+                      </div>
+                      {feeEarnings.tokens.length > 0 && (
+                        <div className="space-y-2">
+                          {feeEarnings.tokens.map((t) => (
+                            <div key={t.address} className="flex items-center justify-between text-xs font-mono border border-border p-2" data-testid={`fee-token-${t.symbol}`}>
+                              <span className="font-medium">${t.symbol}</span>
+                              <span className="text-muted-foreground">Vol: {formatUsd(t.volume24h)} | Fees: {formatUsd(t.estimatedFees)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  )}
+
+                  {analytics && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-analytics">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                        <BarChart3 className="h-4 w-4" /> Your Activity
+                      </h2>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div className="border border-border p-3" data-testid="stat-total-posts">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Posts</p>
+                          <p className="font-mono text-xl font-bold">{analytics.totalPosts}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-total-likes">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Likes Received</p>
+                          <p className="font-mono text-xl font-bold">{analytics.totalLikes}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-total-comments">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Comments</p>
+                          <p className="font-mono text-xl font-bold">{analytics.totalComments}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-total-projects">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Projects</p>
+                          <p className="font-mono text-xl font-bold">{analytics.totalProjects}</p>
+                        </div>
+                      </div>
                     </section>
                   )}
                 </>
@@ -1060,6 +1321,86 @@ export default function BuilderPortal() {
                     <div>
                       {feed.map((post) => (
                         <PostCard key={post.id} post={post} onLikeToggle={(id) => likeMutation.mutate(id)} />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {activeTab === "builders" && (
+                <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-builders">
+                  <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
+                    <Users className="h-4 w-4" /> Builder Leaderboard
+                  </h2>
+                  <p className="text-xs text-muted-foreground mb-4">Top builders ranked by Talent Protocol score.</p>
+                  {leaderboardLoading ? (
+                    <div className="space-y-3">
+                      {[1, 2, 3].map(i => <div key={i} className="h-14 bg-muted/30 animate-pulse" />)}
+                    </div>
+                  ) : leaderboard.length === 0 ? (
+                    <p className="text-xs text-muted-foreground text-center py-6">No public builders yet.</p>
+                  ) : (
+                    <div className="space-y-1">
+                      {leaderboard.map((b, i) => (
+                        <div key={b.id} className="flex items-center gap-3 p-3 border border-border hover:bg-foreground/[0.02] transition-colors" data-testid={`leaderboard-entry-${b.id}`}>
+                          <span className="font-mono text-sm font-bold text-muted-foreground w-8 text-right shrink-0" data-testid={`text-rank-${b.id}`}>
+                            {b.rankPosition ? `#${b.rankPosition}` : `${i + 1}.`}
+                          </span>
+                          {b.imageUrl ? (
+                            <img src={b.imageUrl} alt="" className="h-9 w-9 object-cover bg-muted shrink-0" />
+                          ) : (
+                            <div className="h-9 w-9 bg-muted flex items-center justify-center shrink-0">
+                              <User className="h-4 w-4 text-muted-foreground" />
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium text-sm truncate">{b.displayName}</span>
+                              {b.humanCheckmark && <Shield className="h-3 w-3 text-green-500 shrink-0" />}
+                            </div>
+                            {b.mainRole && <p className="font-mono text-[10px] text-muted-foreground truncate">{b.mainRole}</p>}
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className="font-mono text-sm font-bold" data-testid={`text-score-${b.id}`}>{b.score ?? "—"}</p>
+                            <p className="font-mono text-[9px] text-muted-foreground uppercase">pts</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {activeTab === "notifications" && (
+                <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-notifications">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                        <Bell className="h-4 w-4" /> Notifications
+                      </h2>
+                      <p className="text-xs text-muted-foreground mt-1">Activity on your posts and projects.</p>
+                    </div>
+                    {(notificationsData?.unreadCount || 0) > 0 && (
+                      <Button variant="outline" size="sm" onClick={() => markNotificationsReadMutation.mutate()} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-mark-all-read">
+                        Mark all read
+                      </Button>
+                    )}
+                  </div>
+                  {!notificationsData?.notifications?.length ? (
+                    <p className="text-xs text-muted-foreground text-center py-6">No notifications yet. Interact with the builder feed to get started.</p>
+                  ) : (
+                    <div className="space-y-1">
+                      {notificationsData.notifications.map((n) => (
+                        <div key={n.id} className={`flex items-center gap-3 p-3 border border-border transition-colors ${!n.read ? "bg-foreground/[0.03]" : ""}`} data-testid={`notification-${n.id}`}>
+                          <div className={`h-8 w-8 flex items-center justify-center shrink-0 ${n.type === "like" ? "text-red-500" : n.type === "comment" ? "text-blue-500" : "text-muted-foreground"}`}>
+                            {n.type === "like" ? <Heart className="h-4 w-4" /> : n.type === "comment" ? <MessageCircle className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm truncate" data-testid={`text-notification-message-${n.id}`}>{n.message}</p>
+                            <p className="font-mono text-[10px] text-muted-foreground">{timeAgo(n.createdAt)}</p>
+                          </div>
+                          {!n.read && <div className="h-2 w-2 bg-primary shrink-0" />}
+                        </div>
                       ))}
                     </div>
                   )}

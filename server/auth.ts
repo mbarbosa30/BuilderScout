@@ -5,8 +5,8 @@ import crypto from "crypto";
 import type { Express, RequestHandler } from "express";
 import { db } from "./db";
 import { users, type User } from "@shared/models/auth";
-import { builders, builderPosts, postLikes, postComments, builderProjects } from "@shared/schema";
-import { eq, count, desc, sql, and } from "drizzle-orm";
+import { builders, builderPosts, postLikes, postComments, builderProjects, builderNotifications, tokenSnapshots, winners } from "@shared/schema";
+import { eq, count, desc, sql, and, gte, asc, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import * as bankr from "./services/bankr";
 
@@ -606,6 +606,18 @@ function registerBuilderRoutes(app: Express) {
         res.json({ liked: false });
       } else {
         await db.insert(postLikes).values({ postId, builderId: user.builderId });
+
+        const [post] = await db.select().from(builderPosts).where(eq(builderPosts.id, postId));
+        if (post && post.builderId !== user.builderId) {
+          const [liker] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+          await db.insert(builderNotifications).values({
+            builderId: post.builderId,
+            type: "like",
+            message: `${liker?.displayName || "Someone"} liked your post`,
+            relatedPostId: postId,
+          });
+        }
+
         res.json({ liked: true });
       }
     } catch (error) {
@@ -667,6 +679,17 @@ function registerBuilderRoutes(app: Express) {
         .insert(postComments)
         .values({ postId, builderId: user.builderId, content: content.trim() })
         .returning();
+
+      const [post] = await db.select().from(builderPosts).where(eq(builderPosts.id, postId));
+      if (post && post.builderId !== user.builderId) {
+        const [commenter] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+        await db.insert(builderNotifications).values({
+          builderId: post.builderId,
+          type: "comment",
+          message: `${commenter?.displayName || "Someone"} commented on your post`,
+          relatedPostId: postId,
+        });
+      }
 
       res.status(201).json(comment);
     } catch (error) {
@@ -1102,6 +1125,245 @@ Keep responses under 300 words. Focus on actionable next steps.`;
     } catch (error) {
       console.error("Update settings error:", error);
       res.status(500).json({ message: "Failed to update settings" });
+    }
+  });
+
+  const SWAP_FEE_RATE = 0.01;
+  const BUILDER_SHARE = 0.57;
+
+  app.get("/api/builder/fee-earnings", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const projects = await db.select().from(builderProjects)
+        .where(and(eq(builderProjects.builderId, user.builderId), isNotNull(builderProjects.tokenAddress)));
+
+      const tokens: { symbol: string; address: string; volume24h: number; estimatedFees: number }[] = [];
+      let totalEstimatedFees = 0;
+      let dailyFees = 0;
+
+      for (const project of projects) {
+        if (!project.tokenAddress) continue;
+        const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        const snapshots = await db.select().from(tokenSnapshots)
+          .where(and(
+            eq(tokenSnapshots.tokenAddress, project.tokenAddress.toLowerCase()),
+            gte(tokenSnapshots.snapshotAt, since)
+          ))
+          .orderBy(desc(tokenSnapshots.snapshotAt));
+
+        const latestVolume = snapshots[0]?.volume24h ?? 0;
+        const dailyFee = latestVolume * SWAP_FEE_RATE * BUILDER_SHARE;
+        dailyFees += dailyFee;
+
+        let totalVolume = 0;
+        for (const snap of snapshots) {
+          totalVolume += (snap.volume24h ?? 0) / 24;
+        }
+        const totalFee = totalVolume * SWAP_FEE_RATE * BUILDER_SHARE;
+        totalEstimatedFees += totalFee;
+
+        tokens.push({
+          symbol: project.tokenSymbol || "TOKEN",
+          address: project.tokenAddress,
+          volume24h: latestVolume,
+          estimatedFees: totalFee,
+        });
+      }
+
+      res.json({ totalEstimatedFees, dailyFees, tokens });
+    } catch (error) {
+      console.error("Fee earnings error:", error);
+      res.status(500).json({ message: "Failed to calculate fee earnings" });
+    }
+  });
+
+  app.get("/api/builder/pipeline-status", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      if (!builder) return res.status(404).json({ message: "Builder not found" });
+
+      const projects = await db.select().from(builderProjects)
+        .where(eq(builderProjects.builderId, user.builderId));
+
+      const hasLaunched = projects.some(p => p.status === "launched" || p.status === "live" || p.tokenAddress);
+
+      let hasGraduated = false;
+      if (hasLaunched) {
+        const tokenAddresses = projects.filter(p => p.tokenAddress).map(p => p.tokenAddress!.toLowerCase());
+        if (tokenAddresses.length > 0) {
+          const allWinners = await db.select().from(winners);
+          hasGraduated = allWinners.some(w => w.tokenAddress && tokenAddresses.includes(w.tokenAddress.toLowerCase()));
+        }
+      }
+
+      res.json({
+        joined: true,
+        verified: builder.walletVerified,
+        scored: builder.score != null && builder.score > 0,
+        launched: hasLaunched,
+        graduated: hasGraduated,
+      });
+    } catch (error) {
+      console.error("Pipeline status error:", error);
+      res.status(500).json({ message: "Failed to get pipeline status" });
+    }
+  });
+
+  app.get("/api/builder/leaderboard", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder") {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const allBuilders = await db.select({
+        id: builders.id,
+        displayName: builders.displayName,
+        imageUrl: builders.imageUrl,
+        score: builders.score,
+        rankPosition: builders.rankPosition,
+        humanCheckmark: builders.humanCheckmark,
+        mainRole: builders.mainRole,
+        tags: builders.tags,
+        settings: builders.settings,
+      }).from(builders)
+        .orderBy(sql`${builders.rankPosition} ASC NULLS LAST`, desc(builders.score))
+        .limit(50);
+
+      const publicBuilders = allBuilders.filter(b => {
+        const s = (b.settings as Record<string, any>) || {};
+        return s.profileVisibility !== "private";
+      }).map(({ settings, ...rest }) => rest);
+
+      res.json(publicBuilders);
+    } catch (error) {
+      console.error("Leaderboard error:", error);
+      res.status(500).json({ message: "Failed to get leaderboard" });
+    }
+  });
+
+  app.get("/api/builder/token-history", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const projects = await db.select().from(builderProjects)
+        .where(and(eq(builderProjects.builderId, user.builderId), isNotNull(builderProjects.tokenAddress)));
+
+      const tokenAddress = projects[0]?.tokenAddress;
+      if (!tokenAddress) {
+        return res.json([]);
+      }
+
+      const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const snapshots = await db.select({
+        timestamp: tokenSnapshots.snapshotAt,
+        priceUsd: tokenSnapshots.priceUsd,
+        volume24h: tokenSnapshots.volume24h,
+        liquidity: tokenSnapshots.liquidity,
+      }).from(tokenSnapshots)
+        .where(and(
+          eq(tokenSnapshots.tokenAddress, tokenAddress.toLowerCase()),
+          gte(tokenSnapshots.snapshotAt, since)
+        ))
+        .orderBy(asc(tokenSnapshots.snapshotAt));
+
+      res.json(snapshots);
+    } catch (error) {
+      console.error("Token history error:", error);
+      res.status(500).json({ message: "Failed to get token history" });
+    }
+  });
+
+  app.get("/api/builder/notifications", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const notifications = await db.select().from(builderNotifications)
+        .where(eq(builderNotifications.builderId, user.builderId))
+        .orderBy(desc(builderNotifications.createdAt))
+        .limit(50);
+
+      const [unreadResult] = await db.select({ count: count() }).from(builderNotifications)
+        .where(and(eq(builderNotifications.builderId, user.builderId), eq(builderNotifications.read, false)));
+
+      res.json({ notifications, unreadCount: unreadResult?.count || 0 });
+    } catch (error) {
+      console.error("Get notifications error:", error);
+      res.status(500).json({ message: "Failed to get notifications" });
+    }
+  });
+
+  app.patch("/api/builder/notifications/read", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      await db.update(builderNotifications)
+        .set({ read: true })
+        .where(and(eq(builderNotifications.builderId, user.builderId), eq(builderNotifications.read, false)));
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Mark notifications read error:", error);
+      res.status(500).json({ message: "Failed to mark notifications as read" });
+    }
+  });
+
+  app.get("/api/builder/analytics", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const [postsResult] = await db.select({ count: count() }).from(builderPosts)
+        .where(eq(builderPosts.builderId, user.builderId));
+
+      const myPostIds = await db.select({ id: builderPosts.id }).from(builderPosts)
+        .where(eq(builderPosts.builderId, user.builderId));
+      const postIds = myPostIds.map(p => p.id);
+
+      let totalLikes = 0;
+      let totalComments = 0;
+      if (postIds.length > 0) {
+        const [likesResult] = await db.select({ count: count() }).from(postLikes)
+          .where(sql`${postLikes.postId} IN (${sql.join(postIds.map(id => sql`${id}`), sql`, `)})`);
+        totalLikes = likesResult?.count || 0;
+
+        const [commentsResult] = await db.select({ count: count() }).from(postComments)
+          .where(sql`${postComments.postId} IN (${sql.join(postIds.map(id => sql`${id}`), sql`, `)})`);
+        totalComments = commentsResult?.count || 0;
+      }
+
+      const [projectsResult] = await db.select({ count: count() }).from(builderProjects)
+        .where(eq(builderProjects.builderId, user.builderId));
+
+      res.json({
+        totalPosts: postsResult?.count || 0,
+        totalLikes,
+        totalComments,
+        totalProjects: projectsResult?.count || 0,
+      });
+    } catch (error) {
+      console.error("Analytics error:", error);
+      res.status(500).json({ message: "Failed to get analytics" });
     }
   });
 }
