@@ -900,12 +900,12 @@ export default function BuilderPortal() {
 
         <main className="flex-1 overflow-y-auto p-4 md:p-6">
           {profileLoading ? (
-            <div className="space-y-6 max-w-3xl">
+            <div className="space-y-6 max-w-3xl mx-auto">
               <div className="h-32 bg-muted/30 animate-pulse" />
               <div className="h-48 bg-muted/30 animate-pulse" />
             </div>
           ) : profile ? (
-            <div className="space-y-6 max-w-3xl">
+            <div className="space-y-6 max-w-3xl mx-auto">
 
               {activeTab === "profile" && (
                 <>
