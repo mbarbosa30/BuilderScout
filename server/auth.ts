@@ -5,8 +5,8 @@ import crypto from "crypto";
 import type { Express, RequestHandler } from "express";
 import { db } from "./db";
 import { users, type User } from "@shared/models/auth";
-import { builders } from "@shared/schema";
-import { eq, count } from "drizzle-orm";
+import { builders, builderPosts, postLikes, postComments } from "@shared/schema";
+import { eq, count, desc, sql, and } from "drizzle-orm";
 import { verifyMessage } from "viem";
 import * as talent from "./services/talent";
 
@@ -21,6 +21,18 @@ declare module "express-session" {
 function safeUser(user: User) {
   const { password: _, ...safe } = user;
   return safe;
+}
+
+async function generateBuilderCode(wallet: string): Promise<string> {
+  const base = `bc_${wallet.slice(2, 10).toLowerCase()}`;
+  const [existing] = await db.select().from(builders).where(eq(builders.builderCode, base));
+  if (!existing) return base;
+  for (let i = 1; i < 100; i++) {
+    const candidate = `${base}${i}`;
+    const [dup] = await db.select().from(builders).where(eq(builders.builderCode, candidate));
+    if (!dup) return candidate;
+  }
+  return `bc_${crypto.randomBytes(6).toString("hex")}`;
 }
 
 export function setupAuth(app: Express) {
@@ -233,6 +245,7 @@ export function registerAuthRoutes(app: Express) {
             credentials = await talent.getBuilderCredentials(talentProfile.id);
           } catch {}
 
+          const autoCode = await generateBuilderCode(normalizedWallet);
           const [newBuilder] = await db
             .insert(builders)
             .values({
@@ -244,6 +257,7 @@ export function registerAuthRoutes(app: Express) {
               mainWallet: normalizedWallet,
               humanCheckmark: talentProfile.humanCheckmark || false,
               walletVerified: true,
+              builderCode: autoCode,
               tags: talentProfile.tags || [],
               mainRole: talentProfile.mainRole,
               rankPosition: talentProfile.rankPosition,
@@ -255,6 +269,7 @@ export function registerAuthRoutes(app: Express) {
             .returning();
           builder = newBuilder;
         } else {
+          const autoCode = await generateBuilderCode(normalizedWallet);
           const tempId = `wallet_${normalizedWallet}`;
           const [newBuilder] = await db
             .insert(builders)
@@ -263,16 +278,22 @@ export function registerAuthRoutes(app: Express) {
               displayName: `${normalizedWallet.slice(0, 6)}...${normalizedWallet.slice(-4)}`,
               mainWallet: normalizedWallet,
               walletVerified: true,
+              builderCode: autoCode,
             })
             .returning();
           builder = newBuilder;
         }
       } else {
+        const updates: Record<string, any> = {};
         if (!builder.walletVerified) {
-          await db
-            .update(builders)
-            .set({ walletVerified: true, updatedAt: new Date() })
-            .where(eq(builders.id, builder.id));
+          updates.walletVerified = true;
+        }
+        if (!builder.builderCode) {
+          updates.builderCode = await generateBuilderCode(normalizedWallet);
+        }
+        if (Object.keys(updates).length > 0) {
+          updates.updatedAt = new Date();
+          await db.update(builders).set(updates).where(eq(builders.id, builder.id));
         }
       }
 
@@ -511,31 +532,157 @@ function registerBuilderRoutes(app: Express) {
     }
   });
 
-  app.get("/api/builder/feed", async (_req, res) => {
+  app.get("/api/builder/feed", isAuthenticated, async (req, res) => {
     try {
-      const { scouts } = await import("@shared/schema");
-      const allScouts = await db
-        .select({
-          id: scouts.id,
-          type: scouts.type,
-          author: scouts.author,
-          project: scouts.project,
-          ticker: scouts.ticker,
-          tokenAddress: scouts.tokenAddress,
-          score: scouts.score,
-          status: scouts.status,
-          description: scouts.description,
-          tweetUrl: scouts.tweetUrl,
-          createdAt: scouts.createdAt,
-        })
-        .from(scouts)
-        .orderBy(scouts.createdAt);
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+      const currentBuilderId = user.builderId;
 
-      const reversed = allScouts.reverse();
-      res.json(reversed);
+      const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
+      const offset = parseInt(req.query.offset as string) || 0;
+
+      const posts = await db
+        .select({
+          id: builderPosts.id,
+          content: builderPosts.content,
+          createdAt: builderPosts.createdAt,
+          builderId: builderPosts.builderId,
+          authorName: builders.displayName,
+          authorImage: builders.imageUrl,
+          authorScore: builders.score,
+          authorHandle: builders.twitterHandle,
+          likeCount: sql<number>`(SELECT COUNT(*) FROM post_likes WHERE post_id = ${builderPosts.id})::int`,
+          commentCount: sql<number>`(SELECT COUNT(*) FROM post_comments WHERE post_id = ${builderPosts.id})::int`,
+          liked: sql<boolean>`EXISTS(SELECT 1 FROM post_likes WHERE post_id = ${builderPosts.id} AND builder_id = ${currentBuilderId})`,
+        })
+        .from(builderPosts)
+        .leftJoin(builders, eq(builderPosts.builderId, builders.id))
+        .orderBy(desc(builderPosts.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      res.json(posts);
     } catch (error) {
       console.error("Get builder feed error:", error);
       res.status(500).json({ message: "Failed to get builder feed" });
+    }
+  });
+
+  app.post("/api/builder/feed", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const { content } = req.body;
+      if (!content || typeof content !== "string" || content.trim().length === 0) {
+        return res.status(400).json({ message: "Post content is required" });
+      }
+      if (content.length > 1000) {
+        return res.status(400).json({ message: "Post content must be under 1000 characters" });
+      }
+
+      const [post] = await db
+        .insert(builderPosts)
+        .values({ builderId: user.builderId, content: content.trim() })
+        .returning();
+
+      res.status(201).json(post);
+    } catch (error) {
+      console.error("Create post error:", error);
+      res.status(500).json({ message: "Failed to create post" });
+    }
+  });
+
+  app.post("/api/builder/feed/:postId/like", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const postId = parseInt(req.params.postId);
+      if (isNaN(postId)) return res.status(400).json({ message: "Invalid post ID" });
+
+      const [existing] = await db
+        .select()
+        .from(postLikes)
+        .where(and(eq(postLikes.postId, postId), eq(postLikes.builderId, user.builderId)));
+
+      if (existing) {
+        await db.delete(postLikes).where(eq(postLikes.id, existing.id));
+        res.json({ liked: false });
+      } else {
+        await db.insert(postLikes).values({ postId, builderId: user.builderId });
+        res.json({ liked: true });
+      }
+    } catch (error) {
+      console.error("Toggle like error:", error);
+      res.status(500).json({ message: "Failed to toggle like" });
+    }
+  });
+
+  app.get("/api/builder/feed/:postId/comments", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const postId = parseInt(req.params.postId);
+      if (isNaN(postId)) return res.status(400).json({ message: "Invalid post ID" });
+
+      const comments = await db
+        .select({
+          id: postComments.id,
+          content: postComments.content,
+          createdAt: postComments.createdAt,
+          builderId: postComments.builderId,
+          authorName: builders.displayName,
+          authorImage: builders.imageUrl,
+        })
+        .from(postComments)
+        .leftJoin(builders, eq(postComments.builderId, builders.id))
+        .where(eq(postComments.postId, postId))
+        .orderBy(postComments.createdAt);
+
+      res.json(comments);
+    } catch (error) {
+      console.error("Get comments error:", error);
+      res.status(500).json({ message: "Failed to get comments" });
+    }
+  });
+
+  app.post("/api/builder/feed/:postId/comments", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const postId = parseInt(req.params.postId);
+      if (isNaN(postId)) return res.status(400).json({ message: "Invalid post ID" });
+
+      const { content } = req.body;
+      if (!content || typeof content !== "string" || content.trim().length === 0) {
+        return res.status(400).json({ message: "Comment content is required" });
+      }
+      if (content.length > 500) {
+        return res.status(400).json({ message: "Comment must be under 500 characters" });
+      }
+
+      const [comment] = await db
+        .insert(postComments)
+        .values({ postId, builderId: user.builderId, content: content.trim() })
+        .returning();
+
+      res.status(201).json(comment);
+    } catch (error) {
+      console.error("Create comment error:", error);
+      res.status(500).json({ message: "Failed to create comment" });
     }
   });
 

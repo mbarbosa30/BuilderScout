@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import {
   ExternalLink,
@@ -18,7 +17,9 @@ import {
   Star,
   Shield,
   Code,
-  ChevronRight,
+  Heart,
+  MessageCircle,
+  Send,
 } from "lucide-react";
 
 interface BuilderProfile {
@@ -44,18 +45,27 @@ interface BuilderProfile {
   updatedAt: string;
 }
 
-interface FeedItem {
+interface FeedPost {
   id: number;
-  type: string;
-  author: string;
-  project: string;
-  ticker: string | null;
-  tokenAddress: string | null;
-  score: number;
-  status: string;
-  description: string;
-  tweetUrl: string | null;
+  content: string;
   createdAt: string;
+  builderId: number;
+  authorName: string | null;
+  authorImage: string | null;
+  authorScore: number | null;
+  authorHandle: string | null;
+  likeCount: number;
+  commentCount: number;
+  liked: boolean;
+}
+
+interface PostComment {
+  id: number;
+  content: string;
+  createdAt: string;
+  builderId: number;
+  authorName: string | null;
+  authorImage: string | null;
 }
 
 interface TokenData {
@@ -89,13 +99,156 @@ function timeAgo(date: string): string {
   return `${Math.floor(seconds / 86400)}d ago`;
 }
 
+function PostCard({ post, onLikeToggle }: { post: FeedPost; onLikeToggle: (id: number) => void }) {
+  const [showComments, setShowComments] = useState(false);
+  const [commentInput, setCommentInput] = useState("");
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const { data: comments = [], isLoading: commentsLoading } = useQuery<PostComment[]>({
+    queryKey: [`/api/builder/feed/${post.id}/comments`],
+    queryFn: async () => {
+      const res = await fetch(`/api/builder/feed/${post.id}/comments`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: showComments,
+  });
+
+  const addCommentMutation = useMutation({
+    mutationFn: async (content: string) => {
+      const res = await fetch(`/api/builder/feed/${post.id}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ content }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    onSuccess: () => {
+      setCommentInput("");
+      queryClient.invalidateQueries({ queryKey: [`/api/builder/feed/${post.id}/comments`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/feed"] });
+    },
+    onError: () => {
+      toast({ title: "Failed to add comment", variant: "destructive" });
+    },
+  });
+
+  return (
+    <div className="px-6 py-5 border-b border-foreground/5 last:border-0" data-testid={`post-${post.id}`}>
+      <div className="flex items-start gap-3">
+        {post.authorImage ? (
+          <img src={post.authorImage} alt="" className="h-9 w-9 object-cover bg-muted shrink-0" />
+        ) : (
+          <div className="h-9 w-9 bg-muted flex items-center justify-center shrink-0">
+            <Wallet className="h-4 w-4 text-muted-foreground" />
+          </div>
+        )}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="font-medium text-sm" data-testid={`text-post-author-${post.id}`}>
+              {post.authorName || "Builder"}
+            </span>
+            {post.authorHandle && (
+              <span className="font-mono text-[10px] text-muted-foreground">@{post.authorHandle}</span>
+            )}
+            {post.authorScore != null && (
+              <>
+                <span className="text-foreground/20 font-mono text-[10px]">|</span>
+                <span className="font-mono text-[10px] text-muted-foreground">{post.authorScore} pts</span>
+              </>
+            )}
+            <span className="font-mono text-[10px] text-muted-foreground ml-auto shrink-0">
+              {timeAgo(post.createdAt)}
+            </span>
+          </div>
+          <p className="text-sm text-foreground whitespace-pre-wrap" data-testid={`text-post-content-${post.id}`}>
+            {post.content}
+          </p>
+          <div className="flex items-center gap-4 mt-3">
+            <button
+              onClick={() => onLikeToggle(post.id)}
+              className={`flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors ${
+                post.liked ? "text-red-500" : "text-muted-foreground hover:text-foreground"
+              }`}
+              data-testid={`button-like-${post.id}`}
+            >
+              <Heart className={`h-3.5 w-3.5 ${post.liked ? "fill-current" : ""}`} />
+              {post.likeCount > 0 && post.likeCount}
+            </button>
+            <button
+              onClick={() => setShowComments(!showComments)}
+              className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+              data-testid={`button-comments-${post.id}`}
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              {post.commentCount > 0 && post.commentCount}
+            </button>
+          </div>
+
+          {showComments && (
+            <div className="mt-3 border-t border-foreground/5 pt-3 space-y-3">
+              {commentsLoading ? (
+                <div className="h-8 bg-muted/30 animate-pulse" />
+              ) : comments.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No comments yet.</p>
+              ) : (
+                comments.map((c) => (
+                  <div key={c.id} className="flex items-start gap-2" data-testid={`comment-${c.id}`}>
+                    {c.authorImage ? (
+                      <img src={c.authorImage} alt="" className="h-6 w-6 object-cover bg-muted shrink-0 mt-0.5" />
+                    ) : (
+                      <div className="h-6 w-6 bg-muted flex items-center justify-center shrink-0 mt-0.5">
+                        <Wallet className="h-3 w-3 text-muted-foreground" />
+                      </div>
+                    )}
+                    <div>
+                      <span className="font-medium text-xs">{c.authorName || "Builder"}</span>
+                      <span className="font-mono text-[10px] text-muted-foreground ml-2">{timeAgo(c.createdAt)}</span>
+                      <p className="text-xs text-foreground mt-0.5">{c.content}</p>
+                    </div>
+                  </div>
+                ))
+              )}
+              <div className="flex items-center gap-2">
+                <input
+                  value={commentInput}
+                  onChange={(e) => setCommentInput(e.target.value)}
+                  placeholder="Add a comment..."
+                  maxLength={500}
+                  className="flex-1 h-8 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && commentInput.trim()) {
+                      addCommentMutation.mutate(commentInput.trim());
+                    }
+                  }}
+                  data-testid={`input-comment-${post.id}`}
+                />
+                <button
+                  onClick={() => commentInput.trim() && addCommentMutation.mutate(commentInput.trim())}
+                  disabled={!commentInput.trim() || addCommentMutation.isPending}
+                  className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30 transition-colors"
+                  data-testid={`button-submit-comment-${post.id}`}
+                >
+                  <Send className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function BuilderPortal() {
   const { user, logout } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [codeInput, setCodeInput] = useState("");
-  const [editingCode, setEditingCode] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [postContent, setPostContent] = useState("");
 
   const { data: profile, isLoading: profileLoading } = useQuery<BuilderProfile>({
     queryKey: ["/api/builder/profile"],
@@ -107,7 +260,7 @@ export default function BuilderPortal() {
     enabled: user?.role === "builder",
   });
 
-  const { data: feed = [], isLoading: feedLoading } = useQuery<FeedItem[]>({
+  const { data: feed = [], isLoading: feedLoading } = useQuery<FeedPost[]>({
     queryKey: ["/api/builder/feed"],
     queryFn: async () => {
       const res = await fetch("/api/builder/feed", { credentials: "include" });
@@ -144,28 +297,38 @@ export default function BuilderPortal() {
     },
   });
 
-  const updateCodeMutation = useMutation({
-    mutationFn: async (builderCode: string) => {
-      const res = await fetch("/api/builder/code", {
+  const createPostMutation = useMutation({
+    mutationFn: async (content: string) => {
+      const res = await fetch("/api/builder/feed", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ builderCode }),
+        body: JSON.stringify({ content }),
       });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || "Failed");
-      }
+      if (!res.ok) throw new Error("Failed");
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/builder/profile"] });
-      setEditingCode(false);
-      setCodeInput("");
-      toast({ title: "Builder code updated", description: "Your ERC-8021 builder code has been registered." });
+      setPostContent("");
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/feed"] });
+      toast({ title: "Post published" });
     },
-    onError: (err: Error) => {
-      toast({ title: "Failed", description: err.message, variant: "destructive" });
+    onError: () => {
+      toast({ title: "Failed to publish post", variant: "destructive" });
+    },
+  });
+
+  const likeMutation = useMutation({
+    mutationFn: async (postId: number) => {
+      const res = await fetch(`/api/builder/feed/${postId}/like`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/feed"] });
     },
   });
 
@@ -360,52 +523,26 @@ export default function BuilderPortal() {
                     <Code className="h-4 w-4" /> ERC-8021 Builder Code
                   </h2>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Register your builder code to earn swap fees on your token trades.
+                    Your unique builder code for swap fee attribution. Trades on your token earn you fees.
                   </p>
                 </div>
               </div>
 
-              {profile.builderCode && !editingCode ? (
+              {profile.builderCode ? (
                 <div className="flex items-center gap-3 mt-3">
                   <code className="font-mono text-sm bg-muted px-3 py-1.5" data-testid="text-builder-code">
                     {profile.builderCode}
                   </code>
                   <button
-                    onClick={() => { setEditingCode(true); setCodeInput(profile.builderCode || ""); }}
-                    className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground"
-                    data-testid="button-edit-code"
+                    onClick={() => copyText(profile.builderCode!, "code")}
+                    className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1"
+                    data-testid="button-copy-code"
                   >
-                    Change
+                    {copiedField === "code" ? <><Check className="h-3 w-3 text-green-500" /> Copied</> : <><Copy className="h-3 w-3" /> Copy</>}
                   </button>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 mt-3">
-                  <Input
-                    value={codeInput}
-                    onChange={(e) => setCodeInput(e.target.value)}
-                    placeholder="bc_yourcode"
-                    className="h-9 font-mono text-sm max-w-[200px]"
-                    data-testid="input-builder-code"
-                  />
-                  <Button
-                    size="sm"
-                    onClick={() => updateCodeMutation.mutate(codeInput)}
-                    disabled={updateCodeMutation.isPending || !codeInput.startsWith("bc_")}
-                    className="font-mono text-[10px] uppercase tracking-[0.1em]"
-                    data-testid="button-save-code"
-                  >
-                    {updateCodeMutation.isPending ? "Saving..." : "Register"}
-                  </Button>
-                  {editingCode && (
-                    <button
-                      onClick={() => { setEditingCode(false); setCodeInput(""); }}
-                      className="font-mono text-[10px] text-muted-foreground hover:text-foreground"
-                      data-testid="button-cancel-code"
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </div>
+                <p className="text-xs text-muted-foreground mt-3">Code will be assigned on next login.</p>
               )}
             </section>
 
@@ -481,10 +618,36 @@ export default function BuilderPortal() {
 
             <section className="border border-border bg-card" data-testid="section-feed">
               <div className="p-6 border-b border-foreground/10">
-                <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Scout Feed</h2>
+                <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Builder Feed</h2>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Projects discovered by BuilderScout's AI agent.
+                  Share updates, connect with other builders.
                 </p>
+              </div>
+
+              <div className="p-6 border-b border-foreground/10">
+                <textarea
+                  value={postContent}
+                  onChange={(e) => setPostContent(e.target.value)}
+                  placeholder="What are you building?"
+                  maxLength={1000}
+                  rows={3}
+                  className="w-full px-3 py-2 font-mono text-sm bg-background border border-border focus:outline-none focus:border-foreground/30 resize-none"
+                  data-testid="input-new-post"
+                />
+                <div className="flex items-center justify-between mt-2">
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    {postContent.length}/1000
+                  </span>
+                  <Button
+                    size="sm"
+                    onClick={() => postContent.trim() && createPostMutation.mutate(postContent.trim())}
+                    disabled={!postContent.trim() || createPostMutation.isPending}
+                    className="font-mono text-[10px] uppercase tracking-[0.1em]"
+                    data-testid="button-publish-post"
+                  >
+                    {createPostMutation.isPending ? "Publishing..." : "Publish"}
+                  </Button>
+                </div>
               </div>
 
               {feedLoading ? (
@@ -493,68 +656,16 @@ export default function BuilderPortal() {
                 </div>
               ) : feed.length === 0 ? (
                 <div className="p-6 text-center text-sm text-muted-foreground">
-                  No projects scouted yet.
+                  No posts yet. Be the first to share an update.
                 </div>
               ) : (
                 <div>
-                  {feed.slice(0, 20).map((item) => (
-                    <div key={item.id} className="px-6 py-4 border-b border-foreground/5 last:border-0 hover:bg-muted/20 transition-colors" data-testid={`feed-item-${item.id}`}>
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="font-medium text-sm" data-testid={`text-project-${item.id}`}>{item.project}</span>
-                            {item.ticker && (
-                              <span className="font-mono text-[10px] text-muted-foreground">${item.ticker}</span>
-                            )}
-                            <span className={`font-mono text-[10px] px-1.5 py-0.5 ${
-                              item.status === "Approved" ? "bg-green-500/10 text-green-500" :
-                              item.status === "Rejected" ? "bg-red-500/10 text-red-500" :
-                              "bg-yellow-500/10 text-yellow-500"
-                            }`} data-testid={`badge-status-${item.id}`}>
-                              {item.status}
-                            </span>
-                          </div>
-                          <p className="text-xs text-muted-foreground line-clamp-2">{item.description}</p>
-                          <div className="flex items-center gap-3 mt-2">
-                            <span className="font-mono text-[10px] text-muted-foreground">
-                              by @{item.author}
-                            </span>
-                            {item.score > 0 && (
-                              <span className="font-mono text-[10px] text-muted-foreground">
-                                Score: {item.score}
-                              </span>
-                            )}
-                            <span className="font-mono text-[10px] text-muted-foreground">
-                              {timeAgo(item.createdAt)}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 ml-3 shrink-0">
-                          {item.tweetUrl && (
-                            <a
-                              href={item.tweetUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-muted-foreground hover:text-foreground"
-                              data-testid={`link-tweet-${item.id}`}
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" />
-                            </a>
-                          )}
-                          {item.tokenAddress && (
-                            <a
-                              href={`https://dexscreener.com/base/${item.tokenAddress}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="font-mono text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-1"
-                              data-testid={`link-token-${item.id}`}
-                            >
-                              Chart <ChevronRight className="h-3 w-3" />
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                  {feed.map((post) => (
+                    <PostCard
+                      key={post.id}
+                      post={post}
+                      onLikeToggle={(id) => likeMutation.mutate(id)}
+                    />
                   ))}
                 </div>
               )}
@@ -562,29 +673,19 @@ export default function BuilderPortal() {
           </div>
         ) : (
           <div className="text-center py-20">
-            <p className="text-muted-foreground">Unable to load your builder profile.</p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => refreshMutation.mutate()}
-              className="mt-4 font-mono text-[10px] uppercase tracking-[0.1em]"
-              data-testid="button-retry-profile"
-            >
-              Retry
-            </Button>
+            <p className="text-muted-foreground">Failed to load builder profile.</p>
           </div>
         )}
       </main>
 
       <footer className="border-t border-foreground/10 py-6">
-        <div className="max-w-4xl mx-auto px-6 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-          <span>
-            BuilderScout by{" "}
-            <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors">Zeno</a>
-            {" "}&times;{" "}
-            <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors">Talent</a>
+        <div className="max-w-4xl mx-auto px-6 flex items-center justify-between">
+          <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">
+            BuilderScout — Zeno × Talent Protocol
           </span>
-          <a href="/scout" className="hover:text-foreground transition-colors" data-testid="link-footer-scout">$SCOUT Analytics</a>
+          <span className="font-mono text-[10px] text-muted-foreground">
+            Powered by $SCOUT
+          </span>
         </div>
       </footer>
     </div>

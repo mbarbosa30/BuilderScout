@@ -20,14 +20,16 @@ The project is a full-stack TypeScript application.
 - **Frontend**: Developed with React 18, Vite for bundling, Wouter for routing, and TanStack React Query for server state management.
 - **Backend**: Node.js with Express 5, providing a RESTful JSON API.
 - **Database**: PostgreSQL is the primary data store, managed with Drizzle ORM and `drizzle-zod` for schema validation. A shared schema ensures type safety.
-- **Authentication**: Custom email/password authentication using bcrypt, with session storage in PostgreSQL. The first registered user becomes an administrator, and public registration is subsequently closed.
+- **Authentication**: Dual auth system — email/password for admins, SIWE (Sign-In With Ethereum) wallet auth for builders. Session storage in PostgreSQL. Nonce-based verification with 5-minute TTL using viem's `verifyMessage`. Auto-correlates with Talent Protocol on first wallet login.
 - **Onchain Integration**: Leverages Wagmi v2 with injected and Coinbase Wallet connectors, focusing on the Base chain, supporting ERC-8021 Builder Codes.
 
 ### Feature Specifications
 - **Automated Scouting**: A background service identifies and scores X tweets using Grok AI, enriches data with Talent Protocol scores, and adds qualifying projects to a feed.
 - **AI Deep Review**: Conducts comprehensive builder analysis using Grok AI, integrating data from X and GitHub.
 - **Traction Analysis**: Assesses builder project traction by analyzing GitHub repositories, X social buzz, Hacker News mentions, Tranco traffic, npm downloads, and Wayback Machine presence.
-- **Per-Builder ERC-8021 Code Registration**: Each builder can register their own ERC-8021 builder code (`bc_` prefix). Codes are stored in both the `builders` and `winners` tables. When a token is traded, the system looks up the builder behind that token and uses their specific code for attribution, falling back to the global code.
+- **Auto-Generated ERC-8021 Builder Codes**: Each builder automatically receives a unique `bc_` code on signup (derived from wallet address). Codes are stored in `builders` and `winners` tables. When a token is traded, the system looks up the builder behind that token and uses their specific code for attribution, falling back to the global code.
+- **Builder Social Feed**: Builders can post updates, like posts, and comment on each other's posts. Tables: `builder_posts`, `post_likes` (unique per post+builder), `post_comments`. Feed shows posts with author info, like/comment counts, and interaction buttons.
+- **Builder Portal**: Authenticated builder-facing page at `/` showing profile card, auto-assigned builder code (read-only with copy), Talent credentials, token performance, and social feed with composer.
 - **Builder Wallet Verification**: Builders can connect their wallet and sign a message to verify ownership. The backend uses `viem.verifyMessage` to validate signatures. On verification, the system auto-correlates with Talent Protocol by wallet lookup (`getProfile(wallet, "wallet")`), pulling updated scores and credentials.
 - **Builder Code Registry Dashboard**: Shows summary stats (codes registered, wallets verified, Talent-linked) and a per-builder list with code, verification status, Talent score, and human checkmark.
 - **Per-Token Builder Code Attribution**: The `TradeDialog` fetches builder-specific codes via `GET /api/token/:address/builder-code` and uses them for ERC-8021 `dataSuffix` attribution, showing which builder benefits from each trade.
