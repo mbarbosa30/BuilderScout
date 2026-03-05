@@ -8,6 +8,25 @@ type SafeUser = {
   isAdmin: boolean;
   createdAt: string | null;
   updatedAt: string | null;
+  walletAddress: string | null;
+  role: string;
+  builderId: number | null;
+  builder: {
+    id: number;
+    displayName: string;
+    name: string;
+    bio: string;
+    imageUrl: string;
+    score: number;
+    rankPosition: number;
+    humanCheckmark: boolean;
+    twitterHandle: string;
+    githubHandle: string;
+    builderCode: string;
+    tags: string[];
+    mainRole: string;
+    walletVerified: boolean;
+  } | null;
 };
 
 async function fetchUser(): Promise<SafeUser | null> {
@@ -65,6 +84,35 @@ async function logout(): Promise<void> {
   });
 }
 
+async function walletLoginFn(): Promise<{ nonce: string; message: string }> {
+  const response = await fetch("/api/auth/nonce", {
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    throw new Error("Failed to get nonce");
+  }
+
+  const { nonce } = await response.json();
+  return { nonce, message: `Sign in to BuilderScout\n\nNonce: ${nonce}` };
+}
+
+async function verifyWalletFn(data: { walletAddress: string; signature: string }): Promise<SafeUser> {
+  const response = await fetch("/api/auth/wallet", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const err = await response.json();
+    throw new Error(err.message || "Wallet verification failed");
+  }
+
+  return response.json();
+}
+
 export function useAuth() {
   const queryClient = useQueryClient();
   const { data: user, isLoading } = useQuery<SafeUser | null>({
@@ -95,6 +143,17 @@ export function useAuth() {
     },
   });
 
+  const walletLoginMutation = useMutation({
+    mutationFn: walletLoginFn,
+  });
+
+  const verifyWalletMutation = useMutation({
+    mutationFn: verifyWalletFn,
+    onSuccess: (user) => {
+      queryClient.setQueryData(["/api/auth/user"], user);
+    },
+  });
+
   return {
     user,
     isLoading,
@@ -107,5 +166,8 @@ export function useAuth() {
     isRegistering: registerMutation.isPending,
     logout: logoutMutation.mutate,
     isLoggingOut: logoutMutation.isPending,
+    walletLogin: walletLoginMutation.mutateAsync,
+    verifyWallet: verifyWalletMutation.mutateAsync,
+    isVerifyingWallet: verifyWalletMutation.isPending,
   };
 }

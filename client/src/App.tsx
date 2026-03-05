@@ -1,5 +1,5 @@
 import { Switch, Route } from "wouter";
-import { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, Suspense } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { WagmiProvider } from "wagmi";
@@ -12,6 +12,8 @@ import Dashboard from "@/pages/dashboard";
 import Landing from "@/pages/landing";
 import ScoutPage from "@/pages/scout";
 import { Loader2 } from "lucide-react";
+
+const BuilderPortal = React.lazy(() => import("@/pages/builder-portal"));
 
 const GRID_DARK = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M 48 0 L 0 0 0 48' fill='none' stroke='rgba(255,255,255,0.03)' stroke-width='1'/%3E%3C/svg%3E\")";
 const GRID_LIGHT = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M 48 0 L 0 0 0 48' fill='none' stroke='rgba(0,0,0,0.025)' stroke-width='1'/%3E%3C/svg%3E\")";
@@ -58,8 +60,16 @@ function GridOverlay() {
   );
 }
 
+function LazyFallback() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
+    </div>
+  );
+}
+
 function Router() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
     return (
@@ -74,14 +84,35 @@ function Router() {
     );
   }
 
+  if (isAuthenticated && user?.role === 'admin') {
+    return (
+      <Switch>
+        <Route path="/scout" component={ScoutPage} />
+        <Route path="/" component={Dashboard} />
+        <Route path="/admin" component={Dashboard} />
+        <Route component={NotFound} />
+      </Switch>
+    );
+  }
+
+  if (isAuthenticated && user?.role === 'builder') {
+    return (
+      <Switch>
+        <Route path="/scout" component={ScoutPage} />
+        <Route path="/">
+          <Suspense fallback={<LazyFallback />}>
+            <BuilderPortal />
+          </Suspense>
+        </Route>
+        <Route component={NotFound} />
+      </Switch>
+    );
+  }
+
   return (
     <Switch>
       <Route path="/scout" component={ScoutPage} />
-      {isAuthenticated ? (
-        <Route path="/" component={Dashboard} />
-      ) : (
-        <Route path="/" component={Landing} />
-      )}
+      <Route path="/" component={Landing} />
       <Route component={NotFound} />
     </Switch>
   );

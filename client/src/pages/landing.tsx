@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
-import { Loader2, AlertCircle, Sun, Moon, TrendingUp, TrendingDown } from "lucide-react";
+import { Loader2, AlertCircle, Sun, Moon, TrendingUp, TrendingDown, Wallet } from "lucide-react";
+import { useAccount, useConnect, useDisconnect, useSignMessage } from "wagmi";
+import { injected, coinbaseWallet } from "wagmi/connectors";
 
 interface ScoutSummary {
   price: string | null;
@@ -59,9 +61,46 @@ export default function Landing() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [error, setError] = useState("");
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
+  const [walletError, setWalletError] = useState("");
+  const [isSigning, setIsSigning] = useState(false);
 
   const { login, register, isLoggingIn, isRegistering } = useAuth();
   const isSubmitting = isLoggingIn || isRegistering;
+
+  const queryClient = useQueryClient();
+  const { address, isConnected } = useAccount();
+  const { connect, isPending: isConnecting } = useConnect();
+  const { disconnect } = useDisconnect();
+  const { signMessageAsync } = useSignMessage();
+
+  async function handleWalletSign() {
+    if (!address) return;
+    setWalletError("");
+    setIsSigning(true);
+    try {
+      const nonceRes = await fetch("/api/auth/nonce", { credentials: "include" });
+      if (!nonceRes.ok) throw new Error("Failed to get nonce");
+      const { nonce } = await nonceRes.json();
+      const message = `Sign in to BuilderScout\n\nNonce: ${nonce}`;
+      const signature = await signMessageAsync({ message });
+      const verifyRes = await fetch("/api/auth/wallet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ walletAddress: address, signature }),
+      });
+      if (!verifyRes.ok) {
+        const err = await verifyRes.json();
+        throw new Error(err.message || "Wallet verification failed");
+      }
+      await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+    } catch (err: any) {
+      setWalletError(err.message || "Signing failed");
+    } finally {
+      setIsSigning(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -305,69 +344,158 @@ export default function Landing() {
             <div className="max-w-sm mx-auto">
               <div className="text-center mb-8">
                 <h2 className="text-2xl font-bold tracking-[-0.02em] mb-2" data-testid="text-auth-heading">
-                  {registrationOpen ? "Set up your dashboard" : "Sign in"}
+                  Join as a Builder
                 </h2>
                 <p className="text-sm text-muted-foreground" data-testid="text-auth-subtitle">
-                  {registrationOpen
-                    ? "Create your admin account to start supporting builders."
-                    : "Access your BuilderScout dashboard."}
+                  Connect your wallet to get started. Your Talent Protocol profile will be auto-linked.
                 </p>
               </div>
 
               <div className="p-6 border border-border bg-card">
                 <h3 className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-4" data-testid="text-auth-title">
-                  {mode === "register" ? (registrationOpen ? "Create admin account" : "Create account") : "Welcome back"}
+                  Wallet Sign-In
                 </h3>
 
-                {error && (
-                  <div className="flex items-center gap-2 p-3 mb-4 bg-destructive/10 text-destructive text-sm border border-destructive/20" data-testid="text-auth-error">
+                {walletError && (
+                  <div className="flex items-center gap-2 p-3 mb-4 bg-destructive/10 text-destructive text-sm border border-destructive/20" data-testid="text-wallet-error">
                     <AlertCircle className="h-4 w-4 shrink-0" />
-                    {error}
+                    {walletError}
                   </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-4">
-                  {mode === "register" && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="firstName" className="font-mono text-[10px] uppercase tracking-[0.1em]">First name</Label>
-                        <Input id="firstName" type="text" placeholder="John" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-first-name" />
+                {!isConnected ? (
+                  <div className="space-y-3">
+                    <Button
+                      onClick={() => connect({ connector: injected() })}
+                      disabled={isConnecting}
+                      className="w-full h-12 font-mono text-xs uppercase tracking-[0.1em]"
+                      data-testid="button-connect-wallet"
+                    >
+                      {isConnecting ? (
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      ) : (
+                        <Wallet className="h-4 w-4 mr-2" />
+                      )}
+                      Connect Wallet
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => connect({ connector: coinbaseWallet() })}
+                      disabled={isConnecting}
+                      className="w-full h-12 font-mono text-xs uppercase tracking-[0.1em]"
+                      data-testid="button-connect-coinbase"
+                    >
+                      {isConnecting ? (
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      ) : (
+                        <Wallet className="h-4 w-4 mr-2" />
+                      )}
+                      Coinbase Wallet
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between p-3 border border-border bg-background">
+                      <div className="flex items-center gap-2">
+                        <Wallet className="h-4 w-4 text-primary" />
+                        <span className="font-mono text-xs text-foreground" data-testid="text-wallet-address">
+                          {address?.slice(0, 6)}...{address?.slice(-4)}
+                        </span>
                       </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="lastName" className="font-mono text-[10px] uppercase tracking-[0.1em]">Last name</Label>
-                        <Input id="lastName" type="text" placeholder="Doe" value={lastName} onChange={(e) => setLastName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-last-name" />
-                      </div>
+                      <button
+                        onClick={() => { disconnect(); setWalletError(""); }}
+                        className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+                        data-testid="button-disconnect-wallet"
+                      >
+                        Disconnect
+                      </button>
                     </div>
-                  )}
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="email" className="font-mono text-[10px] uppercase tracking-[0.1em]">Email</Label>
-                    <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-9 font-mono text-sm" data-testid="input-email" />
+                    <Button
+                      onClick={handleWalletSign}
+                      disabled={isSigning}
+                      className="w-full h-12 font-mono text-xs uppercase tracking-[0.1em]"
+                      data-testid="button-sign-enter"
+                    >
+                      {isSigning ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          Verifying...
+                        </>
+                      ) : (
+                        "Sign & Enter"
+                      )}
+                    </Button>
                   </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="password" className="font-mono text-[10px] uppercase tracking-[0.1em]">Password</Label>
-                    <Input id="password" type="password" placeholder={mode === "register" ? "At least 6 characters" : "Enter your password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 6 : undefined} className="h-9" data-testid="input-password" />
-                  </div>
-
-                  <Button type="submit" disabled={isSubmitting} className="w-full h-10 font-mono text-xs uppercase tracking-[0.1em]" data-testid="button-submit-auth">
-                    {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                    {mode === "register" ? (registrationOpen ? "Create Admin Account" : "Create Account") : "Sign In"}
-                  </Button>
-                </form>
-
-                {!registrationOpen && (
-                  <p className="mt-5 text-center font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
-                    Registration is by invite only.
-                  </p>
                 )}
+              </div>
 
-                {registrationOpen && (
-                  <div className="mt-5 text-center text-sm">
-                    <span className="text-muted-foreground">Already have an account? </span>
-                    <button type="button" onClick={() => setMode(mode === "login" ? "register" : "login")} className="text-primary hover:underline font-medium" data-testid="button-toggle-auth-mode">
-                      {mode === "login" ? "Create account" : "Sign in"}
-                    </button>
+              <div className="mt-6">
+                <button
+                  type="button"
+                  onClick={() => setShowAdminLogin(!showAdminLogin)}
+                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+                  data-testid="button-toggle-admin-login"
+                >
+                  Admin access &rarr;
+                </button>
+
+                {showAdminLogin && (
+                  <div className="mt-4 p-6 border border-border bg-card">
+                    <h3 className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-4" data-testid="text-admin-auth-title">
+                      {mode === "register" ? (registrationOpen ? "Create admin account" : "Create account") : "Admin Login"}
+                    </h3>
+
+                    {error && (
+                      <div className="flex items-center gap-2 p-3 mb-4 bg-destructive/10 text-destructive text-sm border border-destructive/20" data-testid="text-auth-error">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        {error}
+                      </div>
+                    )}
+
+                    <form onSubmit={handleSubmit} className="space-y-4">
+                      {mode === "register" && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="space-y-1.5">
+                            <Label htmlFor="firstName" className="font-mono text-[10px] uppercase tracking-[0.1em]">First name</Label>
+                            <Input id="firstName" type="text" placeholder="John" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-first-name" />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor="lastName" className="font-mono text-[10px] uppercase tracking-[0.1em]">Last name</Label>
+                            <Input id="lastName" type="text" placeholder="Doe" value={lastName} onChange={(e) => setLastName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-last-name" />
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="email" className="font-mono text-[10px] uppercase tracking-[0.1em]">Email</Label>
+                        <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-9 font-mono text-sm" data-testid="input-email" />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="password" className="font-mono text-[10px] uppercase tracking-[0.1em]">Password</Label>
+                        <Input id="password" type="password" placeholder={mode === "register" ? "At least 6 characters" : "Enter your password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 6 : undefined} className="h-9" data-testid="input-password" />
+                      </div>
+
+                      <Button type="submit" disabled={isSubmitting} className="w-full h-10 font-mono text-xs uppercase tracking-[0.1em]" data-testid="button-submit-auth">
+                        {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                        {mode === "register" ? (registrationOpen ? "Create Admin Account" : "Create Account") : "Sign In"}
+                      </Button>
+                    </form>
+
+                    {!registrationOpen && (
+                      <p className="mt-5 text-center font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+                        Registration is by invite only.
+                      </p>
+                    )}
+
+                    {registrationOpen && (
+                      <div className="mt-5 text-center text-sm">
+                        <span className="text-muted-foreground">Already have an account? </span>
+                        <button type="button" onClick={() => setMode(mode === "login" ? "register" : "login")} className="text-primary hover:underline font-medium" data-testid="button-toggle-auth-mode">
+                          {mode === "login" ? "Create account" : "Sign in"}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

@@ -1,14 +1,20 @@
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import type { Express, RequestHandler } from "express";
 import { db } from "./db";
 import { users, type User } from "@shared/models/auth";
-import { eq, count, ne } from "drizzle-orm";
+import { builders } from "@shared/schema";
+import { eq, count } from "drizzle-orm";
+import { verifyMessage } from "viem";
+import * as talent from "./services/talent";
 
 declare module "express-session" {
   interface SessionData {
     userId: string;
+    walletNonce: string;
+    walletNonceTimestamp: number;
   }
 }
 
@@ -29,15 +35,17 @@ export function setupAuth(app: Express) {
     tableName: "sessions",
   });
 
+  const sessionSecret = process.env.SESSION_SECRET || require("crypto").randomBytes(32).toString("hex");
   app.use(
     session({
-      secret: process.env.SESSION_SECRET || "zenoscout-secret-key-change-in-production",
+      secret: sessionSecret,
       store: sessionStore,
       resave: false,
       saveUninitialized: false,
       cookie: {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
         maxAge: sessionTtl,
       },
     })
@@ -88,6 +96,7 @@ export function registerAuthRoutes(app: Express) {
           firstName: firstName || null,
           lastName: lastName || null,
           isAdmin: true,
+          role: "admin",
         })
         .returning();
 
@@ -108,7 +117,7 @@ export function registerAuthRoutes(app: Express) {
       }
 
       const [user] = await db.select().from(users).where(eq(users.email, email));
-      if (!user) {
+      if (!user || !user.password) {
         return res.status(401).json({ message: "Invalid email or password" });
       }
 
@@ -125,6 +134,179 @@ export function registerAuthRoutes(app: Express) {
     }
   });
 
+  app.get("/api/auth/nonce", (req, res) => {
+    const nonce = crypto.randomBytes(16).toString("hex");
+    req.session.walletNonce = nonce;
+    req.session.walletNonceTimestamp = Date.now();
+    res.json({ nonce });
+  });
+
+  app.post("/api/auth/wallet", async (req, res) => {
+    try {
+      const { walletAddress, signature } = req.body;
+
+      if (!walletAddress || !signature) {
+        return res.status(400).json({ message: "Wallet address and signature are required" });
+      }
+
+      const nonce = req.session.walletNonce;
+      const nonceTimestamp = req.session.walletNonceTimestamp;
+      if (!nonce) {
+        return res.status(400).json({ message: "No nonce found. Request a nonce first." });
+      }
+
+      const NONCE_TTL_MS = 5 * 60 * 1000;
+      if (!nonceTimestamp || Date.now() - nonceTimestamp > NONCE_TTL_MS) {
+        delete req.session.walletNonce;
+        delete req.session.walletNonceTimestamp;
+        return res.status(400).json({ message: "Nonce expired. Request a new one." });
+      }
+
+      const message = `Sign in to BuilderScout\n\nNonce: ${nonce}`;
+
+      let valid = false;
+      try {
+        valid = await verifyMessage({
+          address: walletAddress as `0x${string}`,
+          message,
+          signature: signature as `0x${string}`,
+        });
+      } catch (e) {
+        console.error("Signature verification error:", e);
+        return res.status(401).json({ message: "Invalid signature" });
+      }
+
+      if (!valid) {
+        return res.status(401).json({ message: "Invalid signature" });
+      }
+
+      delete req.session.walletNonce;
+      delete req.session.walletNonceTimestamp;
+
+      const normalizedWallet = walletAddress.toLowerCase();
+
+      const [existingUser] = await db
+        .select()
+        .from(users)
+        .where(eq(users.walletAddress, normalizedWallet));
+
+      if (existingUser) {
+        req.session.userId = existingUser.id;
+        return res.json(safeUser(existingUser));
+      }
+
+      let builder = await db
+        .select()
+        .from(builders)
+        .where(eq(builders.mainWallet, normalizedWallet))
+        .then((rows) => rows[0]);
+
+      if (!builder) {
+        let talentProfile = null;
+        try {
+          talentProfile = await talent.getProfile(normalizedWallet, "wallet");
+        } catch (e) {
+          console.error("Talent lookup failed:", e);
+        }
+
+        if (talentProfile) {
+          let score: number | null = null;
+          try {
+            const scoreData = await talent.getScore(talentProfile.id, undefined, "builder_score");
+            score = scoreData?.points ?? null;
+          } catch {}
+
+          let socials: any[] = [];
+          try {
+            socials = await talent.getSocials(talentProfile.id);
+          } catch {}
+
+          const twitterHandle = socials.find(
+            (s: any) => s.source === "twitter" || s.source === "x"
+          )?.profile_name || null;
+          const githubHandle = socials.find(
+            (s: any) => s.source === "github"
+          )?.profile_name || null;
+
+          let credentials: any = null;
+          try {
+            credentials = await talent.getBuilderCredentials(talentProfile.id);
+          } catch {}
+
+          const [newBuilder] = await db
+            .insert(builders)
+            .values({
+              talentId: talentProfile.id,
+              displayName: talentProfile.displayName || talentProfile.name || normalizedWallet.slice(0, 10),
+              name: talentProfile.name,
+              bio: talentProfile.bio,
+              imageUrl: talentProfile.imageUrl,
+              mainWallet: normalizedWallet,
+              humanCheckmark: talentProfile.humanCheckmark || false,
+              walletVerified: true,
+              tags: talentProfile.tags || [],
+              mainRole: talentProfile.mainRole,
+              rankPosition: talentProfile.rankPosition,
+              score: score,
+              twitterHandle,
+              githubHandle,
+              credentials,
+            })
+            .returning();
+          builder = newBuilder;
+        } else {
+          const tempId = `wallet_${normalizedWallet}`;
+          const [newBuilder] = await db
+            .insert(builders)
+            .values({
+              talentId: tempId,
+              displayName: `${normalizedWallet.slice(0, 6)}...${normalizedWallet.slice(-4)}`,
+              mainWallet: normalizedWallet,
+              walletVerified: true,
+            })
+            .returning();
+          builder = newBuilder;
+        }
+      } else {
+        if (!builder.walletVerified) {
+          await db
+            .update(builders)
+            .set({ walletVerified: true, updatedAt: new Date() })
+            .where(eq(builders.id, builder.id));
+        }
+      }
+
+      const [newUser] = await db
+        .insert(users)
+        .values({
+          walletAddress: normalizedWallet,
+          role: "builder",
+          builderId: builder.id,
+          isAdmin: false,
+        })
+        .returning();
+
+      req.session.userId = newUser.id;
+      res.status(201).json(safeUser(newUser));
+    } catch (error: any) {
+      console.error("Wallet auth error:", error);
+      if (error?.code === "23505") {
+        const normalizedWallet = req.body.walletAddress?.toLowerCase();
+        if (normalizedWallet) {
+          const [existingUser] = await db
+            .select()
+            .from(users)
+            .where(eq(users.walletAddress, normalizedWallet));
+          if (existingUser) {
+            req.session.userId = existingUser.id;
+            return res.json(safeUser(existingUser));
+          }
+        }
+      }
+      res.status(500).json({ message: "Failed to authenticate with wallet" });
+    }
+  });
+
   app.get("/api/auth/user", async (req, res) => {
     if (!req.session.userId) {
       return res.status(401).json({ message: "Not authenticated" });
@@ -137,7 +319,34 @@ export function registerAuthRoutes(app: Express) {
         return res.status(401).json({ message: "User not found" });
       }
 
-      res.json(safeUser(user));
+      const safe = safeUser(user);
+
+      if (user.builderId) {
+        const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+        if (builder) {
+          return res.json({
+            ...safe,
+            builder: {
+              id: builder.id,
+              displayName: builder.displayName,
+              name: builder.name,
+              bio: builder.bio,
+              imageUrl: builder.imageUrl,
+              score: builder.score,
+              rankPosition: builder.rankPosition,
+              humanCheckmark: builder.humanCheckmark,
+              twitterHandle: builder.twitterHandle,
+              githubHandle: builder.githubHandle,
+              builderCode: builder.builderCode,
+              tags: builder.tags,
+              mainRole: builder.mainRole,
+              walletVerified: builder.walletVerified,
+            },
+          });
+        }
+      }
+
+      res.json(safe);
     } catch (error) {
       console.error("Get user error:", error);
       res.status(500).json({ message: "Failed to get user" });
@@ -190,6 +399,7 @@ export function registerAuthRoutes(app: Express) {
           firstName: firstName || null,
           lastName: lastName || null,
           isAdmin: makeAdmin === true,
+          role: "admin",
         })
         .returning();
 
@@ -244,6 +454,221 @@ export function registerAuthRoutes(app: Express) {
       res.status(500).json({ message: "Failed to delete user" });
     }
   });
+
+  registerBuilderRoutes(app);
+}
+
+function registerBuilderRoutes(app: Express) {
+  app.get("/api/builder/profile", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      if (!builder) {
+        return res.status(404).json({ message: "Builder profile not found" });
+      }
+
+      res.json(builder);
+    } catch (error) {
+      console.error("Get builder profile error:", error);
+      res.status(500).json({ message: "Failed to get builder profile" });
+    }
+  });
+
+  app.post("/api/builder/code", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const { builderCode } = req.body;
+      if (!builderCode || typeof builderCode !== "string") {
+        return res.status(400).json({ message: "Builder code is required" });
+      }
+
+      if (!builderCode.startsWith("bc_") || builderCode.length < 5 || builderCode.length > 20) {
+        return res.status(400).json({ message: "Builder code must start with 'bc_' and be 5-20 characters" });
+      }
+
+      const [updated] = await db
+        .update(builders)
+        .set({ builderCode, updatedAt: new Date() })
+        .where(eq(builders.id, user.builderId))
+        .returning();
+
+      if (!updated) {
+        return res.status(404).json({ message: "Builder not found" });
+      }
+
+      res.json({ builderCode: updated.builderCode });
+    } catch (error) {
+      console.error("Update builder code error:", error);
+      res.status(500).json({ message: "Failed to update builder code" });
+    }
+  });
+
+  app.get("/api/builder/feed", async (_req, res) => {
+    try {
+      const { scouts } = await import("@shared/schema");
+      const allScouts = await db
+        .select({
+          id: scouts.id,
+          type: scouts.type,
+          author: scouts.author,
+          project: scouts.project,
+          ticker: scouts.ticker,
+          tokenAddress: scouts.tokenAddress,
+          score: scouts.score,
+          status: scouts.status,
+          description: scouts.description,
+          tweetUrl: scouts.tweetUrl,
+          createdAt: scouts.createdAt,
+        })
+        .from(scouts)
+        .orderBy(scouts.createdAt);
+
+      const reversed = allScouts.reverse();
+      res.json(reversed);
+    } catch (error) {
+      console.error("Get builder feed error:", error);
+      res.status(500).json({ message: "Failed to get builder feed" });
+    }
+  });
+
+  app.get("/api/builder/token", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      if (!builder) {
+        return res.status(404).json({ message: "Builder not found" });
+      }
+
+      const { winners } = await import("@shared/schema");
+      const [winner] = await db
+        .select()
+        .from(winners)
+        .where(eq(winners.author, builder.twitterHandle || builder.displayName));
+
+      if (!winner || !winner.tokenAddress) {
+        return res.json(null);
+      }
+
+      try {
+        const dexRes = await fetch(
+          `https://api.dexscreener.com/latest/dex/tokens/${winner.tokenAddress}`,
+          { headers: { "User-Agent": "BuilderScout/1.0" } }
+        );
+        if (dexRes.ok) {
+          const dexData = await dexRes.json() as any;
+          const pair = dexData?.pairs?.[0];
+          if (pair) {
+            return res.json({
+              tokenAddress: winner.tokenAddress,
+              name: winner.name,
+              ticker: winner.ticker,
+              priceUsd: pair.priceUsd,
+              volume24h: pair.volume?.h24,
+              liquidity: pair.liquidity?.usd,
+              priceChange24h: pair.priceChange?.h24,
+              marketCap: pair.marketCap,
+              url: pair.url,
+            });
+          }
+        }
+      } catch {}
+
+      res.json({
+        tokenAddress: winner.tokenAddress,
+        name: winner.name,
+        ticker: winner.ticker,
+      });
+    } catch (error) {
+      console.error("Get builder token error:", error);
+      res.status(500).json({ message: "Failed to get builder token" });
+    }
+  });
+
+  app.post("/api/builder/refresh-profile", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      if (!builder || !builder.mainWallet) {
+        return res.status(404).json({ message: "Builder not found" });
+      }
+
+      let talentProfile = null;
+      try {
+        talentProfile = await talent.getProfile(builder.mainWallet, "wallet");
+      } catch (e) {
+        return res.status(502).json({ message: "Could not reach Talent Protocol" });
+      }
+
+      if (!talentProfile) {
+        return res.json({ message: "No Talent Protocol profile found for this wallet", builder });
+      }
+
+      let score: number | null = null;
+      try {
+        const scoreData = await talent.getScore(talentProfile.id, undefined, "builder_score");
+        score = scoreData?.points ?? null;
+      } catch {}
+
+      let socials: any[] = [];
+      try {
+        socials = await talent.getSocials(talentProfile.id);
+      } catch {}
+
+      const twitterHandle = socials.find(
+        (s: any) => s.source === "twitter" || s.source === "x"
+      )?.profile_name || builder.twitterHandle;
+      const githubHandle = socials.find(
+        (s: any) => s.source === "github"
+      )?.profile_name || builder.githubHandle;
+
+      let credentials = builder.credentials;
+      try {
+        credentials = await talent.getBuilderCredentials(talentProfile.id);
+      } catch {}
+
+      const [updated] = await db
+        .update(builders)
+        .set({
+          talentId: talentProfile.id,
+          displayName: talentProfile.displayName || talentProfile.name || builder.displayName,
+          name: talentProfile.name || builder.name,
+          bio: talentProfile.bio || builder.bio,
+          imageUrl: talentProfile.imageUrl || builder.imageUrl,
+          humanCheckmark: talentProfile.humanCheckmark ?? builder.humanCheckmark,
+          tags: talentProfile.tags || builder.tags,
+          mainRole: talentProfile.mainRole || builder.mainRole,
+          rankPosition: talentProfile.rankPosition ?? builder.rankPosition,
+          score,
+          twitterHandle,
+          githubHandle,
+          credentials,
+          updatedAt: new Date(),
+        })
+        .where(eq(builders.id, builder.id))
+        .returning();
+
+      res.json(updated);
+    } catch (error) {
+      console.error("Refresh builder profile error:", error);
+      res.status(500).json({ message: "Failed to refresh profile" });
+    }
+  });
 }
 
 export const isAuthenticated: RequestHandler = (req, res, next) => {
@@ -262,5 +687,17 @@ export const isAdmin: RequestHandler = async (req, res, next) => {
     next();
   } catch {
     res.status(500).json({ message: "Failed to verify admin status" });
+  }
+};
+
+export const isBuilder: RequestHandler = async (req, res, next) => {
+  try {
+    const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+    if (!user || user.role !== "builder") {
+      return res.status(403).json({ message: "Builder access required" });
+    }
+    next();
+  } catch {
+    res.status(500).json({ message: "Failed to verify builder status" });
   }
 };

@@ -608,8 +608,9 @@ export async function registerRoutes(
             mainWallet: profile.mainWallet,
           };
           if (profile.score !== undefined && profile.score !== null) {
+            const { credentials: _cred, ...builderRest } = builder;
             await storage.upsertBuilder({
-              ...builder,
+              ...builderRest,
               mainWallet: wallet,
               walletVerified: true,
               score: profile.score,
