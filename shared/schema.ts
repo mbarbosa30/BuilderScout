@@ -97,6 +97,7 @@ export const builders = pgTable("builders", {
   githubHandle: text("github_handle"),
   traction: jsonb("traction"),
   credentials: jsonb("credentials"),
+  settings: jsonb("settings"),
   discoveredAt: timestamp("discovered_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -135,6 +136,24 @@ export const tokenSnapshots = pgTable("token_snapshots", {
 export const insertTokenSnapshotSchema = createInsertSchema(tokenSnapshots).omit({ id: true, snapshotAt: true });
 export type InsertTokenSnapshot = z.infer<typeof insertTokenSnapshotSchema>;
 export type TokenSnapshot = typeof tokenSnapshots.$inferSelect;
+
+export const builderProjects = pgTable("builder_projects", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  tokenAddress: text("token_address"),
+  tokenSymbol: text("token_symbol"),
+  status: text("status").notNull().default("draft"),
+  websiteUrl: text("website_url"),
+  githubUrl: text("github_url"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertBuilderProjectSchema = createInsertSchema(builderProjects).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertBuilderProject = z.infer<typeof insertBuilderProjectSchema>;
+export type BuilderProject = typeof builderProjects.$inferSelect;
 
 export const builderPosts = pgTable("builder_posts", {
   id: serial("id").primaryKey(),

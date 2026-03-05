@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,16 @@ import {
   Heart,
   MessageCircle,
   Send,
+  Plus,
+  Trash2,
+  Rocket,
+  Globe,
+  Sparkles,
+  Settings,
+  FolderOpen,
+  Loader2,
+  Link,
+  X,
 } from "lucide-react";
 
 interface BuilderProfile {
@@ -78,6 +88,31 @@ interface TokenData {
   priceChange24h?: number;
   marketCap?: number;
   url?: string;
+}
+
+interface BuilderProject {
+  id: number;
+  builderId: number;
+  name: string;
+  description: string | null;
+  tokenAddress: string | null;
+  tokenSymbol: string | null;
+  status: string;
+  websiteUrl: string | null;
+  githubUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface AiMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+interface BuilderSettings {
+  profileVisibility: string;
+  feedNotifications: boolean;
+  displayScore: boolean;
 }
 
 function formatUsd(val: number | null | undefined): string {
@@ -249,6 +284,15 @@ export default function BuilderPortal() {
   const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [postContent, setPostContent] = useState("");
+  const [showProjectForm, setShowProjectForm] = useState(false);
+  const [projectForm, setProjectForm] = useState({ name: "", description: "", websiteUrl: "", githubUrl: "" });
+  const [linkingTokenId, setLinkingTokenId] = useState<number | null>(null);
+  const [linkTokenAddress, setLinkTokenAddress] = useState("");
+  const [simulatingId, setSimulatingId] = useState<number | null>(null);
+  const [simulationResult, setSimulationResult] = useState<any>(null);
+  const [aiMessages, setAiMessages] = useState<AiMessage[]>([]);
+  const [aiInput, setAiInput] = useState("");
+  const aiScrollRef = useRef<HTMLDivElement>(null);
 
   const { data: profile, isLoading: profileLoading } = useQuery<BuilderProfile>({
     queryKey: ["/api/builder/profile"],
@@ -331,6 +375,167 @@ export default function BuilderPortal() {
       queryClient.invalidateQueries({ queryKey: ["/api/builder/feed"] });
     },
   });
+
+  const { data: projects = [], isLoading: projectsLoading } = useQuery<BuilderProject[]>({
+    queryKey: ["/api/builder/projects"],
+    queryFn: async () => {
+      const res = await fetch("/api/builder/projects", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+  });
+
+  const createProjectMutation = useMutation({
+    mutationFn: async (data: typeof projectForm) => {
+      const res = await fetch("/api/builder/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    onSuccess: () => {
+      setShowProjectForm(false);
+      setProjectForm({ name: "", description: "", websiteUrl: "", githubUrl: "" });
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/projects"] });
+      toast({ title: "Project created" });
+    },
+    onError: () => toast({ title: "Failed to create project", variant: "destructive" }),
+  });
+
+  const deleteProjectMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/builder/projects/${id}`, { method: "DELETE", credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/projects"] });
+      toast({ title: "Project deleted" });
+    },
+    onError: () => toast({ title: "Failed to delete project", variant: "destructive" }),
+  });
+
+  const linkTokenMutation = useMutation({
+    mutationFn: async ({ id, tokenAddress }: { id: number; tokenAddress: string }) => {
+      const res = await fetch(`/api/builder/projects/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ tokenAddress, status: "live" }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    onSuccess: () => {
+      setLinkingTokenId(null);
+      setLinkTokenAddress("");
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/projects"] });
+      toast({ title: "Token linked" });
+    },
+    onError: () => toast({ title: "Failed to link token", variant: "destructive" }),
+  });
+
+  const simulateMutation = useMutation({
+    mutationFn: async ({ id, tokenSymbol }: { id: number; tokenSymbol?: string }) => {
+      const res = await fetch(`/api/builder/projects/${id}/simulate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ tokenSymbol }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Simulation failed" }));
+        throw new Error(err.error || "Simulation failed");
+      }
+      return res.json();
+    },
+    onSuccess: (data, variables) => {
+      setSimulatingId(variables.id);
+      setSimulationResult(data);
+    },
+    onError: (err: Error) => toast({ title: err.message, variant: "destructive" }),
+  });
+
+  const launchMutation = useMutation({
+    mutationFn: async ({ id, tokenSymbol }: { id: number; tokenSymbol?: string }) => {
+      const res = await fetch(`/api/builder/projects/${id}/launch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ tokenSymbol }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Launch failed" }));
+        throw new Error(err.error || "Launch failed");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      setSimulatingId(null);
+      setSimulationResult(null);
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/projects"] });
+      toast({ title: "Token launched successfully!" });
+    },
+    onError: (err: Error) => toast({ title: err.message, variant: "destructive" }),
+  });
+
+  const aiGuidanceMutation = useMutation({
+    mutationFn: async (question: string) => {
+      const res = await fetch("/api/builder/ai-guidance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ question }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setAiMessages((prev) => [...prev, { role: "assistant", content: data.answer }]);
+    },
+    onError: () => {
+      setAiMessages((prev) => [...prev, { role: "assistant", content: "Sorry, I couldn't process that. Please try again." }]);
+    },
+  });
+
+  const { data: settings } = useQuery<BuilderSettings>({
+    queryKey: ["/api/builder/settings"],
+    queryFn: async () => {
+      const res = await fetch("/api/builder/settings", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+  });
+
+  const updateSettingsMutation = useMutation({
+    mutationFn: async (updates: Partial<BuilderSettings>) => {
+      const res = await fetch("/api/builder/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(updates),
+      });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/builder/settings"] }),
+    onError: () => toast({ title: "Failed to update settings", variant: "destructive" }),
+  });
+
+  useEffect(() => {
+    if (aiScrollRef.current) {
+      aiScrollRef.current.scrollTop = aiScrollRef.current.scrollHeight;
+    }
+  }, [aiMessages]);
+
+  function sendAiQuestion(question: string) {
+    if (!question.trim()) return;
+    setAiMessages((prev) => [...prev, { role: "user", content: question.trim() }]);
+    setAiInput("");
+    aiGuidanceMutation.mutate(question.trim());
+  }
 
   function copyText(text: string, field: string) {
     navigator.clipboard.writeText(text);
@@ -542,7 +747,13 @@ export default function BuilderPortal() {
                   </button>
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground mt-3">Code will be assigned on next login.</p>
+                <p className="text-xs text-muted-foreground mt-3">
+                  Connect a wallet with a{" "}
+                  <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground transition-colors">
+                    Talent Protocol
+                  </a>{" "}
+                  profile to receive your builder code.
+                </p>
               )}
             </section>
 
@@ -615,6 +826,332 @@ export default function BuilderPortal() {
                 )}
               </section>
             )}
+
+            <section className="border border-border bg-card p-6" data-testid="section-projects">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                    <FolderOpen className="h-4 w-4" /> My Projects
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-1">Manage your projects and launch tokens.</p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowProjectForm(!showProjectForm)}
+                  className="font-mono text-[10px] uppercase tracking-[0.1em]"
+                  data-testid="button-add-project"
+                >
+                  {showProjectForm ? <X className="h-3.5 w-3.5 mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
+                  {showProjectForm ? "Cancel" : "Add Project"}
+                </Button>
+              </div>
+
+              {showProjectForm && (
+                <div className="border border-border p-4 mb-4 space-y-3" data-testid="form-new-project">
+                  <input
+                    value={projectForm.name}
+                    onChange={(e) => setProjectForm({ ...projectForm, name: e.target.value })}
+                    placeholder="Project name *"
+                    className="w-full h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30"
+                    data-testid="input-project-name"
+                  />
+                  <textarea
+                    value={projectForm.description}
+                    onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })}
+                    placeholder="Description"
+                    rows={2}
+                    className="w-full px-3 py-2 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30 resize-none"
+                    data-testid="input-project-description"
+                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    <input
+                      value={projectForm.websiteUrl}
+                      onChange={(e) => setProjectForm({ ...projectForm, websiteUrl: e.target.value })}
+                      placeholder="Website URL"
+                      className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30"
+                      data-testid="input-project-website"
+                    />
+                    <input
+                      value={projectForm.githubUrl}
+                      onChange={(e) => setProjectForm({ ...projectForm, githubUrl: e.target.value })}
+                      placeholder="GitHub URL"
+                      className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30"
+                      data-testid="input-project-github"
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => projectForm.name.trim() && createProjectMutation.mutate(projectForm)}
+                    disabled={!projectForm.name.trim() || createProjectMutation.isPending}
+                    className="font-mono text-[10px] uppercase tracking-[0.1em]"
+                    data-testid="button-create-project"
+                  >
+                    {createProjectMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
+                    Create Project
+                  </Button>
+                </div>
+              )}
+
+              {projectsLoading ? (
+                <div className="h-20 bg-muted/30 animate-pulse" />
+              ) : projects.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-6">No projects yet. Add your first project to get started.</p>
+              ) : (
+                <div className="space-y-3">
+                  {projects.map((project) => (
+                    <div key={project.id} className="border border-border p-4" data-testid={`project-card-${project.id}`}>
+                      <div className="flex items-start justify-between mb-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-medium text-sm" data-testid={`text-project-name-${project.id}`}>{project.name}</h3>
+                            <span className={`font-mono text-[10px] px-1.5 py-0.5 ${
+                              project.status === "launched" ? "bg-green-500/10 text-green-500" :
+                              project.status === "live" ? "bg-blue-500/10 text-blue-500" :
+                              "bg-muted text-muted-foreground"
+                            }`} data-testid={`badge-status-${project.id}`}>
+                              {project.status}
+                            </span>
+                          </div>
+                          {project.description && <p className="text-xs text-muted-foreground mt-1">{project.description}</p>}
+                        </div>
+                        <button
+                          onClick={() => deleteProjectMutation.mutate(project.id)}
+                          className="text-muted-foreground hover:text-red-500 transition-colors"
+                          data-testid={`button-delete-project-${project.id}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap gap-3 text-[10px] font-mono text-muted-foreground mt-2">
+                        {project.websiteUrl && (
+                          <a href={project.websiteUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground transition-colors">
+                            <Globe className="h-3 w-3" /> Website <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        )}
+                        {project.githubUrl && (
+                          <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground transition-colors">
+                            GitHub <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        )}
+                        {project.tokenAddress && (
+                          <span className="flex items-center gap-1">
+                            Token: {truncateAddress(project.tokenAddress)} {project.tokenSymbol && `($${project.tokenSymbol})`}
+                          </span>
+                        )}
+                      </div>
+
+                      {!project.tokenAddress && (
+                        <div className="flex items-center gap-2 mt-3 border-t border-foreground/5 pt-3">
+                          {linkingTokenId === project.id ? (
+                            <div className="flex items-center gap-2 flex-1">
+                              <input
+                                value={linkTokenAddress}
+                                onChange={(e) => setLinkTokenAddress(e.target.value)}
+                                placeholder="0x... token address"
+                                className="flex-1 h-8 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30"
+                                data-testid={`input-link-token-${project.id}`}
+                              />
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => linkTokenAddress.trim() && linkTokenMutation.mutate({ id: project.id, tokenAddress: linkTokenAddress.trim() })}
+                                disabled={!linkTokenAddress.trim() || linkTokenMutation.isPending}
+                                className="font-mono text-[10px]"
+                                data-testid={`button-confirm-link-${project.id}`}
+                              >
+                                Save
+                              </Button>
+                              <button onClick={() => { setLinkingTokenId(null); setLinkTokenAddress(""); }} className="text-muted-foreground hover:text-foreground">
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setLinkingTokenId(project.id)}
+                                className="font-mono text-[10px] uppercase tracking-[0.1em]"
+                                data-testid={`button-link-token-${project.id}`}
+                              >
+                                <Link className="h-3 w-3 mr-1.5" /> Link Token
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => simulateMutation.mutate({ id: project.id })}
+                                disabled={simulateMutation.isPending}
+                                className="font-mono text-[10px] uppercase tracking-[0.1em]"
+                                data-testid={`button-simulate-${project.id}`}
+                              >
+                                {simulateMutation.isPending && simulatingId === null ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Rocket className="h-3 w-3 mr-1.5" />}
+                                Launch Token
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      )}
+
+                      {simulatingId === project.id && simulationResult && (
+                        <div className="mt-3 border border-border p-3 bg-muted/30 space-y-2" data-testid={`simulation-result-${project.id}`}>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium">Launch Preview</p>
+                          <pre className="font-mono text-xs text-muted-foreground whitespace-pre-wrap">{JSON.stringify(simulationResult, null, 2)}</pre>
+                          <div className="flex items-center gap-2 pt-2">
+                            <Button
+                              size="sm"
+                              onClick={() => launchMutation.mutate({ id: project.id })}
+                              disabled={launchMutation.isPending}
+                              className="font-mono text-[10px] uppercase tracking-[0.1em]"
+                              data-testid={`button-confirm-launch-${project.id}`}
+                            >
+                              {launchMutation.isPending ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Rocket className="h-3 w-3 mr-1.5" />}
+                              Confirm Launch
+                            </Button>
+                            <button
+                              onClick={() => { setSimulatingId(null); setSimulationResult(null); }}
+                              className="font-mono text-[10px] text-muted-foreground hover:text-foreground"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="border border-border bg-card p-6" data-testid="section-ai-advisor">
+              <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
+                <Sparkles className="h-4 w-4" /> AI Advisor
+              </h2>
+              <p className="text-xs text-muted-foreground mb-4">Get personalized guidance based on your builder profile.</p>
+
+              {aiMessages.length === 0 && (
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {["How can I grow my builder score?", "What should I build next?", "How do I attract more community?"].map((q) => (
+                    <button
+                      key={q}
+                      onClick={() => sendAiQuestion(q)}
+                      className="font-mono text-[10px] px-3 py-1.5 border border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors"
+                      data-testid={`button-suggestion-${q.slice(0, 10)}`}
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {aiMessages.length > 0 && (
+                <div ref={aiScrollRef} className="max-h-64 overflow-y-auto space-y-3 mb-4 border border-border p-4">
+                  {aiMessages.slice(-6).map((msg, i) => (
+                    <div
+                      key={i}
+                      className={`text-xs ${msg.role === "user" ? "text-foreground font-medium" : "text-muted-foreground"}`}
+                      data-testid={`ai-message-${i}`}
+                    >
+                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 block mb-0.5">
+                        {msg.role === "user" ? "You" : "Advisor"}
+                      </span>
+                      <p className="whitespace-pre-wrap">{msg.content}</p>
+                    </div>
+                  ))}
+                  {aiGuidanceMutation.isPending && (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Loader2 className="h-3 w-3 animate-spin" /> Thinking...
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2">
+                <input
+                  value={aiInput}
+                  onChange={(e) => setAiInput(e.target.value)}
+                  placeholder="Ask anything about your builder journey..."
+                  className="flex-1 h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30"
+                  onKeyDown={(e) => { if (e.key === "Enter" && aiInput.trim()) sendAiQuestion(aiInput); }}
+                  data-testid="input-ai-question"
+                />
+                <Button
+                  size="sm"
+                  onClick={() => sendAiQuestion(aiInput)}
+                  disabled={!aiInput.trim() || aiGuidanceMutation.isPending}
+                  className="font-mono text-[10px] uppercase tracking-[0.1em]"
+                  data-testid="button-send-ai"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </section>
+
+            <section className="border border-border bg-card p-6" data-testid="section-settings">
+              <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                <Settings className="h-4 w-4" /> Settings
+              </h2>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium">Profile Visibility</p>
+                    <p className="text-xs text-muted-foreground">Control who can see your builder profile</p>
+                  </div>
+                  <button
+                    onClick={() => updateSettingsMutation.mutate({
+                      profileVisibility: settings?.profileVisibility === "public" ? "private" : "public"
+                    })}
+                    className={`relative w-10 h-5 rounded-full transition-colors ${
+                      settings?.profileVisibility === "public" ? "bg-green-500" : "bg-muted"
+                    }`}
+                    data-testid="toggle-profile-visibility"
+                  >
+                    <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform ${
+                      settings?.profileVisibility === "public" ? "translate-x-5" : ""
+                    }`} />
+                  </button>
+                </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium">Feed Notifications</p>
+                    <p className="text-xs text-muted-foreground">Get notified when others interact with your posts</p>
+                  </div>
+                  <button
+                    onClick={() => updateSettingsMutation.mutate({
+                      feedNotifications: !settings?.feedNotifications
+                    })}
+                    className={`relative w-10 h-5 rounded-full transition-colors ${
+                      settings?.feedNotifications ? "bg-green-500" : "bg-muted"
+                    }`}
+                    data-testid="toggle-feed-notifications"
+                  >
+                    <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform ${
+                      settings?.feedNotifications ? "translate-x-5" : ""
+                    }`} />
+                  </button>
+                </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium">Display Score</p>
+                    <p className="text-xs text-muted-foreground">Show your builder score publicly</p>
+                  </div>
+                  <button
+                    onClick={() => updateSettingsMutation.mutate({
+                      displayScore: !settings?.displayScore
+                    })}
+                    className={`relative w-10 h-5 rounded-full transition-colors ${
+                      settings?.displayScore ? "bg-green-500" : "bg-muted"
+                    }`}
+                    data-testid="toggle-display-score"
+                  >
+                    <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform ${
+                      settings?.displayScore ? "translate-x-5" : ""
+                    }`} />
+                  </button>
+                </div>
+              </div>
+            </section>
 
             <section className="border border-border bg-card" data-testid="section-feed">
               <div className="p-6 border-b border-foreground/10">

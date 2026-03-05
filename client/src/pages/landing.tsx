@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2, AlertCircle, Sun, Moon, TrendingUp, TrendingDown, Wallet } from "lucide-react";
 import { useAccount, useConnect, useDisconnect, useSignMessage } from "wagmi";
-import { injected, coinbaseWallet } from "wagmi/connectors";
+import { injected } from "wagmi/connectors";
 
 interface ScoutSummary {
   price: string | null;
@@ -378,20 +378,13 @@ export default function Landing() {
                       )}
                       Connect Wallet
                     </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => connect({ connector: coinbaseWallet() })}
-                      disabled={isConnecting}
-                      className="w-full h-12 font-mono text-xs uppercase tracking-[0.1em]"
-                      data-testid="button-connect-coinbase"
-                    >
-                      {isConnecting ? (
-                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      ) : (
-                        <Wallet className="h-4 w-4 mr-2" />
-                      )}
-                      Coinbase Wallet
-                    </Button>
+                    <p className="text-[11px] text-muted-foreground text-center leading-relaxed" data-testid="text-talent-recommendation">
+                      We recommend setting up your{" "}
+                      <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground transition-colors">
+                        Talent Protocol
+                      </a>{" "}
+                      profile first. Your builder score and credentials will be auto-linked on sign-in.
+                    </p>
                   </div>
                 ) : (
                   <div className="space-y-4">

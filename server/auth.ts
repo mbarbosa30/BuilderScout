@@ -5,8 +5,32 @@ import crypto from "crypto";
 import type { Express, RequestHandler } from "express";
 import { db } from "./db";
 import { users, type User } from "@shared/models/auth";
-import { builders, builderPosts, postLikes, postComments } from "@shared/schema";
+import { builders, builderPosts, postLikes, postComments, builderProjects } from "@shared/schema";
 import { eq, count, desc, sql, and } from "drizzle-orm";
+import { z } from "zod";
+import * as bankr from "./services/bankr";
+
+const projectStatusEnum = z.enum(["draft", "launched", "live"]);
+const createProjectSchema = z.object({
+  name: z.string().min(1).max(100),
+  description: z.string().max(1000).optional(),
+  websiteUrl: z.string().url().max(500).optional().or(z.literal("")),
+  githubUrl: z.string().url().max(500).optional().or(z.literal("")),
+});
+const updateProjectSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  description: z.string().max(1000).optional().nullable(),
+  tokenAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/).optional().nullable(),
+  tokenSymbol: z.string().max(10).optional().nullable(),
+  status: projectStatusEnum.optional(),
+  websiteUrl: z.string().url().max(500).optional().nullable().or(z.literal("")),
+  githubUrl: z.string().url().max(500).optional().nullable().or(z.literal("")),
+}).partial();
+const updateSettingsSchema = z.object({
+  profileVisibility: z.enum(["public", "private"]).optional(),
+  feedNotifications: z.boolean().optional(),
+  displayScore: z.boolean().optional(),
+});
 import { verifyMessage } from "viem";
 import * as talent from "./services/talent";
 
@@ -269,7 +293,6 @@ export function registerAuthRoutes(app: Express) {
             .returning();
           builder = newBuilder;
         } else {
-          const autoCode = await generateBuilderCode(normalizedWallet);
           const tempId = `wallet_${normalizedWallet}`;
           const [newBuilder] = await db
             .insert(builders)
@@ -278,7 +301,6 @@ export function registerAuthRoutes(app: Express) {
               displayName: `${normalizedWallet.slice(0, 6)}...${normalizedWallet.slice(-4)}`,
               mainWallet: normalizedWallet,
               walletVerified: true,
-              builderCode: autoCode,
             })
             .returning();
           builder = newBuilder;
@@ -288,7 +310,7 @@ export function registerAuthRoutes(app: Express) {
         if (!builder.walletVerified) {
           updates.walletVerified = true;
         }
-        if (!builder.builderCode) {
+        if (!builder.builderCode && builder.talentId && !builder.talentId.startsWith("wallet_")) {
           updates.builderCode = await generateBuilderCode(normalizedWallet);
         }
         if (Object.keys(updates).length > 0) {
@@ -496,39 +518,6 @@ function registerBuilderRoutes(app: Express) {
     } catch (error) {
       console.error("Get builder profile error:", error);
       res.status(500).json({ message: "Failed to get builder profile" });
-    }
-  });
-
-  app.post("/api/builder/code", isAuthenticated, async (req, res) => {
-    try {
-      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
-      if (!user || user.role !== "builder" || !user.builderId) {
-        return res.status(403).json({ message: "Builder access required" });
-      }
-
-      const { builderCode } = req.body;
-      if (!builderCode || typeof builderCode !== "string") {
-        return res.status(400).json({ message: "Builder code is required" });
-      }
-
-      if (!builderCode.startsWith("bc_") || builderCode.length < 5 || builderCode.length > 20) {
-        return res.status(400).json({ message: "Builder code must start with 'bc_' and be 5-20 characters" });
-      }
-
-      const [updated] = await db
-        .update(builders)
-        .set({ builderCode, updatedAt: new Date() })
-        .where(eq(builders.id, user.builderId))
-        .returning();
-
-      if (!updated) {
-        return res.status(404).json({ message: "Builder not found" });
-      }
-
-      res.json({ builderCode: updated.builderCode });
-    } catch (error) {
-      console.error("Update builder code error:", error);
-      res.status(500).json({ message: "Failed to update builder code" });
     }
   });
 
@@ -814,6 +803,295 @@ function registerBuilderRoutes(app: Express) {
     } catch (error) {
       console.error("Refresh builder profile error:", error);
       res.status(500).json({ message: "Failed to refresh profile" });
+    }
+  });
+
+  app.get("/api/builder/projects", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+      const projects = await db
+        .select()
+        .from(builderProjects)
+        .where(eq(builderProjects.builderId, user.builderId))
+        .orderBy(desc(builderProjects.createdAt));
+      res.json(projects);
+    } catch (error) {
+      console.error("Get projects error:", error);
+      res.status(500).json({ message: "Failed to get projects" });
+    }
+  });
+
+  app.post("/api/builder/projects", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+      const parsed = createProjectSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+      }
+      const { name, description, websiteUrl, githubUrl } = parsed.data;
+      const [project] = await db
+        .insert(builderProjects)
+        .values({
+          builderId: user.builderId,
+          name: name.trim(),
+          description: description?.trim() || null,
+          websiteUrl: (websiteUrl && websiteUrl.trim()) || null,
+          githubUrl: (githubUrl && githubUrl.trim()) || null,
+        })
+        .returning();
+      res.status(201).json(project);
+    } catch (error) {
+      console.error("Create project error:", error);
+      res.status(500).json({ message: "Failed to create project" });
+    }
+  });
+
+  app.patch("/api/builder/projects/:id", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+      const projectId = parseInt(req.params.id);
+      if (isNaN(projectId)) return res.status(400).json({ message: "Invalid project ID" });
+
+      const [existing] = await db.select().from(builderProjects).where(eq(builderProjects.id, projectId));
+      if (!existing || existing.builderId !== user.builderId) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+
+      const parsed = updateProjectSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+      }
+
+      const updates: Record<string, any> = { updatedAt: new Date() };
+      const d = parsed.data;
+      if (d.name !== undefined) updates.name = d.name.trim();
+      if (d.description !== undefined) updates.description = d.description?.trim() || null;
+      if (d.tokenAddress !== undefined) updates.tokenAddress = d.tokenAddress?.trim() || null;
+      if (d.tokenSymbol !== undefined) updates.tokenSymbol = d.tokenSymbol?.trim() || null;
+      if (d.status !== undefined) updates.status = d.status;
+      if (d.websiteUrl !== undefined) updates.websiteUrl = (d.websiteUrl && d.websiteUrl.trim()) || null;
+      if (d.githubUrl !== undefined) updates.githubUrl = (d.githubUrl && d.githubUrl.trim()) || null;
+
+      const [updated] = await db.update(builderProjects).set(updates).where(eq(builderProjects.id, projectId)).returning();
+      res.json(updated);
+    } catch (error) {
+      console.error("Update project error:", error);
+      res.status(500).json({ message: "Failed to update project" });
+    }
+  });
+
+  app.delete("/api/builder/projects/:id", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+      const projectId = parseInt(req.params.id);
+      if (isNaN(projectId)) return res.status(400).json({ message: "Invalid project ID" });
+
+      const [existing] = await db.select().from(builderProjects).where(eq(builderProjects.id, projectId));
+      if (!existing || existing.builderId !== user.builderId) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+
+      await db.delete(builderProjects).where(eq(builderProjects.id, projectId));
+      res.json({ message: "Project deleted" });
+    } catch (error) {
+      console.error("Delete project error:", error);
+      res.status(500).json({ message: "Failed to delete project" });
+    }
+  });
+
+  app.post("/api/builder/projects/:id/simulate", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+      if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr Partner API not configured" });
+
+      const projectId = parseInt(req.params.id);
+      if (isNaN(projectId)) return res.status(400).json({ message: "Invalid project ID" });
+
+      const [project] = await db.select().from(builderProjects).where(eq(builderProjects.id, projectId));
+      if (!project || project.builderId !== user.builderId) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+
+      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      const symbol = req.body.tokenSymbol || project.name.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 6);
+
+      const result = await bankr.simulateToken({
+        tokenName: project.name,
+        tokenSymbol: symbol,
+        description: project.description || `${project.name} — launched via BuilderScout`,
+        websiteUrl: project.websiteUrl || undefined,
+        feeRecipient: builder?.mainWallet
+          ? { type: "wallet" as const, value: builder.mainWallet }
+          : undefined,
+      });
+      res.json(result);
+    } catch (error: any) {
+      console.error("Simulate token error:", error);
+      res.status(500).json({ error: error.message || "Simulation failed" });
+    }
+  });
+
+  app.post("/api/builder/projects/:id/launch", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+      if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr Partner API not configured" });
+
+      const projectId = parseInt(req.params.id);
+      if (isNaN(projectId)) return res.status(400).json({ message: "Invalid project ID" });
+
+      const [project] = await db.select().from(builderProjects).where(eq(builderProjects.id, projectId));
+      if (!project || project.builderId !== user.builderId) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+      if (project.tokenAddress) {
+        return res.status(400).json({ message: "Project already has a token" });
+      }
+
+      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      const symbol = req.body.tokenSymbol || project.name.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 6);
+
+      const result = await bankr.deployToken({
+        tokenName: project.name,
+        tokenSymbol: symbol,
+        description: project.description || `${project.name} — launched via BuilderScout`,
+        websiteUrl: project.websiteUrl || undefined,
+        feeRecipient: builder?.mainWallet
+          ? { type: "wallet" as const, value: builder.mainWallet }
+          : undefined,
+      });
+
+      if (result.tokenAddress) {
+        await db.update(builderProjects).set({
+          tokenAddress: result.tokenAddress,
+          tokenSymbol: symbol,
+          status: "launched",
+          updatedAt: new Date(),
+        }).where(eq(builderProjects.id, projectId));
+      }
+
+      res.status(201).json(result);
+    } catch (error: any) {
+      console.error("Launch token error:", error);
+      res.status(500).json({ error: error.message || "Launch failed" });
+    }
+  });
+
+  app.post("/api/builder/ai-guidance", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const { question } = req.body;
+      if (!question || typeof question !== "string" || question.trim().length === 0) {
+        return res.status(400).json({ message: "Question is required" });
+      }
+      if (question.trim().length > 500) {
+        return res.status(400).json({ message: "Question must be under 500 characters" });
+      }
+
+      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      if (!builder) return res.status(404).json({ message: "Builder not found" });
+
+      const projects = await db.select().from(builderProjects).where(eq(builderProjects.builderId, user.builderId));
+
+      const apiKey = process.env.XAI_API_KEY;
+      if (!apiKey) return res.status(503).json({ message: "AI service not configured" });
+
+      const { default: OpenAI } = await import("openai");
+      const client = new OpenAI({ apiKey, baseURL: "https://api.x.ai/v1" });
+
+      const systemPrompt = `You are a builder advisor for BuilderScout, a platform that discovers and supports web3 builders.
+Given this builder's profile, provide actionable, concise guidance. Be specific and practical.
+
+Builder Profile:
+- Name: ${builder.displayName}
+- Score: ${builder.score ?? "not scored yet"}
+- Rank: ${builder.rankPosition ? `#${builder.rankPosition}` : "unranked"}
+- Human Verified: ${builder.humanCheckmark ? "yes" : "no"}
+- Talent ID: ${builder.talentId.startsWith("wallet_") ? "No Talent Protocol profile" : builder.talentId}
+- Twitter: ${builder.twitterHandle ? `@${builder.twitterHandle}` : "not linked"}
+- GitHub: ${builder.githubHandle || "not linked"}
+- Builder Code: ${builder.builderCode || "none"}
+- Projects: ${projects.length > 0 ? projects.map(p => `${p.name} (${p.status})`).join(", ") : "none yet"}
+
+Keep responses under 300 words. Focus on actionable next steps.`;
+
+      const completion = await client.chat.completions.create({
+        model: "grok-3-mini-fast",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: question.trim() },
+        ],
+        max_tokens: 500,
+      });
+
+      const answer = completion.choices?.[0]?.message?.content || "I couldn't generate a response. Please try again.";
+      res.json({ answer });
+    } catch (error) {
+      console.error("AI guidance error:", error);
+      res.status(500).json({ message: "Failed to get AI guidance" });
+    }
+  });
+
+  app.get("/api/builder/settings", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      if (!builder) return res.status(404).json({ message: "Builder not found" });
+
+      const defaults = { profileVisibility: "public", feedNotifications: true, displayScore: true };
+      const settings = { ...defaults, ...(builder.settings as Record<string, any> || {}) };
+      res.json(settings);
+    } catch (error) {
+      console.error("Get settings error:", error);
+      res.status(500).json({ message: "Failed to get settings" });
+    }
+  });
+
+  app.patch("/api/builder/settings", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      if (!builder) return res.status(404).json({ message: "Builder not found" });
+
+      const parsed = updateSettingsSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+      }
+
+      const currentSettings = (builder.settings as Record<string, any>) || {};
+      const newSettings = { ...currentSettings, ...parsed.data };
+      await db.update(builders).set({ settings: newSettings, updatedAt: new Date() }).where(eq(builders.id, user.builderId));
+      res.json(newSettings);
+    } catch (error) {
+      console.error("Update settings error:", error);
+      res.status(500).json({ message: "Failed to update settings" });
     }
   });
 }
