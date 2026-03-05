@@ -1020,11 +1020,19 @@ function registerBuilderRoutes(app: Express) {
       const { default: OpenAI } = await import("openai");
       const client = new OpenAI({ apiKey, baseURL: "https://api.x.ai/v1" });
 
+      const credentialsSummary = builder.credentials
+        ? Object.entries(builder.credentials as Record<string, any>)
+            .filter(([_, v]) => v != null && v !== 0 && v !== "")
+            .map(([k, v]) => `  ${k.replace(/_/g, " ")}: ${v}`)
+            .join("\n")
+        : "none";
+
       const systemPrompt = `You are a builder advisor for BuilderScout, a platform that discovers and supports web3 builders.
 Given this builder's profile, provide actionable, concise guidance. Be specific and practical.
 
 Builder Profile:
 - Name: ${builder.displayName}
+- Bio: ${builder.bio || "not set"}
 - Score: ${builder.score ?? "not scored yet"}
 - Rank: ${builder.rankPosition ? `#${builder.rankPosition}` : "unranked"}
 - Human Verified: ${builder.humanCheckmark ? "yes" : "no"}
@@ -1032,7 +1040,9 @@ Builder Profile:
 - Twitter: ${builder.twitterHandle ? `@${builder.twitterHandle}` : "not linked"}
 - GitHub: ${builder.githubHandle || "not linked"}
 - Builder Code: ${builder.builderCode || "none"}
-- Projects: ${projects.length > 0 ? projects.map(p => `${p.name} (${p.status})`).join(", ") : "none yet"}
+- Projects: ${projects.length > 0 ? projects.map(p => `${p.name} (${p.status}${p.tokenAddress ? `, token: ${p.tokenAddress}` : ""})`).join(", ") : "none yet"}
+- Credentials:
+${credentialsSummary}
 
 Keep responses under 300 words. Focus on actionable next steps.`;
 

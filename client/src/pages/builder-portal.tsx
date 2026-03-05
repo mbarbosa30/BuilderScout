@@ -30,6 +30,10 @@ import {
   Loader2,
   Link,
   X,
+  Menu,
+  PanelLeftClose,
+  PanelLeft,
+  User,
 } from "lucide-react";
 
 interface BuilderProfile {
@@ -283,7 +287,9 @@ export default function BuilderPortal() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"projects" | "feed" | "advisor" | "settings">("projects");
+  const [activeTab, setActiveTab] = useState<"profile" | "projects" | "feed" | "advisor" | "settings">("profile");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [postContent, setPostContent] = useState("");
   const [showProjectForm, setShowProjectForm] = useState(false);
   const [projectForm, setProjectForm] = useState({ name: "", description: "", websiteUrl: "", githubUrl: "" });
@@ -550,737 +556,524 @@ export default function BuilderPortal() {
         .slice(0, 8)
     : [];
 
+  const navItems = [
+    { key: "profile" as const, label: "Profile", icon: User },
+    { key: "projects" as const, label: "Projects", icon: FolderOpen },
+    { key: "feed" as const, label: "Feed", icon: MessageCircle },
+    { key: "advisor" as const, label: "AI Advisor", icon: Sparkles },
+    { key: "settings" as const, label: "Settings", icon: Settings },
+  ];
+
   return (
-    <div className="min-h-screen bg-background text-foreground" style={{ zIndex: 1 }} data-testid="builder-portal">
-      <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10">
-        <div className="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="text-logo">BuilderScout</span>
-            <span className="text-foreground/20 font-mono hidden sm:inline">|</span>
-            <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground hidden sm:inline">Builder Portal</span>
+    <div className="min-h-screen bg-background text-foreground flex" data-testid="builder-portal">
+      {isMobileMenuOpen && (
+        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} />
+      )}
+
+      <aside className={`fixed lg:sticky top-0 left-0 z-50 lg:z-30 h-screen flex flex-col bg-background border-r border-foreground/10 transition-all duration-200 ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} ${sidebarOpen ? "w-56" : "w-14"}`}>
+        <div className={`flex items-center h-12 border-b border-foreground/10 shrink-0 ${sidebarOpen ? "justify-between px-4" : "justify-center px-0"}`}>
+          {sidebarOpen && (
+            <h1 className="font-mono text-[11px] uppercase tracking-[0.2em] font-bold" data-testid="text-app-title">BuilderScout</h1>
+          )}
+          <button
+            onClick={() => { setSidebarOpen(!sidebarOpen); }}
+            className="h-8 w-8 hidden lg:flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+            data-testid="button-toggle-sidebar"
+          >
+            {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
+          </button>
+        </div>
+
+        {sidebarOpen && profile && (
+          <div className="px-4 py-3 border-b border-foreground/10 shrink-0">
+            <div className="flex items-center gap-3">
+              {profile.imageUrl ? (
+                <img src={profile.imageUrl} alt="" className="h-9 w-9 object-cover bg-muted shrink-0" />
+              ) : (
+                <div className="h-9 w-9 bg-muted flex items-center justify-center shrink-0">
+                  <Wallet className="h-4 w-4 text-muted-foreground" />
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="font-medium text-sm truncate">{profile.displayName}</p>
+                <div className="flex items-center gap-2 font-mono text-[10px] text-muted-foreground">
+                  {profile.score != null && <span>{profile.score} pts</span>}
+                  {profile.rankPosition && (
+                    <>
+                      <span className="text-foreground/20">|</span>
+                      <span>#{profile.rankPosition}</span>
+                    </>
+                  )}
+                  {profile.humanCheckmark && <Shield className="h-3 w-3 text-green-500" />}
+                </div>
+              </div>
+            </div>
           </div>
+        )}
+
+        <nav className="flex-1 overflow-y-auto py-3" data-testid="nav-sidebar">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.key;
+            return (
+              <button
+                key={item.key}
+                onClick={() => { setActiveTab(item.key); setIsMobileMenuOpen(false); }}
+                className={`w-full flex items-center gap-3 transition-colors ${sidebarOpen ? "px-4 py-2.5" : "px-0 py-2.5 justify-center"} ${isActive ? "text-foreground bg-foreground/[0.05] border-l-2 border-primary" : "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.02] border-l-2 border-transparent"}`}
+                data-testid={`nav-${item.key}`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                {sidebarOpen && (
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] flex-1 text-left">{item.label}</span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {sidebarOpen && (
+          <div className="border-t border-foreground/10 px-4 py-3 shrink-0">
+            {profile?.builderCode && (
+              <div className="flex items-center justify-between mb-2">
+                <code className="font-mono text-[10px] bg-muted px-2 py-0.5" data-testid="text-builder-code-sidebar">{profile.builderCode}</code>
+                <button
+                  onClick={() => copyText(profile.builderCode!, "code")}
+                  className="text-muted-foreground hover:text-foreground"
+                  data-testid="button-copy-code-sidebar"
+                >
+                  {copiedField === "code" ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
+                </button>
+              </div>
+            )}
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/50">Zeno × Talent</span>
+              <a href="/scout" className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/50 hover:text-foreground transition-colors" data-testid="link-scout-sidebar">$SCOUT</a>
+            </div>
+          </div>
+        )}
+      </aside>
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="sticky top-0 z-20 bg-background border-b border-foreground/10 h-12 flex items-center justify-between px-4 md:px-6 shrink-0">
           <div className="flex items-center gap-3">
-            <a
-              href="/scout"
-              className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
-              data-testid="link-scout-analytics"
-            >
-              $SCOUT
-            </a>
+            <Button variant="ghost" size="icon" className="lg:hidden text-muted-foreground -ml-2" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} data-testid="button-open-menu">
+              <Menu className="h-5 w-5" />
+            </Button>
+            <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
+              {navItems.find(i => i.key === activeTab)?.label}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <a href="/scout" className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors lg:hidden" data-testid="link-scout-header">$SCOUT</a>
             <button
               onClick={() => {
                 const isDark = document.documentElement.classList.toggle("dark");
                 try { localStorage.setItem("theme", isDark ? "dark" : "light"); } catch {}
               }}
               className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
-              aria-label="Toggle theme"
               data-testid="button-toggle-theme"
             >
               <Sun className="h-4 w-4 hidden dark:block" />
               <Moon className="h-4 w-4 block dark:hidden" />
             </button>
-            <button
-              onClick={() => logout()}
-              className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
-              aria-label="Sign out"
-              data-testid="button-logout"
-            >
+            <button onClick={() => logout()} className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors" data-testid="button-logout">
               <LogOut className="h-4 w-4" />
             </button>
           </div>
-        </div>
-      </nav>
+        </header>
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-20 pb-20 sm:pb-16">
-        {profileLoading ? (
-          <div className="space-y-6">
-            <div className="h-32 bg-muted/30 animate-pulse" />
-            <div className="h-48 bg-muted/30 animate-pulse" />
-          </div>
-        ) : profile ? (
-          <div className="space-y-8">
-            <section className="border border-border bg-card p-6" data-testid="section-profile">
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
-                <div className="flex items-center gap-4">
-                  {profile.imageUrl ? (
-                    <img
-                      src={profile.imageUrl}
-                      alt={profile.displayName}
-                      className="h-12 w-12 sm:h-14 sm:w-14 object-cover bg-muted shrink-0"
-                      data-testid="img-avatar"
-                    />
-                  ) : (
-                    <div className="h-12 w-12 sm:h-14 sm:w-14 bg-muted flex items-center justify-center shrink-0">
-                      <Wallet className="h-5 w-5 sm:h-6 sm:w-6 text-muted-foreground" />
-                    </div>
-                  )}
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h1 className="text-lg sm:text-xl font-bold truncate" data-testid="text-display-name">{profile.displayName}</h1>
-                      {profile.humanCheckmark && (
-                        <Shield className="h-4 w-4 text-green-500 shrink-0" data-testid="icon-human-checkmark" />
-                      )}
-                    </div>
-                    {profile.mainRole && (
-                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mt-0.5" data-testid="text-role">
-                        {profile.mainRole}
-                      </p>
-                    )}
-                    {profile.bio && (
-                      <p className="text-sm text-muted-foreground mt-1 max-w-md line-clamp-2" data-testid="text-bio">{profile.bio}</p>
-                    )}
-                  </div>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => refreshMutation.mutate()}
-                  disabled={refreshMutation.isPending}
-                  className="font-mono text-[10px] uppercase tracking-[0.1em] self-start shrink-0"
-                  data-testid="button-refresh-profile"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${refreshMutation.isPending ? "animate-spin" : ""}`} />
-                  Sync
-                </Button>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-foreground/10 pt-4">
-                <div data-testid="stat-score">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Builder Score</p>
-                  <p className="text-2xl font-bold font-mono">{profile.score ?? "—"}</p>
-                </div>
-                <div data-testid="stat-rank">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Rank</p>
-                  <p className="text-2xl font-bold font-mono">{profile.rankPosition ? `#${profile.rankPosition}` : "—"}</p>
-                </div>
-                <div data-testid="stat-verified">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Wallet</p>
-                  <p className="text-sm font-mono font-medium flex items-center gap-1">
-                    {profile.walletVerified ? (
-                      <><Check className="h-3.5 w-3.5 text-green-500" /> Verified</>
-                    ) : (
-                      "Unverified"
-                    )}
-                  </p>
-                </div>
-                <div data-testid="stat-human">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Human</p>
-                  <p className="text-sm font-mono font-medium flex items-center gap-1">
-                    {profile.humanCheckmark ? (
-                      <><Shield className="h-3.5 w-3.5 text-green-500" /> Verified</>
-                    ) : (
-                      "—"
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-3 border-t border-foreground/10 pt-4 mt-4">
-                {profile.mainWallet && (
-                  <button
-                    onClick={() => copyText(profile.mainWallet!, "wallet")}
-                    className="font-mono text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
-                    data-testid="button-copy-wallet"
-                  >
-                    <Wallet className="h-3 w-3" />
-                    {truncateAddress(profile.mainWallet)}
-                    {copiedField === "wallet" ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
-                  </button>
-                )}
-                {profile.twitterHandle && (
-                  <a
-                    href={`https://x.com/${profile.twitterHandle}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-mono text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
-                    data-testid="link-twitter"
-                  >
-                    @{profile.twitterHandle} <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
-                {profile.githubHandle && (
-                  <a
-                    href={`https://github.com/${profile.githubHandle}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-mono text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
-                    data-testid="link-github"
-                  >
-                    {profile.githubHandle} <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
-              </div>
-
-              {profile.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-3">
-                  {profile.tags.map((tag) => (
-                    <span key={tag} className="font-mono text-[10px] px-2 py-0.5 bg-muted text-muted-foreground" data-testid={`tag-${tag}`}>
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="border border-border bg-card p-6" data-testid="section-builder-code">
-              <div className="flex items-center justify-between mb-3">
-                <div>
-                  <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-                    <Code className="h-4 w-4" /> ERC-8021 Builder Code
-                  </h2>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Your unique builder code for swap fee attribution. Trades on your token earn you fees.
-                  </p>
-                </div>
-              </div>
-
-              {profile.builderCode ? (
-                <div className="flex items-center gap-3 mt-3">
-                  <code className="font-mono text-sm bg-muted px-3 py-1.5" data-testid="text-builder-code">
-                    {profile.builderCode}
-                  </code>
-                  <button
-                    onClick={() => copyText(profile.builderCode!, "code")}
-                    className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1"
-                    data-testid="button-copy-code"
-                  >
-                    {copiedField === "code" ? <><Check className="h-3 w-3 text-green-500" /> Copied</> : <><Copy className="h-3 w-3" /> Copy</>}
-                  </button>
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground mt-3">
-                  Connect a wallet with a{" "}
-                  <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground transition-colors">
-                    Talent Protocol
-                  </a>{" "}
-                  profile to receive your builder code.
-                </p>
-              )}
-            </section>
-
-            {credentialItems.length > 0 && (
-              <section className="border border-border bg-card p-6" data-testid="section-credentials">
-                <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
-                  <Star className="h-4 w-4" /> Talent Credentials
-                </h2>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {credentialItems.map(([key, value]) => (
-                    <div key={key} className="border border-border p-3" data-testid={`credential-${key}`}>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-1">
-                        {key.replace(/_/g, " ")}
-                      </p>
-                      <p className="font-mono text-sm font-medium">
-                        {typeof value === "number" ? value.toLocaleString() : String(value)}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {tokenData && (
-              <section className="border border-border bg-card p-6" data-testid="section-token">
-                <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4">Your Token</h2>
-                <div className="flex items-center justify-between mb-3">
-                  <div>
-                    <p className="font-bold text-lg" data-testid="text-token-name">{tokenData.name}</p>
-                    <p className="font-mono text-xs text-muted-foreground" data-testid="text-token-ticker">${tokenData.ticker}</p>
-                  </div>
-                  {tokenData.url && (
-                    <a
-                      href={tokenData.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1"
-                      data-testid="link-token-dex"
-                    >
-                      DexScreener <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                </div>
-                {tokenData.priceUsd && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-foreground/10 pt-3">
-                    <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Price</p>
-                      <p className="font-mono text-sm font-medium" data-testid="text-token-price">${parseFloat(tokenData.priceUsd).toFixed(6)}</p>
-                    </div>
-                    <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
-                      <p className="font-mono text-sm font-medium" data-testid="text-token-volume">{formatUsd(tokenData.volume24h)}</p>
-                    </div>
-                    <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
-                      <p className="font-mono text-sm font-medium" data-testid="text-token-liquidity">{formatUsd(tokenData.liquidity)}</p>
-                    </div>
-                    <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Change</p>
-                      {tokenData.priceChange24h != null ? (
-                        <p className={`font-mono text-sm font-medium flex items-center gap-1 ${tokenData.priceChange24h >= 0 ? "text-green-500" : "text-red-500"}`} data-testid="text-token-change">
-                          {tokenData.priceChange24h >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                          {tokenData.priceChange24h >= 0 ? "+" : ""}{tokenData.priceChange24h.toFixed(1)}%
-                        </p>
-                      ) : (
-                        <p className="font-mono text-sm text-muted-foreground">—</p>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </section>
-            )}
-
-            <div className="hidden sm:flex items-center gap-0 border border-border bg-card" data-testid="tab-bar-desktop">
-              {([
-                { key: "projects" as const, label: "Projects", icon: <FolderOpen className="h-3.5 w-3.5" /> },
-                { key: "feed" as const, label: "Feed", icon: <MessageCircle className="h-3.5 w-3.5" /> },
-                { key: "advisor" as const, label: "AI Advisor", icon: <Sparkles className="h-3.5 w-3.5" /> },
-                { key: "settings" as const, label: "Settings", icon: <Settings className="h-3.5 w-3.5" /> },
-              ]).map((tab, i) => (
-                <button
-                  key={tab.key}
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`flex-1 flex items-center justify-center gap-2 h-11 font-mono text-[10px] uppercase tracking-[0.15em] transition-colors ${
-                    activeTab === tab.key
-                      ? "text-foreground border-b-2 border-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  } ${i > 0 ? "border-l border-border" : ""}`}
-                  data-testid={`tab-${tab.key}`}
-                >
-                  {tab.icon} {tab.label}
-                </button>
-              ))}
+        <main className="flex-1 overflow-y-auto p-4 md:p-6">
+          {profileLoading ? (
+            <div className="space-y-6 max-w-3xl">
+              <div className="h-32 bg-muted/30 animate-pulse" />
+              <div className="h-48 bg-muted/30 animate-pulse" />
             </div>
+          ) : profile ? (
+            <div className="space-y-6 max-w-3xl">
 
-            {activeTab === "projects" && (
-            <section className="border border-border bg-card p-6" data-testid="section-projects">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-                    <FolderOpen className="h-4 w-4" /> My Projects
-                  </h2>
-                  <p className="text-xs text-muted-foreground mt-1">Manage your projects and launch tokens.</p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowProjectForm(!showProjectForm)}
-                  className="font-mono text-[10px] uppercase tracking-[0.1em]"
-                  data-testid="button-add-project"
-                >
-                  {showProjectForm ? <X className="h-3.5 w-3.5 mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
-                  {showProjectForm ? "Cancel" : "Add Project"}
-                </Button>
-              </div>
-
-              {showProjectForm && (
-                <div className="border border-border p-4 mb-4 space-y-3" data-testid="form-new-project">
-                  <input
-                    value={projectForm.name}
-                    onChange={(e) => setProjectForm({ ...projectForm, name: e.target.value })}
-                    placeholder="Project name *"
-                    className="w-full h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30"
-                    data-testid="input-project-name"
-                  />
-                  <textarea
-                    value={projectForm.description}
-                    onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })}
-                    placeholder="Description"
-                    rows={2}
-                    className="w-full px-3 py-2 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30 resize-none"
-                    data-testid="input-project-description"
-                  />
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <input
-                      value={projectForm.websiteUrl}
-                      onChange={(e) => setProjectForm({ ...projectForm, websiteUrl: e.target.value })}
-                      placeholder="Website URL"
-                      className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30"
-                      data-testid="input-project-website"
-                    />
-                    <input
-                      value={projectForm.githubUrl}
-                      onChange={(e) => setProjectForm({ ...projectForm, githubUrl: e.target.value })}
-                      placeholder="GitHub URL"
-                      className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30"
-                      data-testid="input-project-github"
-                    />
-                  </div>
-                  <Button
-                    size="sm"
-                    onClick={() => projectForm.name.trim() && createProjectMutation.mutate(projectForm)}
-                    disabled={!projectForm.name.trim() || createProjectMutation.isPending}
-                    className="font-mono text-[10px] uppercase tracking-[0.1em]"
-                    data-testid="button-create-project"
-                  >
-                    {createProjectMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
-                    Create Project
-                  </Button>
-                </div>
-              )}
-
-              {projectsLoading ? (
-                <div className="h-20 bg-muted/30 animate-pulse" />
-              ) : projects.length === 0 ? (
-                <p className="text-xs text-muted-foreground text-center py-6">No projects yet. Add your first project to get started.</p>
-              ) : (
-                <div className="space-y-3">
-                  {projects.map((project) => (
-                    <div key={project.id} className="border border-border p-4" data-testid={`project-card-${project.id}`}>
-                      <div className="flex items-start justify-between mb-2">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="font-medium text-sm" data-testid={`text-project-name-${project.id}`}>{project.name}</h3>
-                            <span className={`font-mono text-[10px] px-1.5 py-0.5 ${
-                              project.status === "launched" ? "bg-green-500/10 text-green-500" :
-                              project.status === "live" ? "bg-blue-500/10 text-blue-500" :
-                              "bg-muted text-muted-foreground"
-                            }`} data-testid={`badge-status-${project.id}`}>
-                              {project.status}
-                            </span>
+              {activeTab === "profile" && (
+                <>
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-profile">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
+                      <div className="flex items-center gap-4">
+                        {profile.imageUrl ? (
+                          <img src={profile.imageUrl} alt={profile.displayName} className="h-12 w-12 sm:h-14 sm:w-14 object-cover bg-muted shrink-0" data-testid="img-avatar" />
+                        ) : (
+                          <div className="h-12 w-12 sm:h-14 sm:w-14 bg-muted flex items-center justify-center shrink-0">
+                            <Wallet className="h-5 w-5 sm:h-6 sm:w-6 text-muted-foreground" />
                           </div>
-                          {project.description && <p className="text-xs text-muted-foreground mt-1">{project.description}</p>}
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h1 className="text-lg sm:text-xl font-bold truncate" data-testid="text-display-name">{profile.displayName}</h1>
+                            {profile.humanCheckmark && <Shield className="h-4 w-4 text-green-500 shrink-0" data-testid="icon-human-checkmark" />}
+                          </div>
+                          {profile.mainRole && (
+                            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mt-0.5" data-testid="text-role">{profile.mainRole}</p>
+                          )}
+                          {profile.bio && <p className="text-sm text-muted-foreground mt-1 max-w-md line-clamp-2" data-testid="text-bio">{profile.bio}</p>}
                         </div>
-                        <button
-                          onClick={() => deleteProjectMutation.mutate(project.id)}
-                          className="text-muted-foreground hover:text-red-500 transition-colors"
-                          data-testid={`button-delete-project-${project.id}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
+                      </div>
+                      <Button variant="outline" size="sm" onClick={() => refreshMutation.mutate()} disabled={refreshMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em] self-start shrink-0" data-testid="button-refresh-profile">
+                        <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${refreshMutation.isPending ? "animate-spin" : ""}`} /> Sync
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-foreground/10 pt-4">
+                      <div data-testid="stat-score">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Builder Score</p>
+                        <p className="text-2xl font-bold font-mono">{profile.score ?? "—"}</p>
+                      </div>
+                      <div data-testid="stat-rank">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Rank</p>
+                        <p className="text-2xl font-bold font-mono">{profile.rankPosition ? `#${profile.rankPosition}` : "—"}</p>
+                      </div>
+                      <div data-testid="stat-verified">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Wallet</p>
+                        <p className="text-sm font-mono font-medium flex items-center gap-1">
+                          {profile.walletVerified ? (<><Check className="h-3.5 w-3.5 text-green-500" /> Verified</>) : "Unverified"}
+                        </p>
+                      </div>
+                      <div data-testid="stat-human">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Human</p>
+                        <p className="text-sm font-mono font-medium flex items-center gap-1">
+                          {profile.humanCheckmark ? (<><Shield className="h-3.5 w-3.5 text-green-500" /> Verified</>) : "—"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-3 border-t border-foreground/10 pt-4 mt-4">
+                      {profile.mainWallet && (
+                        <button onClick={() => copyText(profile.mainWallet!, "wallet")} className="font-mono text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1" data-testid="button-copy-wallet">
+                          <Wallet className="h-3 w-3" /> {truncateAddress(profile.mainWallet)}
+                          {copiedField === "wallet" ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
+                        </button>
+                      )}
+                      {profile.twitterHandle && (
+                        <a href={`https://x.com/${profile.twitterHandle}`} target="_blank" rel="noopener noreferrer" className="font-mono text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1" data-testid="link-twitter">
+                          @{profile.twitterHandle} <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                      {profile.githubHandle && (
+                        <a href={`https://github.com/${profile.githubHandle}`} target="_blank" rel="noopener noreferrer" className="font-mono text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1" data-testid="link-github">
+                          {profile.githubHandle} <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+
+                    {profile.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mt-3">
+                        {profile.tags.map((tag) => (
+                          <span key={tag} className="font-mono text-[10px] px-2 py-0.5 bg-muted text-muted-foreground" data-testid={`tag-${tag}`}>{tag}</span>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-builder-code">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                      <Code className="h-4 w-4" /> ERC-8021 Builder Code
+                    </h2>
+                    <p className="text-xs text-muted-foreground mt-1">Your unique builder code for swap fee attribution.</p>
+                    {profile.builderCode ? (
+                      <div className="flex items-center gap-3 mt-3">
+                        <code className="font-mono text-sm bg-muted px-3 py-1.5" data-testid="text-builder-code">{profile.builderCode}</code>
+                        <button onClick={() => copyText(profile.builderCode!, "code")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1" data-testid="button-copy-code">
+                          {copiedField === "code" ? <><Check className="h-3 w-3 text-green-500" /> Copied</> : <><Copy className="h-3 w-3" /> Copy</>}
                         </button>
                       </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground mt-3">
+                        Connect a wallet with a{" "}
+                        <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground transition-colors">Talent Protocol</a>{" "}
+                        profile to receive your builder code.
+                      </p>
+                    )}
+                  </section>
 
-                      <div className="flex flex-wrap gap-3 text-[10px] font-mono text-muted-foreground mt-2">
-                        {project.websiteUrl && (
-                          <a href={project.websiteUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground transition-colors">
-                            <Globe className="h-3 w-3" /> Website <ExternalLink className="h-2.5 w-2.5" />
+                  {credentialItems.length > 0 && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-credentials">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
+                        <Star className="h-4 w-4" /> Talent Credentials
+                      </h2>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        {credentialItems.map(([key, value]) => (
+                          <div key={key} className="border border-border p-3" data-testid={`credential-${key}`}>
+                            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-1">{key.replace(/_/g, " ")}</p>
+                            <p className="font-mono text-sm font-medium">{typeof value === "number" ? value.toLocaleString() : String(value)}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {tokenData && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-token">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4">Your Token</h2>
+                      <div className="flex items-center justify-between mb-3">
+                        <div>
+                          <p className="font-bold text-lg" data-testid="text-token-name">{tokenData.name}</p>
+                          <p className="font-mono text-xs text-muted-foreground" data-testid="text-token-ticker">${tokenData.ticker}</p>
+                        </div>
+                        {tokenData.url && (
+                          <a href={tokenData.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1" data-testid="link-token-dex">
+                            DexScreener <ExternalLink className="h-3 w-3" />
                           </a>
-                        )}
-                        {project.githubUrl && (
-                          <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground transition-colors">
-                            GitHub <ExternalLink className="h-2.5 w-2.5" />
-                          </a>
-                        )}
-                        {project.tokenAddress && (
-                          <span className="flex items-center gap-1">
-                            Token: {truncateAddress(project.tokenAddress)} {project.tokenSymbol && `($${project.tokenSymbol})`}
-                          </span>
                         )}
                       </div>
-
-                      {!project.tokenAddress && (
-                        <div className="flex items-center gap-2 mt-3 border-t border-foreground/5 pt-3">
-                          {linkingTokenId === project.id ? (
-                            <div className="flex items-center gap-2 flex-1">
-                              <input
-                                value={linkTokenAddress}
-                                onChange={(e) => setLinkTokenAddress(e.target.value)}
-                                placeholder="0x... token address"
-                                className="flex-1 h-8 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30"
-                                data-testid={`input-link-token-${project.id}`}
-                              />
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => linkTokenAddress.trim() && linkTokenMutation.mutate({ id: project.id, tokenAddress: linkTokenAddress.trim() })}
-                                disabled={!linkTokenAddress.trim() || linkTokenMutation.isPending}
-                                className="font-mono text-[10px]"
-                                data-testid={`button-confirm-link-${project.id}`}
-                              >
-                                Save
-                              </Button>
-                              <button onClick={() => { setLinkingTokenId(null); setLinkTokenAddress(""); }} className="text-muted-foreground hover:text-foreground">
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          ) : (
-                            <>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setLinkingTokenId(project.id)}
-                                className="font-mono text-[10px] uppercase tracking-[0.1em]"
-                                data-testid={`button-link-token-${project.id}`}
-                              >
-                                <Link className="h-3 w-3 mr-1.5" /> Link Token
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => simulateMutation.mutate({ id: project.id })}
-                                disabled={simulateMutation.isPending}
-                                className="font-mono text-[10px] uppercase tracking-[0.1em]"
-                                data-testid={`button-simulate-${project.id}`}
-                              >
-                                {simulateMutation.isPending && simulatingId === null ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Rocket className="h-3 w-3 mr-1.5" />}
-                                Launch Token
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      )}
-
-                      {simulatingId === project.id && simulationResult && (
-                        <div className="mt-3 border border-border p-3 bg-muted/30 space-y-2" data-testid={`simulation-result-${project.id}`}>
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium">Launch Preview</p>
-                          <pre className="font-mono text-xs text-muted-foreground whitespace-pre-wrap">{JSON.stringify(simulationResult, null, 2)}</pre>
-                          <div className="flex items-center gap-2 pt-2">
-                            <Button
-                              size="sm"
-                              onClick={() => launchMutation.mutate({ id: project.id })}
-                              disabled={launchMutation.isPending}
-                              className="font-mono text-[10px] uppercase tracking-[0.1em]"
-                              data-testid={`button-confirm-launch-${project.id}`}
-                            >
-                              {launchMutation.isPending ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Rocket className="h-3 w-3 mr-1.5" />}
-                              Confirm Launch
-                            </Button>
-                            <button
-                              onClick={() => { setSimulatingId(null); setSimulationResult(null); }}
-                              className="font-mono text-[10px] text-muted-foreground hover:text-foreground"
-                            >
-                              Cancel
-                            </button>
+                      {tokenData.priceUsd && (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-foreground/10 pt-3">
+                          <div>
+                            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Price</p>
+                            <p className="font-mono text-sm font-medium" data-testid="text-token-price">${parseFloat(tokenData.priceUsd).toFixed(6)}</p>
+                          </div>
+                          <div>
+                            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
+                            <p className="font-mono text-sm font-medium" data-testid="text-token-volume">{formatUsd(tokenData.volume24h)}</p>
+                          </div>
+                          <div>
+                            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
+                            <p className="font-mono text-sm font-medium" data-testid="text-token-liquidity">{formatUsd(tokenData.liquidity)}</p>
+                          </div>
+                          <div>
+                            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Change</p>
+                            {tokenData.priceChange24h != null ? (
+                              <p className={`font-mono text-sm font-medium flex items-center gap-1 ${tokenData.priceChange24h >= 0 ? "text-green-500" : "text-red-500"}`} data-testid="text-token-change">
+                                {tokenData.priceChange24h >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                                {tokenData.priceChange24h >= 0 ? "+" : ""}{tokenData.priceChange24h.toFixed(1)}%
+                              </p>
+                            ) : (
+                              <p className="font-mono text-sm text-muted-foreground">—</p>
+                            )}
                           </div>
                         </div>
                       )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-            )}
-
-            {activeTab === "advisor" && (
-            <section className="border border-border bg-card p-6" data-testid="section-ai-advisor">
-              <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
-                <Sparkles className="h-4 w-4" /> AI Advisor
-              </h2>
-              <p className="text-xs text-muted-foreground mb-4">Get personalized guidance based on your builder profile.</p>
-
-              {aiMessages.length === 0 && (
-                <div className="flex flex-wrap gap-2 mb-4">
-                  {["How can I grow my builder score?", "What should I build next?", "How do I attract more community?"].map((q) => (
-                    <button
-                      key={q}
-                      onClick={() => sendAiQuestion(q)}
-                      className="font-mono text-[10px] px-3 py-1.5 border border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors"
-                      data-testid={`button-suggestion-${q.slice(0, 10)}`}
-                    >
-                      {q}
-                    </button>
-                  ))}
-                </div>
+                    </section>
+                  )}
+                </>
               )}
 
-              {aiMessages.length > 0 && (
-                <div ref={aiScrollRef} className="max-h-64 overflow-y-auto space-y-3 mb-4 border border-border p-4">
-                  {aiMessages.slice(-6).map((msg, i) => (
-                    <div
-                      key={i}
-                      className={`text-xs ${msg.role === "user" ? "text-foreground font-medium" : "text-muted-foreground"}`}
-                      data-testid={`ai-message-${i}`}
-                    >
-                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 block mb-0.5">
-                        {msg.role === "user" ? "You" : "Advisor"}
-                      </span>
-                      <p className="whitespace-pre-wrap">{msg.content}</p>
+              {activeTab === "projects" && (
+                <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-projects">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                        <FolderOpen className="h-4 w-4" /> My Projects
+                      </h2>
+                      <p className="text-xs text-muted-foreground mt-1">Manage your projects and launch tokens.</p>
                     </div>
-                  ))}
-                  {aiGuidanceMutation.isPending && (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Loader2 className="h-3 w-3 animate-spin" /> Thinking...
+                    <Button variant="outline" size="sm" onClick={() => setShowProjectForm(!showProjectForm)} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-add-project">
+                      {showProjectForm ? <X className="h-3.5 w-3.5 mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
+                      {showProjectForm ? "Cancel" : "Add Project"}
+                    </Button>
+                  </div>
+
+                  {showProjectForm && (
+                    <div className="border border-border p-4 mb-4 space-y-3" data-testid="form-new-project">
+                      <input value={projectForm.name} onChange={(e) => setProjectForm({ ...projectForm, name: e.target.value })} placeholder="Project name *" className="w-full h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-name" />
+                      <textarea value={projectForm.description} onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })} placeholder="Description" rows={2} className="w-full px-3 py-2 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30 resize-none" data-testid="input-project-description" />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <input value={projectForm.websiteUrl} onChange={(e) => setProjectForm({ ...projectForm, websiteUrl: e.target.value })} placeholder="Website URL" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-website" />
+                        <input value={projectForm.githubUrl} onChange={(e) => setProjectForm({ ...projectForm, githubUrl: e.target.value })} placeholder="GitHub URL" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-github" />
+                      </div>
+                      <Button size="sm" onClick={() => projectForm.name.trim() && createProjectMutation.mutate(projectForm)} disabled={!projectForm.name.trim() || createProjectMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-create-project">
+                        {createProjectMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
+                        Create Project
+                      </Button>
                     </div>
                   )}
-                </div>
+
+                  {projectsLoading ? (
+                    <div className="h-20 bg-muted/30 animate-pulse" />
+                  ) : projects.length === 0 ? (
+                    <p className="text-xs text-muted-foreground text-center py-6">No projects yet. Add your first project to get started.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {projects.map((project) => (
+                        <div key={project.id} className="border border-border p-4" data-testid={`project-card-${project.id}`}>
+                          <div className="flex items-start justify-between mb-2">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <h3 className="font-medium text-sm" data-testid={`text-project-name-${project.id}`}>{project.name}</h3>
+                                <span className={`font-mono text-[10px] px-1.5 py-0.5 ${
+                                  project.status === "launched" ? "bg-green-500/10 text-green-500" :
+                                  project.status === "live" ? "bg-blue-500/10 text-blue-500" :
+                                  "bg-muted text-muted-foreground"
+                                }`} data-testid={`badge-status-${project.id}`}>{project.status}</span>
+                              </div>
+                              {project.description && <p className="text-xs text-muted-foreground mt-1">{project.description}</p>}
+                            </div>
+                            <button onClick={() => deleteProjectMutation.mutate(project.id)} className="text-muted-foreground hover:text-red-500 transition-colors" data-testid={`button-delete-project-${project.id}`}>
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap gap-3 text-[10px] font-mono text-muted-foreground mt-2">
+                            {project.websiteUrl && (
+                              <a href={project.websiteUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground transition-colors">
+                                <Globe className="h-3 w-3" /> Website <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            )}
+                            {project.githubUrl && (
+                              <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground transition-colors">
+                                GitHub <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            )}
+                            {project.tokenAddress && (
+                              <span className="flex items-center gap-1">Token: {truncateAddress(project.tokenAddress)} {project.tokenSymbol && `($${project.tokenSymbol})`}</span>
+                            )}
+                          </div>
+                          {!project.tokenAddress && (
+                            <div className="flex flex-wrap items-center gap-2 mt-3 border-t border-foreground/5 pt-3">
+                              {linkingTokenId === project.id ? (
+                                <div className="flex items-center gap-2 flex-1 min-w-0">
+                                  <input value={linkTokenAddress} onChange={(e) => setLinkTokenAddress(e.target.value)} placeholder="0x... token address" className="flex-1 min-w-0 h-8 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid={`input-link-token-${project.id}`} />
+                                  <Button variant="outline" size="sm" onClick={() => linkTokenAddress.trim() && linkTokenMutation.mutate({ id: project.id, tokenAddress: linkTokenAddress.trim() })} disabled={!linkTokenAddress.trim() || linkTokenMutation.isPending} className="font-mono text-[10px]" data-testid={`button-confirm-link-${project.id}`}>Save</Button>
+                                  <button onClick={() => { setLinkingTokenId(null); setLinkTokenAddress(""); }} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+                                </div>
+                              ) : (
+                                <>
+                                  <Button variant="outline" size="sm" onClick={() => setLinkingTokenId(project.id)} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-link-token-${project.id}`}>
+                                    <Link className="h-3 w-3 mr-1.5" /> Link Token
+                                  </Button>
+                                  <Button variant="outline" size="sm" onClick={() => simulateMutation.mutate({ id: project.id })} disabled={simulateMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-simulate-${project.id}`}>
+                                    {simulateMutation.isPending && simulatingId === null ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Rocket className="h-3 w-3 mr-1.5" />}
+                                    Launch Token
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          )}
+                          {simulatingId === project.id && simulationResult && (
+                            <div className="mt-3 border border-border p-3 bg-muted/30 space-y-2" data-testid={`simulation-result-${project.id}`}>
+                              <p className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium">Launch Preview</p>
+                              <pre className="font-mono text-xs text-muted-foreground whitespace-pre-wrap overflow-x-auto">{JSON.stringify(simulationResult, null, 2)}</pre>
+                              <div className="flex items-center gap-2 pt-2">
+                                <Button size="sm" onClick={() => launchMutation.mutate({ id: project.id })} disabled={launchMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-confirm-launch-${project.id}`}>
+                                  {launchMutation.isPending ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Rocket className="h-3 w-3 mr-1.5" />} Confirm Launch
+                                </Button>
+                                <button onClick={() => { setSimulatingId(null); setSimulationResult(null); }} className="font-mono text-[10px] text-muted-foreground hover:text-foreground">Cancel</button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
               )}
 
-              <div className="flex items-center gap-2">
-                <input
-                  value={aiInput}
-                  onChange={(e) => setAiInput(e.target.value)}
-                  placeholder="Ask anything about your builder journey..."
-                  className="flex-1 h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30"
-                  onKeyDown={(e) => { if (e.key === "Enter" && aiInput.trim()) sendAiQuestion(aiInput); }}
-                  data-testid="input-ai-question"
-                />
-                <Button
-                  size="sm"
-                  onClick={() => sendAiQuestion(aiInput)}
-                  disabled={!aiInput.trim() || aiGuidanceMutation.isPending}
-                  className="font-mono text-[10px] uppercase tracking-[0.1em]"
-                  data-testid="button-send-ai"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </section>
-            )}
+              {activeTab === "advisor" && (
+                <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-ai-advisor">
+                  <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
+                    <Sparkles className="h-4 w-4" /> AI Advisor
+                  </h2>
+                  <p className="text-xs text-muted-foreground mb-4">Get personalized guidance based on your builder profile.</p>
 
-            {activeTab === "settings" && (
-            <section className="border border-border bg-card p-6" data-testid="section-settings">
-              <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
-                <Settings className="h-4 w-4" /> Settings
-              </h2>
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium">Profile Visibility</p>
-                    <p className="text-xs text-muted-foreground">Control who can see your builder profile</p>
+                  {aiMessages.length === 0 && (
+                    <div className="flex flex-wrap gap-2 mb-4">
+                      {["How can I grow my builder score?", "What should I build next?", "How do I attract more community?"].map((q) => (
+                        <button key={q} onClick={() => sendAiQuestion(q)} className="font-mono text-[10px] px-3 py-1.5 border border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors" data-testid={`button-suggestion-${q.slice(0, 10)}`}>{q}</button>
+                      ))}
+                    </div>
+                  )}
+
+                  {aiMessages.length > 0 && (
+                    <div ref={aiScrollRef} className="max-h-80 overflow-y-auto space-y-3 mb-4 border border-border p-4">
+                      {aiMessages.slice(-6).map((msg, i) => (
+                        <div key={i} className={`text-xs ${msg.role === "user" ? "text-foreground font-medium" : "text-muted-foreground"}`} data-testid={`ai-message-${i}`}>
+                          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 block mb-0.5">{msg.role === "user" ? "You" : "Advisor"}</span>
+                          <p className="whitespace-pre-wrap">{msg.content}</p>
+                        </div>
+                      ))}
+                      {aiGuidanceMutation.isPending && (
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Thinking...</div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-2">
+                    <input value={aiInput} onChange={(e) => setAiInput(e.target.value)} placeholder="Ask anything about your builder journey..." className="flex-1 h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" onKeyDown={(e) => { if (e.key === "Enter" && aiInput.trim()) sendAiQuestion(aiInput); }} data-testid="input-ai-question" />
+                    <Button size="sm" onClick={() => sendAiQuestion(aiInput)} disabled={!aiInput.trim() || aiGuidanceMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-send-ai">
+                      <Send className="h-3.5 w-3.5" />
+                    </Button>
                   </div>
-                  <button
-                    onClick={() => updateSettingsMutation.mutate({
-                      profileVisibility: settings?.profileVisibility === "public" ? "private" : "public"
-                    })}
-                    className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${
-                      settings?.profileVisibility === "public" ? "bg-green-500" : "bg-muted"
-                    }`}
-                    data-testid="toggle-profile-visibility"
-                  >
-                    <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${
-                      settings?.profileVisibility === "public" ? "translate-x-5" : ""
-                    }`} />
-                  </button>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium">Feed Notifications</p>
-                    <p className="text-xs text-muted-foreground">Get notified when others interact with your posts</p>
-                  </div>
-                  <button
-                    onClick={() => updateSettingsMutation.mutate({
-                      feedNotifications: !settings?.feedNotifications
-                    })}
-                    className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${
-                      settings?.feedNotifications ? "bg-green-500" : "bg-muted"
-                    }`}
-                    data-testid="toggle-feed-notifications"
-                  >
-                    <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${
-                      settings?.feedNotifications ? "translate-x-5" : ""
-                    }`} />
-                  </button>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium">Display Score</p>
-                    <p className="text-xs text-muted-foreground">Show your builder score publicly</p>
-                  </div>
-                  <button
-                    onClick={() => updateSettingsMutation.mutate({
-                      displayScore: !settings?.displayScore
-                    })}
-                    className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${
-                      settings?.displayScore ? "bg-green-500" : "bg-muted"
-                    }`}
-                    data-testid="toggle-display-score"
-                  >
-                    <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${
-                      settings?.displayScore ? "translate-x-5" : ""
-                    }`} />
-                  </button>
-                </div>
-              </div>
-            </section>
-            )}
-
-            {activeTab === "feed" && (
-            <section className="border border-border bg-card" data-testid="section-feed">
-              <div className="p-6 border-b border-foreground/10">
-                <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Builder Feed</h2>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Share updates, connect with other builders.
-                </p>
-              </div>
-
-              <div className="p-6 border-b border-foreground/10">
-                <textarea
-                  value={postContent}
-                  onChange={(e) => setPostContent(e.target.value)}
-                  placeholder="What are you building?"
-                  maxLength={1000}
-                  rows={3}
-                  className="w-full px-3 py-2 font-mono text-sm bg-background border border-border focus:outline-none focus:border-foreground/30 resize-none"
-                  data-testid="input-new-post"
-                />
-                <div className="flex items-center justify-between mt-2">
-                  <span className="font-mono text-[10px] text-muted-foreground">
-                    {postContent.length}/1000
-                  </span>
-                  <Button
-                    size="sm"
-                    onClick={() => postContent.trim() && createPostMutation.mutate(postContent.trim())}
-                    disabled={!postContent.trim() || createPostMutation.isPending}
-                    className="font-mono text-[10px] uppercase tracking-[0.1em]"
-                    data-testid="button-publish-post"
-                  >
-                    {createPostMutation.isPending ? "Publishing..." : "Publish"}
-                  </Button>
-                </div>
-              </div>
-
-              {feedLoading ? (
-                <div className="p-6">
-                  <div className="h-24 bg-muted/30 animate-pulse" />
-                </div>
-              ) : feed.length === 0 ? (
-                <div className="p-6 text-center text-sm text-muted-foreground">
-                  No posts yet. Be the first to share an update.
-                </div>
-              ) : (
-                <div>
-                  {feed.map((post) => (
-                    <PostCard
-                      key={post.id}
-                      post={post}
-                      onLikeToggle={(id) => likeMutation.mutate(id)}
-                    />
-                  ))}
-                </div>
+                </section>
               )}
-            </section>
-            )}
-          </div>
-        ) : (
-          <div className="text-center py-20">
-            <p className="text-muted-foreground">Failed to load builder profile.</p>
-          </div>
-        )}
-      </main>
 
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-background border-t border-foreground/10 sm:hidden" data-testid="tab-bar-mobile">
-        <div className="flex items-center h-14">
-          {([
-            { key: "projects" as const, label: "Projects", icon: <FolderOpen className="h-4 w-4" /> },
-            { key: "feed" as const, label: "Feed", icon: <MessageCircle className="h-4 w-4" /> },
-            { key: "advisor" as const, label: "Advisor", icon: <Sparkles className="h-4 w-4" /> },
-            { key: "settings" as const, label: "Settings", icon: <Settings className="h-4 w-4" /> },
-          ]).map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={`flex-1 flex flex-col items-center justify-center gap-0.5 h-full min-h-[44px] transition-colors ${
-                activeTab === tab.key
-                  ? "text-foreground"
-                  : "text-muted-foreground"
-              }`}
-              data-testid={`tab-mobile-${tab.key}`}
-            >
-              {tab.icon}
-              <span className="font-mono text-[9px] uppercase tracking-[0.1em]">{tab.label}</span>
-            </button>
-          ))}
-        </div>
+              {activeTab === "settings" && (
+                <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-settings">
+                  <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                    <Settings className="h-4 w-4" /> Settings
+                  </h2>
+                  <div className="space-y-5">
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <p className="text-sm font-medium">Profile Visibility</p>
+                        <p className="text-xs text-muted-foreground">Control who can see your builder profile</p>
+                      </div>
+                      <button onClick={() => updateSettingsMutation.mutate({ profileVisibility: settings?.profileVisibility === "public" ? "private" : "public" })} className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${settings?.profileVisibility === "public" ? "bg-green-500" : "bg-muted"}`} data-testid="toggle-profile-visibility">
+                        <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${settings?.profileVisibility === "public" ? "translate-x-5" : ""}`} />
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <p className="text-sm font-medium">Feed Notifications</p>
+                        <p className="text-xs text-muted-foreground">Get notified when others interact with your posts</p>
+                      </div>
+                      <button onClick={() => updateSettingsMutation.mutate({ feedNotifications: !settings?.feedNotifications })} className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${settings?.feedNotifications ? "bg-green-500" : "bg-muted"}`} data-testid="toggle-feed-notifications">
+                        <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${settings?.feedNotifications ? "translate-x-5" : ""}`} />
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <p className="text-sm font-medium">Display Score</p>
+                        <p className="text-xs text-muted-foreground">Show your builder score publicly</p>
+                      </div>
+                      <button onClick={() => updateSettingsMutation.mutate({ displayScore: !settings?.displayScore })} className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${settings?.displayScore ? "bg-green-500" : "bg-muted"}`} data-testid="toggle-display-score">
+                        <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${settings?.displayScore ? "translate-x-5" : ""}`} />
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {activeTab === "feed" && (
+                <section className="border border-border bg-card" data-testid="section-feed">
+                  <div className="p-4 sm:p-6 border-b border-foreground/10">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Builder Feed</h2>
+                    <p className="text-xs text-muted-foreground mt-1">Share updates, connect with other builders.</p>
+                  </div>
+                  <div className="p-4 sm:p-6 border-b border-foreground/10">
+                    <textarea value={postContent} onChange={(e) => setPostContent(e.target.value)} placeholder="What are you building?" maxLength={1000} rows={3} className="w-full px-3 py-2 font-mono text-sm bg-background border border-border focus:outline-none focus:border-foreground/30 resize-none" data-testid="input-new-post" />
+                    <div className="flex items-center justify-between mt-2">
+                      <span className="font-mono text-[10px] text-muted-foreground">{postContent.length}/1000</span>
+                      <Button size="sm" onClick={() => postContent.trim() && createPostMutation.mutate(postContent.trim())} disabled={!postContent.trim() || createPostMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-publish-post">
+                        {createPostMutation.isPending ? "Publishing..." : "Publish"}
+                      </Button>
+                    </div>
+                  </div>
+                  {feedLoading ? (
+                    <div className="p-6"><div className="h-24 bg-muted/30 animate-pulse" /></div>
+                  ) : feed.length === 0 ? (
+                    <div className="p-6 text-center text-sm text-muted-foreground">No posts yet. Be the first to share an update.</div>
+                  ) : (
+                    <div>
+                      {feed.map((post) => (
+                        <PostCard key={post.id} post={post} onLikeToggle={(id) => likeMutation.mutate(id)} />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+            </div>
+          ) : (
+            <div className="text-center py-20">
+              <p className="text-muted-foreground">Failed to load builder profile.</p>
+            </div>
+          )}
+        </main>
       </div>
-
-      <footer className="border-t border-foreground/10 py-6 mb-14 sm:mb-0">
-        <div className="max-w-4xl mx-auto px-6 flex items-center justify-between">
-          <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">
-            BuilderScout — Zeno × Talent Protocol
-          </span>
-          <span className="font-mono text-[10px] text-muted-foreground">
-            Powered by $SCOUT
-          </span>
-        </div>
-      </footer>
     </div>
   );
 }
