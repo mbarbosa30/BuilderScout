@@ -52,6 +52,7 @@ interface BuilderProfile {
   humanCheckmark: boolean;
   walletVerified: boolean;
   builderCode: string | null;
+  codeWallet: string | null;
   tags: string[];
   mainRole: string | null;
   rankPosition: number | null;
@@ -406,6 +407,8 @@ export default function BuilderPortal() {
   const [projectForm, setProjectForm] = useState({ name: "", description: "", websiteUrl: "", githubUrl: "" });
   const [linkingTokenId, setLinkingTokenId] = useState<number | null>(null);
   const [linkTokenAddress, setLinkTokenAddress] = useState("");
+  const [showCodeWalletInput, setShowCodeWalletInput] = useState(false);
+  const [codeWalletInput, setCodeWalletInput] = useState("");
   const [simulatingId, setSimulatingId] = useState<number | null>(null);
   const [simulationResult, setSimulationResult] = useState<any>(null);
   const [aiMessages, setAiMessages] = useState<AiMessage[]>([]);
@@ -685,6 +688,28 @@ export default function BuilderPortal() {
       return res.json();
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/builder/notifications"] }),
+  });
+
+  const updateBuilderCodeMutation = useMutation({
+    mutationFn: async (wallet: string) => {
+      const res = await fetch("/api/builder/builder-code", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ wallet }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ message: "Failed" }));
+        throw new Error(err.message);
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/profile"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+      setShowCodeWalletInput(false);
+      setCodeWalletInput("");
+    },
   });
 
   const { data: analytics } = useQuery<BuilderAnalytics>({
@@ -967,11 +992,66 @@ export default function BuilderPortal() {
                     </h2>
                     <p className="text-xs text-muted-foreground mt-1">Your unique builder code for swap fee attribution.</p>
                     {profile.builderCode ? (
-                      <div className="flex items-center gap-3 mt-3">
-                        <code className="font-mono text-sm bg-muted px-3 py-1.5" data-testid="text-builder-code">{profile.builderCode}</code>
-                        <button onClick={() => copyText(profile.builderCode!, "code")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1" data-testid="button-copy-code">
-                          {copiedField === "code" ? <><Check className="h-3 w-3 text-green-500" /> Copied</> : <><Copy className="h-3 w-3" /> Copy</>}
-                        </button>
+                      <div className="mt-3 space-y-3">
+                        <div className="flex items-center gap-3">
+                          <code className="font-mono text-sm bg-muted px-3 py-1.5" data-testid="text-builder-code">{profile.builderCode}</code>
+                          <button onClick={() => copyText(profile.builderCode!, "code")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1" data-testid="button-copy-code">
+                            {copiedField === "code" ? <><Check className="h-3 w-3 text-green-500" /> Copied</> : <><Copy className="h-3 w-3" /> Copy</>}
+                          </button>
+                        </div>
+                        {profile.codeWallet && (
+                          <p className="text-[10px] font-mono text-muted-foreground flex items-center gap-1">
+                            <Wallet className="h-3 w-3" />
+                            Linked to {profile.codeWallet.slice(0, 6)}...{profile.codeWallet.slice(-4)}
+                          </p>
+                        )}
+                        {!showCodeWalletInput ? (
+                          <button
+                            onClick={() => setShowCodeWalletInput(true)}
+                            className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+                            data-testid="button-change-code-wallet"
+                          >
+                            <Wallet className="h-3 w-3" /> Link to different wallet
+                          </button>
+                        ) : (
+                          <div className="space-y-2">
+                            <p className="text-[10px] text-muted-foreground">Enter the wallet address to derive your builder code from:</p>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                value={codeWalletInput}
+                                onChange={(e) => setCodeWalletInput(e.target.value)}
+                                placeholder="0x..."
+                                className="flex-1 font-mono text-xs bg-muted border border-border px-3 py-1.5 focus:outline-none focus:border-foreground"
+                                data-testid="input-code-wallet"
+                              />
+                            </div>
+                            {updateBuilderCodeMutation.isError && (
+                              <p className="text-[10px] text-red-500">{updateBuilderCodeMutation.error?.message}</p>
+                            )}
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => {
+                                  if (codeWalletInput.trim()) {
+                                    updateBuilderCodeMutation.mutate(codeWalletInput.trim());
+                                  }
+                                }}
+                                disabled={!codeWalletInput.trim() || updateBuilderCodeMutation.isPending}
+                                className="font-mono text-[10px] uppercase tracking-[0.1em] bg-foreground text-background px-3 py-1 hover:opacity-90 disabled:opacity-50 transition-opacity"
+                                data-testid="button-submit-code-wallet"
+                              >
+                                {updateBuilderCodeMutation.isPending ? "Updating..." : "Update code"}
+                              </button>
+                              <button
+                                onClick={() => { setShowCodeWalletInput(false); setCodeWalletInput(""); }}
+                                className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+                                data-testid="button-cancel-code-wallet"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <p className="text-xs text-muted-foreground mt-3">

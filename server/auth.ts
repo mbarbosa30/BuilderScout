@@ -282,6 +282,7 @@ export function registerAuthRoutes(app: Express) {
               humanCheckmark: talentProfile.humanCheckmark || false,
               walletVerified: true,
               builderCode: autoCode,
+              codeWallet: normalizedWallet,
               tags: talentProfile.tags || [],
               mainRole: talentProfile.mainRole,
               rankPosition: talentProfile.rankPosition,
@@ -312,6 +313,7 @@ export function registerAuthRoutes(app: Express) {
         }
         if (!builder.builderCode && builder.talentId && !builder.talentId.startsWith("wallet_")) {
           updates.builderCode = await generateBuilderCode(normalizedWallet);
+          updates.codeWallet = normalizedWallet;
         }
         if (Object.keys(updates).length > 0) {
           updates.updatedAt = new Date();
@@ -381,6 +383,7 @@ export function registerAuthRoutes(app: Express) {
               twitterHandle: builder.twitterHandle,
               githubHandle: builder.githubHandle,
               builderCode: builder.builderCode,
+              codeWallet: builder.codeWallet,
               tags: builder.tags,
               mainRole: builder.mainRole,
               walletVerified: builder.walletVerified,
@@ -1125,6 +1128,44 @@ Keep responses under 300 words. Focus on actionable next steps.`;
     } catch (error) {
       console.error("Update settings error:", error);
       res.status(500).json({ message: "Failed to update settings" });
+    }
+  });
+
+  app.patch("/api/builder/builder-code", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const { wallet } = req.body;
+      if (!wallet || typeof wallet !== "string" || !/^0x[a-fA-F0-9]{40}$/.test(wallet)) {
+        return res.status(400).json({ message: "Valid wallet address required (0x + 40 hex characters)" });
+      }
+
+      const normalizedWallet = wallet.toLowerCase();
+
+      const [builder] = await db.select({ builderCode: builders.builderCode }).from(builders).where(eq(builders.id, user.builderId));
+      const oldCode = builder?.builderCode;
+
+      const newCode = await generateBuilderCode(normalizedWallet);
+
+      await db.update(builders).set({
+        builderCode: newCode,
+        codeWallet: normalizedWallet,
+        updatedAt: new Date(),
+      }).where(eq(builders.id, user.builderId));
+
+      if (oldCode) {
+        await db.update(winners).set({
+          builderCode: newCode,
+        }).where(eq(winners.builderCode, oldCode));
+      }
+
+      res.json({ builderCode: newCode, codeWallet: normalizedWallet });
+    } catch (error) {
+      console.error("Update builder code error:", error);
+      res.status(500).json({ message: "Failed to update builder code" });
     }
   });
 

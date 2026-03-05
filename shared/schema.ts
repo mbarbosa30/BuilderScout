@@ -89,6 +89,7 @@ export const builders = pgTable("builders", {
   humanCheckmark: boolean("human_checkmark").notNull().default(false),
   walletVerified: boolean("wallet_verified").notNull().default(false),
   builderCode: text("builder_code"),
+  codeWallet: text("code_wallet"),
   tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
   mainRole: text("main_role"),
   rankPosition: integer("rank_position"),
