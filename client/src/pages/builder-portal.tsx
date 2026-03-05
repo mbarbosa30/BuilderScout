@@ -39,6 +39,12 @@ import {
   DollarSign,
   BarChart3,
   Activity,
+  ChevronRight,
+  BookOpen,
+  ArrowRight,
+  Info,
+  Award,
+  Target,
 } from "lucide-react";
 
 interface BuilderProfile {
@@ -373,23 +379,47 @@ function PipelineIndicator({ status }: { status: PipelineStatus }) {
 
   const activeIndex = steps.reduce((acc, step, i) => status[step.key] ? i : acc, 0);
 
+  const nextStep = !status.verified
+    ? { icon: Wallet, title: "Verify your wallet", desc: "Connect your wallet and sign a message to verify ownership. This is the first step to unlocking your builder profile.", action: null }
+    : !status.scored
+    ? { icon: Target, title: "Get your Talent score", desc: "Create your profile on Talent Protocol using the same wallet you connected here. Your builder score unlocks your builder code and leaderboard ranking.", action: { label: "Go to Talent Protocol", url: "https://www.talent.app" } }
+    : !status.launched
+    ? { icon: Rocket, title: "Launch your token", desc: "Create a project and deploy your token via Bankr. Make sure your Bankr account uses the same X handle connected to your Talent profile for proper attribution.", action: { label: "Set up Bankr", url: "https://bankr.bot" } }
+    : !status.graduated
+    ? { icon: Award, title: "Grow to graduation", desc: "Your token is live! Build trading volume to graduate. At $100K volume, your token gets paired with $SCOUT in a liquidity pool — unlocking ongoing fee revenue.", action: null }
+    : { icon: Award, title: "You've graduated!", desc: "Your token is paired with $SCOUT. You're now earning swap fees from every trade. Keep building to grow your community and trading volume.", action: null };
+
   return (
-    <div className="flex items-center gap-0 w-full" data-testid="pipeline-indicator">
-      {steps.map((step, i) => {
-        const isComplete = status[step.key];
-        const isActive = i === activeIndex && isComplete;
-        return (
-          <div key={step.key} className="flex items-center flex-1 min-w-0">
-            <div className="flex flex-col items-center flex-1 min-w-0">
-              <div className={`h-3 w-3 shrink-0 border-2 transition-colors ${isComplete ? "bg-green-500 border-green-500" : "bg-transparent border-muted-foreground/30"} ${isActive ? "ring-2 ring-green-500/30" : ""}`} data-testid={`pipeline-step-${step.key}`} />
-              <span className={`font-mono text-[9px] uppercase tracking-[0.05em] mt-1.5 text-center truncate w-full ${isComplete ? "text-foreground" : "text-muted-foreground/50"}`}>{step.label}</span>
+    <div data-testid="pipeline-indicator">
+      <div className="flex items-center gap-0 w-full">
+        {steps.map((step, i) => {
+          const isComplete = status[step.key];
+          const isActive = i === activeIndex && isComplete;
+          return (
+            <div key={step.key} className="flex items-center flex-1 min-w-0">
+              <div className="flex flex-col items-center flex-1 min-w-0">
+                <div className={`h-3 w-3 shrink-0 border-2 transition-colors ${isComplete ? "bg-green-500 border-green-500" : "bg-transparent border-muted-foreground/30"} ${isActive ? "ring-2 ring-green-500/30" : ""}`} data-testid={`pipeline-step-${step.key}`} />
+                <span className={`font-mono text-[9px] uppercase tracking-[0.05em] mt-1.5 text-center truncate w-full ${isComplete ? "text-foreground" : "text-muted-foreground/50"}`}>{step.label}</span>
+              </div>
+              {i < steps.length - 1 && (
+                <div className={`h-[2px] w-full min-w-2 mt-[-14px] ${status[steps[i + 1].key] ? "bg-green-500" : "bg-muted-foreground/15"}`} />
+              )}
             </div>
-            {i < steps.length - 1 && (
-              <div className={`h-[2px] w-full min-w-2 mt-[-14px] ${status[steps[i + 1].key] ? "bg-green-500" : "bg-muted-foreground/15"}`} />
-            )}
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
+      <div className="mt-4 border border-border bg-foreground/[0.02] p-4 flex items-start gap-3" data-testid="pipeline-next-step">
+        <nextStep.icon className="h-5 w-5 text-green-500 shrink-0 mt-0.5" />
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium">{nextStep.title}</p>
+          <p className="text-xs text-muted-foreground mt-1">{nextStep.desc}</p>
+          {nextStep.action && (
+            <a href={nextStep.action.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 mt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-green-500 hover:text-green-400 transition-colors" data-testid="link-pipeline-action">
+              {nextStep.action.label} <ArrowRight className="h-3 w-3" />
+            </a>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -410,6 +440,7 @@ export default function BuilderPortal() {
   const [showCodeWalletInput, setShowCodeWalletInput] = useState(false);
   const [codeWalletInput, setCodeWalletInput] = useState("");
   const [simulatingId, setSimulatingId] = useState<number | null>(null);
+  const [dismissedWelcome, setDismissedWelcome] = useState(false);
   const [simulationResult, setSimulationResult] = useState<any>(null);
   const [aiMessages, setAiMessages] = useState<AiMessage[]>([]);
   const [aiInput, setAiInput] = useState("");
@@ -909,6 +940,58 @@ export default function BuilderPortal() {
 
               {activeTab === "profile" && (
                 <>
+                  {!dismissedWelcome && pipelineStatus && !pipelineStatus.launched && (
+                    <section className="border border-green-500/30 bg-green-500/[0.03] p-4 sm:p-6" data-testid="section-welcome">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex items-start gap-3">
+                          <BookOpen className="h-5 w-5 text-green-500 shrink-0 mt-0.5" />
+                          <div>
+                            <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Getting Started</h2>
+                            <p className="text-xs text-muted-foreground mt-1 mb-4">Complete these steps to unlock the full BuilderScout experience.</p>
+                            <div className="space-y-3">
+                              <div className="flex items-start gap-3">
+                                <div className={`h-5 w-5 shrink-0 border-2 flex items-center justify-center ${pipelineStatus.verified ? "border-green-500 bg-green-500" : "border-muted-foreground/30"}`}>
+                                  {pipelineStatus.verified && <Check className="h-3 w-3 text-background" />}
+                                </div>
+                                <div>
+                                  <p className={`text-sm font-medium ${pipelineStatus.verified ? "text-muted-foreground line-through" : ""}`}>Connect & verify wallet</p>
+                                  <p className="text-xs text-muted-foreground">Sign in with your wallet to prove ownership.</p>
+                                </div>
+                              </div>
+                              <div className="flex items-start gap-3">
+                                <div className={`h-5 w-5 shrink-0 border-2 flex items-center justify-center ${pipelineStatus.scored ? "border-green-500 bg-green-500" : "border-muted-foreground/30"}`}>
+                                  {pipelineStatus.scored && <Check className="h-3 w-3 text-background" />}
+                                </div>
+                                <div>
+                                  <p className={`text-sm font-medium ${pipelineStatus.scored ? "text-muted-foreground line-through" : ""}`}>Set up Talent Protocol profile</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    Create your profile at{" "}
+                                    <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">talent.app</a>
+                                    {" "}using the same wallet. This gives you a builder score, credentials, and your unique builder code.
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex items-start gap-3">
+                                <div className="h-5 w-5 shrink-0 border-2 border-muted-foreground/30" />
+                                <div>
+                                  <p className="text-sm font-medium">Create a Bankr account</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    Sign up at{" "}
+                                    <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">bankr.bot</a>
+                                    {" "}with the same X (Twitter) account linked to your Talent profile. This lets you launch tokens directly from BuilderScout.
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                        <button onClick={() => setDismissedWelcome(true)} className="text-muted-foreground hover:text-foreground transition-colors shrink-0" data-testid="button-dismiss-welcome">
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </section>
+                  )}
+
                   <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-profile">
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
                       <div className="flex items-center gap-4">
@@ -1227,7 +1310,20 @@ export default function BuilderPortal() {
                   {projectsLoading ? (
                     <div className="h-20 bg-muted/30 animate-pulse" />
                   ) : projects.length === 0 ? (
-                    <p className="text-xs text-muted-foreground text-center py-6">No projects yet. Add your first project to get started.</p>
+                    <div className="py-6 px-4 text-center space-y-3" data-testid="empty-projects">
+                      <Rocket className="h-8 w-8 text-muted-foreground/30 mx-auto" />
+                      <div>
+                        <p className="text-sm font-medium">No projects yet</p>
+                        <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
+                          Projects are how you launch tokens on Base. Create a project, add your details, then launch via Bankr.
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-2 max-w-sm mx-auto">
+                          Tip: Set up your account at{" "}
+                          <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">bankr.bot</a>
+                          {" "}first — use the same X account linked to your Talent profile for proper attribution.
+                        </p>
+                      </div>
+                    </div>
                   ) : (
                     <div className="space-y-3">
                       {projects.map((project) => (
@@ -1308,7 +1404,7 @@ export default function BuilderPortal() {
                   <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
                     <Sparkles className="h-4 w-4" /> AI Advisor
                   </h2>
-                  <p className="text-xs text-muted-foreground mb-4">Get personalized guidance based on your builder profile.</p>
+                  <p className="text-xs text-muted-foreground mb-4">Your AI advisor uses your Talent score, credentials, and project data to give personalized, actionable guidance for your builder journey.</p>
 
                   {aiMessages.length === 0 && (
                     <div className="flex flex-wrap gap-2 mb-4">
@@ -1342,40 +1438,120 @@ export default function BuilderPortal() {
               )}
 
               {activeTab === "settings" && (
-                <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-settings">
-                  <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
-                    <Settings className="h-4 w-4" /> Settings
-                  </h2>
-                  <div className="space-y-5">
-                    <div className="flex items-center justify-between gap-4">
-                      <div>
-                        <p className="text-sm font-medium">Profile Visibility</p>
-                        <p className="text-xs text-muted-foreground">Control who can see your builder profile</p>
+                <div className="space-y-6">
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-settings">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                      <Settings className="h-4 w-4" /> Settings
+                    </h2>
+                    <div className="space-y-5">
+                      <div className="flex items-center justify-between gap-4">
+                        <div>
+                          <p className="text-sm font-medium">Profile Visibility</p>
+                          <p className="text-xs text-muted-foreground">Control who can see your builder profile</p>
+                        </div>
+                        <button onClick={() => updateSettingsMutation.mutate({ profileVisibility: settings?.profileVisibility === "public" ? "private" : "public" })} className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${settings?.profileVisibility === "public" ? "bg-green-500" : "bg-muted"}`} data-testid="toggle-profile-visibility">
+                          <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${settings?.profileVisibility === "public" ? "translate-x-5" : ""}`} />
+                        </button>
                       </div>
-                      <button onClick={() => updateSettingsMutation.mutate({ profileVisibility: settings?.profileVisibility === "public" ? "private" : "public" })} className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${settings?.profileVisibility === "public" ? "bg-green-500" : "bg-muted"}`} data-testid="toggle-profile-visibility">
-                        <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${settings?.profileVisibility === "public" ? "translate-x-5" : ""}`} />
-                      </button>
-                    </div>
-                    <div className="flex items-center justify-between gap-4">
-                      <div>
-                        <p className="text-sm font-medium">Feed Notifications</p>
-                        <p className="text-xs text-muted-foreground">Get notified when others interact with your posts</p>
+                      <div className="flex items-center justify-between gap-4">
+                        <div>
+                          <p className="text-sm font-medium">Feed Notifications</p>
+                          <p className="text-xs text-muted-foreground">Get notified when others interact with your posts</p>
+                        </div>
+                        <button onClick={() => updateSettingsMutation.mutate({ feedNotifications: !settings?.feedNotifications })} className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${settings?.feedNotifications ? "bg-green-500" : "bg-muted"}`} data-testid="toggle-feed-notifications">
+                          <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${settings?.feedNotifications ? "translate-x-5" : ""}`} />
+                        </button>
                       </div>
-                      <button onClick={() => updateSettingsMutation.mutate({ feedNotifications: !settings?.feedNotifications })} className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${settings?.feedNotifications ? "bg-green-500" : "bg-muted"}`} data-testid="toggle-feed-notifications">
-                        <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${settings?.feedNotifications ? "translate-x-5" : ""}`} />
-                      </button>
-                    </div>
-                    <div className="flex items-center justify-between gap-4">
-                      <div>
-                        <p className="text-sm font-medium">Display Score</p>
-                        <p className="text-xs text-muted-foreground">Show your builder score publicly</p>
+                      <div className="flex items-center justify-between gap-4">
+                        <div>
+                          <p className="text-sm font-medium">Display Score</p>
+                          <p className="text-xs text-muted-foreground">Show your builder score publicly</p>
+                        </div>
+                        <button onClick={() => updateSettingsMutation.mutate({ displayScore: !settings?.displayScore })} className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${settings?.displayScore ? "bg-green-500" : "bg-muted"}`} data-testid="toggle-display-score">
+                          <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${settings?.displayScore ? "translate-x-5" : ""}`} />
+                        </button>
                       </div>
-                      <button onClick={() => updateSettingsMutation.mutate({ displayScore: !settings?.displayScore })} className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${settings?.displayScore ? "bg-green-500" : "bg-muted"}`} data-testid="toggle-display-score">
-                        <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${settings?.displayScore ? "translate-x-5" : ""}`} />
-                      </button>
                     </div>
-                  </div>
-                </section>
+                  </section>
+
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-how-it-works">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                      <BookOpen className="h-4 w-4" /> How It Works
+                    </h2>
+                    <p className="text-xs text-muted-foreground mb-6">BuilderScout helps builders become self-sustainable through community-driven fair token launches on Base.</p>
+
+                    <div className="space-y-1 mb-6">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">The $SCOUT Flywheel</p>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        {[
+                          { step: "1", label: "Discover", desc: "AI scouts builders on X and evaluates potential" },
+                          { step: "2", label: "Launch", desc: "Fair token launch via Bankr on Base" },
+                          { step: "3", label: "Support", desc: "Community trades and builds momentum" },
+                          { step: "4", label: "Graduate", desc: "Token pairs with $SCOUT in LP" },
+                        ].map((s) => (
+                          <div key={s.step} className="border border-border p-3" data-testid={`flywheel-step-${s.step}`}>
+                            <p className="font-mono text-lg font-bold text-green-500 mb-1">{s.step}</p>
+                            <p className="text-xs font-medium mb-0.5">{s.label}</p>
+                            <p className="text-[10px] text-muted-foreground">{s.desc}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Key Concepts</p>
+
+                      <div className="border border-border p-4 flex items-start gap-3">
+                        <Code className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-sm font-medium">Builder Codes (ERC-8021)</p>
+                          <p className="text-xs text-muted-foreground mt-1">Your unique builder code is embedded in every swap transaction for your token. This enables onchain attribution — the protocol knows which builder benefits from each trade.</p>
+                        </div>
+                      </div>
+
+                      <div className="border border-border p-4 flex items-start gap-3">
+                        <DollarSign className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-sm font-medium">Fee Economics</p>
+                          <p className="text-xs text-muted-foreground mt-1">Every swap on your token's pool charges a 1% fee. 57% of that fee goes directly to you as the builder. The more your community trades, the more you earn.</p>
+                        </div>
+                      </div>
+
+                      <div className="border border-border p-4 flex items-start gap-3">
+                        <Award className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-sm font-medium">Graduation</p>
+                          <p className="text-xs text-muted-foreground mt-1">When your token reaches $100K in trading volume, it "graduates" — getting paired with $SCOUT in a liquidity pool. This connects your project to the broader BuilderScout ecosystem.</p>
+                        </div>
+                      </div>
+
+                      <div className="border border-border p-4 flex items-start gap-3">
+                        <Shield className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-sm font-medium">Talent Protocol</p>
+                          <p className="text-xs text-muted-foreground mt-1">Your builder reputation is powered by Talent Protocol. Your score reflects your onchain credentials, contributions, and community impact. A higher score means better visibility on the leaderboard.</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 pt-4 border-t border-foreground/10">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Powered By</p>
+                      <div className="flex flex-wrap gap-3">
+                        {[
+                          { name: "Talent Protocol", url: "https://www.talent.app", desc: "Builder reputation" },
+                          { name: "Bankr", url: "https://bankr.bot", desc: "Token launches" },
+                          { name: "DexScreener", url: "https://dexscreener.com", desc: "Market data" },
+                          { name: "Base", url: "https://base.org", desc: "L2 network" },
+                        ].map((p) => (
+                          <a key={p.name} href={p.url} target="_blank" rel="noopener noreferrer" className="border border-border px-3 py-2 hover:border-foreground/30 transition-colors group" data-testid={`link-powered-${p.name.toLowerCase().replace(/\s/g, "-")}`}>
+                            <p className="text-xs font-medium group-hover:text-green-500 transition-colors">{p.name}</p>
+                            <p className="text-[10px] text-muted-foreground">{p.desc}</p>
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  </section>
+                </div>
               )}
 
               {activeTab === "feed" && (
@@ -1396,7 +1572,11 @@ export default function BuilderPortal() {
                   {feedLoading ? (
                     <div className="p-6"><div className="h-24 bg-muted/30 animate-pulse" /></div>
                   ) : feed.length === 0 ? (
-                    <div className="p-6 text-center text-sm text-muted-foreground">No posts yet. Be the first to share an update.</div>
+                    <div className="p-6 text-center space-y-2" data-testid="empty-feed">
+                      <MessageCircle className="h-8 w-8 text-muted-foreground/30 mx-auto" />
+                      <p className="text-sm font-medium">No posts yet</p>
+                      <p className="text-xs text-muted-foreground max-w-sm mx-auto">Share updates, milestones, and progress with other builders. Your posts help build credibility and grow your community.</p>
+                    </div>
                   ) : (
                     <div>
                       {feed.map((post) => (
@@ -1412,7 +1592,7 @@ export default function BuilderPortal() {
                   <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
                     <Users className="h-4 w-4" /> Builder Leaderboard
                   </h2>
-                  <p className="text-xs text-muted-foreground mb-4">Top builders ranked by Talent Protocol score.</p>
+                  <p className="text-xs text-muted-foreground mb-4">Top builders ranked by Talent Protocol score. Build your reputation and climb the leaderboard by growing your score at <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">talent.app</a>.</p>
                   {leaderboardLoading ? (
                     <div className="space-y-3">
                       {[1, 2, 3].map(i => <div key={i} className="h-14 bg-muted/30 animate-pulse" />)}
@@ -1467,7 +1647,11 @@ export default function BuilderPortal() {
                     )}
                   </div>
                   {!notificationsData?.notifications?.length ? (
-                    <p className="text-xs text-muted-foreground text-center py-6">No notifications yet. Interact with the builder feed to get started.</p>
+                    <div className="py-6 text-center space-y-2" data-testid="empty-notifications">
+                      <Bell className="h-8 w-8 text-muted-foreground/30 mx-auto" />
+                      <p className="text-sm font-medium">No notifications yet</p>
+                      <p className="text-xs text-muted-foreground max-w-sm mx-auto">You'll get notified when other builders like or comment on your posts. Start sharing in the Feed tab to get the conversation going.</p>
+                    </div>
                   ) : (
                     <div className="space-y-1">
                       {notificationsData.notifications.map((n) => (
