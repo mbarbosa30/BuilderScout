@@ -144,182 +144,185 @@ export default function Landing() {
       <main className="pt-14">
         <section id="auth" className="relative" data-testid="section-hero">
           <div className="max-w-5xl mx-auto px-6 py-20 md:py-32">
-            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-16 lg:gap-20">
-              <div className="max-w-2xl flex-1">
-                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-8" data-testid="text-badge">Builders Infrastructure DeFi Primitive</p>
-                <h1 className="text-4xl sm:text-5xl md:text-[4.5rem] font-bold tracking-[-0.03em] leading-[1.05] mb-8" data-testid="text-headline">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-12 lg:gap-16">
+              <div className="flex-1 min-w-0">
+                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6" data-testid="text-badge">Builders Infrastructure DeFi Primitive</p>
+                <h1 className="text-4xl sm:text-5xl md:text-[4.5rem] font-bold tracking-[-0.03em] leading-[1.05] mb-6" data-testid="text-headline">
                   Scout builders.<br />
                   Bootstrap tokenomics.<br />
                   <span className="font-mono text-primary">Empower missions.</span>
                 </h1>
-                <p className="text-lg text-muted-foreground max-w-xl mb-10 leading-relaxed" data-testid="text-subheadline">
-                  Connect your wallet to access your builder portal. Your Talent Protocol profile and credentials will be auto-linked.
+                <p className="text-lg text-muted-foreground max-w-xl mb-8 leading-relaxed" data-testid="text-subheadline">
+                  An AI agent that discovers great builders and triggers community-driven fair token launches. Connect your wallet to access your builder portal.
                 </p>
+
+                <div className="flex flex-wrap items-center gap-4 sm:gap-0 font-mono text-sm mb-8">
+                  <div className="pr-4 sm:pr-8" data-testid="stat-scanning">
+                    <span className="text-xl sm:text-2xl font-bold text-foreground">Potential</span>
+                    <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Based</span>
+                  </div>
+                  <span className="text-foreground/20 mx-0 hidden sm:inline">|</span>
+                  <div className="px-0 sm:px-8" data-testid="stat-launches">
+                    <span className="text-xl sm:text-2xl font-bold text-foreground">Fair</span>
+                    <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Launch</span>
+                  </div>
+                  <span className="text-foreground/20 mx-0 hidden sm:inline">|</span>
+                  <div className="pl-0 sm:pl-8" data-testid="stat-scout">
+                    <a href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f" target="_blank" rel="noopener noreferrer" className="text-xl sm:text-2xl font-bold text-primary hover:underline">$SCOUT</a>
+                    <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Builder Index</span>
+                  </div>
+                </div>
+
                 <button onClick={() => scrollTo("how-it-works")} className="font-mono text-sm uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors" data-testid="button-hero-learn">
                   Learn More &darr;
                 </button>
               </div>
 
               <div className="w-full lg:w-[380px] shrink-0" data-testid="section-auth-card">
-                <div className="p-6 border border-border bg-card">
-                  <h3 className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-1" data-testid="text-auth-title">
-                    Builder Sign-In
-                  </h3>
-                  <p className="text-xs text-muted-foreground mb-5">Connect your wallet to get started.</p>
+                <div className="border border-border bg-card">
+                  <div className="p-6">
+                    <h3 className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-1" data-testid="text-auth-title">
+                      Builder Sign-In
+                    </h3>
+                    <p className="text-xs text-muted-foreground mb-5">Connect your wallet to get started.</p>
 
-                  {walletError && (
-                    <div className="flex items-center gap-2 p-3 mb-4 bg-destructive/10 text-destructive text-sm border border-destructive/20" data-testid="text-wallet-error">
-                      <AlertCircle className="h-4 w-4 shrink-0" />
-                      {walletError}
-                    </div>
-                  )}
-
-                  {!isConnected ? (
-                    <div className="space-y-3">
-                      <Button
-                        onClick={() => connect({ connector: injected() })}
-                        disabled={isConnecting}
-                        className="w-full h-12 font-mono text-xs uppercase tracking-[0.1em]"
-                        data-testid="button-connect-wallet"
-                      >
-                        {isConnecting ? (
-                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                        ) : (
-                          <Wallet className="h-4 w-4 mr-2" />
-                        )}
-                        Connect Wallet
-                      </Button>
-                      <p className="text-[11px] text-muted-foreground text-center leading-relaxed" data-testid="text-talent-recommendation">
-                        We recommend setting up your{" "}
-                        <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground transition-colors">
-                          Talent Protocol
-                        </a>{" "}
-                        profile first. Your builder score and credentials will be auto-linked on sign-in.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between p-3 border border-border bg-background">
-                        <div className="flex items-center gap-2">
-                          <Wallet className="h-4 w-4 text-primary" />
-                          <span className="font-mono text-xs text-foreground" data-testid="text-wallet-address">
-                            {address?.slice(0, 6)}...{address?.slice(-4)}
-                          </span>
-                        </div>
-                        <button
-                          onClick={() => { disconnect(); setWalletError(""); }}
-                          className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
-                          data-testid="button-disconnect-wallet"
-                        >
-                          Disconnect
-                        </button>
+                    {walletError && (
+                      <div className="flex items-center gap-2 p-3 mb-4 bg-destructive/10 text-destructive text-sm border border-destructive/20" data-testid="text-wallet-error">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        {walletError}
                       </div>
-                      <Button
-                        onClick={handleWalletSign}
-                        disabled={isSigning}
-                        className="w-full h-12 font-mono text-xs uppercase tracking-[0.1em]"
-                        data-testid="button-sign-enter"
-                      >
-                        {isSigning ? (
-                          <>
+                    )}
+
+                    {!isConnected ? (
+                      <div className="space-y-3">
+                        <Button
+                          onClick={() => connect({ connector: injected() })}
+                          disabled={isConnecting}
+                          className="w-full h-12 font-mono text-xs uppercase tracking-[0.1em]"
+                          data-testid="button-connect-wallet"
+                        >
+                          {isConnecting ? (
                             <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                            Verifying...
-                          </>
-                        ) : (
-                          "Sign & Enter"
-                        )}
-                      </Button>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-4">
-                  <button
-                    type="button"
-                    onClick={() => setShowAdminLogin(!showAdminLogin)}
-                    className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
-                    data-testid="button-toggle-admin-login"
-                  >
-                    Admin access &rarr;
-                  </button>
-
-                  {showAdminLogin && (
-                    <div className="mt-4 p-6 border border-border bg-card">
-                      <h3 className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-4" data-testid="text-admin-auth-title">
-                        {mode === "register" ? (registrationOpen ? "Create admin account" : "Create account") : "Admin Login"}
-                      </h3>
-
-                      {error && (
-                        <div className="flex items-center gap-2 p-3 mb-4 bg-destructive/10 text-destructive text-sm border border-destructive/20" data-testid="text-auth-error">
-                          <AlertCircle className="h-4 w-4 shrink-0" />
-                          {error}
-                        </div>
-                      )}
-
-                      <form onSubmit={handleSubmit} className="space-y-4">
-                        {mode === "register" && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div className="space-y-1.5">
-                              <Label htmlFor="firstName" className="font-mono text-[10px] uppercase tracking-[0.1em]">First name</Label>
-                              <Input id="firstName" type="text" placeholder="John" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-first-name" />
-                            </div>
-                            <div className="space-y-1.5">
-                              <Label htmlFor="lastName" className="font-mono text-[10px] uppercase tracking-[0.1em]">Last name</Label>
-                              <Input id="lastName" type="text" placeholder="Doe" value={lastName} onChange={(e) => setLastName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-last-name" />
-                            </div>
-                          </div>
-                        )}
-
-                        <div className="space-y-1.5">
-                          <Label htmlFor="email" className="font-mono text-[10px] uppercase tracking-[0.1em]">Email</Label>
-                          <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-9 font-mono text-sm" data-testid="input-email" />
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <Label htmlFor="password" className="font-mono text-[10px] uppercase tracking-[0.1em]">Password</Label>
-                          <Input id="password" type="password" placeholder={mode === "register" ? "At least 6 characters" : "Enter your password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 6 : undefined} className="h-9" data-testid="input-password" />
-                        </div>
-
-                        <Button type="submit" disabled={isSubmitting} className="w-full h-10 font-mono text-xs uppercase tracking-[0.1em]" data-testid="button-submit-auth">
-                          {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                          {mode === "register" ? (registrationOpen ? "Create Admin Account" : "Create Account") : "Sign In"}
+                          ) : (
+                            <Wallet className="h-4 w-4 mr-2" />
+                          )}
+                          Connect Wallet
                         </Button>
-                      </form>
-
-                      {!registrationOpen && (
-                        <p className="mt-5 text-center font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
-                          Registration is by invite only.
+                        <p className="text-[11px] text-muted-foreground text-center leading-relaxed" data-testid="text-talent-recommendation">
+                          We recommend setting up your{" "}
+                          <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground transition-colors">
+                            Talent Protocol
+                          </a>{" "}
+                          profile first. Your builder score and credentials will be auto-linked on sign-in.
                         </p>
-                      )}
-
-                      {registrationOpen && (
-                        <div className="mt-5 text-center text-sm">
-                          <span className="text-muted-foreground">Already have an account? </span>
-                          <button type="button" onClick={() => setMode(mode === "login" ? "register" : "login")} className="text-primary hover:underline font-medium" data-testid="button-toggle-auth-mode">
-                            {mode === "login" ? "Create account" : "Sign in"}
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between p-3 border border-border bg-background">
+                          <div className="flex items-center gap-2">
+                            <Wallet className="h-4 w-4 text-primary" />
+                            <span className="font-mono text-xs text-foreground" data-testid="text-wallet-address">
+                              {address?.slice(0, 6)}...{address?.slice(-4)}
+                            </span>
+                          </div>
+                          <button
+                            onClick={() => { disconnect(); setWalletError(""); }}
+                            className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+                            data-testid="button-disconnect-wallet"
+                          >
+                            Disconnect
                           </button>
                         </div>
-                      )}
-                    </div>
-                  )}
+                        <Button
+                          onClick={handleWalletSign}
+                          disabled={isSigning}
+                          className="w-full h-12 font-mono text-xs uppercase tracking-[0.1em]"
+                          data-testid="button-sign-enter"
+                        >
+                          {isSigning ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                              Verifying...
+                            </>
+                          ) : (
+                            "Sign & Enter"
+                          )}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="border-t border-border px-6 py-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowAdminLogin(!showAdminLogin)}
+                      className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/50 hover:text-muted-foreground transition-colors"
+                      data-testid="button-toggle-admin-login"
+                    >
+                      Admin access &rarr;
+                    </button>
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-4 sm:gap-0 font-mono text-sm mt-8 border-t border-foreground/10 pt-6">
-                  <div className="pr-4 sm:pr-8" data-testid="stat-scanning">
-                    <span className="text-lg sm:text-xl font-bold text-foreground">Potential</span>
-                    <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2">Based</span>
+                {showAdminLogin && (
+                  <div className="mt-3 p-6 border border-border bg-card">
+                    <h3 className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-4" data-testid="text-admin-auth-title">
+                      {mode === "register" ? (registrationOpen ? "Create admin account" : "Create account") : "Admin Login"}
+                    </h3>
+
+                    {error && (
+                      <div className="flex items-center gap-2 p-3 mb-4 bg-destructive/10 text-destructive text-sm border border-destructive/20" data-testid="text-auth-error">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        {error}
+                      </div>
+                    )}
+
+                    <form onSubmit={handleSubmit} className="space-y-4">
+                      {mode === "register" && (
+                        <div className="grid grid-cols-1 gap-3">
+                          <div className="space-y-1.5">
+                            <Label htmlFor="firstName" className="font-mono text-[10px] uppercase tracking-[0.1em]">First name</Label>
+                            <Input id="firstName" type="text" placeholder="John" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-first-name" />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor="lastName" className="font-mono text-[10px] uppercase tracking-[0.1em]">Last name</Label>
+                            <Input id="lastName" type="text" placeholder="Doe" value={lastName} onChange={(e) => setLastName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-last-name" />
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="email" className="font-mono text-[10px] uppercase tracking-[0.1em]">Email</Label>
+                        <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-9 font-mono text-sm" data-testid="input-email" />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="password" className="font-mono text-[10px] uppercase tracking-[0.1em]">Password</Label>
+                        <Input id="password" type="password" placeholder={mode === "register" ? "At least 6 characters" : "Enter your password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 6 : undefined} className="h-9" data-testid="input-password" />
+                      </div>
+
+                      <Button type="submit" disabled={isSubmitting} className="w-full h-10 font-mono text-xs uppercase tracking-[0.1em]" data-testid="button-submit-auth">
+                        {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                        {mode === "register" ? (registrationOpen ? "Create Admin Account" : "Create Account") : "Sign In"}
+                      </Button>
+                    </form>
+
+                    {!registrationOpen && (
+                      <p className="mt-5 text-center font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+                        Registration is by invite only.
+                      </p>
+                    )}
+
+                    {registrationOpen && (
+                      <div className="mt-5 text-center text-sm">
+                        <span className="text-muted-foreground">Already have an account? </span>
+                        <button type="button" onClick={() => setMode(mode === "login" ? "register" : "login")} className="text-primary hover:underline font-medium" data-testid="button-toggle-auth-mode">
+                          {mode === "login" ? "Create account" : "Sign in"}
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <span className="text-foreground/20 mx-0 hidden sm:inline">|</span>
-                  <div className="px-0 sm:px-8" data-testid="stat-launches">
-                    <span className="text-lg sm:text-xl font-bold text-foreground">Fair</span>
-                    <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2">Launch</span>
-                  </div>
-                  <span className="text-foreground/20 mx-0 hidden sm:inline">|</span>
-                  <div className="pl-0 sm:pl-8" data-testid="stat-scout">
-                    <a href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f" target="_blank" rel="noopener noreferrer" className="text-lg sm:text-xl font-bold text-primary hover:underline">$SCOUT</a>
-                    <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2">Builder Index</span>
-                  </div>
-                </div>
+                )}
               </div>
             </div>
           </div>
