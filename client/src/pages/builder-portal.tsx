@@ -387,8 +387,8 @@ function PipelineIndicator({ status }: { status: PipelineStatus }) {
     : !status.launched
     ? { icon: Rocket, title: "Launch your token", desc: "Create a project and deploy your token via Bankr. Make sure your Bankr account uses the same X handle connected to your Talent profile for proper attribution.", action: { label: "Set up Bankr", url: "https://bankr.bot" } }
     : !status.graduated
-    ? { icon: Award, title: "Grow to graduation", desc: "Your token is live! Build trading volume to graduate. At $100K volume, your token gets paired with $SCOUT in a liquidity pool — unlocking ongoing fee revenue.", action: null }
-    : { icon: Award, title: "You've graduated!", desc: "Your token is paired with $SCOUT. You're now earning swap fees from every trade. Keep building to grow your community and trading volume.", action: null };
+    ? { icon: Award, title: "Grow to graduation", desc: "Your token is live! Now focus on building presence and community. Complete these post-launch steps:", action: null, postLaunchSteps: true }
+    : { icon: Award, title: "You've graduated!", desc: "Your token is paired with $SCOUT. You're now earning swap fees from every trade. Keep building to grow your community and trading volume.", action: null, postLaunchSteps: false };
 
   return (
     <div data-testid="pipeline-indicator">
@@ -418,6 +418,15 @@ function PipelineIndicator({ status }: { status: PipelineStatus }) {
             <a href={nextStep.action.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 mt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-green-500 hover:text-green-400 transition-colors" data-testid="link-pipeline-action">
               {nextStep.action.label} <ArrowRight className="h-3 w-3" />
             </a>
+          )}
+          {nextStep.postLaunchSteps && (
+            <ol className="mt-3 space-y-2 text-xs text-muted-foreground list-none">
+              <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">1.</span> Update your token info on <a href="https://dexscreener.com" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">DexScreener</a> — add logo, description, and social links</li>
+              <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">2.</span> Create a dedicated X account for the project and add your token CA in the bio</li>
+              <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">3.</span> Set up a Telegram group with a free moderator bot from <a href="https://teli.gent" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">teli.gent</a>, and add the CA in the group description</li>
+              <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">4.</span> Submit your token to <a href="https://www.coingecko.com/en/coins/new" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">CoinGecko</a> for listing</li>
+              <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">5.</span> Grow trading volume to $100K to graduate and pair with $SCOUT</li>
+            </ol>
           )}
         </div>
       </div>
@@ -1397,6 +1406,19 @@ export default function BuilderPortal() {
                               )}
                             </div>
                           )}
+                          {project.tokenAddress && (project.status === "launched" || project.status === "live") && (
+                            <div className="mt-3 border border-green-500/20 bg-green-500/[0.03] p-3 space-y-2" data-testid={`post-launch-guide-${project.id}`}>
+                              <p className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium flex items-center gap-1.5">
+                                <Info className="h-3 w-3 text-green-500" /> Post-Launch Checklist
+                              </p>
+                              <ol className="space-y-1.5 text-[11px] text-muted-foreground list-none">
+                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">1.</span> Update token info on <a href="https://dexscreener.com" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">DexScreener</a> (logo, socials, description)</li>
+                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">2.</span> Create a project X account — add CA <code className="text-[10px] bg-muted px-1">{project.tokenAddress.slice(0, 6)}...{project.tokenAddress.slice(-4)}</code> in bio</li>
+                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">3.</span> Set up Telegram group + free mod bot from <a href="https://teli.gent" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">teli.gent</a> — add CA in group description</li>
+                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">4.</span> Submit to <a href="https://www.coingecko.com/en/coins/new" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">CoinGecko</a> for listing</li>
+                              </ol>
+                            </div>
+                          )}
                           {simulatingId === project.id && simulationResult && (
                             <div className="mt-3 border border-border p-3 bg-muted/30 space-y-2" data-testid={`simulation-result-${project.id}`}>
                               <p className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium">Launch Preview</p>
@@ -1549,6 +1571,29 @@ export default function BuilderPortal() {
                           <p className="text-xs text-muted-foreground mt-1">Your builder reputation is powered by Talent Protocol. Your score reflects your onchain credentials, contributions, and community impact. A higher score means better visibility on the leaderboard.</p>
                         </div>
                       </div>
+                    </div>
+
+                    <div className="mt-6 pt-4 border-t border-foreground/10">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">After You Launch</p>
+                      <p className="text-xs text-muted-foreground mb-4">Once your token is live on Base, complete these steps to build presence and grow your community:</p>
+                      <ol className="space-y-3 text-xs text-muted-foreground list-none">
+                        <li className="flex items-start gap-2">
+                          <span className="text-green-500 font-mono font-bold shrink-0">1.</span>
+                          <span><strong className="text-foreground">Update DexScreener</strong> — Add your token logo, description, website, and social links at <a href="https://dexscreener.com" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">dexscreener.com</a>. This is the first place traders check.</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <span className="text-green-500 font-mono font-bold shrink-0">2.</span>
+                          <span><strong className="text-foreground">Create a project X account</strong> — Set up a dedicated X (Twitter) account for your project. Add your token's contract address (CA) in the account bio so traders can verify it.</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <span className="text-green-500 font-mono font-bold shrink-0">3.</span>
+                          <span><strong className="text-foreground">Set up Telegram</strong> — Create a Telegram group for your community. Add a free moderator bot from <a href="https://teli.gent" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">teli.gent</a> to manage spam. Include the CA in the group description.</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <span className="text-green-500 font-mono font-bold shrink-0">4.</span>
+                          <span><strong className="text-foreground">Submit to CoinGecko</strong> — Apply to list your token at <a href="https://www.coingecko.com/en/coins/new" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">coingecko.com/en/coins/new</a>. Follow their instructions — having active socials and community helps approval.</span>
+                        </li>
+                      </ol>
                     </div>
 
                     <div className="mt-6 pt-4 border-t border-foreground/10">

@@ -585,14 +585,19 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
 
   console.log(`[Talent] Syncing builders: ${currentCount} in DB, target batch: ${batchSize} new builders...`);
 
+  const existingBuilders = await storage.getAllBuilderTalentIds();
+  const existingIds = new Set(existingBuilders);
+  console.log(`[Talent] ${existingIds.size} existing talent IDs in DB`);
+
   const seenIds = new Set<string>();
   const allProfiles: TalentProfile[] = [];
+  let newProfiles = 0;
   let skipped = 0;
 
   for (const tag of BUILDER_TAGS) {
-    if (allProfiles.length >= batchSize) break;
+    if (newProfiles >= batchSize) break;
 
-    const maxPagesPerTag = Math.ceil(batchSize / 25) + 2;
+    const maxPagesPerTag = 20;
     for (let page = 1; page <= maxPagesPerTag; page++) {
       const result = await searchProfiles({ tags: [tag] }, page, 25);
       if (result.profiles.length === 0) break;
@@ -602,16 +607,20 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
         seenIds.add(profile.id);
 
         const hasName = !!(profile.displayName || profile.name);
-        if (hasName) {
-          allProfiles.push(profile);
-        } else {
+        if (!hasName) {
           skipped++;
+          continue;
+        }
+
+        allProfiles.push(profile);
+        if (!existingIds.has(profile.id)) {
+          newProfiles++;
         }
       }
 
-      console.log(`[Talent] Sync [${tag}]: page ${page}, kept ${allProfiles.length} total (skipped ${skipped} unnamed)`);
+      console.log(`[Talent] Sync [${tag}]: page ${page}, total ${allProfiles.length} (${newProfiles} new, skipped ${skipped} unnamed)`);
 
-      if (allProfiles.length >= batchSize) break;
+      if (newProfiles >= batchSize) break;
       if (result.profiles.length < 25) break;
     }
   }

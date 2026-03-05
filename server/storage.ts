@@ -48,6 +48,7 @@ export interface IStorage {
   upsertBuilder(data: InsertBuilder): Promise<Builder>;
   upsertBuilders(data: InsertBuilder[]): Promise<{ created: number; updated: number }>;
   getBuildersStats(): Promise<{ total: number; withTwitter: number; withGithub: number }>;
+  getAllBuilderTalentIds(): Promise<string[]>;
   deleteBuilder(id: number): Promise<void>;
   clearAllBuilders(): Promise<number>;
 
@@ -240,6 +241,11 @@ export class DatabaseStorage implements IStorage {
     const statsAfter = await this.getBuildersStats();
     const created = statsAfter.total - statsBefore.total;
     return { created, updated: data.length - created };
+  }
+
+  async getAllBuilderTalentIds(): Promise<string[]> {
+    const rows = await db.select({ talentId: builders.talentId }).from(builders);
+    return rows.map(r => r.talentId);
   }
 
   async getBuildersStats(): Promise<{ total: number; withTwitter: number; withGithub: number }> {
