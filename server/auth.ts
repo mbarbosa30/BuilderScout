@@ -6,6 +6,7 @@ import type { Express, RequestHandler } from "express";
 import { db } from "./db";
 import { users, type User } from "@shared/models/auth";
 import { builders, builderPosts, postLikes, postComments, builderProjects, builderNotifications, tokenSnapshots, winners } from "@shared/schema";
+import { storage } from "./storage";
 import { eq, count, desc, sql, and, gte, asc, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import * as bankr from "./services/bankr";
@@ -1021,6 +1022,20 @@ function registerBuilderRoutes(app: Express) {
     }
   });
 
+  app.get("/api/builder/ai-guidance/history", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+      const messages = await storage.getAdvisorMessages(user.builderId);
+      res.json(messages);
+    } catch (error) {
+      console.error("Advisor history error:", error);
+      res.status(500).json({ message: "Failed to load conversation history" });
+    }
+  });
+
   app.post("/api/builder/ai-guidance", isAuthenticated, async (req, res) => {
     try {
       const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
@@ -1073,16 +1088,29 @@ ${credentialsSummary}
 
 Keep responses under 300 words. Focus on actionable next steps.`;
 
+      await storage.addAdvisorMessage({ builderId: user.builderId, role: "user", text: question.trim() });
+
+      const history = await storage.getAdvisorMessages(user.builderId);
+      const recentHistory = history.slice(-20);
+
+      const llmMessages: { role: "system" | "user" | "assistant"; content: string }[] = [
+        { role: "system", content: systemPrompt },
+        ...recentHistory.map(m => ({
+          role: m.role as "user" | "assistant",
+          content: m.text,
+        })),
+      ];
+
       const completion = await client.chat.completions.create({
         model: "grok-3-mini-fast",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: question.trim() },
-        ],
+        messages: llmMessages,
         max_tokens: 500,
       });
 
       const answer = completion.choices?.[0]?.message?.content || "I couldn't generate a response. Please try again.";
+
+      await storage.addAdvisorMessage({ builderId: user.builderId, role: "assistant", text: answer });
+
       res.json({ answer });
     } catch (error) {
       console.error("AI guidance error:", error);

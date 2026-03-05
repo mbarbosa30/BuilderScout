@@ -205,3 +205,15 @@ export const builderNotifications = pgTable("builder_notifications", {
 export const insertBuilderNotificationSchema = createInsertSchema(builderNotifications).omit({ id: true, createdAt: true });
 export type InsertBuilderNotification = z.infer<typeof insertBuilderNotificationSchema>;
 export type BuilderNotification = typeof builderNotifications.$inferSelect;
+
+export const advisorMessages = pgTable("advisor_messages", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").notNull(),
+  role: text("role").notNull(),
+  text: text("text").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertAdvisorMessageSchema = createInsertSchema(advisorMessages).omit({ id: true, createdAt: true });
+export type InsertAdvisorMessage = z.infer<typeof insertAdvisorMessageSchema>;
+export type AdvisorMessage = typeof advisorMessages.$inferSelect;

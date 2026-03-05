@@ -6,7 +6,8 @@ import {
   type Config, type InsertConfig, config,
   type Builder, type InsertBuilder, builders,
   type BuilderReview, type InsertBuilderReview, builderReviews,
-  type TokenSnapshot, type InsertTokenSnapshot, tokenSnapshots
+  type TokenSnapshot, type InsertTokenSnapshot, tokenSnapshots,
+  type AdvisorMessage, type InsertAdvisorMessage, advisorMessages
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, gte, isNotNull, ilike, or, sql, count as drizzleCount } from "drizzle-orm";
@@ -65,6 +66,9 @@ export interface IStorage {
 
   createTokenSnapshot(snapshot: InsertTokenSnapshot): Promise<TokenSnapshot>;
   getTokenSnapshots(tokenAddress: string, since: Date): Promise<TokenSnapshot[]>;
+
+  getAdvisorMessages(builderId: number): Promise<AdvisorMessage[]>;
+  addAdvisorMessage(msg: InsertAdvisorMessage): Promise<AdvisorMessage>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -369,6 +373,17 @@ export class DatabaseStorage implements IStorage {
         gte(tokenSnapshots.snapshotAt, since)
       ))
       .orderBy(asc(tokenSnapshots.snapshotAt));
+  }
+
+  async getAdvisorMessages(builderId: number): Promise<AdvisorMessage[]> {
+    return db.select().from(advisorMessages)
+      .where(eq(advisorMessages.builderId, builderId))
+      .orderBy(asc(advisorMessages.createdAt));
+  }
+
+  async addAdvisorMessage(msg: InsertAdvisorMessage): Promise<AdvisorMessage> {
+    const [created] = await db.insert(advisorMessages).values(msg).returning();
+    return created;
   }
 }
 

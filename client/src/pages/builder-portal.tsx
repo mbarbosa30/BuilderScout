@@ -778,6 +778,21 @@ export default function BuilderPortal() {
     onError: () => toast({ title: "Failed to update settings", variant: "destructive" }),
   });
 
+  const [aiHistoryLoaded, setAiHistoryLoaded] = useState(false);
+
+  useEffect(() => {
+    if (aiHistoryLoaded || user?.role !== "builder") return;
+    fetch("/api/builder/ai-guidance/history", { credentials: "include" })
+      .then(res => res.ok ? res.json() : [])
+      .then((msgs: { role: string; text: string }[]) => {
+        if (msgs.length > 0) {
+          setAiMessages(msgs.map(m => ({ role: m.role as "user" | "assistant", content: m.text })));
+        }
+        setAiHistoryLoaded(true);
+      })
+      .catch(() => setAiHistoryLoaded(true));
+  }, [aiHistoryLoaded, user?.role]);
+
   useEffect(() => {
     if (aiScrollRef.current) {
       aiScrollRef.current.scrollTop = aiScrollRef.current.scrollHeight;
