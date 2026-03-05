@@ -88,8 +88,8 @@ function Router() {
     return (
       <Switch>
         <Route path="/scout" component={ScoutPage} />
-        <Route path="/" component={Dashboard} />
         <Route path="/admin" component={Dashboard} />
+        <Route path="/" component={Dashboard} />
         <Route component={NotFound} />
       </Switch>
     );
@@ -112,6 +112,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/scout" component={ScoutPage} />
+      <Route path="/admin" component={Landing} />
       <Route path="/" component={Landing} />
       <Route component={NotFound} />
     </Switch>
