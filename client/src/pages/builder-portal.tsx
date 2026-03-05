@@ -283,6 +283,7 @@ export default function BuilderPortal() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"projects" | "feed" | "advisor" | "settings">("projects");
   const [postContent, setPostContent] = useState("");
   const [showProjectForm, setShowProjectForm] = useState(false);
   const [projectForm, setProjectForm] = useState({ name: "", description: "", websiteUrl: "", githubUrl: "" });
@@ -555,8 +556,8 @@ export default function BuilderPortal() {
         <div className="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <span className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="text-logo">BuilderScout</span>
-            <span className="text-foreground/20 font-mono">|</span>
-            <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Builder Portal</span>
+            <span className="text-foreground/20 font-mono hidden sm:inline">|</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground hidden sm:inline">Builder Portal</span>
           </div>
           <div className="flex items-center gap-3">
             <a
@@ -590,7 +591,7 @@ export default function BuilderPortal() {
         </div>
       </nav>
 
-      <main className="max-w-4xl mx-auto px-6 pt-20 pb-16">
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-20 pb-20 sm:pb-16">
         {profileLoading ? (
           <div className="space-y-6">
             <div className="h-32 bg-muted/30 animate-pulse" />
@@ -599,25 +600,25 @@ export default function BuilderPortal() {
         ) : profile ? (
           <div className="space-y-8">
             <section className="border border-border bg-card p-6" data-testid="section-profile">
-              <div className="flex items-start justify-between mb-6">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
                 <div className="flex items-center gap-4">
                   {profile.imageUrl ? (
                     <img
                       src={profile.imageUrl}
                       alt={profile.displayName}
-                      className="h-14 w-14 object-cover bg-muted"
+                      className="h-12 w-12 sm:h-14 sm:w-14 object-cover bg-muted shrink-0"
                       data-testid="img-avatar"
                     />
                   ) : (
-                    <div className="h-14 w-14 bg-muted flex items-center justify-center">
-                      <Wallet className="h-6 w-6 text-muted-foreground" />
+                    <div className="h-12 w-12 sm:h-14 sm:w-14 bg-muted flex items-center justify-center shrink-0">
+                      <Wallet className="h-5 w-5 sm:h-6 sm:w-6 text-muted-foreground" />
                     </div>
                   )}
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h1 className="text-xl font-bold" data-testid="text-display-name">{profile.displayName}</h1>
+                      <h1 className="text-lg sm:text-xl font-bold truncate" data-testid="text-display-name">{profile.displayName}</h1>
                       {profile.humanCheckmark && (
-                        <Shield className="h-4 w-4 text-green-500" data-testid="icon-human-checkmark" />
+                        <Shield className="h-4 w-4 text-green-500 shrink-0" data-testid="icon-human-checkmark" />
                       )}
                     </div>
                     {profile.mainRole && (
@@ -626,7 +627,7 @@ export default function BuilderPortal() {
                       </p>
                     )}
                     {profile.bio && (
-                      <p className="text-sm text-muted-foreground mt-1 max-w-md" data-testid="text-bio">{profile.bio}</p>
+                      <p className="text-sm text-muted-foreground mt-1 max-w-md line-clamp-2" data-testid="text-bio">{profile.bio}</p>
                     )}
                   </div>
                 </div>
@@ -635,7 +636,7 @@ export default function BuilderPortal() {
                   size="sm"
                   onClick={() => refreshMutation.mutate()}
                   disabled={refreshMutation.isPending}
-                  className="font-mono text-[10px] uppercase tracking-[0.1em]"
+                  className="font-mono text-[10px] uppercase tracking-[0.1em] self-start shrink-0"
                   data-testid="button-refresh-profile"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${refreshMutation.isPending ? "animate-spin" : ""}`} />
@@ -827,6 +828,29 @@ export default function BuilderPortal() {
               </section>
             )}
 
+            <div className="hidden sm:flex items-center gap-0 border border-border bg-card" data-testid="tab-bar-desktop">
+              {([
+                { key: "projects" as const, label: "Projects", icon: <FolderOpen className="h-3.5 w-3.5" /> },
+                { key: "feed" as const, label: "Feed", icon: <MessageCircle className="h-3.5 w-3.5" /> },
+                { key: "advisor" as const, label: "AI Advisor", icon: <Sparkles className="h-3.5 w-3.5" /> },
+                { key: "settings" as const, label: "Settings", icon: <Settings className="h-3.5 w-3.5" /> },
+              ]).map((tab, i) => (
+                <button
+                  key={tab.key}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`flex-1 flex items-center justify-center gap-2 h-11 font-mono text-[10px] uppercase tracking-[0.15em] transition-colors ${
+                    activeTab === tab.key
+                      ? "text-foreground border-b-2 border-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  } ${i > 0 ? "border-l border-border" : ""}`}
+                  data-testid={`tab-${tab.key}`}
+                >
+                  {tab.icon} {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {activeTab === "projects" && (
             <section className="border border-border bg-card p-6" data-testid="section-projects">
               <div className="flex items-center justify-between mb-4">
                 <div>
@@ -864,7 +888,7 @@ export default function BuilderPortal() {
                     className="w-full px-3 py-2 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30 resize-none"
                     data-testid="input-project-description"
                   />
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <input
                       value={projectForm.websiteUrl}
                       onChange={(e) => setProjectForm({ ...projectForm, websiteUrl: e.target.value })}
@@ -1023,7 +1047,9 @@ export default function BuilderPortal() {
                 </div>
               )}
             </section>
+            )}
 
+            {activeTab === "advisor" && (
             <section className="border border-border bg-card p-6" data-testid="section-ai-advisor">
               <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
                 <Sparkles className="h-4 w-4" /> AI Advisor
@@ -1087,7 +1113,9 @@ export default function BuilderPortal() {
                 </Button>
               </div>
             </section>
+            )}
 
+            {activeTab === "settings" && (
             <section className="border border-border bg-card p-6" data-testid="section-settings">
               <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
                 <Settings className="h-4 w-4" /> Settings
@@ -1102,12 +1130,12 @@ export default function BuilderPortal() {
                     onClick={() => updateSettingsMutation.mutate({
                       profileVisibility: settings?.profileVisibility === "public" ? "private" : "public"
                     })}
-                    className={`relative w-10 h-5 rounded-full transition-colors ${
+                    className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${
                       settings?.profileVisibility === "public" ? "bg-green-500" : "bg-muted"
                     }`}
                     data-testid="toggle-profile-visibility"
                   >
-                    <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform ${
+                    <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${
                       settings?.profileVisibility === "public" ? "translate-x-5" : ""
                     }`} />
                   </button>
@@ -1121,12 +1149,12 @@ export default function BuilderPortal() {
                     onClick={() => updateSettingsMutation.mutate({
                       feedNotifications: !settings?.feedNotifications
                     })}
-                    className={`relative w-10 h-5 rounded-full transition-colors ${
+                    className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${
                       settings?.feedNotifications ? "bg-green-500" : "bg-muted"
                     }`}
                     data-testid="toggle-feed-notifications"
                   >
-                    <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform ${
+                    <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${
                       settings?.feedNotifications ? "translate-x-5" : ""
                     }`} />
                   </button>
@@ -1140,19 +1168,21 @@ export default function BuilderPortal() {
                     onClick={() => updateSettingsMutation.mutate({
                       displayScore: !settings?.displayScore
                     })}
-                    className={`relative w-10 h-5 rounded-full transition-colors ${
+                    className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${
                       settings?.displayScore ? "bg-green-500" : "bg-muted"
                     }`}
                     data-testid="toggle-display-score"
                   >
-                    <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform ${
+                    <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${
                       settings?.displayScore ? "translate-x-5" : ""
                     }`} />
                   </button>
                 </div>
               </div>
             </section>
+            )}
 
+            {activeTab === "feed" && (
             <section className="border border-border bg-card" data-testid="section-feed">
               <div className="p-6 border-b border-foreground/10">
                 <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Builder Feed</h2>
@@ -1207,6 +1237,7 @@ export default function BuilderPortal() {
                 </div>
               )}
             </section>
+            )}
           </div>
         ) : (
           <div className="text-center py-20">
@@ -1215,7 +1246,32 @@ export default function BuilderPortal() {
         )}
       </main>
 
-      <footer className="border-t border-foreground/10 py-6">
+      <div className="fixed bottom-0 left-0 right-0 z-50 bg-background border-t border-foreground/10 sm:hidden" data-testid="tab-bar-mobile">
+        <div className="flex items-center h-14">
+          {([
+            { key: "projects" as const, label: "Projects", icon: <FolderOpen className="h-4 w-4" /> },
+            { key: "feed" as const, label: "Feed", icon: <MessageCircle className="h-4 w-4" /> },
+            { key: "advisor" as const, label: "Advisor", icon: <Sparkles className="h-4 w-4" /> },
+            { key: "settings" as const, label: "Settings", icon: <Settings className="h-4 w-4" /> },
+          ]).map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              className={`flex-1 flex flex-col items-center justify-center gap-0.5 h-full min-h-[44px] transition-colors ${
+                activeTab === tab.key
+                  ? "text-foreground"
+                  : "text-muted-foreground"
+              }`}
+              data-testid={`tab-mobile-${tab.key}`}
+            >
+              {tab.icon}
+              <span className="font-mono text-[9px] uppercase tracking-[0.1em]">{tab.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <footer className="border-t border-foreground/10 py-6 mb-14 sm:mb-0">
         <div className="max-w-4xl mx-auto px-6 flex items-center justify-between">
           <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">
             BuilderScout — Zeno × Talent Protocol
