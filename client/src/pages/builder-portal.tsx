@@ -1071,7 +1071,7 @@ export default function BuilderPortal() {
                         {credentialItems.map(([key, value]) => (
                           <div key={key} className="border border-border p-3" data-testid={`credential-${key}`}>
                             <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-1">{key.replace(/_/g, " ")}</p>
-                            <p className="font-mono text-sm font-medium">{typeof value === "number" ? value.toLocaleString() : String(value)}</p>
+                            <p className="font-mono text-sm font-medium">{typeof value === "number" ? value.toLocaleString() : (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value) ? new Date(value).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : String(value))}</p>
                           </div>
                         ))}
                       </div>
