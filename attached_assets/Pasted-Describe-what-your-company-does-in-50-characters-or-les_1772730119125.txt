@@ -1,0 +1,43 @@
+Describe what your company does (in ~50 characters or less)
+BuilderScout is an AI agent that finds promising builders at the very early stage.
+
+What is your product’s unique value proposition?
+BuilderScout is a joint venture between Talent and Zeno.
+
+BuilderScout is an AI agent that finds promising builders at the very early stage, evaluates them on potential (not hype) using Talent's reputation data, and triggers community-driven fair launches using @bankrbot. Trading fees create much needed income streams for very early-stage builders.
+
+$SCOUT is the builder index token. Future builder coins pair with $SCOUT, creating volume and fees. Holding $SCOUT = exposure to the whole ecosystem.
+Launch
+
+Triggered via @bankrbot. Fair launch, no presale, no allocation.
+
+Where are you located now, and where would the company be based after the program?
+Lisbon, Portugal. Delaware, US.
+
+Do you already have a token? If so share the Contract address. What network was the token originally deployed on?
+0x8fe435d4F6900BbBe6b48431B91833f69BeaCba3.
+Deployed on Base.
+
+What part of your product uses Base? What parts of the product are exclusively Base vs other networks.
+We're all-in on Base.
+
+Founder(s) Names & Contact Information
+Marco, marco@zeno.vision. Pedro, pedro@zeno.vision.
+
+Please describe each founders background and add their LinkedIn (short answer)
+Pedro spent years building infrastructure for builders with Talent. Zeno Vision is the AI studio that shipped SelfClaw on Base – the trust agent infrastructure for builders. Both Marco and Pedro have accumulated years of experience building in the crypto space, and a deep conviction that the economic model for builders is flawed and worth fixing. https://www.linkedin.com/in/marcopsbarbosa, https://www.linkedin.com/in/pcboliveira
+
+How long have the founders known each other and how did you meet?
+For 10+ years now. We met in the startup ecosystem in Portugal.
+
+How long have you been working on this? How much of that time full-time vs part-time?
+From idea to launch it took us two weeks. We're so aligned that it was an easy process.
+
+Do you plan on raising capital from VCs? Do you plan to launch a token?
+We're happy to raise from Base Ecosystem Fund.
+
+Why do you want to join Base Batches?
+After talking to Clemens it made sense to join. We've been Base builders since 2023, and Base Batches is a process that feels natural to us.
+
+Who referred you to this program?
+Clemens
