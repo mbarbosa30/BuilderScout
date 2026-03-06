@@ -45,6 +45,7 @@ import {
   Info,
   Award,
   Target,
+  Bot,
 } from "lucide-react";
 
 interface BuilderProfile {
@@ -155,6 +156,7 @@ interface LeaderboardEntry {
   humanCheckmark: boolean;
   mainRole: string | null;
   tags: string[];
+  agentCount?: number;
 }
 
 interface TokenHistoryPoint {
@@ -722,6 +724,16 @@ export default function BuilderPortal() {
     refetchInterval: 30000,
   });
 
+  const { data: selfclawData } = useQuery<{ agentCount: number; agents: Array<{ publicKey: string; agentName: string; verified: boolean; walletAddress: string | null; poc: { totalScore: number; grade: string; rank: number; breakdown: { verification: number; commerce: number; reputation: number; build: number; social: number; referral: number } } | null }> }>({
+    queryKey: ["/api/builder/agents"],
+    queryFn: async () => {
+      const res = await fetch("/api/builder/agents", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: user?.role === "builder",
+  });
+
   const markNotificationsReadMutation = useMutation({
     mutationFn: async () => {
       const res = await fetch("/api/builder/notifications/read", { method: "PATCH", credentials: "include" });
@@ -1201,6 +1213,65 @@ export default function BuilderPortal() {
                       </div>
                     </section>
                   )}
+
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-agents">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
+                      <Bot className="h-4 w-4" /> AI Agents
+                    </h2>
+                    {selfclawData && selfclawData.agents.length > 0 ? (
+                      <div className="space-y-3">
+                        {selfclawData.agents.map((agent) => (
+                          <div key={agent.publicKey} className="border border-border p-4" data-testid={`agent-card-${agent.agentName}`}>
+                            <div className="flex items-center justify-between mb-3">
+                              <div className="flex items-center gap-2">
+                                <Bot className="h-4 w-4 text-green-500" />
+                                <span className="font-mono text-sm font-medium">{agent.agentName}</span>
+                                {agent.verified && (
+                                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] bg-green-500/10 text-green-500 px-1.5 py-0.5" data-testid={`badge-verified-${agent.agentName}`}>Verified</span>
+                                )}
+                              </div>
+                              {agent.poc && (
+                                <div className="text-right">
+                                  <span className="font-mono text-lg font-bold" data-testid={`text-poc-score-${agent.agentName}`}>{agent.poc.totalScore}</span>
+                                  <span className="font-mono text-xs text-muted-foreground ml-1">/ 100</span>
+                                  <span className={`font-mono text-xs font-bold ml-2 ${agent.poc.grade === "A" ? "text-green-500" : agent.poc.grade === "B" ? "text-blue-500" : agent.poc.grade === "C" ? "text-yellow-500" : "text-muted-foreground"}`} data-testid={`text-poc-grade-${agent.agentName}`}>
+                                    {agent.poc.grade}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                            {agent.poc && (
+                              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                                {Object.entries(agent.poc.breakdown).map(([category, value]) => (
+                                  <div key={category} className="text-center" data-testid={`poc-${category}-${agent.agentName}`}>
+                                    <div className="h-1.5 bg-muted mb-1.5">
+                                      <div
+                                        className="h-full bg-green-500 transition-all"
+                                        style={{ width: `${Math.min(100, (value / (category === "verification" ? 25 : category === "commerce" || category === "reputation" ? 20 : category === "build" ? 15 : 10)) * 100)}%` }}
+                                      />
+                                    </div>
+                                    <p className="font-mono text-[9px] uppercase tracking-[0.05em] text-muted-foreground">{category.slice(0, 5)}</p>
+                                    <p className="font-mono text-xs font-medium">{value}</p>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                        <p className="font-mono text-[10px] text-muted-foreground">
+                          Powered by <a href="https://selfclaw.ai" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">selfclaw.ai</a> — Proof of Contribution scores
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="py-4 text-center space-y-2" data-testid="empty-agents">
+                        <Bot className="h-8 w-8 text-muted-foreground/30 mx-auto" />
+                        <p className="text-sm font-medium">No AI agents registered</p>
+                        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                          Register your agent at <a href="https://selfclaw.ai" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">selfclaw.ai</a> to display your Proof of Contribution score here.
+                        </p>
+                      </div>
+                    )}
+                  </section>
 
                   {tokenData && (
                     <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-token">
@@ -1697,6 +1768,12 @@ export default function BuilderPortal() {
                             </div>
                             {b.mainRole && <p className="font-mono text-[10px] text-muted-foreground truncate">{b.mainRole}</p>}
                           </div>
+                          {b.agentCount ? (
+                            <div className="flex items-center gap-1 shrink-0" data-testid={`badge-agents-${b.id}`}>
+                              <Bot className="h-3 w-3 text-green-500" />
+                              <span className="font-mono text-[10px] text-green-500">{b.agentCount}</span>
+                            </div>
+                          ) : null}
                           <div className="text-right shrink-0">
                             <p className="font-mono text-sm font-bold" data-testid={`text-score-${b.id}`}>{b.score ?? "—"}</p>
                             <p className="font-mono text-[9px] text-muted-foreground uppercase">pts</p>

@@ -1150,6 +1150,25 @@ Keep responses under 300 words. Focus on actionable next steps.`;
     }
   });
 
+  app.get("/api/builder/agents", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      if (!builder?.mainWallet) return res.json({ agentCount: 0, agents: [] });
+
+      const selfclaw = await import("./services/selfclaw");
+      const result = await selfclaw.lookupByWallet(builder.mainWallet);
+      if (!result) return res.json({ agentCount: 0, agents: [] });
+      res.json(result);
+    } catch (error) {
+      console.error("SelfClaw agent lookup error:", error);
+      res.status(500).json({ message: "Failed to fetch agent data" });
+    }
+  });
+
   app.get("/api/builder/settings", isAuthenticated, async (req, res) => {
     try {
       const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
@@ -1337,6 +1356,7 @@ Keep responses under 300 words. Focus on actionable next steps.`;
         mainRole: builders.mainRole,
         tags: builders.tags,
         settings: builders.settings,
+        mainWallet: builders.mainWallet,
       }).from(builders)
         .orderBy(sql`${builders.rankPosition} ASC NULLS LAST`, desc(builders.score))
         .limit(50);
@@ -1346,7 +1366,22 @@ Keep responses under 300 words. Focus on actionable next steps.`;
         return s.profileVisibility !== "private";
       }).map(({ settings, ...rest }) => rest);
 
-      res.json(publicBuilders);
+      const selfclaw = await import("./services/selfclaw");
+      const walletsToLookup = publicBuilders.filter(b => b.mainWallet).slice(0, 20);
+      const agentCounts = new Map<number, number>();
+      const results = await Promise.allSettled(
+        walletsToLookup.map(async (b) => {
+          const data = await selfclaw.lookupByWallet(b.mainWallet!);
+          if (data) agentCounts.set(b.id, data.agentCount);
+        })
+      );
+
+      const enriched = publicBuilders.map(({ mainWallet, ...rest }) => ({
+        ...rest,
+        agentCount: agentCounts.get(rest.id) || 0,
+      }));
+
+      res.json(enriched);
     } catch (error) {
       console.error("Leaderboard error:", error);
       res.status(500).json({ message: "Failed to get leaderboard" });

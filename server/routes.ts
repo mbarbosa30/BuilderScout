@@ -536,6 +536,23 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/builders/:id/agents", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const builder = await storage.getBuilderById(id);
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+      if (!builder.mainWallet) return res.json({ agentCount: 0, agents: [] });
+
+      const selfclaw = await import("./services/selfclaw");
+      const result = await selfclaw.lookupByWallet(builder.mainWallet);
+      if (!result) return res.json({ agentCount: 0, agents: [] });
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: "Failed to fetch agent data" });
+    }
+  });
+
   app.get("/api/builders/:id/credentials", isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id as string);

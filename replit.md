@@ -74,6 +74,7 @@ The project is a full-stack TypeScript application.
 - **DexScreener API**: Offers token pair search, price, volume, and liquidity data for the Base chain.
 - **xAI Grok API**: Powers natural language chat interactions.
 - **Bankr Agent API**: For wallet monitoring and natural language agent interaction.
+- **SelfClaw API**: AI agent registry and Proof of Contribution (PoC) scores. Public API (no key needed). Lookups by wallet address via `/v1/lookup/:identifier`. Service: `server/services/selfclaw.ts` with 30-minute in-memory cache. Builder profile shows agent cards with PoC score breakdown (verification, commerce, reputation, build, social, referral). Leaderboard shows agent count badge per builder.
 
 ### Bankr Agent Profile
 - **Slug**: `builderscout` (at bankr.bot/agents/builderscout)
