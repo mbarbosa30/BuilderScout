@@ -309,7 +309,7 @@ export async function getScoreByTwitterHandle(handle: string): Promise<{ profile
 }
 
 export async function getTopBuilders(page = 1, perPage = 25): Promise<{ profiles: TalentProfile[]; total: number }> {
-  return searchProfiles({ tags: ["developer"] }, page, perPage);
+  return searchProfiles({ tags: ["developer"] }, page, perPage, { score: { order: "desc" } });
 }
 
 export async function getSocials(id: string): Promise<TalentSocial[]> {
@@ -490,7 +490,7 @@ export async function discoverTopBuilders(
     const maxPagesPerTag = Math.ceil(count / 25) + 2;
     for (let page = 1; page <= maxPagesPerTag; page++) {
       const query: Record<string, any> = { tags: [tag] };
-      const result = await searchProfiles(query, page, perPage);
+      const result = await searchProfiles(query, page, perPage, { score: { order: "desc" } });
       if (result.profiles.length === 0) break;
 
       for (const profile of result.profiles) {
@@ -599,7 +599,7 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
 
     const maxPagesPerTag = 20;
     for (let page = 1; page <= maxPagesPerTag; page++) {
-      const result = await searchProfiles({ tags: [tag] }, page, 25);
+      const result = await searchProfiles({ tags: [tag] }, page, 25, { score: { order: "desc" } });
       if (result.profiles.length === 0) break;
 
       for (const profile of result.profiles) {
