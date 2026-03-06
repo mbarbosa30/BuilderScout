@@ -542,12 +542,10 @@ export async function registerRoutes(
       if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
       const builder = await storage.getBuilderById(id);
       if (!builder) return res.status(404).json({ error: "Builder not found" });
-      if (!builder.mainWallet) return res.json({ agentCount: 0, agents: [] });
 
-      const selfclaw = await import("./services/selfclaw");
-      const result = await selfclaw.lookupByWallet(builder.mainWallet);
-      if (!result) return res.json({ agentCount: 0, agents: [] });
-      res.json(result);
+      const stored = builder.selfclawAgents as any;
+      if (stored && stored.agents) return res.json(stored);
+      return res.json({ agentCount: 0, agents: [] });
     } catch (err: any) {
       res.status(500).json({ error: "Failed to fetch agent data" });
     }

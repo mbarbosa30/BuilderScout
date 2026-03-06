@@ -99,6 +99,7 @@ export const builders = pgTable("builders", {
   traction: jsonb("traction"),
   credentials: jsonb("credentials"),
   settings: jsonb("settings"),
+  selfclawAgents: jsonb("selfclaw_agents"),
   discoveredAt: timestamp("discovered_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

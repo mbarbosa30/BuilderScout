@@ -295,6 +295,15 @@ export function registerAuthRoutes(app: Express) {
             credentials = await talent.getBuilderCredentials(talentProfile.id);
           } catch {}
 
+          let selfclawAgents: any = null;
+          try {
+            const selfclaw = await import("./services/selfclaw");
+            const scData = await selfclaw.lookupByWallet(normalizedWallet);
+            if (scData) {
+              selfclawAgents = { agentCount: scData.agentCount, agents: scData.agents };
+            }
+          } catch {}
+
           const autoCode = await generateBuilderCode(normalizedWallet);
           const [newBuilder] = await db
             .insert(builders)
@@ -316,6 +325,7 @@ export function registerAuthRoutes(app: Express) {
               twitterHandle,
               githubHandle,
               credentials,
+              selfclawAgents,
             })
             .returning();
           builder = newBuilder;
@@ -830,6 +840,15 @@ function registerBuilderRoutes(app: Express) {
         credentials = await talent.getBuilderCredentials(talentProfile.id);
       } catch {}
 
+      let selfclawAgents = builder.selfclawAgents;
+      try {
+        const selfclaw = await import("./services/selfclaw");
+        const scData = await selfclaw.lookupByWallet(builder.mainWallet);
+        if (scData) {
+          selfclawAgents = { agentCount: scData.agentCount, agents: scData.agents };
+        }
+      } catch {}
+
       const [updated] = await db
         .update(builders)
         .set({
@@ -846,6 +865,7 @@ function registerBuilderRoutes(app: Express) {
           twitterHandle,
           githubHandle,
           credentials,
+          selfclawAgents,
           updatedAt: new Date(),
         })
         .where(eq(builders.id, builder.id))
@@ -1157,12 +1177,11 @@ Keep responses under 300 words. Focus on actionable next steps.`;
         return res.status(403).json({ message: "Builder access required" });
       }
       const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
-      if (!builder?.mainWallet) return res.json({ agentCount: 0, agents: [] });
+      if (!builder) return res.json({ agentCount: 0, agents: [] });
 
-      const selfclaw = await import("./services/selfclaw");
-      const result = await selfclaw.lookupByWallet(builder.mainWallet);
-      if (!result) return res.json({ agentCount: 0, agents: [] });
-      res.json(result);
+      const stored = builder.selfclawAgents as any;
+      if (stored && stored.agents) return res.json(stored);
+      return res.json({ agentCount: 0, agents: [] });
     } catch (error) {
       console.error("SelfClaw agent lookup error:", error);
       res.status(500).json({ message: "Failed to fetch agent data" });
@@ -1356,7 +1375,7 @@ Keep responses under 300 words. Focus on actionable next steps.`;
         mainRole: builders.mainRole,
         tags: builders.tags,
         settings: builders.settings,
-        mainWallet: builders.mainWallet,
+        selfclawAgents: builders.selfclawAgents,
       }).from(builders)
         .orderBy(sql`${builders.rankPosition} ASC NULLS LAST`, desc(builders.score))
         .limit(50);
@@ -1364,24 +1383,12 @@ Keep responses under 300 words. Focus on actionable next steps.`;
       const publicBuilders = allBuilders.filter(b => {
         const s = (b.settings as Record<string, any>) || {};
         return s.profileVisibility !== "private";
-      }).map(({ settings, ...rest }) => rest);
-
-      const selfclaw = await import("./services/selfclaw");
-      const walletsToLookup = publicBuilders.filter(b => b.mainWallet).slice(0, 20);
-      const agentCounts = new Map<number, number>();
-      const results = await Promise.allSettled(
-        walletsToLookup.map(async (b) => {
-          const data = await selfclaw.lookupByWallet(b.mainWallet!);
-          if (data) agentCounts.set(b.id, data.agentCount);
-        })
-      );
-
-      const enriched = publicBuilders.map(({ mainWallet, ...rest }) => ({
+      }).map(({ settings, selfclawAgents, ...rest }) => ({
         ...rest,
-        agentCount: agentCounts.get(rest.id) || 0,
+        agentCount: (selfclawAgents as any)?.agentCount || 0,
       }));
 
-      res.json(enriched);
+      res.json(publicBuilders);
     } catch (error) {
       console.error("Leaderboard error:", error);
       res.status(500).json({ message: "Failed to get leaderboard" });

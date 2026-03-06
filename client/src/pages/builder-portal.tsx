@@ -1128,13 +1128,18 @@ export default function BuilderPortal() {
                       )}
                     </div>
 
-                    {profile.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 mt-3">
-                        {profile.tags.map((tag) => (
-                          <span key={tag} className="font-mono text-[10px] px-2 py-0.5 bg-muted text-muted-foreground" data-testid={`tag-${tag}`}>{tag}</span>
-                        ))}
-                      </div>
-                    )}
+                    <div className="flex items-end justify-between mt-3">
+                      {profile.tags.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {profile.tags.map((tag) => (
+                            <span key={tag} className="font-mono text-[10px] px-2 py-0.5 bg-muted text-muted-foreground" data-testid={`tag-${tag}`}>{tag}</span>
+                          ))}
+                        </div>
+                      ) : <div />}
+                      <a href="https://selfclaw.ai" target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] text-muted-foreground hover:text-green-500 transition-colors flex items-center gap-1 shrink-0 ml-4" data-testid="link-selfclaw">
+                        <Bot className="h-3 w-3" /> Verify agents at selfclaw.ai <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    </div>
                   </section>
 
                   <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-builder-code">
