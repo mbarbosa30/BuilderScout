@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect } from "wouter";
 import React, { useState, useEffect, useRef, Suspense } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -75,6 +75,11 @@ function Router() {
     return (
       <Switch>
         <Route path="/scout" component={ScoutPage} />
+        <Route path="/admin">
+          <div className="min-h-screen flex items-center justify-center bg-background">
+            <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
+          </div>
+        </Route>
         <Route>
           <div className="min-h-screen flex items-center justify-center bg-background">
             <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
@@ -99,6 +104,9 @@ function Router() {
     return (
       <Switch>
         <Route path="/scout" component={ScoutPage} />
+        <Route path="/admin">
+          <Redirect to="/" />
+        </Route>
         <Route path="/">
           <Suspense fallback={<LazyFallback />}>
             <BuilderPortal />
