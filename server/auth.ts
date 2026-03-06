@@ -1698,14 +1698,8 @@ Keep responses under 300 words. Focus on actionable next steps.`;
 
       const handle = builder.twitterHandle;
       const wallet = builder.mainWallet || "";
-      let contextualizedPrompt = prompt;
-      const lower = prompt.toLowerCase();
-      if (/\bmy\b/i.test(lower)) {
-        contextualizedPrompt = prompt.replace(/\bmy\b/i, `@${handle}'s`);
-        if (wallet) {
-          contextualizedPrompt += ` (wallet: ${wallet})`;
-        }
-      }
+      const context = `The user asking is @${handle}${wallet ? ` (wallet: ${wallet})` : ""}. When they say "I", "my", "me", or "mine", they mean @${handle}. `;
+      const contextualizedPrompt = context + prompt;
 
       const result = await bankr.submitPrompt(contextualizedPrompt);
       res.json(result);
