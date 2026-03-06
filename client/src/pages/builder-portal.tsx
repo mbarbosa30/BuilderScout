@@ -139,6 +139,29 @@ interface FeeEarnings {
   tokens: { symbol: string; address: string; volume24h: number; estimatedFees: number }[];
 }
 
+interface FeeHistoryDay {
+  date: string;
+  totalVolume: number;
+  estimatedFees: number;
+}
+
+interface FeeHistoryToken {
+  address: string;
+  symbol: string;
+  daily: { date: string; volume: number; fees: number; price: number }[];
+}
+
+interface FeeHistory {
+  daily: FeeHistoryDay[];
+  perToken: FeeHistoryToken[];
+  summary: {
+    total30d: number;
+    total7d: number;
+    dailyAvg: number;
+    projected30d: number;
+  };
+}
+
 interface PipelineStatus {
   joined: boolean;
   verified: boolean;
@@ -367,6 +390,57 @@ function SparklineChart({ data, height = 60 }: { data: TokenHistoryPoint[]; heig
     <svg viewBox={`0 0 ${w} ${height}`} className="w-full" preserveAspectRatio="none" data-testid="chart-sparkline">
       <polyline fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" points={points.join(" ")} />
       <polyline fill={trend ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.1)"} stroke="none" points={`0,${height} ${points.join(" ")} ${w},${height}`} />
+    </svg>
+  );
+}
+
+function FeeAreaChart({ data, dataKey, color, label }: { data: FeeHistoryDay[]; dataKey: "estimatedFees" | "totalVolume"; color: string; label: string }) {
+  if (data.length < 2) return null;
+  const values = data.map(d => d[dataKey]);
+  const max = Math.max(...values) || 1;
+  const w = 400;
+  const h = 100;
+  const pad = 4;
+  const chartH = h - pad * 2;
+  const chartW = w - pad * 2;
+
+  const points = data.map((d, i) => {
+    const x = pad + (i / (data.length - 1)) * chartW;
+    const y = pad + chartH - (d[dataKey] / max) * chartH;
+    return `${x},${y}`;
+  });
+
+  const fillPoints = `${pad},${h - pad} ${points.join(" ")} ${pad + chartW},${h - pad}`;
+
+  return (
+    <div data-testid={`chart-${dataKey}`}>
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full" preserveAspectRatio="none">
+        <polyline fill={color.replace("rgb", "rgba").replace(")", ",0.1)")} stroke="none" points={fillPoints} />
+        <polyline fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" points={points.join(" ")} />
+      </svg>
+      <div className="flex justify-between mt-1">
+        <span className="font-mono text-[9px] text-muted-foreground">{data[0]?.date?.slice(5)}</span>
+        <span className="font-mono text-[9px] text-muted-foreground">{label}: {formatUsd(values[values.length - 1])}/day</span>
+        <span className="font-mono text-[9px] text-muted-foreground">{data[data.length - 1]?.date?.slice(5)}</span>
+      </div>
+    </div>
+  );
+}
+
+function MiniSparkline({ data, color }: { data: number[]; color: string }) {
+  if (data.length < 2) return null;
+  const max = Math.max(...data) || 1;
+  const w = 200;
+  const h = 40;
+  const points = data.map((v, i) => {
+    const x = (i / (data.length - 1)) * w;
+    const y = h - (v / max) * (h - 4) - 2;
+    return `${x},${y}`;
+  });
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-full" preserveAspectRatio="none" data-testid="chart-mini-sparkline">
+      <polyline fill={color.replace("rgb", "rgba").replace(")", ",0.08)")} stroke="none" points={`0,${h} ${points.join(" ")} ${w},${h}`} />
+      <polyline fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" points={points.join(" ")} />
     </svg>
   );
 }
@@ -809,6 +883,16 @@ export default function BuilderPortal() {
     queryKey: ["/api/builder/fee-earnings"],
     queryFn: async () => {
       const res = await fetch("/api/builder/fee-earnings", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: user?.role === "builder",
+  });
+
+  const { data: feeHistory } = useQuery<FeeHistory>({
+    queryKey: ["/api/builder/fee-history"],
+    queryFn: async () => {
+      const res = await fetch("/api/builder/fee-history", { credentials: "include" });
       if (!res.ok) throw new Error("Failed");
       return res.json();
     },
@@ -1485,30 +1569,88 @@ export default function BuilderPortal() {
                     </section>
                   )}
 
-                  {feeEarnings && (feeEarnings.dailyFees > 0 || feeEarnings.tokens.length > 0) && (
+                  {(feeEarnings || feeHistory) && (
                     <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-fee-earnings">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
-                        <DollarSign className="h-4 w-4" /> Fee Earnings
+                        <DollarSign className="h-4 w-4" /> Fee Earnings Dashboard
                       </h2>
-                      <p className="text-xs text-muted-foreground mb-3">Estimated swap fee revenue from your token's trading volume (1% fee, 57% builder share).</p>
-                      <div className="grid grid-cols-2 gap-4 mb-3">
+                      <p className="text-xs text-muted-foreground mb-4">Estimated swap fee revenue from your token's trading volume (1% fee, 57% builder share).</p>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
                         <div className="border border-border p-3" data-testid="stat-daily-fees">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Daily Fees</p>
-                          <p className="font-mono text-lg font-bold">{formatUsd(feeEarnings.dailyFees)}</p>
+                          <p className="font-mono text-lg font-bold">{formatUsd(feeEarnings?.dailyFees)}</p>
                         </div>
-                        <div className="border border-border p-3" data-testid="stat-total-fees">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Est. Total (30d)</p>
-                          <p className="font-mono text-lg font-bold">{formatUsd(feeEarnings.totalEstimatedFees)}</p>
+                        <div className="border border-border p-3" data-testid="stat-7d-fees">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">7-Day Total</p>
+                          <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total7d)}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-30d-fees">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30-Day Total</p>
+                          <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total30d)}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-projected-fees">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30d Projection</p>
+                          <div className="flex items-center gap-1">
+                            <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.projected30d)}</p>
+                            {feeHistory && feeHistory.summary.projected30d > feeHistory.summary.total30d && (
+                              <TrendingUp className="h-3 w-3 text-green-500" />
+                            )}
+                            {feeHistory && feeHistory.summary.projected30d < feeHistory.summary.total30d && (
+                              <TrendingDown className="h-3 w-3 text-red-500" />
+                            )}
+                          </div>
                         </div>
                       </div>
-                      {feeEarnings.tokens.length > 0 && (
-                        <div className="space-y-2">
-                          {feeEarnings.tokens.map((t) => (
-                            <div key={t.address} className="flex items-center justify-between text-xs font-mono border border-border p-2" data-testid={`fee-token-${t.symbol}`}>
-                              <span className="font-medium">${t.symbol}</span>
-                              <span className="text-muted-foreground">Vol: {formatUsd(t.volume24h)} | Fees: {formatUsd(t.estimatedFees)}</span>
-                            </div>
-                          ))}
+
+                      {feeHistory && feeHistory.daily.length > 1 && (
+                        <div className="mb-5">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Fee Revenue (30d)</p>
+                          <div className="border border-border p-3">
+                            <FeeAreaChart data={feeHistory.daily} dataKey="estimatedFees" color="rgb(34,197,94)" label="Fees" />
+                          </div>
+                        </div>
+                      )}
+
+                      {feeHistory && feeHistory.daily.length > 1 && (
+                        <div className="mb-5">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Trading Volume (30d)</p>
+                          <div className="border border-border p-3">
+                            <FeeAreaChart data={feeHistory.daily} dataKey="totalVolume" color="rgb(59,130,246)" label="Volume" />
+                          </div>
+                        </div>
+                      )}
+
+                      {feeEarnings && feeEarnings.tokens.length > 0 && (
+                        <div>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Per-Token Breakdown</p>
+                          <div className="space-y-2">
+                            {feeEarnings.tokens.map((t) => {
+                              const tokenHistory = feeHistory?.perToken.find(pt => pt.address.toLowerCase() === t.address.toLowerCase());
+                              const token30d = tokenHistory ? tokenHistory.daily.reduce((sum, d) => sum + d.fees, 0) : 0;
+                              return (
+                                <div key={t.address} className="border border-border p-3" data-testid={`fee-token-${t.symbol}`}>
+                                  <div className="flex items-center justify-between mb-2">
+                                    <span className="font-mono text-xs font-medium">${t.symbol}</span>
+                                    <span className="font-mono text-[10px] text-muted-foreground">
+                                      24h Vol: {formatUsd(t.volume24h)} | 24h Fees: {formatUsd(t.estimatedFees)} | 30d Fees: {formatUsd(token30d)}
+                                    </span>
+                                  </div>
+                                  {tokenHistory && tokenHistory.daily.length >= 2 && (
+                                    <div className="h-[40px]">
+                                      <MiniSparkline data={tokenHistory.daily.map(d => d.fees)} color="rgb(34,197,94)" />
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {(!feeEarnings || feeEarnings.tokens.length === 0) && (!feeHistory || feeHistory.daily.length === 0) && (
+                        <div className="text-center py-6 text-xs text-muted-foreground font-mono">
+                          No fee data yet. Launch a token and trading volume will generate fees here.
                         </div>
                       )}
                     </section>

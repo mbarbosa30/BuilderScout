@@ -1361,6 +1361,111 @@ Keep responses under 300 words. Focus on actionable next steps.`;
     }
   });
 
+  app.get("/api/builder/fee-history", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const projects = await db.select().from(builderProjects)
+        .where(and(eq(builderProjects.builderId, user.builderId), isNotNull(builderProjects.tokenAddress)));
+
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const dailyMap = new Map<string, { totalVolume: number; estimatedFees: number }>();
+      const perToken: Array<{
+        address: string;
+        symbol: string;
+        daily: Array<{ date: string; volume: number; fees: number; price: number }>;
+      }> = [];
+
+      let total30d = 0;
+      let total7d = 0;
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+      for (const project of projects) {
+        if (!project.tokenAddress) continue;
+        const snapshots = await db.select().from(tokenSnapshots)
+          .where(and(
+            eq(tokenSnapshots.tokenAddress, project.tokenAddress.toLowerCase()),
+            gte(tokenSnapshots.snapshotAt, since)
+          ))
+          .orderBy(asc(tokenSnapshots.snapshotAt));
+
+        const tokenDailyMap = new Map<string, { volume: number; fees: number; price: number; count: number }>();
+
+        for (const snap of snapshots) {
+          const dateKey = snap.snapshotAt.toISOString().split("T")[0];
+          const hourlyVolume = (snap.volume24h ?? 0) / 24;
+          const hourlyFees = hourlyVolume * SWAP_FEE_RATE * BUILDER_SHARE;
+          const price = parseFloat(snap.priceUsd || "0");
+
+          const existing = tokenDailyMap.get(dateKey) || { volume: 0, fees: 0, price: 0, count: 0 };
+          existing.volume += hourlyVolume;
+          existing.fees += hourlyFees;
+          existing.price += price;
+          existing.count += 1;
+          tokenDailyMap.set(dateKey, existing);
+
+          const agg = dailyMap.get(dateKey) || { totalVolume: 0, estimatedFees: 0 };
+          agg.totalVolume += hourlyVolume;
+          agg.estimatedFees += hourlyFees;
+          dailyMap.set(dateKey, agg);
+        }
+
+        const tokenDaily = Array.from(tokenDailyMap.entries())
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([date, d]) => ({
+            date,
+            volume: Math.round(d.volume * 100) / 100,
+            fees: Math.round(d.fees * 100) / 100,
+            price: d.count > 0 ? d.price / d.count : 0,
+          }));
+
+        let tokenTotal = 0;
+        for (const d of tokenDaily) {
+          tokenTotal += d.fees;
+          if (new Date(d.date) >= sevenDaysAgo) total7d += d.fees;
+        }
+        total30d += tokenTotal;
+
+        perToken.push({
+          address: project.tokenAddress,
+          symbol: project.tokenSymbol || "TOKEN",
+          daily: tokenDaily,
+        });
+      }
+
+      const daily = Array.from(dailyMap.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, d]) => ({
+          date,
+          totalVolume: Math.round(d.totalVolume * 100) / 100,
+          estimatedFees: Math.round(d.estimatedFees * 100) / 100,
+        }));
+
+      const last7Days = daily.filter(d => new Date(d.date) >= sevenDaysAgo);
+      const dailyAvg7d = last7Days.length > 0
+        ? last7Days.reduce((sum, d) => sum + d.estimatedFees, 0) / last7Days.length
+        : 0;
+      const projected30d = dailyAvg7d * 30;
+
+      res.json({
+        daily,
+        perToken,
+        summary: {
+          total30d: Math.round(total30d * 100) / 100,
+          total7d: Math.round(total7d * 100) / 100,
+          dailyAvg: Math.round(dailyAvg7d * 100) / 100,
+          projected30d: Math.round(projected30d * 100) / 100,
+        },
+      });
+    } catch (error) {
+      console.error("Fee history error:", error);
+      res.status(500).json({ message: "Failed to calculate fee history" });
+    }
+  });
+
   app.get("/api/builder/pipeline-status", isAuthenticated, async (req, res) => {
     try {
       const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
