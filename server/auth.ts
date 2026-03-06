@@ -1539,7 +1539,8 @@ Keep responses under 300 words. Focus on actionable next steps.`;
       }
 
       if (xHandle) {
-        const handleVariants = [`@${xHandle}`, xHandle];
+        const cleanHandle = xHandle.replace(/^@/, "");
+        const handleVariants = [`@${cleanHandle}`, cleanHandle];
         const scoutEntries = await db.select().from(scouts).where(
           and(isNotNull(scouts.tokenAddress), or(...handleVariants.map(h => eq(scouts.author, h))))
         );
@@ -1574,6 +1575,23 @@ Keep responses under 300 words. Focus on actionable next steps.`;
               source: "winner",
             });
           }
+        }
+
+        try {
+          const bankrTokens = bankr.getTokensByHandleCached(cleanHandle);
+          for (const bt of bankrTokens) {
+            if (bt.tokenAddress && !tokenMap.has(bt.tokenAddress.toLowerCase())) {
+              tokenMap.set(bt.tokenAddress.toLowerCase(), {
+                name: bt.name,
+                tokenAddress: bt.tokenAddress,
+                tokenSymbol: bt.tokenSymbol,
+                status: "live",
+                source: "bankr",
+              });
+            }
+          }
+        } catch (err) {
+          console.error("Bankr token lookup failed, using DB-only results:", err);
         }
       }
 

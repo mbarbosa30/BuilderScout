@@ -133,6 +133,146 @@ export function isConfigured(): boolean {
   return !!process.env.BANKR_API_KEY;
 }
 
+export interface BankrToken {
+  name: string;
+  tokenSymbol: string | null;
+  tokenAddress: string;
+}
+
+const tokenCache = new Map<string, { tokens: BankrToken[]; timestamp: number }>();
+const TOKEN_CACHE_TTL = 5 * 60 * 1000;
+const pendingLookups = new Map<string, Promise<BankrToken[]>>();
+
+function parseTokensFromResponse(response: string): BankrToken[] {
+  const tokens: BankrToken[] = [];
+  const addressRegex = /0x[a-fA-F0-9]{40}/g;
+  const addresses = response.match(addressRegex) || [];
+
+  if (addresses.length === 0) return tokens;
+
+  const seen = new Set<string>();
+  for (const addr of addresses) {
+    const lower = addr.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+
+    let name: string | null = null;
+    let symbol: string | null = null;
+
+    const addrIdx = response.indexOf(addr);
+    const context = response.substring(Math.max(0, addrIdx - 200), addrIdx + 80);
+
+    const symbolMatch = context.match(/\$([A-Z][A-Z0-9]{1,9})/);
+    if (symbolMatch) symbol = `$${symbolMatch[1]}`;
+    if (!symbol) {
+      const tickerMatch = context.match(/\(([A-Z][A-Z0-9]{1,9})\)/);
+      if (tickerMatch) symbol = tickerMatch[1];
+    }
+    if (!symbol) {
+      const symbolAlt = context.match(/Symbol:\s*\$?([A-Z][A-Z0-9]{1,9})/i);
+      if (symbolAlt) symbol = symbolAlt[1];
+    }
+
+    const namePatterns = [
+      /\*\*([A-Za-z0-9_ ]+?)\*\*/,
+      /(?:^|\n)\d+\.\s*([A-Za-z0-9_ ]+?)(?:\s*\(|\s*[-–—:])/,
+      /(?:^|\n)-\s*([A-Za-z0-9_ ]+?)(?:\s*\(|\s*[-–—:])/,
+      /Token Name:\s*([A-Za-z0-9_ ]+)/i,
+      /Name:\s*([A-Za-z0-9_ ]+)/i,
+    ];
+    const beforeAddr = response.substring(Math.max(0, addrIdx - 200), addrIdx);
+    for (const pat of namePatterns) {
+      const m = beforeAddr.match(pat);
+      if (m) { name = m[1].trim(); break; }
+    }
+
+    tokens.push({
+      name: name || "Unknown Token",
+      tokenSymbol: symbol,
+      tokenAddress: addr,
+    });
+  }
+
+  return tokens;
+}
+
+async function fetchTokensByHandle(cleanHandle: string, cacheKey: string): Promise<BankrToken[]> {
+  try {
+    const prompt = `List all tokens on Base where @${cleanHandle} is the fee recipient or deployer. For each token, include the token name, symbol, and contract address. Format each clearly.`;
+    const job = await submitPrompt(prompt);
+    if (!job.jobId) return [];
+
+    const maxWait = 30000;
+    const pollInterval = 2000;
+    const start = Date.now();
+
+    while (Date.now() - start < maxWait) {
+      await new Promise(r => setTimeout(r, pollInterval));
+      try {
+        const status = await getJobStatus(job.jobId);
+        if (status.status === "completed" && status.response) {
+          const tokens = parseTokensFromResponse(status.response);
+          tokenCache.set(cacheKey, { tokens, timestamp: Date.now() });
+          return tokens;
+        }
+        if (status.status === "failed" || status.status === "cancelled") {
+          tokenCache.set(cacheKey, { tokens: [], timestamp: Date.now() });
+          return [];
+        }
+      } catch (pollErr) {
+        console.error(`Bankr token poll error for @${cleanHandle}:`, pollErr);
+      }
+    }
+
+    return [];
+  } catch (err) {
+    console.error(`Bankr token lookup failed for @${cleanHandle}:`, err);
+    return [];
+  } finally {
+    pendingLookups.delete(cacheKey);
+  }
+}
+
+export function getTokensByHandleCached(handle: string): BankrToken[] {
+  const cleanHandle = handle.replace(/^@/, "");
+  const cacheKey = cleanHandle.toLowerCase();
+  const cached = tokenCache.get(cacheKey);
+
+  if (cached) {
+    if (Date.now() - cached.timestamp >= TOKEN_CACHE_TTL && !pendingLookups.has(cacheKey) && isConfigured()) {
+      const lookup = fetchTokensByHandle(cleanHandle, cacheKey);
+      pendingLookups.set(cacheKey, lookup);
+    }
+    return cached.tokens;
+  }
+
+  if (!pendingLookups.has(cacheKey) && isConfigured()) {
+    const lookup = fetchTokensByHandle(cleanHandle, cacheKey);
+    pendingLookups.set(cacheKey, lookup);
+  }
+
+  return [];
+}
+
+export async function getTokensByHandle(handle: string): Promise<BankrToken[]> {
+  if (!isConfigured()) return [];
+
+  const cleanHandle = handle.replace(/^@/, "");
+  const cacheKey = cleanHandle.toLowerCase();
+  const cached = tokenCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < TOKEN_CACHE_TTL) {
+    return cached.tokens;
+  }
+
+  if (pendingLookups.has(cacheKey)) {
+    return pendingLookups.get(cacheKey)!;
+  }
+
+  const lookup = fetchTokensByHandle(cleanHandle, cacheKey);
+  pendingLookups.set(cacheKey, lookup);
+  return lookup;
+}
+
 function getPartnerKey(): string {
   const key = process.env.BANKR_PARTNER_KEY;
   if (!key) {
