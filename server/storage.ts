@@ -141,13 +141,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertConfig(key: string, value: string): Promise<Config> {
-    const existing = await this.getConfigByKey(key);
-    if (existing) {
-      const [updated] = await db.update(config).set({ value }).where(eq(config.key, key)).returning();
-      return updated;
-    }
-    const [created] = await db.insert(config).values({ key, value }).returning();
-    return created;
+    const [result] = await db.insert(config)
+      .values({ key, value })
+      .onConflictDoUpdate({
+        target: config.key,
+        set: { value },
+      })
+      .returning();
+    return result;
   }
 
   async getBuilders(options: {
@@ -202,16 +203,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertBuilder(data: InsertBuilder): Promise<Builder> {
-    const existing = await this.getBuilderByTalentId(data.talentId);
-    if (existing) {
-      const [updated] = await db.update(builders)
-        .set({ ...data, updatedAt: new Date() })
-        .where(eq(builders.talentId, data.talentId))
-        .returning();
-      return updated;
-    }
-    const [created] = await db.insert(builders).values(data).returning();
-    return created;
+    const { talentId, ...updateData } = data;
+    const [result] = await db.insert(builders)
+      .values(data)
+      .onConflictDoUpdate({
+        target: builders.talentId,
+        set: { ...updateData, updatedAt: new Date() },
+      })
+      .returning();
+    return result;
   }
 
   async upsertBuilders(data: InsertBuilder[]): Promise<{ created: number; updated: number }> {
@@ -313,8 +313,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getBuilderCodeForToken(tokenAddress: string): Promise<{ builderCode: string | null; builderName: string | null; twitterHandle: string | null } | null> {
-    const allWinners = await this.getWinners();
-    const winner = allWinners.find(w => w.tokenAddress?.toLowerCase() === tokenAddress.toLowerCase());
+    const [winner] = await db.select().from(winners)
+      .where(ilike(winners.tokenAddress, tokenAddress));
     if (!winner) return null;
 
     if (winner.builderCode) {

@@ -8,6 +8,7 @@ import { users, type User } from "@shared/models/auth";
 import { builders, builderPosts, postLikes, postComments, builderProjects, builderNotifications, tokenSnapshots, winners } from "@shared/schema";
 import { storage } from "./storage";
 import { eq, count, desc, sql, and, gte, asc, isNotNull } from "drizzle-orm";
+import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import * as bankr from "./services/bankr";
 
@@ -90,6 +91,22 @@ export function setupAuth(app: Express) {
   );
 }
 
+const authLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many requests, please try again later" },
+});
+
+const aiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many AI requests, please try again later" },
+});
+
 export function registerAuthRoutes(app: Express) {
   app.get("/api/auth/registration-open", async (_req, res) => {
     try {
@@ -100,7 +117,7 @@ export function registerAuthRoutes(app: Express) {
     }
   });
 
-  app.post("/api/auth/register", async (req, res) => {
+  app.post("/api/auth/register", authLimiter, async (req, res) => {
     try {
       const { email, password, firstName, lastName } = req.body;
 
@@ -146,7 +163,7 @@ export function registerAuthRoutes(app: Express) {
     }
   });
 
-  app.post("/api/auth/login", async (req, res) => {
+  app.post("/api/auth/login", authLimiter, async (req, res) => {
     try {
       const { email, password } = req.body;
 
@@ -172,16 +189,16 @@ export function registerAuthRoutes(app: Express) {
     }
   });
 
-  app.get("/api/auth/nonce", (req, res) => {
+  app.get("/api/auth/nonce", authLimiter, (req, res) => {
     const nonce = crypto.randomBytes(16).toString("hex");
     req.session.walletNonce = nonce;
     req.session.walletNonceTimestamp = Date.now();
     res.json({ nonce });
   });
 
-  app.post("/api/auth/wallet", async (req, res) => {
+  app.post("/api/auth/wallet", authLimiter, async (req, res) => {
     try {
-      const { walletAddress, signature } = req.body;
+      const { walletAddress, signature, domain } = req.body;
 
       if (!walletAddress || !signature) {
         return res.status(400).json({ message: "Wallet address and signature are required" });
@@ -200,7 +217,14 @@ export function registerAuthRoutes(app: Express) {
         return res.status(400).json({ message: "Nonce expired. Request a new one." });
       }
 
-      const message = `Sign in to BuilderScout\n\nNonce: ${nonce}`;
+      const serverHost = req.get("host") || "";
+      const requestDomain = domain || serverHost;
+      if (domain && domain !== serverHost) {
+        return res.status(400).json({ message: "Domain mismatch" });
+      }
+      const protocol = req.secure || req.get("x-forwarded-proto") === "https" ? "https" : "http";
+      const origin = `${protocol}://${requestDomain}`;
+      const message = `BuilderScout wants you to sign in with your Ethereum account:\n${walletAddress}\n\nSign in to BuilderScout\n\nURI: ${origin}\nVersion: 1\nChain ID: 8453\nNonce: ${nonce}`;
 
       let valid = false;
       try {
@@ -1007,18 +1031,26 @@ function registerBuilderRoutes(app: Express) {
       });
 
       if (result.tokenAddress) {
-        await db.update(builderProjects).set({
-          tokenAddress: result.tokenAddress,
-          tokenSymbol: symbol,
-          status: "launched",
-          updatedAt: new Date(),
-        }).where(eq(builderProjects.id, projectId));
+        try {
+          await db.update(builderProjects).set({
+            tokenAddress: result.tokenAddress,
+            tokenSymbol: symbol,
+            status: "launched",
+            updatedAt: new Date(),
+          }).where(eq(builderProjects.id, projectId));
+        } catch (dbErr) {
+          console.error("CRITICAL: Token deployed but DB update failed. Token:", result.tokenAddress, "Project:", projectId, dbErr);
+          return res.status(201).json({
+            ...result,
+            warning: "Token was deployed successfully but failed to save to database. Please contact support with your token address: " + result.tokenAddress,
+          });
+        }
       }
 
       res.status(201).json(result);
     } catch (error: any) {
       console.error("Launch token error:", error);
-      res.status(500).json({ error: error.message || "Launch failed" });
+      res.status(500).json({ error: "Launch failed" });
     }
   });
 
@@ -1036,7 +1068,7 @@ function registerBuilderRoutes(app: Express) {
     }
   });
 
-  app.post("/api/builder/ai-guidance", isAuthenticated, async (req, res) => {
+  app.post("/api/builder/ai-guidance", isAuthenticated, aiLimiter, async (req, res) => {
     try {
       const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
       if (!user || user.role !== "builder" || !user.builderId) {

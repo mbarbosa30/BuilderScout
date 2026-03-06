@@ -4,7 +4,8 @@ import { storage } from "./storage";
 import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema } from "@shared/schema";
 import { z } from "zod";
 import OpenAI from "openai";
-import { isAuthenticated } from "./auth";
+import { isAuthenticated, isAdmin } from "./auth";
+import rateLimit from "express-rate-limit";
 import * as twitter from "./services/twitter";
 import * as talent from "./services/talent";
 import * as dexscreener from "./services/dexscreener";
@@ -127,7 +128,15 @@ export async function registerRoutes(
     res.json(msgs);
   });
 
-  app.post("/api/messages", isAuthenticated, async (req, res) => {
+  const aiLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many AI requests, please try again later" },
+  });
+
+  app.post("/api/messages", isAuthenticated, aiLimiter, async (req, res) => {
     const parsed = insertMessageSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.flatten() });
@@ -448,7 +457,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/builders/clear", isAuthenticated, async (req, res) => {
+  app.delete("/api/builders/clear", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const deleted = await storage.clearAllBuilders();
       await storage.createHistoryLog({
@@ -461,7 +470,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/builders/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/builders/:id", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });

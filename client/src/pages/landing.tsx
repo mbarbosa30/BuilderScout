@@ -82,13 +82,14 @@ export default function Landing() {
       const nonceRes = await fetch("/api/auth/nonce", { credentials: "include" });
       if (!nonceRes.ok) throw new Error("Failed to get nonce");
       const { nonce } = await nonceRes.json();
-      const message = `Sign in to BuilderScout\n\nNonce: ${nonce}`;
+      const domain = window.location.host;
+      const message = `BuilderScout wants you to sign in with your Ethereum account:\n${address}\n\nSign in to BuilderScout\n\nURI: ${window.location.origin}\nVersion: 1\nChain ID: 8453\nNonce: ${nonce}`;
       const signature = await signMessageAsync({ message });
       const verifyRes = await fetch("/api/auth/wallet", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ walletAddress: address, signature }),
+        body: JSON.stringify({ walletAddress: address, signature, domain }),
       });
       if (!verifyRes.ok) {
         const err = await verifyRes.json();
