@@ -1511,39 +1511,64 @@ Keep responses under 300 words. Focus on actionable next steps.`;
     }
   });
 
-  app.get("/api/builder/bankr/status", isAuthenticated, isBuilder, async (_req, res) => {
-    res.json({ configured: bankr.isConfigured() });
-  });
-
-  app.get("/api/builder/bankr/info", isAuthenticated, isBuilder, async (_req, res) => {
+  app.get("/api/builder/bankr/status", isAuthenticated, isBuilder, async (req, res) => {
     try {
-      if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
-      const info = await bankr.getUserInfo();
-      res.json(info);
-    } catch (err: any) {
-      console.error("Builder bankr info error:", err);
-      res.status(500).json({ error: "Failed to fetch Bankr info" });
-    }
-  });
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user?.builderId) return res.status(404).json({ error: "Builder not found" });
+      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
 
-  app.get("/api/builder/bankr/balances", isAuthenticated, isBuilder, async (req, res) => {
-    try {
-      if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
-      const chain = req.query.chain as string | undefined;
-      const balances = await bankr.getBalances(chain);
-      res.json(balances);
+      const xHandle = builder.twitterHandle || null;
+      const wallet = builder.mainWallet || null;
+      const builderCode = builder.builderCode || null;
+      const apiConfigured = bankr.isConfigured();
+
+      const builderProjs = await db.select().from(builderProjects).where(eq(builderProjects.builderId, user.builderId));
+      const launchedTokens = builderProjs.filter(p => p.tokenAddress).map(p => ({
+        name: p.name,
+        tokenAddress: p.tokenAddress,
+        tokenSymbol: p.tokenSymbol,
+        status: p.status,
+      }));
+
+      res.json({
+        configured: apiConfigured,
+        xHandle,
+        wallet,
+        builderCode,
+        launchedTokens,
+        hasXHandle: !!xHandle,
+        hasWallet: !!wallet,
+      });
     } catch (err: any) {
-      console.error("Builder bankr balances error:", err);
-      res.status(500).json({ error: "Failed to fetch Bankr balances" });
+      console.error("Builder bankr status error:", err);
+      res.status(500).json({ error: "Failed to fetch Bankr status" });
     }
   });
 
   app.post("/api/builder/bankr/prompt", isAuthenticated, isBuilder, async (req, res) => {
     try {
       if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user?.builderId) return res.status(404).json({ error: "Builder not found" });
+      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      if (!builder?.twitterHandle) return res.status(400).json({ error: "Link your X handle via Talent Protocol first to use Bankr agent commands." });
+
       const schema = z.object({ prompt: z.string().min(1).max(1000) });
       const { prompt } = schema.parse(req.body);
-      const result = await bankr.submitPrompt(prompt);
+
+      const handle = builder.twitterHandle;
+      const wallet = builder.mainWallet || "";
+      let contextualizedPrompt = prompt;
+      const lower = prompt.toLowerCase();
+      if (/\bmy\b/i.test(lower)) {
+        contextualizedPrompt = prompt.replace(/\bmy\b/i, `@${handle}'s`);
+        if (wallet) {
+          contextualizedPrompt += ` (wallet: ${wallet})`;
+        }
+      }
+
+      const result = await bankr.submitPrompt(contextualizedPrompt);
       res.json(result);
     } catch (err: any) {
       if (err.name === "ZodError") return res.status(400).json({ error: "Invalid prompt" });
