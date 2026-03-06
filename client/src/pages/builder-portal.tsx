@@ -441,7 +441,7 @@ export default function BuilderPortal() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"profile" | "projects" | "feed" | "builders" | "advisor" | "notifications" | "settings">("profile");
+  const [activeTab, setActiveTab] = useState<"profile" | "projects" | "feed" | "builders" | "advisor" | "bankr" | "notifications" | "settings">("profile");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [postContent, setPostContent] = useState("");
@@ -457,6 +457,10 @@ export default function BuilderPortal() {
   const [aiMessages, setAiMessages] = useState<AiMessage[]>([]);
   const [aiInput, setAiInput] = useState("");
   const aiScrollRef = useRef<HTMLDivElement>(null);
+  const [bankrPrompt, setBankrPrompt] = useState("");
+  const [bankrMessages, setBankrMessages] = useState<{ role: "user" | "agent"; content: string }[]>([]);
+  const [bankrPolling, setBankrPolling] = useState(false);
+  const bankrScrollRef = useRef<HTMLDivElement>(null);
 
   const { data: profile, isLoading: profileLoading } = useQuery<BuilderProfile>({
     queryKey: ["/api/builder/profile"],
@@ -550,6 +554,117 @@ export default function BuilderPortal() {
       return res.json();
     },
   });
+
+  const { data: bankrStatus } = useQuery<{ configured: boolean }>({
+    queryKey: ["/api/builder/bankr/status"],
+    queryFn: async () => {
+      const res = await fetch("/api/builder/bankr/status", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: activeTab === "bankr",
+  });
+
+  const { data: bankrInfo, isLoading: bankrInfoLoading } = useQuery<any>({
+    queryKey: ["/api/builder/bankr/info"],
+    queryFn: async () => {
+      const res = await fetch("/api/builder/bankr/info", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: activeTab === "bankr" && bankrStatus?.configured === true,
+  });
+
+  const { data: bankrBalances, isLoading: bankrBalancesLoading } = useQuery<any>({
+    queryKey: ["/api/builder/bankr/balances"],
+    queryFn: async () => {
+      const res = await fetch("/api/builder/bankr/balances", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: activeTab === "bankr" && bankrStatus?.configured === true,
+  });
+
+  const projectTokenAddresses = projects.filter(p => p.tokenAddress).map(p => p.tokenAddress!);
+  const { data: projectTokenData } = useQuery<Record<string, { priceUsd?: string; volume24h?: number; liquidity?: number; priceChange24h?: number; url?: string }>>({
+    queryKey: ["/api/builder/project-tokens", projectTokenAddresses],
+    queryFn: async () => {
+      const results: Record<string, any> = {};
+      await Promise.all(projectTokenAddresses.map(async (addr) => {
+        try {
+          const res = await fetch(`/api/dex/token/${addr}`, { credentials: "include" });
+          if (!res.ok) return;
+          const pairs = await res.json();
+          if (pairs && pairs.length > 0) {
+            const pair = pairs[0];
+            results[addr.toLowerCase()] = {
+              priceUsd: pair.priceUsd,
+              volume24h: pair.volume?.h24,
+              liquidity: pair.liquidity?.usd,
+              priceChange24h: pair.priceChange?.h24,
+              url: pair.url,
+            };
+          }
+        } catch {}
+      }));
+      return results;
+    },
+    enabled: projectTokenAddresses.length > 0 && activeTab === "projects",
+    refetchInterval: 60000,
+  });
+
+  const sendBankrPrompt = async (prompt: string) => {
+    if (!prompt.trim() || bankrPolling) return;
+    setBankrMessages(prev => [...prev, { role: "user", content: prompt.trim() }]);
+    setBankrPrompt("");
+    setBankrPolling(true);
+    try {
+      const submitRes = await fetch("/api/builder/bankr/prompt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ prompt: prompt.trim() }),
+      });
+      if (!submitRes.ok) throw new Error("Failed to submit");
+      const { jobId } = await submitRes.json();
+      let attempts = 0;
+      const poll = async () => {
+        try {
+          if (attempts >= 30) {
+            setBankrMessages(prev => [...prev, { role: "agent", content: "Request timed out. Please try again." }]);
+            setBankrPolling(false);
+            return;
+          }
+          attempts++;
+          const statusRes = await fetch(`/api/builder/bankr/job/${jobId}`, { credentials: "include" });
+          if (!statusRes.ok) throw new Error("Failed to poll");
+          const status = await statusRes.json();
+          if (status.status === "completed") {
+            setBankrMessages(prev => [...prev, { role: "agent", content: status.response || status.result || JSON.stringify(status) }]);
+            setBankrPolling(false);
+          } else if (status.status === "failed") {
+            setBankrMessages(prev => [...prev, { role: "agent", content: "Request failed. Please try again." }]);
+            setBankrPolling(false);
+          } else {
+            setTimeout(poll, 2000);
+          }
+        } catch {
+          setBankrMessages(prev => [...prev, { role: "agent", content: "Connection error while polling. Please try again." }]);
+          setBankrPolling(false);
+        }
+      };
+      setTimeout(poll, 2000);
+    } catch {
+      setBankrMessages(prev => [...prev, { role: "agent", content: "Failed to send prompt. Check if Bankr is configured." }]);
+      setBankrPolling(false);
+    }
+  };
+
+  useEffect(() => {
+    if (bankrScrollRef.current) {
+      bankrScrollRef.current.scrollTop = bankrScrollRef.current.scrollHeight;
+    }
+  }, [bankrMessages]);
 
   const createProjectMutation = useMutation({
     mutationFn: async (data: typeof projectForm) => {
@@ -840,6 +955,7 @@ export default function BuilderPortal() {
     { key: "feed" as const, label: "Feed", icon: MessageCircle },
     { key: "builders" as const, label: "Builders", icon: Users },
     { key: "advisor" as const, label: "AI Advisor", icon: Sparkles },
+    { key: "bankr" as const, label: "Bankr Agent", icon: Bot },
     { key: "notifications" as const, label: "Notifications", icon: Bell, badge: unreadCount },
     { key: "settings" as const, label: "Settings", icon: Settings },
   ];
@@ -1493,6 +1609,38 @@ export default function BuilderPortal() {
                               <span className="flex items-center gap-1">Token: {truncateAddress(project.tokenAddress)} {project.tokenSymbol && `($${project.tokenSymbol})`}</span>
                             )}
                           </div>
+                          {project.tokenAddress && projectTokenData?.[project.tokenAddress.toLowerCase()] && (() => {
+                            const td = projectTokenData[project.tokenAddress!.toLowerCase()];
+                            return (
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 border-t border-foreground/5 pt-3" data-testid={`token-data-${project.id}`}>
+                                <div>
+                                  <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Price</p>
+                                  <p className="font-mono text-xs font-medium">{td.priceUsd ? `$${Number(td.priceUsd).toFixed(6)}` : "—"}</p>
+                                </div>
+                                <div>
+                                  <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">24h Volume</p>
+                                  <p className="font-mono text-xs font-medium">{formatUsd(td.volume24h)}</p>
+                                </div>
+                                <div>
+                                  <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Liquidity</p>
+                                  <p className="font-mono text-xs font-medium">{formatUsd(td.liquidity)}</p>
+                                </div>
+                                <div>
+                                  <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">24h Change</p>
+                                  <p className={`font-mono text-xs font-medium ${(td.priceChange24h ?? 0) >= 0 ? "text-green-500" : "text-red-500"}`}>
+                                    {td.priceChange24h != null ? `${td.priceChange24h >= 0 ? "+" : ""}${td.priceChange24h.toFixed(2)}%` : "—"}
+                                  </p>
+                                </div>
+                                {td.url && (
+                                  <div className="col-span-2 sm:col-span-4">
+                                    <a href={td.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[10px] text-green-500 hover:text-green-400 transition-colors" data-testid={`link-dex-${project.id}`}>
+                                      View on DexScreener <ExternalLink className="h-2.5 w-2.5" />
+                                    </a>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                           {!project.tokenAddress && (
                             <div className="flex flex-wrap items-center gap-2 mt-3 border-t border-foreground/5 pt-3">
                               {linkingTokenId === project.id ? (
@@ -1582,6 +1730,176 @@ export default function BuilderPortal() {
                     </Button>
                   </div>
                 </section>
+              )}
+
+              {activeTab === "bankr" && (
+                <div className="space-y-4" data-testid="section-bankr-agent">
+                  <section className="border border-border bg-card p-4 sm:p-6">
+                    <div className="flex items-center justify-between mb-4">
+                      <div>
+                        <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                          <Bot className="h-4 w-4" /> Bankr Agent
+                        </h2>
+                        <p className="text-xs text-muted-foreground mt-1">Interact with Bankr — check balances, manage tokens, and send commands.</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={`h-2 w-2 rounded-full ${bankrStatus?.configured ? "bg-green-500" : "bg-red-500"}`} data-testid="bankr-status-indicator" />
+                        <span className="font-mono text-[10px] text-muted-foreground">{bankrStatus?.configured ? "Connected" : "Not configured"}</span>
+                      </div>
+                    </div>
+
+                    {!bankrStatus?.configured ? (
+                      <div className="py-6 text-center space-y-3" data-testid="bankr-not-configured">
+                        <Bot className="h-8 w-8 text-muted-foreground/30 mx-auto" />
+                        <p className="text-sm font-medium">Bankr API not configured</p>
+                        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                          Sign up at{" "}
+                          <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">bankr.bot</a>
+                          {" "}to get started. Use the same X account linked to your Talent profile.
+                        </p>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                          <div className="border border-border p-3 space-y-2">
+                            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Wallets</p>
+                            {bankrInfoLoading ? (
+                              <div className="h-8 bg-muted/30 animate-pulse" />
+                            ) : bankrInfo?.wallets?.length > 0 ? (
+                              <div className="space-y-1">
+                                {bankrInfo.wallets.map((w: any, i: number) => (
+                                  <div key={i} className="flex items-center justify-between text-xs">
+                                    <span className="font-mono text-[11px]">{w.chain || "base"}</span>
+                                    <button onClick={() => { navigator.clipboard.writeText(w.address); toast({ title: "Copied" }); }} className="font-mono text-[10px] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1" data-testid={`bankr-wallet-${i}`}>
+                                      {truncateAddress(w.address)} <Copy className="h-2.5 w-2.5" />
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-[11px] text-muted-foreground">No wallets found</p>
+                            )}
+                          </div>
+
+                          <div className="border border-border p-3 space-y-2">
+                            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Socials</p>
+                            {bankrInfoLoading ? (
+                              <div className="h-8 bg-muted/30 animate-pulse" />
+                            ) : bankrInfo?.socialAccounts?.length > 0 ? (
+                              <div className="space-y-1">
+                                {bankrInfo.socialAccounts.map((s: any, i: number) => (
+                                  <div key={i} className="flex items-center justify-between text-xs">
+                                    <span className="font-mono text-[11px]">{s.platform || "X"}</span>
+                                    <span className="font-mono text-[10px] text-muted-foreground">@{s.username || s.handle}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-[11px] text-muted-foreground">No linked socials</p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="border border-border p-3 mb-4">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Token Balances</p>
+                          {bankrBalancesLoading ? (
+                            <div className="h-12 bg-muted/30 animate-pulse" />
+                          ) : bankrBalances?.balances && typeof bankrBalances.balances === "object" && Object.keys(bankrBalances.balances).length > 0 ? (
+                            <div className="space-y-3 max-h-48 overflow-y-auto">
+                              {Object.entries(bankrBalances.balances).map(([chain, data]: [string, any]) => (
+                                <div key={chain} className="space-y-1.5">
+                                  <div className="flex items-center justify-between">
+                                    <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">{chain}</span>
+                                    {data?.total && <span className="font-mono text-[10px] text-muted-foreground">{data.total}</span>}
+                                  </div>
+                                  {data?.nativeBalance && (
+                                    <div className="flex items-center justify-between text-xs">
+                                      <span className="font-mono text-[11px] font-medium">ETH</span>
+                                      <div className="text-right">
+                                        <span className="font-mono text-[11px]">{Number(data.nativeBalance).toLocaleString(undefined, { maximumFractionDigits: 6 })}</span>
+                                        {data.nativeUsd && <span className="font-mono text-[10px] text-muted-foreground ml-2">${Number(data.nativeUsd).toFixed(2)}</span>}
+                                      </div>
+                                    </div>
+                                  )}
+                                  {data?.tokenBalances?.map((tb: any, i: number) => (
+                                    <div key={i} className="flex items-center justify-between text-xs">
+                                      <span className="font-mono text-[11px] font-medium">{tb.token?.baseToken?.symbol || "Token"}</span>
+                                      <div className="text-right">
+                                        <span className="font-mono text-[11px]">{Number(tb.token?.balance || 0).toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>
+                                        {tb.token?.balanceUSD != null && <span className="font-mono text-[10px] text-muted-foreground ml-2">{formatUsd(tb.token.balanceUSD)}</span>}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-muted-foreground">No balances found</p>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </section>
+
+                  <section className="border border-border bg-card p-4 sm:p-6">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
+                      <MessageCircle className="h-4 w-4" /> Agent Chat
+                    </h2>
+                    <p className="text-xs text-muted-foreground mb-4">Send natural language commands to Bankr — check prices, view tokens, manage your portfolio.</p>
+
+                    {bankrMessages.length === 0 && (
+                      <div className="flex flex-wrap gap-2 mb-4">
+                        {["show my launched tokens", "check my balances", "what is the price of ETH?", "show my fees"].map((q) => (
+                          <button key={q} onClick={() => sendBankrPrompt(q)} disabled={bankrPolling || !bankrStatus?.configured} className="font-mono text-[10px] px-3 py-1.5 border border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors disabled:opacity-50" data-testid={`bankr-quick-${q.slice(0, 12)}`}>{q}</button>
+                        ))}
+                      </div>
+                    )}
+
+                    {bankrMessages.length > 0 && (
+                      <div ref={bankrScrollRef} className="max-h-80 overflow-y-auto space-y-3 mb-4 border border-border p-4">
+                        {bankrMessages.map((msg, i) => (
+                          <div key={i} className={`text-xs ${msg.role === "user" ? "text-foreground font-medium" : "text-muted-foreground"}`} data-testid={`bankr-message-${i}`}>
+                            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 block mb-0.5">{msg.role === "user" ? "You" : "Bankr"}</span>
+                            <p className="whitespace-pre-wrap">{msg.content}</p>
+                          </div>
+                        ))}
+                        {bankrPolling && (
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Processing...</div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2">
+                      <input value={bankrPrompt} onChange={(e) => setBankrPrompt(e.target.value)} placeholder={bankrStatus?.configured ? "Ask Bankr anything..." : "Bankr not configured"} disabled={!bankrStatus?.configured || bankrPolling} className="flex-1 h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30 disabled:opacity-50" onKeyDown={(e) => { if (e.key === "Enter" && bankrPrompt.trim()) sendBankrPrompt(bankrPrompt); }} data-testid="input-bankr-prompt" />
+                      <Button size="sm" onClick={() => sendBankrPrompt(bankrPrompt)} disabled={!bankrPrompt.trim() || bankrPolling || !bankrStatus?.configured} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-send-bankr">
+                        <Send className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </section>
+
+                  <section className="border border-border bg-card p-4 sm:p-6">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-3">
+                      <DollarSign className="h-4 w-4" /> Fee Economics
+                    </h2>
+                    <div className="space-y-2">
+                      {[
+                        { label: "Swap Fee", value: "1%", desc: "Charged on every trade of your token" },
+                        { label: "Builder Share", value: "57%", desc: "Of swap fees go directly to you" },
+                        { label: "Bankr Share", value: "36.1%", desc: "Protocol and infrastructure" },
+                        { label: "LP Rewards", value: "6.9%", desc: "Liquidity provider incentives" },
+                      ].map((item) => (
+                        <div key={item.label} className="flex items-center justify-between py-1.5 border-b border-foreground/5 last:border-0">
+                          <div>
+                            <span className="text-xs font-medium">{item.label}</span>
+                            <span className="text-[10px] text-muted-foreground ml-2">{item.desc}</span>
+                          </div>
+                          <span className="font-mono text-xs font-bold text-green-500">{item.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-[10px] text-muted-foreground mt-3">The more your community trades, the more you earn. Fees are attributed onchain via your ERC-8021 builder code.</p>
+                  </section>
+                </div>
               )}
 
               {activeTab === "settings" && (

@@ -1510,6 +1510,60 @@ Keep responses under 300 words. Focus on actionable next steps.`;
       res.status(500).json({ message: "Failed to get analytics" });
     }
   });
+
+  app.get("/api/builder/bankr/status", isAuthenticated, isBuilder, async (_req, res) => {
+    res.json({ configured: bankr.isConfigured() });
+  });
+
+  app.get("/api/builder/bankr/info", isAuthenticated, isBuilder, async (_req, res) => {
+    try {
+      if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
+      const info = await bankr.getUserInfo();
+      res.json(info);
+    } catch (err: any) {
+      console.error("Builder bankr info error:", err);
+      res.status(500).json({ error: "Failed to fetch Bankr info" });
+    }
+  });
+
+  app.get("/api/builder/bankr/balances", isAuthenticated, isBuilder, async (req, res) => {
+    try {
+      if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
+      const chain = req.query.chain as string | undefined;
+      const balances = await bankr.getBalances(chain);
+      res.json(balances);
+    } catch (err: any) {
+      console.error("Builder bankr balances error:", err);
+      res.status(500).json({ error: "Failed to fetch Bankr balances" });
+    }
+  });
+
+  app.post("/api/builder/bankr/prompt", isAuthenticated, isBuilder, async (req, res) => {
+    try {
+      if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
+      const schema = z.object({ prompt: z.string().min(1).max(1000) });
+      const { prompt } = schema.parse(req.body);
+      const result = await bankr.submitPrompt(prompt);
+      res.json(result);
+    } catch (err: any) {
+      if (err.name === "ZodError") return res.status(400).json({ error: "Invalid prompt" });
+      console.error("Builder bankr prompt error:", err);
+      res.status(500).json({ error: "Failed to submit prompt" });
+    }
+  });
+
+  app.get("/api/builder/bankr/job/:jobId", isAuthenticated, isBuilder, async (req, res) => {
+    try {
+      if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
+      const jobId = req.params.jobId;
+      if (!/^[\w-]+$/.test(jobId)) return res.status(400).json({ error: "Invalid job ID" });
+      const status = await bankr.getJobStatus(jobId);
+      res.json(status);
+    } catch (err: any) {
+      console.error("Builder bankr job status error:", err);
+      res.status(500).json({ error: "Failed to fetch job status" });
+    }
+  });
 }
 
 export const isAuthenticated: RequestHandler = (req, res, next) => {
