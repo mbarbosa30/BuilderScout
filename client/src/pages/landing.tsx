@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,6 +64,8 @@ export default function Landing() {
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [walletError, setWalletError] = useState("");
   const [isSigning, setIsSigning] = useState(false);
+  const justConnectedRef = useRef(false);
+  const prevConnectedRef = useRef(false);
 
   const { login, register, isLoggingIn, isRegistering } = useAuth();
   const isSubmitting = isLoggingIn || isRegistering;
@@ -102,6 +104,20 @@ export default function Landing() {
       setIsSigning(false);
     }
   }
+
+  useEffect(() => {
+    if (isConnected && address && !prevConnectedRef.current) {
+      justConnectedRef.current = true;
+    }
+    prevConnectedRef.current = isConnected;
+  }, [isConnected, address]);
+
+  useEffect(() => {
+    if (justConnectedRef.current && isConnected && address && !isSigning) {
+      justConnectedRef.current = false;
+      handleWalletSign();
+    }
+  }, [isConnected, address]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
