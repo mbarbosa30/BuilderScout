@@ -498,7 +498,9 @@ export default function BuilderPortal() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/builder/profile"] });
-      toast({ title: "Profile refreshed", description: "Latest Talent Protocol data synced." });
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/agents"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/leaderboard"] });
+      toast({ title: "Profile refreshed", description: "Talent Protocol & SelfClaw data synced." });
     },
     onError: () => {
       toast({ title: "Refresh failed", description: "Could not reach Talent Protocol.", variant: "destructive" });
