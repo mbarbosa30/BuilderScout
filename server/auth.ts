@@ -1649,6 +1649,8 @@ Keep responses under 300 words. Focus on actionable next steps.`;
 
       for (const bt of bankrTokens) {
         if (!bt.tokenAddress) continue;
+        const cleanName = bt.name || "Unknown Token";
+        const cleanSymbol = bt.tokenSymbol?.replace(/^\$/, "") || null;
         const existing = await db.select().from(builderProjects).where(
           and(
             eq(builderProjects.builderId, user.builderId),
@@ -1658,13 +1660,17 @@ Keep responses under 300 words. Focus on actionable next steps.`;
         if (existing.length === 0) {
           await db.insert(builderProjects).values({
             builderId: user.builderId,
-            name: bt.name || "Unknown Token",
+            name: cleanName,
             tokenAddress: bt.tokenAddress,
-            tokenSymbol: bt.tokenSymbol?.replace(/^\$/, "") || null,
+            tokenSymbol: cleanSymbol,
             status: "live",
             source: "bankr",
           });
           newCount++;
+        } else if (existing[0].name === "Unknown Token" && cleanName !== "Unknown Token") {
+          await db.update(builderProjects)
+            .set({ name: cleanName, tokenSymbol: cleanSymbol || existing[0].tokenSymbol })
+            .where(eq(builderProjects.id, existing[0].id));
         }
       }
 

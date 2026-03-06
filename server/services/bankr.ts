@@ -196,6 +196,27 @@ function parseTokensFromResponse(response: string): BankrToken[] {
   return tokens;
 }
 
+async function enrichTokensWithDexScreener(tokens: BankrToken[]): Promise<BankrToken[]> {
+  const { getTokenPairs } = await import("./dexscreener");
+  const enriched: BankrToken[] = [];
+  for (const token of tokens) {
+    try {
+      const pairs = await getTokenPairs(token.tokenAddress);
+      const basePair = pairs.find(p => p.chainId === "base" && p.baseToken.address.toLowerCase() === token.tokenAddress.toLowerCase());
+      if (basePair) {
+        enriched.push({
+          name: basePair.baseToken.name || token.name,
+          tokenSymbol: basePair.baseToken.symbol || token.tokenSymbol,
+          tokenAddress: token.tokenAddress,
+        });
+        continue;
+      }
+    } catch {}
+    enriched.push(token);
+  }
+  return enriched;
+}
+
 async function fetchTokensByHandle(cleanHandle: string, cacheKey: string): Promise<BankrToken[]> {
   try {
     const prompt = `List all tokens on Base where @${cleanHandle} is the fee recipient or deployer. For each token, include the token name, symbol, and contract address. Format each clearly.`;
@@ -217,8 +238,9 @@ async function fetchTokensByHandle(cleanHandle: string, cacheKey: string): Promi
         const status = await getJobStatus(job.jobId);
         console.log(`[bankr-tokens] Poll @${cleanHandle} job=${job.jobId} status=${status.status} elapsed=${Math.round((Date.now() - start) / 1000)}s`);
         if (status.status === "completed" && status.response) {
-          const tokens = parseTokensFromResponse(status.response);
-          console.log(`[bankr-tokens] Found ${tokens.length} tokens for @${cleanHandle}`);
+          let tokens = parseTokensFromResponse(status.response);
+          tokens = await enrichTokensWithDexScreener(tokens);
+          console.log(`[bankr-tokens] Found ${tokens.length} tokens for @${cleanHandle}: ${tokens.map(t => t.name).join(", ")}`);
           tokenCache.set(cacheKey, { tokens, timestamp: Date.now() });
           return tokens;
         }
