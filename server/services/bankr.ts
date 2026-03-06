@@ -199,34 +199,43 @@ function parseTokensFromResponse(response: string): BankrToken[] {
 async function fetchTokensByHandle(cleanHandle: string, cacheKey: string): Promise<BankrToken[]> {
   try {
     const prompt = `List all tokens on Base where @${cleanHandle} is the fee recipient or deployer. For each token, include the token name, symbol, and contract address. Format each clearly.`;
+    console.log(`[bankr-tokens] Submitting token lookup prompt for @${cleanHandle}...`);
     const job = await submitPrompt(prompt);
-    if (!job.jobId) return [];
+    if (!job.jobId) {
+      console.log(`[bankr-tokens] No jobId returned for @${cleanHandle}`);
+      return [];
+    }
+    console.log(`[bankr-tokens] Job ${job.jobId} submitted for @${cleanHandle}, polling...`);
 
-    const maxWait = 30000;
-    const pollInterval = 2000;
+    const maxWait = 60000;
+    const pollInterval = 3000;
     const start = Date.now();
 
     while (Date.now() - start < maxWait) {
       await new Promise(r => setTimeout(r, pollInterval));
       try {
         const status = await getJobStatus(job.jobId);
+        console.log(`[bankr-tokens] Poll @${cleanHandle} job=${job.jobId} status=${status.status} elapsed=${Math.round((Date.now() - start) / 1000)}s`);
         if (status.status === "completed" && status.response) {
           const tokens = parseTokensFromResponse(status.response);
+          console.log(`[bankr-tokens] Found ${tokens.length} tokens for @${cleanHandle}`);
           tokenCache.set(cacheKey, { tokens, timestamp: Date.now() });
           return tokens;
         }
         if (status.status === "failed" || status.status === "cancelled") {
+          console.log(`[bankr-tokens] Job ${status.status} for @${cleanHandle}`);
           tokenCache.set(cacheKey, { tokens: [], timestamp: Date.now() });
           return [];
         }
       } catch (pollErr) {
-        console.error(`Bankr token poll error for @${cleanHandle}:`, pollErr);
+        console.error(`[bankr-tokens] Poll error for @${cleanHandle}:`, pollErr);
       }
     }
 
+    console.log(`[bankr-tokens] Timeout (${maxWait / 1000}s) for @${cleanHandle}`);
     return [];
   } catch (err) {
-    console.error(`Bankr token lookup failed for @${cleanHandle}:`, err);
+    console.error(`[bankr-tokens] Lookup failed for @${cleanHandle}:`, err);
     return [];
   } finally {
     pendingLookups.delete(cacheKey);
