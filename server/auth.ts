@@ -272,6 +272,45 @@ export function registerAuthRoutes(app: Express) {
         }
 
         if (talentProfile) {
+          const existingByTalent = await db
+            .select()
+            .from(builders)
+            .where(eq(builders.talentId, talentProfile.id))
+            .then((rows) => rows[0]);
+
+          if (existingByTalent) {
+            console.log(`[auth] Wallet ${normalizedWallet} matched existing builder #${existingByTalent.id} (${existingByTalent.displayName}) via talentId ${talentProfile.id}`);
+            const refreshUpdates: Record<string, any> = {};
+            if (!existingByTalent.walletVerified) refreshUpdates.walletVerified = true;
+
+            try {
+              const scoreData = await talent.getScore(talentProfile.id, undefined, "builder_score");
+              if (scoreData?.points != null) refreshUpdates.score = scoreData.points;
+            } catch {}
+            try {
+              const socials = await talent.getSocials(talentProfile.id);
+              const tw = socials.find((s: any) => s.source === "twitter" || s.source === "x")?.name || null;
+              const gh = socials.find((s: any) => s.source === "github")?.name || null;
+              if (tw && !existingByTalent.twitterHandle) refreshUpdates.twitterHandle = tw;
+              if (gh && !existingByTalent.githubHandle) refreshUpdates.githubHandle = gh;
+            } catch {}
+            try {
+              const creds = await talent.getBuilderCredentials(talentProfile.id);
+              if (creds) refreshUpdates.credentials = creds;
+            } catch {}
+            try {
+              const selfclaw = await import("./services/selfclaw");
+              const scData = await selfclaw.lookupByWallet(normalizedWallet);
+              if (scData) refreshUpdates.selfclawAgents = { agentCount: scData.agentCount, agents: scData.agents };
+            } catch {}
+
+            if (Object.keys(refreshUpdates).length > 0) {
+              const [updated] = await db.update(builders).set(refreshUpdates).where(eq(builders.id, existingByTalent.id)).returning();
+              builder = updated;
+            } else {
+              builder = existingByTalent;
+            }
+          } else {
           let score: number | null = null;
           try {
             const scoreData = await talent.getScore(talentProfile.id, undefined, "builder_score");
@@ -329,6 +368,7 @@ export function registerAuthRoutes(app: Express) {
             })
             .returning();
           builder = newBuilder;
+          }
         } else {
           const tempId = `wallet_${normalizedWallet}`;
           const [newBuilder] = await db
