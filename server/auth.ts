@@ -5,9 +5,9 @@ import crypto from "crypto";
 import type { Express, RequestHandler } from "express";
 import { db } from "./db";
 import { users, type User } from "@shared/models/auth";
-import { builders, builderPosts, postLikes, postComments, builderProjects, builderNotifications, tokenSnapshots, winners } from "@shared/schema";
+import { builders, builderPosts, postLikes, postComments, builderProjects, builderNotifications, tokenSnapshots, winners, scouts } from "@shared/schema";
 import { storage } from "./storage";
-import { eq, count, desc, sql, and, gte, asc, isNotNull } from "drizzle-orm";
+import { eq, count, desc, sql, and, or, gte, asc, isNotNull } from "drizzle-orm";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import * as bankr from "./services/bankr";
@@ -1523,13 +1523,61 @@ Keep responses under 300 words. Focus on actionable next steps.`;
       const builderCode = builder.builderCode || null;
       const apiConfigured = bankr.isConfigured();
 
+      const tokenMap = new Map<string, { name: string; tokenAddress: string; tokenSymbol: string | null; status: string; source: string }>();
+
       const builderProjs = await db.select().from(builderProjects).where(eq(builderProjects.builderId, user.builderId));
-      const launchedTokens = builderProjs.filter(p => p.tokenAddress).map(p => ({
-        name: p.name,
-        tokenAddress: p.tokenAddress,
-        tokenSymbol: p.tokenSymbol,
-        status: p.status,
-      }));
+      for (const p of builderProjs) {
+        if (p.tokenAddress) {
+          tokenMap.set(p.tokenAddress.toLowerCase(), {
+            name: p.name,
+            tokenAddress: p.tokenAddress,
+            tokenSymbol: p.tokenSymbol,
+            status: p.status,
+            source: "project",
+          });
+        }
+      }
+
+      if (xHandle) {
+        const handleVariants = [`@${xHandle}`, xHandle];
+        const scoutEntries = await db.select().from(scouts).where(
+          and(isNotNull(scouts.tokenAddress), or(...handleVariants.map(h => eq(scouts.author, h))))
+        );
+        for (const s of scoutEntries) {
+          if (s.tokenAddress && !tokenMap.has(s.tokenAddress.toLowerCase())) {
+            tokenMap.set(s.tokenAddress.toLowerCase(), {
+              name: s.project,
+              tokenAddress: s.tokenAddress,
+              tokenSymbol: s.ticker || null,
+              status: s.status,
+              source: "scout",
+            });
+          }
+        }
+
+        const winnerEntries = await db.select().from(winners).where(
+          and(
+            isNotNull(winners.tokenAddress),
+            or(
+              ...handleVariants.map(h => eq(winners.author, h)),
+              ...(builderCode ? [eq(winners.builderCode, builderCode)] : [])
+            )
+          )
+        );
+        for (const w of winnerEntries) {
+          if (w.tokenAddress && !tokenMap.has(w.tokenAddress.toLowerCase())) {
+            tokenMap.set(w.tokenAddress.toLowerCase(), {
+              name: w.name,
+              tokenAddress: w.tokenAddress,
+              tokenSymbol: w.ticker || null,
+              status: "graduated",
+              source: "winner",
+            });
+          }
+        }
+      }
+
+      const launchedTokens = Array.from(tokenMap.values());
 
       res.json({
         configured: apiConfigured,
