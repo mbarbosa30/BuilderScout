@@ -1071,7 +1071,7 @@ export default function BuilderPortal() {
                       </Button>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-foreground/10 pt-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 border-t border-foreground/10 pt-4">
                       <div data-testid="stat-score">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Builder Score</p>
                         <p className="text-2xl font-bold font-mono">{profile.score ?? "—"}</p>
@@ -1090,6 +1090,21 @@ export default function BuilderPortal() {
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Human</p>
                         <p className="text-sm font-mono font-medium flex items-center gap-1">
                           {profile.humanCheckmark ? (<><Shield className="h-3.5 w-3.5 text-green-500" /> Verified</>) : "—"}
+                        </p>
+                      </div>
+                      <div data-testid="stat-agents">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">AI Agents</p>
+                        <p className="text-2xl font-bold font-mono flex items-center gap-1.5">
+                          {selfclawData?.agents?.filter(a => a.verified).length ?? 0}
+                          <Bot className="h-4 w-4 text-green-500" />
+                        </p>
+                      </div>
+                      <div data-testid="stat-avg-poc">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Avg PoC</p>
+                        <p className="text-2xl font-bold font-mono">
+                          {selfclawData?.agents?.length
+                            ? Math.round(selfclawData.agents.reduce((sum, a) => sum + (a.poc?.totalScore ?? 0), 0) / selfclawData.agents.length)
+                            : "—"}
                         </p>
                       </div>
                     </div>
