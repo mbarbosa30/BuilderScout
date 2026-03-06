@@ -147,6 +147,7 @@ export const builderProjects = pgTable("builder_projects", {
   tokenAddress: text("token_address"),
   tokenSymbol: text("token_symbol"),
   status: text("status").notNull().default("draft"),
+  source: text("source").notNull().default("manual"),
   websiteUrl: text("website_url"),
   githubUrl: text("github_url"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

@@ -1577,22 +1577,6 @@ Keep responses under 300 words. Focus on actionable next steps.`;
           }
         }
 
-        try {
-          const bankrTokens = bankr.getTokensByHandleCached(cleanHandle);
-          for (const bt of bankrTokens) {
-            if (bt.tokenAddress && !tokenMap.has(bt.tokenAddress.toLowerCase())) {
-              tokenMap.set(bt.tokenAddress.toLowerCase(), {
-                name: bt.name,
-                tokenAddress: bt.tokenAddress,
-                tokenSymbol: bt.tokenSymbol,
-                status: "live",
-                source: "bankr",
-              });
-            }
-          }
-        } catch (err) {
-          console.error("Bankr token lookup failed, using DB-only results:", err);
-        }
       }
 
       const launchedTokens = Array.from(tokenMap.values());
@@ -1609,6 +1593,49 @@ Keep responses under 300 words. Focus on actionable next steps.`;
     } catch (err: any) {
       console.error("Builder bankr status error:", err);
       res.status(500).json({ error: "Failed to fetch Bankr status" });
+    }
+  });
+
+  app.post("/api/builder/bankr/sync-tokens", isAuthenticated, isBuilder, async (req, res) => {
+    try {
+      if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user?.builderId) return res.status(404).json({ error: "Builder not found" });
+      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      if (!builder?.twitterHandle) return res.status(400).json({ error: "Link your X handle via Talent Protocol first." });
+
+      const bankrTokens = await bankr.getTokensByHandle(builder.twitterHandle);
+      let newCount = 0;
+
+      for (const bt of bankrTokens) {
+        if (!bt.tokenAddress) continue;
+        const existing = await db.select().from(builderProjects).where(
+          and(
+            eq(builderProjects.builderId, user.builderId),
+            eq(builderProjects.tokenAddress, bt.tokenAddress)
+          )
+        );
+        if (existing.length === 0) {
+          await db.insert(builderProjects).values({
+            builderId: user.builderId,
+            name: bt.name || "Unknown Token",
+            tokenAddress: bt.tokenAddress,
+            tokenSymbol: bt.tokenSymbol?.replace(/^\$/, "") || null,
+            status: "live",
+            source: "bankr",
+          });
+          newCount++;
+        }
+      }
+
+      res.json({
+        found: bankrTokens.length,
+        newTokens: newCount,
+        tokens: bankrTokens,
+      });
+    } catch (err: any) {
+      console.error("Builder bankr sync-tokens error:", err);
+      res.status(500).json({ error: "Failed to sync tokens from Bankr" });
     }
   });
 

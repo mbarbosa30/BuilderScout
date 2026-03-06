@@ -460,6 +460,8 @@ export default function BuilderPortal() {
   const [bankrPrompt, setBankrPrompt] = useState("");
   const [bankrMessages, setBankrMessages] = useState<{ role: "user" | "agent"; content: string }[]>([]);
   const [bankrPolling, setBankrPolling] = useState(false);
+  const [bankrSyncing, setBankrSyncing] = useState(false);
+  const bankrAutoSynced = useRef(false);
   const bankrScrollRef = useRef<HTMLDivElement>(null);
 
   const { data: profile, isLoading: profileLoading } = useQuery<BuilderProfile>({
@@ -639,6 +641,39 @@ export default function BuilderPortal() {
       setBankrPolling(false);
     }
   };
+
+  const syncBankrTokens = async () => {
+    if (bankrSyncing) return;
+    setBankrSyncing(true);
+    try {
+      const res = await fetch("/api/builder/bankr/sync-tokens", {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to sync");
+      const data = await res.json();
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/bankr/status"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/projects"] });
+      if (data.newTokens > 0) {
+        toast({ title: `Found ${data.found} token${data.found !== 1 ? "s" : ""}, ${data.newTokens} new` });
+      } else if (data.found > 0) {
+        toast({ title: `${data.found} token${data.found !== 1 ? "s" : ""} up to date` });
+      } else {
+        toast({ title: "No tokens found from Bankr" });
+      }
+    } catch {
+      toast({ title: "Failed to sync tokens", variant: "destructive" });
+    } finally {
+      setBankrSyncing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === "bankr" && bankrStatus && !bankrAutoSynced.current && bankrStatus.hasXHandle && bankrStatus.configured && bankrStatus.launchedTokens?.length === 0) {
+      bankrAutoSynced.current = true;
+      syncBankrTokens();
+    }
+  }, [activeTab, bankrStatus]);
 
   useEffect(() => {
     if (bankrScrollRef.current) {
@@ -1766,14 +1801,23 @@ export default function BuilderPortal() {
                       </div>
 
                       <div className="border border-border p-3 space-y-2">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Your Tokens</p>
+                        <div className="flex items-center justify-between">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Your Tokens</p>
+                          {bankrStatus?.hasXHandle && (
+                            <button onClick={syncBankrTokens} disabled={bankrSyncing} className="font-mono text-[9px] px-2 py-0.5 border border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors disabled:opacity-50 flex items-center gap-1" data-testid="button-sync-bankr-tokens">
+                              <RefreshCw className={`h-2.5 w-2.5 ${bankrSyncing ? "animate-spin" : ""}`} />
+                              {bankrSyncing ? "Syncing..." : "Sync"}
+                            </button>
+                          )}
+                        </div>
                         {bankrStatus?.launchedTokens && bankrStatus.launchedTokens.length > 0 ? (
                           <div className="space-y-1.5">
                             {bankrStatus.launchedTokens.map((t: any, i: number) => (
                               <div key={i} className="flex items-center justify-between text-xs">
-                                <span className="font-mono text-[11px] font-medium">{t.name} {t.tokenSymbol && <span className="text-muted-foreground">(${t.tokenSymbol})</span>}</span>
+                                <span className="font-mono text-[11px] font-medium">{t.name} {t.tokenSymbol && <span className="text-muted-foreground">({t.tokenSymbol})</span>}</span>
                                 <div className="flex items-center gap-2">
-                                  <span className={`font-mono text-[9px] px-1 py-0.5 ${t.status === "launched" ? "bg-green-500/10 text-green-500" : t.status === "live" ? "bg-blue-500/10 text-blue-500" : "bg-muted text-muted-foreground"}`}>{t.status}</span>
+                                  {t.source && <span className="font-mono text-[8px] px-1 py-0.5 bg-muted/50 text-muted-foreground">{t.source}</span>}
+                                  <span className={`font-mono text-[9px] px-1 py-0.5 ${t.status === "launched" ? "bg-green-500/10 text-green-500" : t.status === "live" ? "bg-blue-500/10 text-blue-500" : t.status === "graduated" ? "bg-purple-500/10 text-purple-500" : "bg-muted text-muted-foreground"}`}>{t.status}</span>
                                   {t.tokenAddress && (
                                     <a href={`https://dexscreener.com/base/${t.tokenAddress}`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground"><ExternalLink className="h-2.5 w-2.5" /></a>
                                   )}
@@ -1782,7 +1826,7 @@ export default function BuilderPortal() {
                             ))}
                           </div>
                         ) : (
-                          <p className="text-[11px] text-muted-foreground">No tokens launched yet. Create a project and launch via the Projects tab.</p>
+                          <p className="text-[11px] text-muted-foreground">{bankrSyncing ? "Syncing tokens from Bankr..." : "No tokens found yet. Click Sync to discover tokens from Bankr."}</p>
                         )}
                       </div>
                     </div>
