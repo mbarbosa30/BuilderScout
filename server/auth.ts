@@ -285,10 +285,10 @@ export function registerAuthRoutes(app: Express) {
 
           const twitterHandle = socials.find(
             (s: any) => s.source === "twitter" || s.source === "x"
-          )?.profile_name || null;
+          )?.name || null;
           const githubHandle = socials.find(
             (s: any) => s.source === "github"
-          )?.profile_name || null;
+          )?.name || null;
 
           let credentials: any = null;
           try {
@@ -830,10 +830,10 @@ function registerBuilderRoutes(app: Express) {
 
       const twitterHandle = socials.find(
         (s: any) => s.source === "twitter" || s.source === "x"
-      )?.profile_name || builder.twitterHandle;
+      )?.name || builder.twitterHandle;
       const githubHandle = socials.find(
         (s: any) => s.source === "github"
-      )?.profile_name || builder.githubHandle;
+      )?.name || builder.githubHandle;
 
       let credentials = builder.credentials;
       try {
