@@ -515,7 +515,7 @@ export default function BuilderPortal() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"profile" | "projects" | "feed" | "builders" | "advisor" | "bankr" | "notifications" | "settings">("profile");
+  const [activeTab, setActiveTab] = useState<"profile" | "projects" | "earnings" | "feed" | "builders" | "advisor" | "bankr" | "notifications" | "settings">("profile");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [postContent, setPostContent] = useState("");
@@ -665,7 +665,7 @@ export default function BuilderPortal() {
       }));
       return results;
     },
-    enabled: projectTokenAddresses.length > 0 && activeTab === "projects",
+    enabled: projectTokenAddresses.length > 0 && (activeTab === "projects" || activeTab === "earnings"),
     refetchInterval: 60000,
   });
 
@@ -1051,6 +1051,7 @@ export default function BuilderPortal() {
   const navItems = [
     { key: "profile" as const, label: "Profile", icon: User },
     { key: "projects" as const, label: "Projects", icon: FolderOpen },
+    { key: "earnings" as const, label: "Earnings", icon: DollarSign },
     { key: "feed" as const, label: "Feed", icon: MessageCircle },
     { key: "builders" as const, label: "Builders", icon: Users },
     { key: "advisor" as const, label: "AI Advisor", icon: Sparkles },
@@ -1570,26 +1571,21 @@ export default function BuilderPortal() {
                   )}
 
                   {(feeEarnings || feeHistory) && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-fee-earnings">
-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
-                        <DollarSign className="h-4 w-4" /> Fee Earnings Dashboard
-                      </h2>
-                      <p className="text-xs text-muted-foreground mb-4">Estimated swap fee revenue from your token's trading volume (1% fee, 57% builder share).</p>
-
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-                        <div className="border border-border p-3" data-testid="stat-daily-fees">
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-fee-summary">
+                      <div className="flex items-center justify-between mb-3">
+                        <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                          <DollarSign className="h-4 w-4" /> Fee Earnings
+                        </h2>
+                        <button onClick={() => setActiveTab("earnings")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors" data-testid="link-earnings-tab">
+                          View Details <ArrowRight className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="border border-border p-3" data-testid="stat-daily-fees-compact">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Daily Fees</p>
                           <p className="font-mono text-lg font-bold">{formatUsd(feeEarnings?.dailyFees)}</p>
                         </div>
-                        <div className="border border-border p-3" data-testid="stat-7d-fees">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">7-Day Total</p>
-                          <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total7d)}</p>
-                        </div>
-                        <div className="border border-border p-3" data-testid="stat-30d-fees">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30-Day Total</p>
-                          <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total30d)}</p>
-                        </div>
-                        <div className="border border-border p-3" data-testid="stat-projected-fees">
+                        <div className="border border-border p-3" data-testid="stat-projected-compact">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30d Projection</p>
                           <div className="flex items-center gap-1">
                             <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.projected30d)}</p>
@@ -1602,57 +1598,6 @@ export default function BuilderPortal() {
                           </div>
                         </div>
                       </div>
-
-                      {feeHistory && feeHistory.daily.length > 1 && (
-                        <div className="mb-5">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Fee Revenue (30d)</p>
-                          <div className="border border-border p-3">
-                            <FeeAreaChart data={feeHistory.daily} dataKey="estimatedFees" color="rgb(34,197,94)" label="Fees" />
-                          </div>
-                        </div>
-                      )}
-
-                      {feeHistory && feeHistory.daily.length > 1 && (
-                        <div className="mb-5">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Trading Volume (30d)</p>
-                          <div className="border border-border p-3">
-                            <FeeAreaChart data={feeHistory.daily} dataKey="totalVolume" color="rgb(59,130,246)" label="Volume" />
-                          </div>
-                        </div>
-                      )}
-
-                      {feeEarnings && feeEarnings.tokens.length > 0 && (
-                        <div>
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Per-Token Breakdown</p>
-                          <div className="space-y-2">
-                            {feeEarnings.tokens.map((t) => {
-                              const tokenHistory = feeHistory?.perToken.find(pt => pt.address.toLowerCase() === t.address.toLowerCase());
-                              const token30d = tokenHistory ? tokenHistory.daily.reduce((sum, d) => sum + d.fees, 0) : 0;
-                              return (
-                                <div key={t.address} className="border border-border p-3" data-testid={`fee-token-${t.symbol}`}>
-                                  <div className="flex items-center justify-between mb-2">
-                                    <span className="font-mono text-xs font-medium">${t.symbol}</span>
-                                    <span className="font-mono text-[10px] text-muted-foreground">
-                                      24h Vol: {formatUsd(t.volume24h)} | 24h Fees: {formatUsd(t.estimatedFees)} | 30d Fees: {formatUsd(token30d)}
-                                    </span>
-                                  </div>
-                                  {tokenHistory && tokenHistory.daily.length >= 2 && (
-                                    <div className="h-[40px]">
-                                      <MiniSparkline data={tokenHistory.daily.map(d => d.fees)} color="rgb(34,197,94)" />
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-
-                      {(!feeEarnings || feeEarnings.tokens.length === 0) && (!feeHistory || feeHistory.daily.length === 0) && (
-                        <div className="text-center py-6 text-xs text-muted-foreground font-mono">
-                          No fee data yet. Launch a token and trading volume will generate fees here.
-                        </div>
-                      )}
                     </section>
                   )}
 
@@ -1849,6 +1794,203 @@ export default function BuilderPortal() {
                     </div>
                   )}
                 </section>
+              )}
+
+              {activeTab === "earnings" && (
+                <>
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-earnings-summary">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
+                      <DollarSign className="h-4 w-4" /> Earnings Dashboard
+                    </h2>
+                    <p className="text-xs text-muted-foreground mb-4">Swap fee revenue from your tokens' trading volume. Fees = Volume × 1% swap fee × 57% builder share.</p>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                      <div className="border border-border p-3" data-testid="stat-daily-fees">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Daily Fees</p>
+                        <p className="font-mono text-lg font-bold">{formatUsd(feeEarnings?.dailyFees)}</p>
+                      </div>
+                      <div className="border border-border p-3" data-testid="stat-7d-fees">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">7-Day Total</p>
+                        <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total7d)}</p>
+                      </div>
+                      <div className="border border-border p-3" data-testid="stat-30d-fees">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30-Day Total</p>
+                        <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total30d)}</p>
+                      </div>
+                      <div className="border border-border p-3" data-testid="stat-projected-fees">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30d Projection</p>
+                        <div className="flex items-center gap-1">
+                          <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.projected30d)}</p>
+                          {feeHistory && feeHistory.summary.projected30d > feeHistory.summary.total30d && (
+                            <TrendingUp className="h-3 w-3 text-green-500" />
+                          )}
+                          {feeHistory && feeHistory.summary.projected30d < feeHistory.summary.total30d && (
+                            <TrendingDown className="h-3 w-3 text-red-500" />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {feeHistory && feeHistory.daily.length > 1 && (
+                      <div className="mb-5">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Fee Revenue (30d)</p>
+                        <div className="border border-border p-3">
+                          <FeeAreaChart data={feeHistory.daily} dataKey="estimatedFees" color="rgb(34,197,94)" label="Fees" />
+                        </div>
+                      </div>
+                    )}
+
+                    {feeHistory && feeHistory.daily.length > 1 && (
+                      <div className="mb-5">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Trading Volume (30d)</p>
+                        <div className="border border-border p-3">
+                          <FeeAreaChart data={feeHistory.daily} dataKey="totalVolume" color="rgb(59,130,246)" label="Volume" />
+                        </div>
+                      </div>
+                    )}
+
+                    {(!feeEarnings || feeEarnings.tokens.length === 0) && (!feeHistory || feeHistory.daily.length === 0) && (
+                      <div className="text-center py-6 text-xs text-muted-foreground font-mono">
+                        No fee data yet. Launch a token and trading volume will generate fees here.
+                      </div>
+                    )}
+                  </section>
+
+                  {feeEarnings && feeEarnings.tokens.length > 0 && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-token-breakdown">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                        <BarChart3 className="h-4 w-4" /> Per-Token Breakdown
+                      </h2>
+                      <div className="space-y-3">
+                        {feeEarnings.tokens.map((t) => {
+                          const tokenHistory = feeHistory?.perToken.find(pt => pt.address.toLowerCase() === t.address.toLowerCase());
+                          const token30d = tokenHistory ? tokenHistory.daily.reduce((sum, d) => sum + d.fees, 0) : 0;
+                          const tokenData = projectTokenData?.[t.address.toLowerCase()];
+                          return (
+                            <div key={t.address} className="border border-border p-4" data-testid={`fee-token-${t.symbol}`}>
+                              <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-mono text-sm font-medium">${t.symbol}</span>
+                                  <a href={`https://basescan.org/token/${t.address}`} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5">
+                                    {t.address.slice(0, 6)}...{t.address.slice(-4)} <ExternalLink className="h-2.5 w-2.5" />
+                                  </a>
+                                </div>
+                                {tokenData?.url && (
+                                  <a href={tokenData.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5">
+                                    DexScreener <ExternalLink className="h-2.5 w-2.5" />
+                                  </a>
+                                )}
+                              </div>
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
+                                <div>
+                                  <p className="font-mono text-[10px] text-muted-foreground">24h Volume</p>
+                                  <p className="font-mono text-xs font-medium">{formatUsd(t.volume24h)}</p>
+                                </div>
+                                <div>
+                                  <p className="font-mono text-[10px] text-muted-foreground">24h Fees</p>
+                                  <p className="font-mono text-xs font-medium text-green-500">{formatUsd(t.estimatedFees)}</p>
+                                </div>
+                                <div>
+                                  <p className="font-mono text-[10px] text-muted-foreground">30d Fees</p>
+                                  <p className="font-mono text-xs font-medium text-green-500">{formatUsd(token30d)}</p>
+                                </div>
+                                <div>
+                                  <p className="font-mono text-[10px] text-muted-foreground">Daily Avg</p>
+                                  <p className="font-mono text-xs font-medium">{formatUsd(tokenHistory ? token30d / Math.max(tokenHistory.daily.length, 1) : 0)}</p>
+                                </div>
+                              </div>
+                              {tokenHistory && tokenHistory.daily.length >= 2 && (
+                                <div className="h-[50px]">
+                                  <MiniSparkline data={tokenHistory.daily.map(d => d.fees)} color="rgb(34,197,94)" />
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  {projects.length > 0 && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-token-market">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                        <Activity className="h-4 w-4" /> Token Market Data
+                      </h2>
+                      <div className="space-y-3">
+                        {projects.filter(p => p.tokenAddress).map((project) => {
+                          const data = projectTokenData?.[project.tokenAddress!.toLowerCase()];
+                          return (
+                            <div key={project.id} className="border border-border p-4" data-testid={`market-token-${project.id}`}>
+                              <div className="flex items-center justify-between mb-3">
+                                <div>
+                                  <span className="font-mono text-sm font-medium">{project.name}</span>
+                                  {project.tokenSymbol && <span className="font-mono text-[10px] text-muted-foreground ml-2">${project.tokenSymbol}</span>}
+                                </div>
+                                <span className={`font-mono text-[10px] uppercase px-2 py-0.5 ${project.status === "live" ? "bg-green-500/10 text-green-500" : "bg-muted text-muted-foreground"}`}>{project.status}</span>
+                              </div>
+                              {data ? (
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                  <div>
+                                    <p className="font-mono text-[10px] text-muted-foreground">Price</p>
+                                    <p className="font-mono text-xs font-medium">${Number(data.priceUsd || 0).toFixed(8)}</p>
+                                  </div>
+                                  <div>
+                                    <p className="font-mono text-[10px] text-muted-foreground">24h Volume</p>
+                                    <p className="font-mono text-xs font-medium">{formatUsd(data.volume24h)}</p>
+                                  </div>
+                                  <div>
+                                    <p className="font-mono text-[10px] text-muted-foreground">Liquidity</p>
+                                    <p className="font-mono text-xs font-medium">{formatUsd(data.liquidity)}</p>
+                                  </div>
+                                  <div>
+                                    <p className="font-mono text-[10px] text-muted-foreground">24h Change</p>
+                                    <p className={`font-mono text-xs font-medium ${(data.priceChange24h || 0) >= 0 ? "text-green-500" : "text-red-500"}`}>
+                                      {(data.priceChange24h || 0) >= 0 ? "+" : ""}{(data.priceChange24h || 0).toFixed(2)}%
+                                    </p>
+                                  </div>
+                                </div>
+                              ) : (
+                                <p className="text-xs text-muted-foreground font-mono">Loading market data...</p>
+                              )}
+                              {data?.url && (
+                                <a href={data.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5 mt-2">
+                                  View on DexScreener <ExternalLink className="h-2.5 w-2.5" />
+                                </a>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-fee-economics">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-3">
+                      <Info className="h-4 w-4" /> Fee Economics
+                    </h2>
+                    <div className="space-y-2">
+                      {[
+                        { label: "Swap Fee", value: "1%", desc: "Charged on every trade of your token" },
+                        { label: "Builder Share", value: "57%", desc: "Of swap fees go directly to you" },
+                        { label: "Bankr Share", value: "36.1%", desc: "Protocol and infrastructure" },
+                        { label: "LP Rewards", value: "6.9%", desc: "Liquidity provider incentives" },
+                      ].map((item) => (
+                        <div key={item.label} className="flex items-center justify-between py-1.5 border-b border-foreground/5 last:border-0">
+                          <div>
+                            <span className="text-xs font-medium">{item.label}</span>
+                            <span className="text-[10px] text-muted-foreground ml-2">{item.desc}</span>
+                          </div>
+                          <span className="font-mono text-xs font-bold text-green-500">{item.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {profile?.builderCode && (
+                      <p className="text-[10px] text-muted-foreground mt-3">
+                        Fees are attributed onchain via your builder code ({profile.builderCode}). The more your community trades, the more you earn.
+                      </p>
+                    )}
+                  </section>
+                </>
               )}
 
               {activeTab === "advisor" && (
