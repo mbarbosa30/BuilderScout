@@ -1094,7 +1094,7 @@ export default function BuilderPortal() {
     { key: "projects" as const, label: "Projects", icon: FolderOpen },
     { key: "earnings" as const, label: "Earnings", icon: DollarSign },
     { key: "feed" as const, label: "Feed", icon: MessageCircle },
-    { key: "builders" as const, label: "Builders", icon: Users },
+    { key: "builders" as const, label: "Leaderboards", icon: Users },
     { key: "advisor" as const, label: "AI Advisor", icon: Sparkles },
     { key: "bankr" as const, label: "Bankr Agent", icon: Bot },
     { key: "notifications" as const, label: "Notifications", icon: Bell, badge: unreadCount },
