@@ -492,6 +492,38 @@ export function registerAuthRoutes(app: Express) {
     });
   });
 
+  let publicStatsCache: { data: any; expiresAt: number } | null = null;
+  app.get("/api/public/stats", async (_req, res) => {
+    try {
+      if (publicStatsCache && Date.now() < publicStatsCache.expiresAt) {
+        return res.json(publicStatsCache.data);
+      }
+
+      const [buildersCount] = await db.select({ count: count() }).from(builders);
+      const [codesCount] = await db.select({ count: count() }).from(builders).where(isNotNull(builders.builderCode));
+      const [tokensCount] = await db.select({ count: count() }).from(builderProjects).where(isNotNull(builderProjects.tokenAddress));
+
+      const allBuildersAgents = await db.select({ selfclawAgents: builders.selfclawAgents }).from(builders);
+      let verifiedAgents = 0;
+      for (const b of allBuildersAgents) {
+        const agents = (b.selfclawAgents as any)?.agents || [];
+        verifiedAgents += agents.filter((a: any) => a.verified).length;
+      }
+
+      const data = {
+        buildersTracked: buildersCount.count,
+        builderCodes: codesCount.count,
+        tokensLaunched: tokensCount.count,
+        verifiedAgents,
+      };
+      publicStatsCache = { data, expiresAt: Date.now() + 5 * 60 * 1000 };
+      res.json(data);
+    } catch (error) {
+      console.error("Public stats error:", error);
+      res.status(500).json({ message: "Failed to get stats" });
+    }
+  });
+
   app.get("/api/admin/users", isAuthenticated, isAdmin, async (_req, res) => {
     try {
       const allUsers = await db.select().from(users);

@@ -55,6 +55,16 @@ export default function Landing() {
     refetchInterval: 60000,
   });
 
+  const { data: platformStats } = useQuery<{ buildersTracked: number; builderCodes: number; tokensLaunched: number; verifiedAgents: number }>({
+    queryKey: ["/api/public/stats"],
+    queryFn: async () => {
+      const res = await fetch("/api/public/stats");
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    refetchInterval: 300000,
+  });
+
   const [mode, setMode] = useState<"login" | "register">(registrationOpen ? "register" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -260,6 +270,33 @@ export default function Landing() {
               <div className="pl-0 sm:pl-10" data-testid="stat-scout-mcap">
                 <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Cap</p>
                 <span className="text-xl sm:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.marketCap) : "—"}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="border-t border-foreground/10" data-testid="section-traction">
+          <div className="max-w-5xl mx-auto px-6 py-12 md:py-16">
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6" data-testid="badge-traction">Platform Traction</p>
+            <div className="flex flex-wrap items-baseline gap-6 sm:gap-0 font-mono">
+              <div className="pr-6 sm:pr-10" data-testid="stat-builders-tracked">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Builders Tracked</p>
+                <span className="text-2xl sm:text-3xl font-bold text-foreground">{platformStats?.buildersTracked ?? "—"}</span>
+              </div>
+              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <div className="px-0 sm:px-10" data-testid="stat-builder-codes">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Builder Codes</p>
+                <span className="text-2xl sm:text-3xl font-bold text-foreground">{platformStats?.builderCodes ?? "—"}</span>
+              </div>
+              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <div className="px-0 sm:px-10" data-testid="stat-tokens-launched">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Tokens Launched</p>
+                <span className="text-2xl sm:text-3xl font-bold text-foreground">{platformStats?.tokensLaunched ?? "—"}</span>
+              </div>
+              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <div className="pl-0 sm:pl-10" data-testid="stat-verified-agents">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Verified Agents</p>
+                <span className="text-2xl sm:text-3xl font-bold text-foreground">{platformStats?.verifiedAgents ?? "—"}</span>
               </div>
             </div>
           </div>
