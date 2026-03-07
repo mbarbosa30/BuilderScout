@@ -170,7 +170,7 @@ interface PipelineStatus {
   graduated: boolean;
 }
 
-interface LeaderboardEntry {
+interface LeaderboardBuilder {
   id: number;
   displayName: string;
   imageUrl: string | null;
@@ -179,7 +179,45 @@ interface LeaderboardEntry {
   humanCheckmark: boolean;
   mainRole: string | null;
   tags: string[];
-  agentCount?: number;
+  twitterHandle: string | null;
+  compositeScore: number;
+  talentScore: number;
+  agentCount: number;
+  avgPocScore: number;
+  bestPocGrade: string | null;
+  tokenCount: number;
+  totalVolume24h: number;
+  socialPosts: number;
+}
+
+interface LeaderboardAgent {
+  agentName: string;
+  builderDisplayName: string;
+  builderId: number;
+  pocTotalScore: number;
+  pocGrade: string;
+  pocRank: number | null;
+  pocBreakdown: Record<string, number>;
+  verified: boolean;
+}
+
+interface LeaderboardToken {
+  tokenAddress: string;
+  symbol: string;
+  name: string;
+  builderDisplayName: string;
+  builderId: number;
+  priceUsd: string | null;
+  volume24h: number;
+  liquidity: number;
+  priceChange24h: number;
+  status: string;
+}
+
+interface LeaderboardData {
+  builders: LeaderboardBuilder[];
+  agents: LeaderboardAgent[];
+  tokens: LeaderboardToken[];
 }
 
 interface TokenHistoryPoint {
@@ -909,7 +947,7 @@ export default function BuilderPortal() {
     enabled: user?.role === "builder",
   });
 
-  const { data: leaderboard = [], isLoading: leaderboardLoading } = useQuery<LeaderboardEntry[]>({
+  const { data: leaderboardData, isLoading: leaderboardLoading } = useQuery<LeaderboardData>({
     queryKey: ["/api/builder/leaderboard"],
     queryFn: async () => {
       const res = await fetch("/api/builder/leaderboard", { credentials: "include" });
@@ -918,6 +956,9 @@ export default function BuilderPortal() {
     },
     enabled: user?.role === "builder",
   });
+  const leaderboard = leaderboardData?.builders || [];
+  const leaderboardAgents = leaderboardData?.agents || [];
+  const leaderboardTokens = leaderboardData?.tokens || [];
 
   const { data: tokenHistory = [] } = useQuery<TokenHistoryPoint[]>({
     queryKey: ["/api/builder/token-history"],
@@ -2391,53 +2432,164 @@ export default function BuilderPortal() {
               )}
 
               {activeTab === "builders" && (
-                <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-builders">
-                  <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
-                    <Users className="h-4 w-4" /> Builder Leaderboard
-                  </h2>
-                  <p className="text-xs text-muted-foreground mb-4">Top builders ranked by Talent Protocol score. Build your reputation and climb the leaderboard by growing your score at <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">talent.app</a>.</p>
-                  {leaderboardLoading ? (
-                    <div className="space-y-3">
-                      {[1, 2, 3].map(i => <div key={i} className="h-14 bg-muted/30 animate-pulse" />)}
-                    </div>
-                  ) : leaderboard.length === 0 ? (
-                    <p className="text-xs text-muted-foreground text-center py-6">No public builders yet.</p>
-                  ) : (
-                    <div className="space-y-1">
-                      {leaderboard.map((b, i) => (
-                        <div key={b.id} className="flex items-center gap-3 p-3 border border-border hover:bg-foreground/[0.02] transition-colors" data-testid={`leaderboard-entry-${b.id}`}>
-                          <span className="font-mono text-sm font-bold text-muted-foreground w-8 text-right shrink-0" data-testid={`text-rank-${b.id}`}>
-                            {b.rankPosition ? `#${b.rankPosition}` : `${i + 1}.`}
-                          </span>
-                          {b.imageUrl ? (
-                            <img src={b.imageUrl} alt="" className="h-9 w-9 object-cover bg-muted shrink-0" />
-                          ) : (
-                            <div className="h-9 w-9 bg-muted flex items-center justify-center shrink-0">
-                              <User className="h-4 w-4 text-muted-foreground" />
+                <>
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-builders">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
+                      <Users className="h-4 w-4" /> Top Builders
+                    </h2>
+                    <p className="text-xs text-muted-foreground mb-4">Ranked by BuilderScout composite score — combining Talent reputation, agent PoC, human verification, token activity, and community engagement.</p>
+                    {leaderboardLoading ? (
+                      <div className="space-y-3">
+                        {[1, 2, 3].map(i => <div key={i} className="h-20 bg-muted/30 animate-pulse" />)}
+                      </div>
+                    ) : leaderboard.length === 0 ? (
+                      <p className="text-xs text-muted-foreground text-center py-6">No public builders yet.</p>
+                    ) : (
+                      <div className="space-y-1">
+                        {leaderboard.map((b, i) => (
+                          <div key={b.id} className="flex items-center gap-3 p-3 border border-border hover:bg-foreground/[0.02] transition-colors" data-testid={`leaderboard-entry-${b.id}`}>
+                            <span className="font-mono text-lg font-bold text-muted-foreground w-8 text-right shrink-0" data-testid={`text-rank-${b.id}`}>
+                              {i + 1}
+                            </span>
+                            {b.imageUrl ? (
+                              <img src={b.imageUrl} alt="" className="h-10 w-10 object-cover bg-muted shrink-0" />
+                            ) : (
+                              <div className="h-10 w-10 bg-muted flex items-center justify-center shrink-0">
+                                <User className="h-5 w-5 text-muted-foreground" />
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-0.5">
+                                <span className="font-medium text-sm truncate">{b.displayName}</span>
+                                {b.humanCheckmark && <Shield className="h-3 w-3 text-green-500 shrink-0" title="Verified Human" />}
+                              </div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                {b.mainRole && <span className="font-mono text-[10px] text-muted-foreground">{b.mainRole}</span>}
+                                {b.mainRole && (b.agentCount > 0 || b.tokenCount > 0) && <span className="text-foreground/20">|</span>}
+                                {b.agentCount > 0 && (
+                                  <span className="flex items-center gap-0.5 font-mono text-[10px] text-muted-foreground">
+                                    <Bot className="h-2.5 w-2.5" /> {b.agentCount} agent{b.agentCount > 1 ? "s" : ""}
+                                    {b.bestPocGrade && <span className="text-green-500 ml-0.5">({b.bestPocGrade})</span>}
+                                  </span>
+                                )}
+                                {b.agentCount > 0 && b.tokenCount > 0 && <span className="text-foreground/20">|</span>}
+                                {b.tokenCount > 0 && (
+                                  <span className="flex items-center gap-0.5 font-mono text-[10px] text-muted-foreground">
+                                    <Rocket className="h-2.5 w-2.5" /> {b.tokenCount} token{b.tokenCount > 1 ? "s" : ""}
+                                  </span>
+                                )}
+                              </div>
+                              {b.tags && b.tags.length > 0 && (
+                                <div className="flex gap-1 mt-1">
+                                  {b.tags.slice(0, 3).map(t => (
+                                    <span key={t} className="font-mono text-[9px] px-1.5 py-0.5 border border-foreground/10 text-muted-foreground">{t}</span>
+                                  ))}
+                                </div>
+                              )}
                             </div>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium text-sm truncate">{b.displayName}</span>
-                              {b.humanCheckmark && <Shield className="h-3 w-3 text-green-500 shrink-0" />}
+                            <div className="text-right shrink-0">
+                              <p className="font-mono text-lg font-bold text-green-500" data-testid={`text-score-${b.id}`}>{b.compositeScore}</p>
+                              <p className="font-mono text-[9px] text-muted-foreground uppercase">scout score</p>
+                              {b.talentScore > 0 && (
+                                <p className="font-mono text-[9px] text-muted-foreground">talent: {b.talentScore}</p>
+                              )}
                             </div>
-                            {b.mainRole && <p className="font-mono text-[10px] text-muted-foreground truncate">{b.mainRole}</p>}
                           </div>
-                          {b.agentCount ? (
-                            <div className="flex items-center gap-1 shrink-0" data-testid={`badge-agents-${b.id}`}>
-                              <Bot className="h-3 w-3 text-green-500" />
-                              <span className="font-mono text-[10px] text-green-500">{b.agentCount}</span>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+
+                  {leaderboardAgents.length > 0 && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-top-agents">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
+                        <Bot className="h-4 w-4" /> Top Agents
+                      </h2>
+                      <p className="text-xs text-muted-foreground mb-4">AI agents ranked by SelfClaw Proof of Contribution score.</p>
+                      <div className="space-y-1">
+                        {leaderboardAgents.map((a, i) => (
+                          <div key={`${a.builderId}-${a.agentName}`} className="flex items-center gap-3 p-3 border border-border hover:bg-foreground/[0.02] transition-colors" data-testid={`agent-entry-${i}`}>
+                            <span className="font-mono text-sm font-bold text-muted-foreground w-6 text-right shrink-0">{i + 1}</span>
+                            <div className="h-8 w-8 bg-muted flex items-center justify-center shrink-0">
+                              <Bot className="h-4 w-4 text-green-500" />
                             </div>
-                          ) : null}
-                          <div className="text-right shrink-0">
-                            <p className="font-mono text-sm font-bold" data-testid={`text-score-${b.id}`}>{b.score ?? "—"}</p>
-                            <p className="font-mono text-[9px] text-muted-foreground uppercase">pts</p>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-0.5">
+                                <span className="font-medium text-sm truncate">{a.agentName}</span>
+                                {a.verified && <Shield className="h-3 w-3 text-green-500 shrink-0" />}
+                              </div>
+                              <p className="font-mono text-[10px] text-muted-foreground truncate">by {a.builderDisplayName}</p>
+                            </div>
+                            <div className="flex items-center gap-3 shrink-0">
+                              <div className="text-center">
+                                <p className={`font-mono text-sm font-bold ${a.pocGrade === "S" || a.pocGrade === "A" ? "text-green-500" : a.pocGrade === "B" ? "text-yellow-500" : "text-muted-foreground"}`}>{a.pocGrade}</p>
+                                <p className="font-mono text-[9px] text-muted-foreground">grade</p>
+                              </div>
+                              <div className="text-right">
+                                <p className="font-mono text-sm font-bold">{a.pocTotalScore}</p>
+                                <p className="font-mono text-[9px] text-muted-foreground">PoC</p>
+                              </div>
+                              {a.pocRank && (
+                                <div className="text-right">
+                                  <p className="font-mono text-sm font-bold">#{a.pocRank}</p>
+                                  <p className="font-mono text-[9px] text-muted-foreground">rank</p>
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    </section>
                   )}
-                </section>
+
+                  {leaderboardTokens.length > 0 && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-top-tokens">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
+                        <Activity className="h-4 w-4" /> Top Tokens
+                      </h2>
+                      <p className="text-xs text-muted-foreground mb-4">Builder tokens ranked by 24h trading volume on Base.</p>
+                      <div className="space-y-1">
+                        {leaderboardTokens.map((t, i) => (
+                          <div key={t.tokenAddress} className="flex items-center gap-3 p-3 border border-border hover:bg-foreground/[0.02] transition-colors" data-testid={`token-entry-${i}`}>
+                            <span className="font-mono text-sm font-bold text-muted-foreground w-6 text-right shrink-0">{i + 1}</span>
+                            <div className="h-8 w-8 bg-muted flex items-center justify-center shrink-0">
+                              <DollarSign className="h-4 w-4 text-green-500" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-0.5">
+                                <span className="font-medium text-sm">${t.symbol}</span>
+                                <a href={`https://basescan.org/token/${t.tokenAddress}`} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5">
+                                  {t.tokenAddress.slice(0, 6)}...{t.tokenAddress.slice(-4)} <ExternalLink className="h-2.5 w-2.5" />
+                                </a>
+                              </div>
+                              <p className="font-mono text-[10px] text-muted-foreground truncate">by {t.builderDisplayName}</p>
+                            </div>
+                            <div className="flex items-center gap-4 shrink-0">
+                              <div className="text-right">
+                                <p className="font-mono text-xs font-medium">${Number(t.priceUsd || 0).toFixed(8)}</p>
+                                <p className="font-mono text-[9px] text-muted-foreground">price</p>
+                              </div>
+                              <div className="text-right">
+                                <p className="font-mono text-xs font-medium">{formatUsd(t.volume24h)}</p>
+                                <p className="font-mono text-[9px] text-muted-foreground">24h vol</p>
+                              </div>
+                              <div className="text-right">
+                                <p className="font-mono text-xs font-medium">{formatUsd(t.liquidity)}</p>
+                                <p className="font-mono text-[9px] text-muted-foreground">liq</p>
+                              </div>
+                              <div className="text-right">
+                                <p className={`font-mono text-xs font-medium ${t.priceChange24h >= 0 ? "text-green-500" : "text-red-500"}`}>
+                                  {t.priceChange24h >= 0 ? "+" : ""}{t.priceChange24h.toFixed(1)}%
+                                </p>
+                                <p className="font-mono text-[9px] text-muted-foreground">24h</p>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </>
               )}
 
               {activeTab === "notifications" && (

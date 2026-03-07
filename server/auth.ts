@@ -1535,21 +1535,193 @@ Keep responses under 300 words. Focus on actionable next steps.`;
         humanCheckmark: builders.humanCheckmark,
         mainRole: builders.mainRole,
         tags: builders.tags,
+        twitterHandle: builders.twitterHandle,
         settings: builders.settings,
         selfclawAgents: builders.selfclawAgents,
-      }).from(builders)
-        .orderBy(sql`${builders.rankPosition} ASC NULLS LAST`, desc(builders.score))
-        .limit(50);
+      }).from(builders);
 
       const publicBuilders = allBuilders.filter(b => {
         const s = (b.settings as Record<string, any>) || {};
         return s.profileVisibility !== "private";
-      }).map(({ settings, selfclawAgents, ...rest }) => ({
-        ...rest,
-        agentCount: (selfclawAgents as any)?.agentCount || 0,
-      }));
+      });
 
-      res.json(publicBuilders);
+      const builderIds = publicBuilders.map(b => b.id);
+
+      let projectCounts: Record<number, { tokenCount: number }> = {};
+      let tokenVolumes: Record<number, number> = {};
+      if (builderIds.length > 0) {
+        const projectRows = await db.select({
+          builderId: builderProjects.builderId,
+          cnt: count(),
+        }).from(builderProjects)
+          .where(and(
+            sql`${builderProjects.builderId} IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})`,
+            isNotNull(builderProjects.tokenAddress)
+          ))
+          .groupBy(builderProjects.builderId);
+        for (const r of projectRows) projectCounts[r.builderId] = { tokenCount: r.cnt };
+
+        const allTokenProjects = await db.select({
+          builderId: builderProjects.builderId,
+          tokenAddress: builderProjects.tokenAddress,
+        }).from(builderProjects)
+          .where(and(
+            sql`${builderProjects.builderId} IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})`,
+            isNotNull(builderProjects.tokenAddress)
+          ));
+
+        const tokenAddrs = allTokenProjects.filter(p => p.tokenAddress).map(p => p.tokenAddress!.toLowerCase());
+        if (tokenAddrs.length > 0) {
+          const addrToBuilder = new Map(allTokenProjects.map(p => [p.tokenAddress!.toLowerCase(), p.builderId]));
+
+          const latestSnapshots = await db.execute(sql`
+            SELECT DISTINCT ON (LOWER(token_address))
+              token_address, volume_24h
+            FROM token_snapshots
+            WHERE LOWER(token_address) IN (${sql.join(tokenAddrs.map(a => sql`${a}`), sql`, `)})
+            ORDER BY LOWER(token_address), snapshot_at DESC
+          `);
+
+          for (const snap of latestSnapshots.rows as any[]) {
+            const addr = (snap.token_address as string).toLowerCase();
+            const bid = addrToBuilder.get(addr);
+            if (bid) {
+              tokenVolumes[bid] = (tokenVolumes[bid] || 0) + (Number(snap.volume_24h) || 0);
+            }
+          }
+        }
+      }
+
+      let postCounts: Record<number, number> = {};
+      if (builderIds.length > 0) {
+        const postRows = await db.select({
+          builderId: builderPosts.builderId,
+          cnt: count(),
+        }).from(builderPosts)
+          .where(sql`${builderPosts.builderId} IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})`)
+          .groupBy(builderPosts.builderId);
+        for (const r of postRows) postCounts[r.builderId] = r.cnt;
+      }
+
+      const maxVolume = Math.max(1, ...Object.values(tokenVolumes));
+      const maxPosts = Math.max(1, ...Object.values(postCounts));
+
+      const scoredBuilders = publicBuilders.map(({ settings, selfclawAgents, ...rest }) => {
+        const scAgents = (selfclawAgents as any)?.agents || [];
+        const agentCount = (selfclawAgents as any)?.agentCount || scAgents.length || 0;
+        const verifiedAgents = scAgents.filter((a: any) => a.verified);
+        const avgPocScore = verifiedAgents.length > 0
+          ? verifiedAgents.reduce((sum: number, a: any) => sum + (a.poc?.totalScore || 0), 0) / verifiedAgents.length
+          : 0;
+        const bestPocGrade = verifiedAgents.length > 0
+          ? verifiedAgents.reduce((best: string, a: any) => {
+              const grades = ["S", "A", "B", "C", "D", "F"];
+              const g = a.poc?.grade || "F";
+              return grades.indexOf(g) < grades.indexOf(best) ? g : best;
+            }, "F")
+          : null;
+
+        const tokenCount = projectCounts[rest.id]?.tokenCount || 0;
+        const totalVolume24h = tokenVolumes[rest.id] || 0;
+        const socialPosts = postCounts[rest.id] || 0;
+
+        const talentComponent = Math.min(100, rest.score || 0) * 0.40;
+        const agentComponent = Math.min(100, avgPocScore * 2) * 0.20;
+        const humanComponent = rest.humanCheckmark ? 10 : 0;
+        const volNorm = maxVolume > 0 ? Math.min(1, totalVolume24h / maxVolume) : 0;
+        const tokenComponent = (Math.min(1, tokenCount / 3) * 50 + volNorm * 50) * 0.20;
+        const socialComponent = Math.min(100, (socialPosts / maxPosts) * 100) * 0.10;
+
+        const compositeScore = Math.round((talentComponent + agentComponent + humanComponent + tokenComponent + socialComponent) * 10) / 10;
+
+        return {
+          ...rest,
+          compositeScore,
+          talentScore: rest.score || 0,
+          agentCount,
+          avgPocScore: Math.round(avgPocScore * 10) / 10,
+          bestPocGrade,
+          tokenCount,
+          totalVolume24h: Math.round(totalVolume24h),
+          socialPosts,
+        };
+      });
+
+      scoredBuilders.sort((a, b) => b.compositeScore - a.compositeScore);
+      const topBuilders = scoredBuilders.slice(0, 50);
+
+      const allAgents: any[] = [];
+      for (const b of publicBuilders) {
+        const scAgents = (b.selfclawAgents as any)?.agents || [];
+        for (const agent of scAgents) {
+          if (agent.verified) {
+            allAgents.push({
+              agentName: agent.agentName,
+              builderDisplayName: b.displayName,
+              builderId: b.id,
+              pocTotalScore: agent.poc?.totalScore || 0,
+              pocGrade: agent.poc?.grade || "—",
+              pocRank: agent.poc?.rank || null,
+              pocBreakdown: agent.poc?.breakdown || {},
+              verified: agent.verified,
+            });
+          }
+        }
+      }
+      allAgents.sort((a, b) => b.pocTotalScore - a.pocTotalScore);
+      const topAgents = allAgents.slice(0, 10);
+
+      let topTokens: any[] = [];
+      if (builderIds.length > 0) {
+        const publicProjects = await db.select({
+          builderId: builderProjects.builderId,
+          name: builderProjects.name,
+          tokenAddress: builderProjects.tokenAddress,
+          tokenSymbol: builderProjects.tokenSymbol,
+          status: builderProjects.status,
+        }).from(builderProjects)
+          .where(and(
+            sql`${builderProjects.builderId} IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})`,
+            isNotNull(builderProjects.tokenAddress)
+          ));
+
+        const tokensWithAddrs = publicProjects.filter(p => p.tokenAddress);
+        if (tokensWithAddrs.length > 0) {
+          const addrs = tokensWithAddrs.map(p => p.tokenAddress!.toLowerCase());
+          const projMap = new Map(tokensWithAddrs.map(p => [p.tokenAddress!.toLowerCase(), p]));
+          const builderMap = new Map(publicBuilders.map(b => [b.id, b]));
+
+          const latestSnaps = await db.execute(sql`
+            SELECT DISTINCT ON (LOWER(token_address))
+              token_address, symbol, price_usd, volume_24h, liquidity, price_change_24h, snapshot_at
+            FROM token_snapshots
+            WHERE LOWER(token_address) IN (${sql.join(addrs.map(a => sql`${a}`), sql`, `)})
+            ORDER BY LOWER(token_address), snapshot_at DESC
+          `);
+
+          for (const snap of latestSnaps.rows as any[]) {
+            const addr = snap.token_address.toLowerCase();
+            const proj = projMap.get(addr);
+            const bldr = proj ? builderMap.get(proj.builderId) : null;
+            topTokens.push({
+              tokenAddress: snap.token_address,
+              symbol: snap.symbol || proj?.tokenSymbol || "???",
+              name: proj?.name || snap.symbol || "Unknown",
+              builderDisplayName: bldr?.displayName || "Unknown",
+              builderId: proj?.builderId || 0,
+              priceUsd: snap.price_usd,
+              volume24h: Number(snap.volume_24h) || 0,
+              liquidity: Number(snap.liquidity) || 0,
+              priceChange24h: Number(snap.price_change_24h) || 0,
+              status: proj?.status || "live",
+            });
+          }
+          topTokens.sort((a, b) => b.volume24h - a.volume24h);
+          topTokens = topTokens.slice(0, 10);
+        }
+      }
+
+      res.json({ builders: topBuilders, agents: topAgents, tokens: topTokens });
     } catch (error) {
       console.error("Leaderboard error:", error);
       res.status(500).json({ message: "Failed to get leaderboard" });
