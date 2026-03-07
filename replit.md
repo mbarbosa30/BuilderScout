@@ -77,10 +77,14 @@ The project is a full-stack TypeScript application.
 - **Bankr Agent API**: For wallet monitoring and natural language agent interaction.
 - **SelfClaw API**: AI agent registry and Proof of Contribution (PoC) scores. Public API (no key needed). Lookups by wallet address via `/v1/lookup/:identifier`. Service: `server/services/selfclaw.ts` with 30-minute in-memory cache. Data persisted to `builders.selfclaw_agents` jsonb column; synced on wallet sign-in and via "Sync" button (alongside Talent Protocol). Builder profile shows agent cards with PoC score breakdown (verification, commerce, reputation, build, social, referral). Leaderboard shows agent count badge per builder from DB.
 
+### Production Domain
+- **URL**: `https://builderscout.ai`
+
 ### Bankr Agent Profile
 - **Slug**: `builderscout` (at bankr.bot/agents/builderscout)
-- **Status**: Created, pending approval
-- **Token**: Not yet linked (requires deployer/fee beneficiary wallet match)
+- **Status**: Approved
+- **Profile Image**: `https://builderscout.ai/builderscout-agent.jpg` (served from `client/public/`)
+- **Token**: $SCOUT (`0x8fe435d4f6900bbbe6b48431b91833f69beacba3`)
 
 ### Installed Agent Skills (`.agents/skills/`)
 49 skills installed from 4 repositories:
