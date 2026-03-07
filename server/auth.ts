@@ -1802,9 +1802,13 @@ Keep responses under 300 words. Focus on actionable next steps.`;
       const { prompt } = schema.parse(req.body);
 
       const handle = builder.twitterHandle;
-      const wallet = builder.mainWallet || "";
-      const context = `The user asking is @${handle}${wallet ? ` (wallet: ${wallet})` : ""}. When they say "I", "my", "me", or "mine", they mean @${handle}. `;
-      const contextualizedPrompt = context + prompt;
+      const rewritten = prompt
+        .replace(/\bmy\b/gi, `@${handle}'s`)
+        .replace(/\b[Ii]\b(?!\w)/g, `@${handle}`)
+        .replace(/\bme\b/gi, `@${handle}`)
+        .replace(/\bmine\b/gi, `@${handle}'s`);
+      const context = `This is about @${handle} on X. Look up everything by their X handle @${handle}, NOT by wallet address. `;
+      const contextualizedPrompt = context + rewritten;
 
       const result = await bankr.submitPrompt(contextualizedPrompt);
       res.json(result);
