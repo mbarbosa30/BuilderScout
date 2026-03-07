@@ -229,52 +229,6 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="border-t border-foreground/10" data-testid="section-scout-metrics">
-          <div className="max-w-5xl mx-auto px-6 py-12 md:py-16">
-            <div className="flex items-center justify-between mb-6">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-metrics">$SCOUT Live</p>
-              <a
-                href="/scout"
-                className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
-                data-testid="link-metrics-scout-analytics"
-              >
-                Analytics &rarr;
-              </a>
-            </div>
-            <div className="flex flex-wrap items-baseline gap-6 sm:gap-0 font-mono">
-              <div className="pr-6 sm:pr-10" data-testid="stat-scout-price">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Price</p>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-2xl sm:text-3xl font-bold text-foreground">
-                    {scoutSummary ? formatTickerPrice(scoutSummary.price) : "—"}
-                  </span>
-                  {scoutSummary?.priceChange24h != null && (
-                    <span className={`text-xs font-medium inline-flex items-center gap-0.5 ${scoutSummary.priceChange24h >= 0 ? "text-green-600" : "text-red-600"}`}>
-                      {scoutSummary.priceChange24h >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                      {scoutSummary.priceChange24h >= 0 ? "+" : ""}{scoutSummary.priceChange24h.toFixed(1)}%
-                    </span>
-                  )}
-                </div>
-              </div>
-              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
-              <div className="px-0 sm:px-10" data-testid="stat-scout-volume">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
-                <span className="text-xl sm:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.volume24h) : "—"}</span>
-              </div>
-              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
-              <div className="px-0 sm:px-10" data-testid="stat-scout-liquidity">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
-                <span className="text-xl sm:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.liquidity) : "—"}</span>
-              </div>
-              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
-              <div className="pl-0 sm:pl-10" data-testid="stat-scout-mcap">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Cap</p>
-                <span className="text-xl sm:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.marketCap) : "—"}</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
         <section className="border-t border-foreground/10" data-testid="section-traction">
           <div className="max-w-5xl mx-auto px-6 py-12 md:py-16">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6" data-testid="badge-traction">Platform Traction</p>
@@ -408,6 +362,52 @@ export default function Landing() {
                   <p className="text-sm text-muted-foreground leading-relaxed">{feature.description}</p>
                 </div>
               ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="border-t border-foreground/10" data-testid="section-scout-metrics">
+          <div className="max-w-5xl mx-auto px-6 py-12 md:py-16">
+            <div className="flex items-center justify-between mb-6">
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-metrics">$SCOUT Live</p>
+              <a
+                href="/scout"
+                className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+                data-testid="link-metrics-scout-analytics"
+              >
+                Analytics &rarr;
+              </a>
+            </div>
+            <div className="flex flex-wrap items-baseline gap-6 sm:gap-0 font-mono">
+              <div className="pr-6 sm:pr-10" data-testid="stat-scout-price">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Price</p>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl sm:text-3xl font-bold text-foreground">
+                    {scoutSummary ? formatTickerPrice(scoutSummary.price) : "—"}
+                  </span>
+                  {scoutSummary?.priceChange24h != null && (
+                    <span className={`text-xs font-medium inline-flex items-center gap-0.5 ${scoutSummary.priceChange24h >= 0 ? "text-green-600" : "text-red-600"}`}>
+                      {scoutSummary.priceChange24h >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                      {scoutSummary.priceChange24h >= 0 ? "+" : ""}{scoutSummary.priceChange24h.toFixed(1)}%
+                    </span>
+                  )}
+                </div>
+              </div>
+              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <div className="px-0 sm:px-10" data-testid="stat-scout-volume">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
+                <span className="text-xl sm:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.volume24h) : "—"}</span>
+              </div>
+              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <div className="px-0 sm:px-10" data-testid="stat-scout-liquidity">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
+                <span className="text-xl sm:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.liquidity) : "—"}</span>
+              </div>
+              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <div className="pl-0 sm:pl-10" data-testid="stat-scout-mcap">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Cap</p>
+                <span className="text-xl sm:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.marketCap) : "—"}</span>
+              </div>
             </div>
           </div>
         </section>
