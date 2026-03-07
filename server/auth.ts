@@ -253,6 +253,13 @@ export function registerAuthRoutes(app: Express) {
         .where(eq(users.walletAddress, normalizedWallet));
 
       if (existingUser) {
+        if (existingUser.builderId) {
+          const [bldr] = await db.select().from(builders).where(eq(builders.id, existingUser.builderId));
+          if (bldr && !bldr.builderCode && bldr.talentId && !bldr.talentId.startsWith("wallet_")) {
+            const code = await generateBuilderCode(normalizedWallet);
+            await db.update(builders).set({ builderCode: code, codeWallet: normalizedWallet, updatedAt: new Date() }).where(eq(builders.id, bldr.id));
+          }
+        }
         req.session.userId = existingUser.id;
         return res.json(safeUser(existingUser));
       }
@@ -889,6 +896,13 @@ function registerBuilderRoutes(app: Express) {
         }
       } catch {}
 
+      let builderCode = builder.builderCode;
+      let codeWallet = builder.codeWallet;
+      if (!builderCode && builder.mainWallet) {
+        builderCode = await generateBuilderCode(builder.mainWallet);
+        codeWallet = builder.mainWallet;
+      }
+
       const [updated] = await db
         .update(builders)
         .set({
@@ -906,6 +920,8 @@ function registerBuilderRoutes(app: Express) {
           githubHandle,
           credentials,
           selfclawAgents,
+          builderCode,
+          codeWallet,
           updatedAt: new Date(),
         })
         .where(eq(builders.id, builder.id))
