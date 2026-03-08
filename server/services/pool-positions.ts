@@ -1,8 +1,13 @@
 import { storage } from "../storage";
 
 const POSM_ADDRESS = "0x7C5f5A4bBd8fD63184577525326123B519429bDc";
-const BASE_RPC = "https://mainnet.base.org";
 const DEFAULT_POOL_WALLET = "0x3fE8269BB22Ea3901DFE4db18b241a87807F95D2";
+
+function getBaseRpc(): string {
+  const alchemyKey = process.env.ALCHEMY_API_KEY;
+  if (alchemyKey) return `https://base-mainnet.g.alchemy.com/v2/${alchemyKey}`;
+  return "https://mainnet.base.org";
+}
 
 const TOKEN_URI_SELECTOR = "0xc87b56dd";
 
@@ -41,9 +46,10 @@ let cacheTimestamp = 0;
 const CACHE_TTL = 5 * 60 * 1000;
 
 async function rpcCall(method: string, params: any[], retries = 2): Promise<any> {
+  const rpcUrl = getBaseRpc();
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const res = await fetch(BASE_RPC, {
+      const res = await fetch(rpcUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ jsonrpc: "2.0", method, params, id: 1 }),
