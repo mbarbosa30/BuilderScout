@@ -11,6 +11,7 @@ import { eq, count, desc, sql, and, or, gte, asc, isNotNull } from "drizzle-orm"
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import * as bankr from "./services/bankr";
+import * as review from "./services/review";
 
 const projectStatusEnum = z.enum(["draft", "launched", "live"]);
 const createProjectSchema = z.object({
@@ -1159,6 +1160,54 @@ function registerBuilderRoutes(app: Express) {
     } catch (error: any) {
       console.error("Launch token error:", error);
       res.status(500).json({ error: "Launch failed" });
+    }
+  });
+
+  app.get("/api/builder/review", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+      const existing = await storage.getBuilderReview(user.builderId);
+      if (!existing) return res.status(404).json({ error: "No review found" });
+      res.json(existing);
+    } catch (error: any) {
+      console.error("Get builder review error:", error);
+      res.status(500).json({ error: "Failed to fetch review" });
+    }
+  });
+
+  app.post("/api/builder/review", isAuthenticated, aiLimiter, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const existing = await storage.getBuilderReview(user.builderId);
+      if (existing) {
+        const daysSince = (Date.now() - new Date(existing.reviewedAt).getTime()) / (1000 * 60 * 60 * 24);
+        if (daysSince < 7) {
+          const nextAvailable = new Date(new Date(existing.reviewedAt).getTime() + 7 * 24 * 60 * 60 * 1000);
+          return res.status(429).json({
+            error: "Review limit reached",
+            message: "You can request one review per week",
+            nextAvailableAt: nextAvailable.toISOString(),
+            daysRemaining: Math.ceil(7 - daysSince),
+          });
+        }
+      }
+
+      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      if (!builder) return res.status(404).json({ error: "Builder profile not found" });
+
+      const result = await review.deepReviewBuilder(builder);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Builder self-review error:", error);
+      const msg = error.message?.includes("XAI_API_KEY") ? "AI service is not configured" : "Failed to perform review";
+      res.status(500).json({ error: msg });
     }
   });
 

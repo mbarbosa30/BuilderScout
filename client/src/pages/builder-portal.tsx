@@ -25,6 +25,8 @@ import {
   Rocket,
   Globe,
   Sparkles,
+  FileSearch,
+  Clock,
   Settings,
   FolderOpen,
   Loader2,
@@ -1041,6 +1043,51 @@ export default function BuilderPortal() {
     enabled: user?.role === "builder",
   });
 
+  const { data: builderReview, isLoading: reviewLoading } = useQuery<{
+    id: number;
+    builderId: number;
+    reviewText: string;
+    overallScore: number;
+    twitterScore: number | null;
+    githubScore: number | null;
+    builderProfileScore: number | null;
+    reviewedAt: string;
+  }>({
+    queryKey: ["/api/builder/review"],
+    queryFn: async () => {
+      const res = await fetch("/api/builder/review", { credentials: "include" });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: user?.role === "builder",
+  });
+
+  const requestReviewMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/builder/review", {
+        method: "POST",
+        credentials: "include",
+      });
+      if (res.status === 429) {
+        const data = await res.json();
+        throw new Error(data.message || "Review limit reached — one per week");
+      }
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to perform review");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/review"] });
+      toast({ title: "Review complete", description: "Your AI deep review is ready." });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Review failed", description: err.message, variant: "destructive" });
+    },
+  });
+
   const updateSettingsMutation = useMutation({
     mutationFn: async (updates: Partial<BuilderSettings>) => {
       const res = await fetch("/api/builder/settings", {
@@ -1650,6 +1697,98 @@ export default function BuilderPortal() {
                       </div>
                     </section>
                   )}
+
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-deep-review">
+                    <div className="flex items-center justify-between mb-4">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                        <FileSearch className="h-4 w-4" /> AI Deep Review
+                      </h2>
+                      {(() => {
+                        const canRequest = !builderReview || (Date.now() - new Date(builderReview.reviewedAt).getTime()) >= 7 * 24 * 60 * 60 * 1000;
+                        const daysRemaining = builderReview ? Math.ceil(7 - (Date.now() - new Date(builderReview.reviewedAt).getTime()) / (1000 * 60 * 60 * 24)) : 0;
+                        return (
+                          <div className="flex items-center gap-2">
+                            {!canRequest && daysRemaining > 0 && (
+                              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground flex items-center gap-1">
+                                <Clock className="h-3 w-3" /> Next in {daysRemaining}d
+                              </span>
+                            )}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => requestReviewMutation.mutate()}
+                              disabled={requestReviewMutation.isPending || !canRequest}
+                              className="font-mono text-[10px] uppercase tracking-[0.1em]"
+                              data-testid="button-request-review"
+                            >
+                              {requestReviewMutation.isPending ? (
+                                <><Loader2 className="h-3 w-3 animate-spin mr-1" /> Analyzing...</>
+                              ) : builderReview ? (
+                                "New Review"
+                              ) : (
+                                "Request Review"
+                              )}
+                            </Button>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    {!builderReview && !reviewLoading && !requestReviewMutation.isPending && (
+                      <div className="text-center py-8">
+                        <FileSearch className="h-8 w-8 text-muted-foreground mx-auto mb-3 opacity-50" />
+                        <p className="text-sm text-muted-foreground mb-1">No review yet</p>
+                        <p className="text-xs text-muted-foreground">
+                          Get a comprehensive AI analysis of your X posts, GitHub repos, and builder profile.
+                        </p>
+                      </div>
+                    )}
+
+                    {requestReviewMutation.isPending && (
+                      <div className="text-center py-8">
+                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground mx-auto mb-3" />
+                        <p className="text-sm text-muted-foreground">Analyzing your profile, X posts, and GitHub repos...</p>
+                        <p className="text-xs text-muted-foreground mt-1">This may take 10-15 seconds.</p>
+                      </div>
+                    )}
+
+                    {builderReview && !requestReviewMutation.isPending && (
+                      <>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                          {[
+                            { label: "Overall", score: builderReview.overallScore },
+                            { label: "X / Twitter", score: builderReview.twitterScore },
+                            { label: "GitHub", score: builderReview.githubScore },
+                            { label: "Profile", score: builderReview.builderProfileScore },
+                          ].map(({ label, score }) => {
+                            const color = score == null ? "text-muted-foreground" : score >= 80 ? "text-green-500" : score >= 60 ? "text-yellow-500" : score >= 40 ? "text-orange-500" : "text-red-500";
+                            const bg = score == null ? "border-border" : score >= 80 ? "border-green-500/30 bg-green-500/[0.03]" : score >= 60 ? "border-yellow-500/30 bg-yellow-500/[0.03]" : score >= 40 ? "border-orange-500/30 bg-orange-500/[0.03]" : "border-red-500/30 bg-red-500/[0.03]";
+                            return (
+                              <div key={label} className={`border p-3 ${bg}`} data-testid={`stat-review-${label.toLowerCase().replace(/[^a-z]/g, "")}`}>
+                                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">{label}</p>
+                                <p className={`font-mono text-xl font-bold ${color}`}>{score != null ? score : "N/A"}</p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-3 flex items-center gap-1">
+                          <Clock className="h-3 w-3" /> Reviewed {new Date(builderReview.reviewedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                        </p>
+                        <div className="border border-border p-4 text-sm leading-relaxed prose prose-sm prose-invert max-w-none [&_h3]:font-mono [&_h3]:text-xs [&_h3]:uppercase [&_h3]:tracking-[0.15em] [&_h3]:font-medium [&_h3]:mt-4 [&_h3]:mb-2 [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-1 [&_li]:text-muted-foreground [&_strong]:text-foreground [&_p]:text-muted-foreground" data-testid="text-review-content">
+                          {builderReview.reviewText.split("\n").map((line, i) => {
+                            if (line.startsWith("### ")) return <h3 key={i}>{line.slice(4)}</h3>;
+                            if (line.startsWith("- ")) {
+                              const parts = line.slice(2).split(/\*\*(.*?)\*\*/g);
+                              return <ul key={i}><li>{parts.map((part, j) => j % 2 === 1 ? <strong key={j}>{part}</strong> : part)}</li></ul>;
+                            }
+                            if (line.trim() === "") return <br key={i} />;
+                            const parts = line.split(/\*\*(.*?)\*\*/g);
+                            return <p key={i}>{parts.map((part, j) => j % 2 === 1 ? <strong key={j}>{part}</strong> : part)}</p>;
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </section>
 
                   {analytics && (
                     <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-analytics">
