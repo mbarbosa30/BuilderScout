@@ -141,8 +141,8 @@ let discoverCache: { data: TalentProfile[]; timestamp: number; key: string } | n
 const DISCOVER_CACHE_TTL = 30 * 60 * 1000;
 
 export async function getProfile(id: string, accountSource?: string): Promise<TalentProfile | null> {
-  const apiKey = getApiKey();
   try {
+    const apiKey = getApiKey();
     const params = new URLSearchParams({ id });
     if (accountSource && ["wallet", "github", "farcaster"].includes(accountSource)) {
       params.set("account_source", accountSource);
@@ -166,8 +166,8 @@ export async function getProfile(id: string, accountSource?: string): Promise<Ta
 }
 
 export async function getScore(id: string, accountSource?: string, scorerSlug?: string): Promise<TalentScore | null> {
-  const apiKey = getApiKey();
   try {
+    const apiKey = getApiKey();
     const params = new URLSearchParams({ id });
     if (accountSource && ["wallet", "github", "farcaster"].includes(accountSource)) {
       params.set("account_source", accountSource);
@@ -219,8 +219,8 @@ export async function searchProfiles(
   perPage = 25,
   sort?: Record<string, any>
 ): Promise<{ profiles: TalentProfile[]; total: number }> {
-  const apiKey = getApiKey();
   try {
+    const apiKey = getApiKey();
     const params = new URLSearchParams({
       query: JSON.stringify(query),
       page: String(page),
@@ -251,8 +251,8 @@ export async function searchByIdentity(identity: string, page = 1): Promise<{ pr
 }
 
 async function getScoreDirect(id: string, scorerSlug?: string): Promise<TalentScore | null> {
-  const apiKey = getApiKey();
   try {
+    const apiKey = getApiKey();
     const params = new URLSearchParams({ id });
     if (scorerSlug) params.set("scorer_slug", scorerSlug);
     const res = await fetch(`${TALENT_API_BASE}/score?${params}`, {
@@ -313,8 +313,8 @@ export async function getTopBuilders(page = 1, perPage = 25): Promise<{ profiles
 }
 
 export async function getSocials(id: string): Promise<TalentSocial[]> {
-  const apiKey = getApiKey();
   try {
+    const apiKey = getApiKey();
     const params = new URLSearchParams({ id });
     const res = await fetch(`${TALENT_API_BASE}/socials?${params}`, {
       headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
@@ -332,8 +332,8 @@ export async function getSocials(id: string): Promise<TalentSocial[]> {
 }
 
 export async function getDataPoints(id: string, credentialSlug: string): Promise<DataPoint[]> {
-  const apiKey = getApiKey();
   try {
+    const apiKey = getApiKey();
     const params = new URLSearchParams({ id, credential_slug: credentialSlug });
     const res = await fetch(`${TALENT_API_BASE}/data_points?${params}`, {
       headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
@@ -405,8 +405,8 @@ export async function getBuilderCredentials(talentId: string): Promise<BuilderCr
 }
 
 export async function getScorersMetadata(): Promise<{ slug: string; name: string; description: string; finalized: boolean }[]> {
-  const apiKey = getApiKey();
   try {
+    const apiKey = getApiKey();
     const res = await fetch(`${TALENT_API_BASE}/scorers_meta`, {
       headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
     });
@@ -696,8 +696,8 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
 }
 
 export async function getCredentialsMeta(): Promise<CredentialMeta[]> {
-  const apiKey = getApiKey();
   try {
+    const apiKey = getApiKey();
     const res = await fetch(`${TALENT_API_BASE}/data_issuers_meta`, {
       headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
     });
@@ -823,47 +823,51 @@ export async function searchEvents(
   page: number = 1,
   perPage: number = 25,
 ): Promise<EventSearchResult> {
-  const apiKey = getApiKey();
-  const cacheKey = JSON.stringify({ query, sort, page, perPage });
-  const cached = eventCache.get(cacheKey);
-  if (cached && Date.now() - cached.timestamp < EVENT_CACHE_TTL) {
-    return cached.data;
+  const emptyResult: EventSearchResult = { events: [], pagination: { current_page: page, last_page: 1, total: 0, total_for_page: 0 } };
+  try {
+    const apiKey = getApiKey();
+    const cacheKey = JSON.stringify({ query, sort, page, perPage });
+    const cached = eventCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < EVENT_CACHE_TTL) {
+      return cached.data;
+    }
+
+    const params = new URLSearchParams();
+    params.set("query", JSON.stringify(query));
+    if (sort) params.set("sort", JSON.stringify(sort));
+    params.set("page", String(page));
+    params.set("per_page", String(perPage));
+
+    const res = await fetch(`${TALENT_API_BASE}/search/advanced/events?${params}`, {
+      headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
+    });
+
+    if (!res.ok) {
+      return emptyResult;
+    }
+
+    const data = await res.json();
+    const result: EventSearchResult = {
+      events: (data.events || []).map((e: any) => ({
+        id: e.id,
+        type: e.type,
+        date: e.date,
+        account: e.account || undefined,
+        data: e.data || undefined,
+      })),
+      pagination: {
+        current_page: data.pagination?.current_page || page,
+        last_page: data.pagination?.last_page || 1,
+        total: data.pagination?.total || 0,
+        total_for_page: data.pagination?.total_for_page || 0,
+      },
+    };
+
+    eventCache.set(cacheKey, { data: result, timestamp: Date.now() });
+    return result;
+  } catch {
+    return emptyResult;
   }
-
-  const params = new URLSearchParams();
-  params.set("query", JSON.stringify(query));
-  if (sort) params.set("sort", JSON.stringify(sort));
-  params.set("page", String(page));
-  params.set("per_page", String(perPage));
-
-  const res = await fetch(`${TALENT_API_BASE}/search/advanced/events?${params}`, {
-    headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
-  });
-
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Events search failed (${res.status}): ${text}`);
-  }
-
-  const data = await res.json();
-  const result: EventSearchResult = {
-    events: (data.events || []).map((e: any) => ({
-      id: e.id,
-      type: e.type,
-      date: e.date,
-      account: e.account || undefined,
-      data: e.data || undefined,
-    })),
-    pagination: {
-      current_page: data.pagination?.current_page || page,
-      last_page: data.pagination?.last_page || 1,
-      total: data.pagination?.total || 0,
-      total_for_page: data.pagination?.total_for_page || 0,
-    },
-  };
-
-  eventCache.set(cacheKey, { data: result, timestamp: Date.now() });
-  return result;
 }
 
 export async function getBuilderEvents(

@@ -944,39 +944,50 @@ function registerBuilderRoutes(app: Express) {
         return res.status(404).json({ message: "Builder not found" });
       }
 
-      let talentProfile = null;
-      try {
-        talentProfile = await talent.getProfile(builder.mainWallet, "wallet");
-      } catch (e) {
-        return res.status(502).json({ message: "Could not reach Talent Protocol" });
-      }
+      const warnings: string[] = [];
 
-      if (!talentProfile) {
-        return res.json({ message: "No Talent Protocol profile found for this wallet", builder });
-      }
+      const talentProfile = await talent.getProfile(builder.mainWallet, "wallet");
 
-      let score: number | null = null;
-      try {
-        const scoreData = await talent.getScore(talentProfile.id, undefined, "builder_score");
-        score = scoreData?.points ?? null;
-      } catch {}
-
-      let socials: any[] = [];
-      try {
-        socials = await talent.getSocials(talentProfile.id);
-      } catch {}
-
-      const twitterHandle = socials.find(
-        (s: any) => s.source === "twitter" || s.source === "x"
-      )?.name || builder.twitterHandle;
-      const githubHandle = socials.find(
-        (s: any) => s.source === "github"
-      )?.name || builder.githubHandle;
-
+      let score: number | null = builder.score;
+      let twitterHandle = builder.twitterHandle;
+      let githubHandle = builder.githubHandle;
       let credentials = builder.credentials;
-      try {
-        credentials = await talent.getBuilderCredentials(talentProfile.id);
-      } catch {}
+      const updateFields: Record<string, any> = {};
+
+      if (talentProfile) {
+        try {
+          const scoreData = await talent.getScore(talentProfile.id, undefined, "builder_score");
+          score = scoreData?.points ?? builder.score;
+        } catch {}
+
+        let socials: any[] = [];
+        try {
+          socials = await talent.getSocials(talentProfile.id);
+        } catch {}
+
+        twitterHandle = socials.find(
+          (s: any) => s.source === "twitter" || s.source === "x"
+        )?.name || builder.twitterHandle;
+        githubHandle = socials.find(
+          (s: any) => s.source === "github"
+        )?.name || builder.githubHandle;
+
+        try {
+          credentials = await talent.getBuilderCredentials(talentProfile.id);
+        } catch {}
+
+        updateFields.talentId = talentProfile.id;
+        updateFields.displayName = talentProfile.displayName || talentProfile.name || builder.displayName;
+        updateFields.name = talentProfile.name || builder.name;
+        updateFields.bio = talentProfile.bio || builder.bio;
+        updateFields.imageUrl = talentProfile.imageUrl || builder.imageUrl;
+        updateFields.humanCheckmark = talentProfile.humanCheckmark ?? builder.humanCheckmark;
+        updateFields.tags = talentProfile.tags || builder.tags;
+        updateFields.mainRole = talentProfile.mainRole || builder.mainRole;
+        updateFields.rankPosition = talentProfile.rankPosition ?? builder.rankPosition;
+      } else {
+        warnings.push("Could not reach Talent Protocol — kept existing profile data");
+      }
 
       let selfclawAgents = builder.selfclawAgents;
       try {
@@ -997,15 +1008,7 @@ function registerBuilderRoutes(app: Express) {
       const [updated] = await db
         .update(builders)
         .set({
-          talentId: talentProfile.id,
-          displayName: talentProfile.displayName || talentProfile.name || builder.displayName,
-          name: talentProfile.name || builder.name,
-          bio: talentProfile.bio || builder.bio,
-          imageUrl: talentProfile.imageUrl || builder.imageUrl,
-          humanCheckmark: talentProfile.humanCheckmark ?? builder.humanCheckmark,
-          tags: talentProfile.tags || builder.tags,
-          mainRole: talentProfile.mainRole || builder.mainRole,
-          rankPosition: talentProfile.rankPosition ?? builder.rankPosition,
+          ...updateFields,
           score,
           twitterHandle,
           githubHandle,
@@ -1018,7 +1021,11 @@ function registerBuilderRoutes(app: Express) {
         .where(eq(builders.id, builder.id))
         .returning();
 
-      res.json(updated);
+      if (warnings.length > 0) {
+        res.json({ ...updated, _warnings: warnings });
+      } else {
+        res.json(updated);
+      }
     } catch (error) {
       console.error("Refresh builder profile error:", error);
       res.status(500).json({ message: "Failed to refresh profile" });
