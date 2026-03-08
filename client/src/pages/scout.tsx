@@ -732,6 +732,33 @@ export default function ScoutPage() {
     refetchInterval: 300000,
   });
 
+  const { data: poolPositions } = useQuery<{
+    positions: Array<{
+      tokenId: number;
+      pairName: string;
+      token0: { symbol: string; address: string };
+      token1: { symbol: string; address: string };
+      feeTier: string;
+      liquidityUSD: number | null;
+      volume24h: number | null;
+      priceChange24h: number | null;
+      estimatedDailyFees: number | null;
+      dexScreenerUrl: string | null;
+      buys24h: number | null;
+      sells24h: number | null;
+    }>;
+    summary: {
+      totalLiquidityUSD: number;
+      totalVolume24h: number;
+      totalEstimatedDailyFees: number;
+      poolCount: number;
+      poolWallet: string;
+    };
+  }>({
+    queryKey: ["/api/public/pool-positions"],
+    refetchInterval: 60000,
+  });
+
   const volumeFlow = historyData?.volumeFlow ?? [];
   const feeRevenue = historyData?.feeRevenue ?? [];
 
@@ -996,6 +1023,88 @@ export default function ScoutPage() {
                 ))}
               </div>
             </div>
+
+            {poolPositions && poolPositions.positions.length > 0 && (
+              <div className="border-t border-foreground/10 py-4" data-testid="section-platform-pools">
+                <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
+                  Platform Pools ({poolPositions.summary.poolCount} v4 positions)
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                  <div className="bg-foreground/[0.03] border border-foreground/8 p-2.5">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">Total Liquidity</p>
+                    <p className="font-mono text-sm font-medium" data-testid="text-platform-pools-liquidity">{formatUsd(poolPositions.summary.totalLiquidityUSD)}</p>
+                  </div>
+                  <div className="bg-foreground/[0.03] border border-foreground/8 p-2.5">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">24h Volume</p>
+                    <p className="font-mono text-sm font-medium" data-testid="text-platform-pools-volume">{formatUsd(poolPositions.summary.totalVolume24h)}</p>
+                  </div>
+                  <div className="bg-foreground/[0.03] border border-foreground/8 p-2.5">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">Est. Daily Fees</p>
+                    <p className="font-mono text-sm font-medium text-green-500" data-testid="text-platform-pools-fees">{formatUsd(poolPositions.summary.totalEstimatedDailyFees)}</p>
+                  </div>
+                  <div className="bg-foreground/[0.03] border border-foreground/8 p-2.5">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">Pool Wallet</p>
+                    <p className="font-mono text-xs text-muted-foreground truncate" data-testid="text-platform-pools-wallet">
+                      <a
+                        href={`https://base.blockscout.com/address/${poolPositions.summary.poolWallet}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:text-foreground transition-colors"
+                      >
+                        {poolPositions.summary.poolWallet.slice(0, 6)}...{poolPositions.summary.poolWallet.slice(-4)}
+                      </a>
+                    </p>
+                  </div>
+                </div>
+                <div className="space-y-0">
+                  {poolPositions.positions.map((pos, idx) => (
+                    <div
+                      key={pos.tokenId}
+                      className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-foreground/8 first:border-t-0 hover:bg-foreground/[0.03] transition-colors"
+                      data-testid={`row-platform-pool-${idx}`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-xs font-medium">{pos.token0.symbol}</span>
+                          <span className="text-muted-foreground/50 font-mono text-xs">/</span>
+                          <span className="font-mono text-xs text-muted-foreground">{pos.token1.symbol}</span>
+                        </div>
+                        <span className="font-mono text-[9px] px-1.5 py-0.5 border border-foreground/10 text-muted-foreground/60">v4 {pos.feeTier}</span>
+                        {pos.dexScreenerUrl && (
+                          <a
+                            href={pos.dexScreenerUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-muted-foreground/60 hover:text-foreground transition-colors"
+                            data-testid={`link-platform-pool-${idx}`}
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-4 sm:gap-6 text-right">
+                        <div>
+                          <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Liquidity</p>
+                          <p className="font-mono text-xs">{pos.liquidityUSD != null ? formatUsd(pos.liquidityUSD) : "—"}</p>
+                        </div>
+                        <div>
+                          <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Volume 24h</p>
+                          <p className="font-mono text-xs">{pos.volume24h != null ? formatUsd(pos.volume24h) : "—"}</p>
+                        </div>
+                        <div>
+                          <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Est. Fees</p>
+                          <p className="font-mono text-xs text-green-500">{pos.estimatedDailyFees != null ? formatUsd(pos.estimatedDailyFees) : "—"}</p>
+                        </div>
+                        <div>
+                          <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">24h</p>
+                          <PriceChange value={pos.priceChange24h ?? null} />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="border-t border-foreground/10 py-4">
               <p className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">Volume Breakdown</p>

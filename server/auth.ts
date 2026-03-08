@@ -12,6 +12,7 @@ import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import * as bankr from "./services/bankr";
 import * as review from "./services/review";
+import * as poolPositions from "./services/pool-positions";
 
 const projectStatusEnum = z.enum(["draft", "launched", "live"]);
 const createProjectSchema = z.object({
@@ -522,6 +523,16 @@ export function registerAuthRoutes(app: Express) {
     } catch (error) {
       console.error("Public stats error:", error);
       res.status(500).json({ message: "Failed to get stats" });
+    }
+  });
+
+  app.get("/api/public/pool-positions", async (_req, res) => {
+    try {
+      const result = await poolPositions.getPoolPositions();
+      res.json(result);
+    } catch (error) {
+      console.error("Pool positions error:", error);
+      res.status(500).json({ message: "Failed to get pool positions" });
     }
   });
 

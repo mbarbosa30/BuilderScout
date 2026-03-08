@@ -1894,6 +1894,8 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
 
   const [aiModel, setAiModel] = useState(configData.aiModel || "grok-4-1-fast");
   const [builderCode, setBuilderCode] = useState(configData.builderCode || "bc_h8a7i5lp");
+  const [poolWalletAddress, setPoolWalletAddress] = useState(configData.poolWalletAddress || "0x3fE8269BB22Ea3901DFE4db18b241a87807F95D2");
+  const [poolPositionTokenIds, setPoolPositionTokenIds] = useState(configData.poolPositionTokenIds || "");
 
   useEffect(() => {
     setThreshold(parseInt(configData.minThreshold || "85"));
@@ -1910,6 +1912,8 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
     setFollowerNetworks(configData.followerNetworks || "");
     setAiModel(configData.aiModel || "grok-4-1-fast");
     setBuilderCode(configData.builderCode || "bc_h8a7i5lp");
+    setPoolWalletAddress(configData.poolWalletAddress || "0x3fE8269BB22Ea3901DFE4db18b241a87807F95D2");
+    setPoolPositionTokenIds(configData.poolPositionTokenIds || "");
   }, [configData]);
 
   const handleSave = () => {
@@ -1928,6 +1932,8 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
       followerNetworks,
       aiModel,
       builderCode,
+      poolWalletAddress,
+      poolPositionTokenIds,
     });
   };
 
@@ -1953,9 +1959,11 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
       keywords !== (configData.keywords || "") ||
       followerNetworks !== (configData.followerNetworks || "") ||
       aiModel !== (configData.aiModel || "grok-4-1-fast") ||
-      builderCode !== (configData.builderCode || "bc_h8a7i5lp")
+      builderCode !== (configData.builderCode || "bc_h8a7i5lp") ||
+      poolWalletAddress !== (configData.poolWalletAddress || "0x3fE8269BB22Ea3901DFE4db18b241a87807F95D2") ||
+      poolPositionTokenIds !== (configData.poolPositionTokenIds || "")
     );
-  }, [threshold, maxLaunches, frequency, autoLaunch, autoCollab, manualApproval, xHandle, studioName, studioBio, watchAccounts, keywords, followerNetworks, aiModel, builderCode, configData]);
+  }, [threshold, maxLaunches, frequency, autoLaunch, autoCollab, manualApproval, xHandle, studioName, studioBio, watchAccounts, keywords, followerNetworks, aiModel, builderCode, poolWalletAddress, poolPositionTokenIds, configData]);
 
   const configSections = [
     { id: "identity", label: "Identity" },
@@ -1964,6 +1972,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
     { id: "ai-model", label: "AI Model" },
     { id: "behavior", label: "Behavior" },
     { id: "onchain", label: "Onchain" },
+    { id: "pools", label: "Pools" },
   ];
   if (isAdmin) configSections.push({ id: "users", label: "Users" });
 
@@ -2174,6 +2183,59 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
 
           <OnchainSection builderCode={builderCode} setBuilderCode={setBuilderCode} />
         </div>
+
+        <div id="config-pools" className="border-t border-foreground/10 py-6 scroll-mt-20">
+          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Platform Pools — Uniswap v4 LP Positions</p>
+          <div className="space-y-5">
+            <div className="space-y-2">
+              <Label className="text-sm">Pool Wallet Address</Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                The wallet that holds the platform's Uniswap v4 LP position NFTs for SCOUT pairs.
+              </p>
+              <Input
+                value={poolWalletAddress}
+                onChange={(e) => setPoolWalletAddress(e.target.value)}
+                placeholder="0x3fE8269BB22Ea3901DFE4db18b241a87807F95D2"
+                className="h-9 text-sm font-mono max-w-lg"
+                data-testid="input-pool-wallet-address"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-sm">Position Token IDs</Label>
+              <p className="text-xs text-muted-foreground mb-2">
+                Comma-separated Uniswap v4 position NFT token IDs held by the pool wallet. These are displayed on the public SCOUT analytics page.
+              </p>
+              <Input
+                value={poolPositionTokenIds}
+                onChange={(e) => setPoolPositionTokenIds(e.target.value)}
+                placeholder="1987741,1980268,..."
+                className="h-9 text-sm font-mono max-w-lg"
+                data-testid="input-pool-position-token-ids"
+              />
+              <p className="text-[11px] text-muted-foreground mt-1.5">
+                Find token IDs on{" "}
+                <a
+                  href={`https://app.uniswap.org/positions?chain=base&address=${poolWalletAddress}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline inline-flex items-center gap-1"
+                >
+                  Uniswap Positions <ExternalLink className="h-3 w-3" />
+                </a>
+                <span className="mx-2 text-foreground/20">|</span>
+                <a
+                  href={`https://base.blockscout.com/address/${poolWalletAddress}?tab=tokens_nfts`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-muted-foreground hover:text-foreground hover:underline inline-flex items-center gap-1"
+                >
+                  View on Blockscout <ExternalLink className="h-3 w-3" />
+                </a>
+              </p>
+            </div>
+          </div>
+        </div>
+
       </div>
 
       <div className={`sticky bottom-0 z-10 max-w-4xl border-t border-foreground/10 pt-4 pb-4 bg-background transition-all ${hasUnsavedChanges ? 'border-t-primary/50' : ''}`}>
