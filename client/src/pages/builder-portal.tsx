@@ -177,6 +177,7 @@ interface LeaderboardBuilder {
   score: number | null;
   rankPosition: number | null;
   humanCheckmark: boolean;
+  walletVerified: boolean;
   mainRole: string | null;
   tags: string[];
   twitterHandle: string | null;
@@ -188,6 +189,13 @@ interface LeaderboardBuilder {
   tokenCount: number;
   totalVolume24h: number;
   socialPosts: number;
+  scoreBreakdown: {
+    talent: number;
+    agents: number;
+    trust: number;
+    token: number;
+    social: number;
+  };
 }
 
 interface LeaderboardAgent {
@@ -554,6 +562,7 @@ export default function BuilderPortal() {
   const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"profile" | "projects" | "earnings" | "feed" | "builders" | "advisor" | "bankr" | "notifications" | "settings">("profile");
+  const [showAllBuilders, setShowAllBuilders] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [postContent, setPostContent] = useState("");
@@ -2446,7 +2455,7 @@ export default function BuilderPortal() {
                       <p className="text-xs text-muted-foreground text-center py-6">No public builders yet.</p>
                     ) : (
                       <div className="space-y-1">
-                        {leaderboard.map((b, i) => (
+                        {(showAllBuilders ? leaderboard : leaderboard.slice(0, 10)).map((b, i) => (
                           <div key={b.id} className="flex items-center gap-3 p-3 border border-border hover:bg-foreground/[0.02] transition-colors" data-testid={`leaderboard-entry-${b.id}`}>
                             <span className="font-mono text-lg font-bold text-muted-foreground w-8 text-right shrink-0" data-testid={`text-rank-${b.id}`}>
                               {i + 1}
@@ -2462,6 +2471,7 @@ export default function BuilderPortal() {
                               <div className="flex items-center gap-2 mb-0.5">
                                 <span className="font-medium text-sm truncate">{b.displayName}</span>
                                 {b.humanCheckmark && <Shield className="h-3 w-3 text-green-500 shrink-0" title="Verified Human" />}
+                                {b.walletVerified && <Wallet className="h-3 w-3 text-blue-500 shrink-0" title="Wallet Verified" />}
                               </div>
                               <div className="flex items-center gap-2 flex-wrap">
                                 {b.mainRole && <span className="font-mono text-[10px] text-muted-foreground">{b.mainRole}</span>}
@@ -2490,12 +2500,21 @@ export default function BuilderPortal() {
                             <div className="text-right shrink-0">
                               <p className="font-mono text-lg font-bold text-green-500" data-testid={`text-score-${b.id}`}>{b.compositeScore}</p>
                               <p className="font-mono text-[9px] text-muted-foreground uppercase">scout score</p>
-                              {b.talentScore > 0 && (
-                                <p className="font-mono text-[9px] text-muted-foreground">talent: {b.talentScore}</p>
+                              {b.rankPosition && (
+                                <p className="font-mono text-[9px] text-muted-foreground">rank #{b.rankPosition}</p>
                               )}
                             </div>
                           </div>
                         ))}
+                        {leaderboard.length > 10 && (
+                          <button
+                            onClick={() => setShowAllBuilders(!showAllBuilders)}
+                            className="w-full py-3 border border-border hover:bg-foreground/[0.02] transition-colors font-mono text-xs text-muted-foreground hover:text-foreground"
+                            data-testid="button-view-more-builders"
+                          >
+                            {showAllBuilders ? "Show Less" : `View More (${leaderboard.length - 10} more)`}
+                          </button>
+                        )}
                       </div>
                     )}
                   </section>

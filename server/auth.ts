@@ -1565,6 +1565,7 @@ Keep responses under 300 words. Focus on actionable next steps.`;
         score: builders.score,
         rankPosition: builders.rankPosition,
         humanCheckmark: builders.humanCheckmark,
+        walletVerified: builders.walletVerified,
         mainRole: builders.mainRole,
         tags: builders.tags,
         twitterHandle: builders.twitterHandle,
@@ -1625,6 +1626,8 @@ Keep responses under 300 words. Focus on actionable next steps.`;
       }
 
       let postCounts: Record<number, number> = {};
+      let likesReceived: Record<number, number> = {};
+      let commentsReceived: Record<number, number> = {};
       if (builderIds.length > 0) {
         const postRows = await db.select({
           builderId: builderPosts.builderId,
@@ -1633,15 +1636,37 @@ Keep responses under 300 words. Focus on actionable next steps.`;
           .where(sql`${builderPosts.builderId} IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})`)
           .groupBy(builderPosts.builderId);
         for (const r of postRows) postCounts[r.builderId] = r.cnt;
+
+        const likeRows = await db.execute(sql`
+          SELECT bp.builder_id, COUNT(pl.id)::int as cnt
+          FROM builder_posts bp
+          JOIN post_likes pl ON pl.post_id = bp.id
+          WHERE bp.builder_id IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})
+          GROUP BY bp.builder_id
+        `);
+        for (const r of likeRows.rows as any[]) likesReceived[r.builder_id] = r.cnt;
+
+        const commentRows = await db.execute(sql`
+          SELECT bp.builder_id, COUNT(pc.id)::int as cnt
+          FROM builder_posts bp
+          JOIN post_comments pc ON pc.post_id = bp.id
+          WHERE bp.builder_id IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})
+          GROUP BY bp.builder_id
+        `);
+        for (const r of commentRows.rows as any[]) commentsReceived[r.builder_id] = r.cnt;
       }
 
-      const maxVolume = Math.max(1, ...Object.values(tokenVolumes));
       const maxPosts = Math.max(1, ...Object.values(postCounts));
+      const maxLikes = Math.max(1, ...Object.values(likesReceived));
+      const maxComments = Math.max(1, ...Object.values(commentsReceived));
 
       const scoredBuilders = publicBuilders.map(({ settings, selfclawAgents, ...rest }) => {
         const scAgents = (selfclawAgents as any)?.agents || [];
         const agentCount = (selfclawAgents as any)?.agentCount || scAgents.length || 0;
         const verifiedAgents = scAgents.filter((a: any) => a.verified);
+        const bestPocScore = verifiedAgents.length > 0
+          ? Math.max(...verifiedAgents.map((a: any) => a.poc?.totalScore || 0))
+          : 0;
         const avgPocScore = verifiedAgents.length > 0
           ? verifiedAgents.reduce((sum: number, a: any) => sum + (a.poc?.totalScore || 0), 0) / verifiedAgents.length
           : 0;
@@ -1655,16 +1680,32 @@ Keep responses under 300 words. Focus on actionable next steps.`;
 
         const tokenCount = projectCounts[rest.id]?.tokenCount || 0;
         const totalVolume24h = tokenVolumes[rest.id] || 0;
-        const socialPosts = postCounts[rest.id] || 0;
+        const posts = postCounts[rest.id] || 0;
+        const likes = likesReceived[rest.id] || 0;
+        const comments = commentsReceived[rest.id] || 0;
 
-        const talentComponent = Math.min(100, rest.score || 0) * 0.40;
-        const agentComponent = Math.min(100, avgPocScore * 2) * 0.20;
-        const humanComponent = rest.humanCheckmark ? 10 : 0;
-        const volNorm = maxVolume > 0 ? Math.min(1, totalVolume24h / maxVolume) : 0;
-        const tokenComponent = (Math.min(1, tokenCount / 3) * 50 + volNorm * 50) * 0.20;
-        const socialComponent = Math.min(100, (socialPosts / maxPosts) * 100) * 0.10;
+        const rank = rest.rankPosition;
+        const talentRaw = rank && rank > 0 ? Math.max(0, 100 - Math.log10(rank) * 25) : 0;
+        const talentComponent = Math.min(100, talentRaw) * 0.40;
 
-        const compositeScore = Math.round((talentComponent + agentComponent + humanComponent + tokenComponent + socialComponent) * 10) / 10;
+        const agentRaw = Math.min(100, (bestPocScore / 50) * 100);
+        const agentComponent = agentRaw * 0.20;
+
+        const trustComponent = (rest.humanCheckmark ? 6 : 0) + (rest.walletVerified ? 4 : 0);
+
+        const volNorm = totalVolume24h > 0 ? Math.min(1, Math.log10(totalVolume24h + 1) / 5) : 0;
+        const tokenCountNorm = Math.min(tokenCount, 5) / 5;
+        const tokenRaw = (volNorm * 0.7 + tokenCountNorm * 0.3) * 100;
+        const tokenComponent = tokenRaw * 0.20;
+
+        const socialRaw = (
+          (posts / maxPosts) * 0.4 +
+          (likes / maxLikes) * 0.3 +
+          (comments / maxComments) * 0.3
+        ) * 100;
+        const socialComponent = Math.min(100, socialRaw) * 0.10;
+
+        const compositeScore = Math.round((talentComponent + agentComponent + trustComponent + tokenComponent + socialComponent) * 10) / 10;
 
         return {
           ...rest,
@@ -1675,7 +1716,14 @@ Keep responses under 300 words. Focus on actionable next steps.`;
           bestPocGrade,
           tokenCount,
           totalVolume24h: Math.round(totalVolume24h),
-          socialPosts,
+          socialPosts: posts,
+          scoreBreakdown: {
+            talent: Math.round(talentComponent * 10) / 10,
+            agents: Math.round(agentComponent * 10) / 10,
+            trust: trustComponent,
+            token: Math.round(tokenComponent * 10) / 10,
+            social: Math.round(socialComponent * 10) / 10,
+          },
         };
       });
 
