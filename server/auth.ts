@@ -7,7 +7,7 @@ import { db } from "./db";
 import { users, type User } from "@shared/models/auth";
 import { builders, builderPosts, postLikes, postComments, builderProjects, builderNotifications, tokenSnapshots, winners, scouts } from "@shared/schema";
 import { storage } from "./storage";
-import { eq, count, desc, sql, and, or, gte, asc, isNotNull } from "drizzle-orm";
+import { eq, count, desc, sql, and, or, gte, asc, isNotNull, isNull } from "drizzle-orm";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import * as bankr from "./services/bankr";
@@ -625,6 +625,53 @@ export function registerAuthRoutes(app: Express) {
       res.json({ message: "User deleted" });
     } catch (error) {
       res.status(500).json({ message: "Failed to delete user" });
+    }
+  });
+
+  app.post("/api/admin/enrich-tokens", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const unknowns = await db.select().from(builderProjects).where(
+        or(
+          eq(builderProjects.name, "Unknown Token"),
+          isNull(builderProjects.tokenSymbol)
+        )
+      );
+
+      if (unknowns.length === 0) {
+        return res.json({ message: "No tokens need enrichment", updated: 0, results: [] });
+      }
+
+      const results: Array<{ id: number; address: string; oldName: string; newName: string | null; newSymbol: string | null; updated: boolean }> = [];
+
+      for (const proj of unknowns) {
+        if (!proj.tokenAddress) continue;
+        const meta = await bankr.getErc20Metadata(proj.tokenAddress);
+        const updates: Record<string, string> = {};
+        if (meta.name && (proj.name === "Unknown Token" || !proj.name)) updates.name = meta.name;
+        if (meta.symbol && !proj.tokenSymbol) updates.tokenSymbol = meta.symbol;
+
+        const didUpdate = Object.keys(updates).length > 0;
+        if (didUpdate) {
+          await db.update(builderProjects)
+            .set(updates)
+            .where(eq(builderProjects.id, proj.id));
+        }
+
+        results.push({
+          id: proj.id,
+          address: proj.tokenAddress,
+          oldName: proj.name,
+          newName: meta.name,
+          newSymbol: meta.symbol,
+          updated: didUpdate,
+        });
+      }
+
+      const updated = results.filter(r => r.updated).length;
+      res.json({ message: `Enriched ${updated}/${results.length} tokens`, updated, results });
+    } catch (error) {
+      console.error("Enrich tokens error:", error);
+      res.status(500).json({ message: "Failed to enrich tokens" });
     }
   });
 

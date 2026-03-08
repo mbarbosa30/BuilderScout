@@ -1,5 +1,73 @@
 const BASE_URL = "https://api.bankr.bot";
 
+function getBaseRpc(): string {
+  const alchemyKey = process.env.ALCHEMY_API_KEY;
+  if (alchemyKey) return `https://base-mainnet.g.alchemy.com/v2/${alchemyKey}`;
+  return "https://mainnet.base.org";
+}
+
+export async function getErc20Metadata(tokenAddress: string): Promise<{ name: string | null; symbol: string | null }> {
+  if (!/^0x[a-fA-F0-9]{40}$/.test(tokenAddress)) return { name: null, symbol: null };
+
+  const rpcUrl = getBaseRpc();
+  const nameSelector = "0x06fdde03";
+  const symbolSelector = "0x95d89b41";
+
+  function decodeStringResult(hex: string): string | null {
+    if (!hex || hex === "0x" || hex.length < 66) return null;
+    const data = hex.slice(2);
+
+    if (data.length === 64) {
+      const bytes = new Uint8Array(data.match(/.{2}/g)!.map(b => parseInt(b, 16)));
+      const nullIdx = bytes.indexOf(0);
+      const trimmed = nullIdx >= 0 ? bytes.slice(0, nullIdx) : bytes;
+      if (trimmed.length === 0) return null;
+      return new TextDecoder().decode(trimmed).trim() || null;
+    }
+
+    try {
+      const offset = parseInt(data.slice(0, 64), 16) * 2;
+      const len = parseInt(data.slice(offset, offset + 64), 16);
+      if (len === 0 || len > 256) return null;
+      const strHex = data.slice(offset + 64, offset + 64 + len * 2);
+      const bytes = new Uint8Array(strHex.match(/.{2}/g)!.map(b => parseInt(b, 16)));
+      return new TextDecoder().decode(bytes).trim() || null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function callErc20(selector: string): Promise<string | null> {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      const res = await fetch(rpcUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "eth_call",
+          params: [{ to: tokenAddress, data: selector }, "latest"],
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      const json = await res.json() as any;
+      return decodeStringResult(json.result);
+    } catch (err) {
+      console.warn(`[erc20] Failed to fetch metadata for ${tokenAddress}:`, (err as Error).message);
+      return null;
+    }
+  }
+
+  const [name, symbol] = await Promise.all([
+    callErc20(nameSelector),
+    callErc20(symbolSelector),
+  ]);
+  return { name, symbol };
+}
+
 function getApiKey(): string {
   const key = process.env.BANKR_API_KEY;
   if (!key) {
@@ -200,19 +268,31 @@ async function enrichTokensWithDexScreener(tokens: BankrToken[]): Promise<BankrT
   const { getTokenPairs } = await import("./dexscreener");
   const enriched: BankrToken[] = [];
   for (const token of tokens) {
+    let name = token.name;
+    let symbol = token.tokenSymbol;
+
     try {
       const pairs = await getTokenPairs(token.tokenAddress);
       const basePair = pairs.find(p => p.chainId === "base" && p.baseToken.address.toLowerCase() === token.tokenAddress.toLowerCase());
       if (basePair) {
-        enriched.push({
-          name: basePair.baseToken.name || token.name,
-          tokenSymbol: basePair.baseToken.symbol || token.tokenSymbol,
-          tokenAddress: token.tokenAddress,
-        });
-        continue;
+        name = basePair.baseToken.name || name;
+        symbol = basePair.baseToken.symbol || symbol;
       }
     } catch {}
-    enriched.push(token);
+
+    if (!name || name === "Unknown Token" || !symbol) {
+      try {
+        const onchain = await getErc20Metadata(token.tokenAddress);
+        if (onchain.name && (!name || name === "Unknown Token")) name = onchain.name;
+        if (onchain.symbol && !symbol) symbol = onchain.symbol;
+      } catch {}
+    }
+
+    enriched.push({
+      name: name || token.name,
+      tokenSymbol: symbol || token.tokenSymbol,
+      tokenAddress: token.tokenAddress,
+    });
   }
   return enriched;
 }
