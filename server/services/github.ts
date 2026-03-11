@@ -35,7 +35,11 @@ let summaryCache: Map<string, { data: GithubSummaryResult; timestamp: number }> 
 const CACHE_TTL = 60 * 60 * 1000;
 
 export async function githubFetch(path: string): Promise<any> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
   const res = await fetch(`${GITHUB_API}${path}`, {
+    signal: controller.signal,
     headers: {
       "Accept": "application/vnd.github.v3+json",
       "User-Agent": "BuilderScout/1.0",
@@ -50,6 +54,9 @@ export async function githubFetch(path: string): Promise<any> {
     return null;
   }
   return res.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function getGithubProfile(handle: string): Promise<GithubProfile | null> {

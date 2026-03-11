@@ -2,6 +2,13 @@ import { storage } from "../storage";
 import type { InsertBuilder } from "@shared/schema";
 
 const TALENT_API_BASE = "https://api.talentprotocol.com";
+const TALENT_FETCH_TIMEOUT = 10000;
+
+function talentFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TALENT_FETCH_TIMEOUT);
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+}
 
 function getApiKey(): string {
   const key = process.env.TALENT_API_KEY;
@@ -147,7 +154,7 @@ export async function getProfile(id: string, accountSource?: string): Promise<Ta
     if (accountSource && ["wallet", "github", "farcaster"].includes(accountSource)) {
       params.set("account_source", accountSource);
     }
-    const res = await fetch(`${TALENT_API_BASE}/profile?${params}`, {
+    const res = await talentFetch(`${TALENT_API_BASE}/profile?${params}`, {
       headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
     });
     if (!res.ok) {
@@ -173,7 +180,7 @@ export async function getScore(id: string, accountSource?: string, scorerSlug?: 
       params.set("account_source", accountSource);
     }
     if (scorerSlug) params.set("scorer_slug", scorerSlug);
-    const res = await fetch(`${TALENT_API_BASE}/score?${params}`, {
+    const res = await talentFetch(`${TALENT_API_BASE}/score?${params}`, {
       headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
     });
     if (!res.ok) {
@@ -182,7 +189,7 @@ export async function getScore(id: string, accountSource?: string, scorerSlug?: 
         if (searchResult.profiles.length > 0 && searchResult.profiles[0].mainWallet) {
           const retryParams = new URLSearchParams({ id: searchResult.profiles[0].mainWallet });
           if (scorerSlug) retryParams.set("scorer_slug", scorerSlug);
-          const retryRes = await fetch(`${TALENT_API_BASE}/score?${retryParams}`, {
+          const retryRes = await talentFetch(`${TALENT_API_BASE}/score?${retryParams}`, {
             headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
           });
           if (retryRes.ok) {
@@ -229,7 +236,7 @@ export async function searchProfiles(
     if (sort) {
       params.set("sort", JSON.stringify(sort));
     }
-    const res = await fetch(`${TALENT_API_BASE}/search/advanced/profiles?${params}`, {
+    const res = await talentFetch(`${TALENT_API_BASE}/search/advanced/profiles?${params}`, {
       headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
     });
     if (!res.ok) {
@@ -255,7 +262,7 @@ async function getScoreDirect(id: string, scorerSlug?: string): Promise<TalentSc
     const apiKey = getApiKey();
     const params = new URLSearchParams({ id });
     if (scorerSlug) params.set("scorer_slug", scorerSlug);
-    const res = await fetch(`${TALENT_API_BASE}/score?${params}`, {
+    const res = await talentFetch(`${TALENT_API_BASE}/score?${params}`, {
       headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
     });
     if (!res.ok) return null;
@@ -316,7 +323,7 @@ export async function getSocials(id: string): Promise<TalentSocial[]> {
   try {
     const apiKey = getApiKey();
     const params = new URLSearchParams({ id });
-    const res = await fetch(`${TALENT_API_BASE}/socials?${params}`, {
+    const res = await talentFetch(`${TALENT_API_BASE}/socials?${params}`, {
       headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
     });
     if (!res.ok) return [];
@@ -335,7 +342,7 @@ export async function getDataPoints(id: string, credentialSlug: string): Promise
   try {
     const apiKey = getApiKey();
     const params = new URLSearchParams({ id, credential_slug: credentialSlug });
-    const res = await fetch(`${TALENT_API_BASE}/data_points?${params}`, {
+    const res = await talentFetch(`${TALENT_API_BASE}/data_points?${params}`, {
       headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
     });
     if (!res.ok) return [];
@@ -407,7 +414,7 @@ export async function getBuilderCredentials(talentId: string): Promise<BuilderCr
 export async function getScorersMetadata(): Promise<{ slug: string; name: string; description: string; finalized: boolean }[]> {
   try {
     const apiKey = getApiKey();
-    const res = await fetch(`${TALENT_API_BASE}/scorers_meta`, {
+    const res = await talentFetch(`${TALENT_API_BASE}/scorers_meta`, {
       headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
     });
     if (!res.ok) return [];
@@ -698,7 +705,7 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
 export async function getCredentialsMeta(): Promise<CredentialMeta[]> {
   try {
     const apiKey = getApiKey();
-    const res = await fetch(`${TALENT_API_BASE}/data_issuers_meta`, {
+    const res = await talentFetch(`${TALENT_API_BASE}/data_issuers_meta`, {
       headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
     });
     if (!res.ok) return [];
@@ -838,7 +845,7 @@ export async function searchEvents(
     params.set("page", String(page));
     params.set("per_page", String(perPage));
 
-    const res = await fetch(`${TALENT_API_BASE}/search/advanced/events?${params}`, {
+    const res = await talentFetch(`${TALENT_API_BASE}/search/advanced/events?${params}`, {
       headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
     });
 

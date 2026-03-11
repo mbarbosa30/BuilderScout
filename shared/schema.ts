@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, boolean, timestamp, jsonb, serial, real, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, jsonb, serial, real, uniqueIndex, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -19,7 +19,9 @@ export const scouts = pgTable("scouts", {
   agentNote: text("agent_note"),
   tweetUrl: text("tweet_url"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("idx_scouts_tweet_url").on(table.tweetUrl),
+]);
 
 export const insertScoutSchema = createInsertSchema(scouts).omit({ id: true, createdAt: true });
 export type InsertScout = z.infer<typeof insertScoutSchema>;
@@ -40,7 +42,10 @@ export const winners = pgTable("winners", {
   builderCode: text("builder_code"),
   graduatedAt: timestamp("graduated_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("idx_winners_token").on(table.tokenAddress),
+  index("idx_winners_author").on(table.author),
+]);
 
 export const insertWinnerSchema = createInsertSchema(winners).omit({ id: true, createdAt: true });
 export type InsertWinner = z.infer<typeof insertWinnerSchema>;
@@ -102,7 +107,11 @@ export const builders = pgTable("builders", {
   selfclawAgents: jsonb("selfclaw_agents"),
   discoveredAt: timestamp("discovered_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("idx_builders_twitter").on(table.twitterHandle),
+  index("idx_builders_wallet").on(table.mainWallet),
+  index("idx_builders_score").on(table.score),
+]);
 
 export const insertBuilderSchema = createInsertSchema(builders).omit({ id: true, discoveredAt: true, updatedAt: true });
 export type InsertBuilder = z.infer<typeof insertBuilderSchema>;
@@ -117,7 +126,9 @@ export const builderReviews = pgTable("builder_reviews", {
   githubScore: integer("github_score"),
   builderProfileScore: integer("builder_profile_score"),
   reviewedAt: timestamp("reviewed_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("idx_builder_reviews_builder").on(table.builderId),
+]);
 
 export const insertBuilderReviewSchema = createInsertSchema(builderReviews).omit({ id: true, reviewedAt: true });
 export type InsertBuilderReview = z.infer<typeof insertBuilderReviewSchema>;
@@ -133,7 +144,9 @@ export const tokenSnapshots = pgTable("token_snapshots", {
   liquidity: real("liquidity"),
   priceChange24h: real("price_change_24h"),
   snapshotAt: timestamp("snapshot_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("idx_token_snapshots_token_at").on(table.tokenAddress, table.snapshotAt),
+]);
 
 export const insertTokenSnapshotSchema = createInsertSchema(tokenSnapshots).omit({ id: true, snapshotAt: true });
 export type InsertTokenSnapshot = z.infer<typeof insertTokenSnapshotSchema>;
@@ -152,7 +165,10 @@ export const builderProjects = pgTable("builder_projects", {
   githubUrl: text("github_url"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("idx_builder_projects_builder").on(table.builderId),
+  index("idx_builder_projects_token").on(table.tokenAddress),
+]);
 
 export const insertBuilderProjectSchema = createInsertSchema(builderProjects).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertBuilderProject = z.infer<typeof insertBuilderProjectSchema>;
@@ -163,7 +179,9 @@ export const builderPosts = pgTable("builder_posts", {
   builderId: integer("builder_id").notNull(),
   content: text("content").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("idx_builder_posts_builder").on(table.builderId),
+]);
 
 export const insertBuilderPostSchema = createInsertSchema(builderPosts).omit({ id: true, createdAt: true });
 export type InsertBuilderPost = z.infer<typeof insertBuilderPostSchema>;
@@ -188,7 +206,9 @@ export const postComments = pgTable("post_comments", {
   builderId: integer("builder_id").notNull(),
   content: text("content").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("idx_post_comments_post").on(table.postId),
+]);
 
 export const insertPostCommentSchema = createInsertSchema(postComments).omit({ id: true, createdAt: true });
 export type InsertPostComment = z.infer<typeof insertPostCommentSchema>;
@@ -202,7 +222,9 @@ export const builderNotifications = pgTable("builder_notifications", {
   relatedPostId: integer("related_post_id"),
   read: boolean("read").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("idx_builder_notifications_builder_read").on(table.builderId, table.read),
+]);
 
 export const insertBuilderNotificationSchema = createInsertSchema(builderNotifications).omit({ id: true, createdAt: true });
 export type InsertBuilderNotification = z.infer<typeof insertBuilderNotificationSchema>;
@@ -214,7 +236,9 @@ export const advisorMessages = pgTable("advisor_messages", {
   role: text("role").notNull(),
   text: text("text").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("idx_advisor_messages_builder").on(table.builderId),
+]);
 
 export const insertAdvisorMessageSchema = createInsertSchema(advisorMessages).omit({ id: true, createdAt: true });
 export type InsertAdvisorMessage = z.infer<typeof insertAdvisorMessageSchema>;

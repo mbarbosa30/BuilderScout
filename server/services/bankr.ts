@@ -76,11 +76,15 @@ function getApiKey(): string {
   return key;
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}, timeoutMs = 15000): Promise<T> {
   const apiKey = getApiKey();
   const url = `${BASE_URL}${path}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
   const res = await fetch(url, {
     ...options,
+    signal: controller.signal,
     headers: {
       "X-API-Key": apiKey,
       "Content-Type": "application/json",
@@ -95,6 +99,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   return res.json() as Promise<T>;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export interface BankrUserInfo {
@@ -392,11 +399,15 @@ function getPartnerKey(): string {
   return key;
 }
 
-async function partnerRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function partnerRequest<T>(path: string, options: RequestInit = {}, timeoutMs = 30000): Promise<T> {
   const partnerKey = getPartnerKey();
   const url = `${BASE_URL}${path}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
   const res = await fetch(url, {
     ...options,
+    signal: controller.signal,
     headers: {
       "X-Partner-Key": partnerKey,
       "Content-Type": "application/json",
@@ -411,6 +422,9 @@ async function partnerRequest<T>(path: string, options: RequestInit = {}): Promi
   }
 
   return res.json() as Promise<T>;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export interface FeeRecipient {

@@ -183,8 +183,15 @@ export function registerAuthRoutes(app: Express) {
         return res.status(401).json({ message: "Invalid email or password" });
       }
 
-      req.session.userId = user.id;
-      res.json(safeUser(user));
+      const oldSession = req.session;
+      req.session.regenerate((err) => {
+        if (err) {
+          console.error("Session regeneration error:", err);
+          return res.status(500).json({ message: "Failed to log in" });
+        }
+        req.session.userId = user.id;
+        res.json(safeUser(user));
+      });
     } catch (error) {
       console.error("Login error:", error);
       res.status(500).json({ message: "Failed to log in" });
@@ -262,8 +269,14 @@ export function registerAuthRoutes(app: Express) {
             await db.update(builders).set({ builderCode: code, codeWallet: normalizedWallet, updatedAt: new Date() }).where(eq(builders.id, bldr.id));
           }
         }
-        req.session.userId = existingUser.id;
-        return res.json(safeUser(existingUser));
+        return new Promise<void>((resolve, reject) => {
+          req.session.regenerate((err) => {
+            if (err) { console.error("Session regeneration error:", err); reject(err); return; }
+            req.session.userId = existingUser.id;
+            res.json(safeUser(existingUser));
+            resolve();
+          });
+        });
       }
 
       let builder = await db
@@ -416,8 +429,14 @@ export function registerAuthRoutes(app: Express) {
         })
         .returning();
 
-      req.session.userId = newUser.id;
-      res.status(201).json(safeUser(newUser));
+      return new Promise<void>((resolve, reject) => {
+        req.session.regenerate((err) => {
+          if (err) { console.error("Session regeneration error:", err); reject(err); return; }
+          req.session.userId = newUser.id;
+          res.status(201).json(safeUser(newUser));
+          resolve();
+        });
+      });
     } catch (error: any) {
       console.error("Wallet auth error:", error);
       if (error?.code === "23505") {
@@ -428,8 +447,14 @@ export function registerAuthRoutes(app: Express) {
             .from(users)
             .where(eq(users.walletAddress, normalizedWallet));
           if (existingUser) {
-            req.session.userId = existingUser.id;
-            return res.json(safeUser(existingUser));
+            return new Promise<void>((resolve, reject) => {
+              req.session.regenerate((err) => {
+                if (err) { console.error("Session regeneration error:", err); reject(err); return; }
+                req.session.userId = existingUser.id;
+                res.json(safeUser(existingUser));
+                resolve();
+              });
+            });
           }
         }
       }
@@ -1172,6 +1197,8 @@ function registerBuilderRoutes(app: Express) {
     }
   });
 
+  const launchingProjects = new Set<number>();
+
   app.post("/api/builder/projects/:id/launch", isAuthenticated, async (req, res) => {
     try {
       const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
@@ -1183,6 +1210,10 @@ function registerBuilderRoutes(app: Express) {
       const projectId = parseInt(req.params.id);
       if (isNaN(projectId)) return res.status(400).json({ message: "Invalid project ID" });
 
+      if (launchingProjects.has(projectId)) {
+        return res.status(409).json({ message: "Token launch already in progress for this project" });
+      }
+
       const [project] = await db.select().from(builderProjects).where(eq(builderProjects.id, projectId));
       if (!project || project.builderId !== user.builderId) {
         return res.status(404).json({ message: "Project not found" });
@@ -1190,6 +1221,8 @@ function registerBuilderRoutes(app: Express) {
       if (project.tokenAddress) {
         return res.status(400).json({ message: "Project already has a token" });
       }
+
+      launchingProjects.add(projectId);
 
       const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
       const symbol = req.body.tokenSymbol || project.name.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 6);
@@ -1225,6 +1258,9 @@ function registerBuilderRoutes(app: Express) {
     } catch (error: any) {
       console.error("Launch token error:", error);
       res.status(500).json({ error: "Launch failed" });
+    } finally {
+      const projectId = parseInt(req.params.id);
+      if (!isNaN(projectId)) launchingProjects.delete(projectId);
     }
   });
 

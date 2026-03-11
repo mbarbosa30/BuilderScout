@@ -1,4 +1,11 @@
 const DEX_API_BASE = "https://api.dexscreener.com";
+const FETCH_TIMEOUT = 10000;
+
+function fetchWithTimeout(url: string, timeoutMs = FETCH_TIMEOUT): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timer));
+}
 
 export interface DexPair {
   chainId: string;
@@ -41,7 +48,7 @@ export interface DexPair {
 
 export async function searchPairs(query: string): Promise<DexPair[]> {
   try {
-    const res = await fetch(`${DEX_API_BASE}/latest/dex/search?q=${encodeURIComponent(query)}`);
+    const res = await fetchWithTimeout(`${DEX_API_BASE}/latest/dex/search?q=${encodeURIComponent(query)}`);
     if (!res.ok) return [];
     const data = await res.json();
     return (data.pairs || []).map(mapPair);
@@ -52,7 +59,7 @@ export async function searchPairs(query: string): Promise<DexPair[]> {
 
 export async function getTokenPairs(tokenAddress: string): Promise<DexPair[]> {
   try {
-    const res = await fetch(`${DEX_API_BASE}/latest/dex/tokens/${tokenAddress}`);
+    const res = await fetchWithTimeout(`${DEX_API_BASE}/latest/dex/tokens/${tokenAddress}`);
     if (!res.ok) return [];
     const data = await res.json();
     return (data.pairs || []).map(mapPair);
@@ -63,7 +70,7 @@ export async function getTokenPairs(tokenAddress: string): Promise<DexPair[]> {
 
 export async function getPairByChain(chainId: string, pairAddress: string): Promise<DexPair | null> {
   try {
-    const res = await fetch(`${DEX_API_BASE}/latest/dex/pairs/${chainId}/${pairAddress}`);
+    const res = await fetchWithTimeout(`${DEX_API_BASE}/latest/dex/pairs/${chainId}/${pairAddress}`);
     if (!res.ok) return null;
     const data = await res.json();
     const pair = data.pairs?.[0] || data.pair;

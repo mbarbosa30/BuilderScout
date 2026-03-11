@@ -31,7 +31,7 @@ export async function registerRoutes(
     res.json(scouts);
   });
 
-  app.post("/api/scouts", isAuthenticated, async (req, res) => {
+  app.post("/api/scouts", isAuthenticated, isAdmin, async (req, res) => {
     const parsed = insertScoutSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.flatten() });
@@ -49,14 +49,29 @@ export async function registerRoutes(
     res.status(201).json(scout);
   });
 
-  app.patch("/api/scouts/:id", isAuthenticated, async (req, res) => {
+  const updateScoutSchema = z.object({
+    project: z.string().min(1).max(200).optional(),
+    author: z.string().max(200).optional(),
+    score: z.number().min(0).max(100).optional(),
+    agentNote: z.string().max(2000).optional(),
+    type: z.enum(["scout", "launch", "skip"]).optional(),
+    tokenAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/).optional().nullable(),
+    status: z.string().max(50).optional(),
+  }).refine(data => Object.values(data).some(v => v !== undefined), {
+    message: "At least one field must be provided",
+  });
+
+  app.patch("/api/scouts/:id", isAuthenticated, isAdmin, async (req, res) => {
     const id = parseInt(req.params.id as string);
-    const updated = await storage.updateScout(id, req.body);
+    if (isNaN(id)) return res.status(400).json({ error: "Invalid ID" });
+    const parsed = updateScoutSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+    const updated = await storage.updateScout(id, parsed.data);
     if (!updated) return res.status(404).json({ error: "Scout not found" });
     res.json(updated);
   });
 
-  app.delete("/api/scouts/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/scouts/:id", isAuthenticated, isAdmin, async (req, res) => {
     const id = parseInt(req.params.id as string);
     await storage.deleteScout(id);
     res.status(204).send();
@@ -68,7 +83,7 @@ export async function registerRoutes(
     res.json(allWinners);
   });
 
-  app.post("/api/winners", isAuthenticated, async (req, res) => {
+  app.post("/api/winners", isAuthenticated, isAdmin, async (req, res) => {
     const parsed = insertWinnerSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.flatten() });
@@ -81,9 +96,24 @@ export async function registerRoutes(
     res.status(201).json(winner);
   });
 
-  app.patch("/api/winners/:id", isAuthenticated, async (req, res) => {
+  const updateWinnerSchema = z.object({
+    name: z.string().min(1).max(200).optional(),
+    ticker: z.string().max(20).optional(),
+    author: z.string().max(200).optional(),
+    score: z.number().min(0).max(100).optional(),
+    tokenAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/).optional().nullable(),
+    builderCode: z.string().max(100).optional().nullable(),
+    status: z.string().max(50).optional(),
+  }).refine(data => Object.values(data).some(v => v !== undefined), {
+    message: "At least one field must be provided",
+  });
+
+  app.patch("/api/winners/:id", isAuthenticated, isAdmin, async (req, res) => {
     const id = parseInt(req.params.id as string);
-    const updated = await storage.updateWinner(id, req.body);
+    if (isNaN(id)) return res.status(400).json({ error: "Invalid ID" });
+    const parsed = updateWinnerSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+    const updated = await storage.updateWinner(id, parsed.data);
     if (!updated) return res.status(404).json({ error: "Winner not found" });
     res.json(updated);
   });
@@ -96,7 +126,7 @@ export async function registerRoutes(
     message: "At least one field must be provided",
   });
 
-  app.patch("/api/winners/:id/token-manager", isAuthenticated, async (req, res) => {
+  app.patch("/api/winners/:id/token-manager", isAuthenticated, isAdmin, async (req, res) => {
     const id = parseInt(req.params.id as string);
     if (isNaN(id)) return res.status(400).json({ error: "Invalid ID" });
     const parsed = tokenManagerUpdateSchema.safeParse(req.body);
@@ -116,7 +146,7 @@ export async function registerRoutes(
     res.json(updated);
   });
 
-  app.delete("/api/winners/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/winners/:id", isAuthenticated, isAdmin, async (req, res) => {
     const id = parseInt(req.params.id as string);
     await storage.deleteWinner(id);
     res.status(204).send();
@@ -134,6 +164,22 @@ export async function registerRoutes(
     standardHeaders: true,
     legacyHeaders: false,
     message: { message: "Too many AI requests, please try again later" },
+  });
+
+  const deployLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 3,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Too many deploy requests, please try again later" },
+  });
+
+  const twitterWriteLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Too many Twitter requests, please try again later" },
   });
 
   app.post("/api/messages", isAuthenticated, aiLimiter, async (req, res) => {
@@ -186,8 +232,12 @@ export async function registerRoutes(
     res.json(configMap);
   });
 
-  app.put("/api/config", isAuthenticated, async (req, res) => {
-    const entries = Object.entries(req.body) as [string, string][];
+  const configUpdateSchema = z.record(z.string().max(100), z.string().max(5000));
+
+  app.put("/api/config", isAuthenticated, isAdmin, async (req, res) => {
+    const parsed = configUpdateSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+    const entries = Object.entries(parsed.data);
     const results: Record<string, string> = {};
 
     const oldPauseState = await isSystemPaused();
@@ -245,7 +295,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/twitter/reply", isAuthenticated, async (req, res) => {
+  app.post("/api/twitter/reply", isAuthenticated, isAdmin, twitterWriteLimiter, async (req, res) => {
     try {
       if (await isSystemPaused()) {
         return res.status(403).json({ error: "System is paused. Cannot post replies." });
@@ -264,7 +314,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/twitter/dm", isAuthenticated, async (req, res) => {
+  app.post("/api/twitter/dm", isAuthenticated, isAdmin, twitterWriteLimiter, async (req, res) => {
     try {
       if (await isSystemPaused()) {
         return res.status(403).json({ error: "System is paused. Cannot send DMs." });
@@ -417,7 +467,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/builders/sync", isAuthenticated, async (req, res) => {
+  app.post("/api/builders/sync", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const batchSize = Math.min(parseInt(req.body?.batchSize as string) || 100, 200);
       const result = await talent.syncBuilders(batchSize);
@@ -432,7 +482,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/builders/add", isAuthenticated, async (req, res) => {
+  app.post("/api/builders/add", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const { twitterHandle } = req.body;
       if (!twitterHandle || typeof twitterHandle !== "string") {
@@ -493,7 +543,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/builders/:id/review", isAuthenticated, async (req, res) => {
+  app.post("/api/builders/:id/review", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
@@ -520,7 +570,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/builders/:id/traction", isAuthenticated, async (req, res) => {
+  app.post("/api/builders/:id/traction", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
@@ -564,7 +614,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/builders/:id/credentials", isAuthenticated, async (req, res) => {
+  app.post("/api/builders/:id/credentials", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
@@ -586,7 +636,7 @@ export async function registerRoutes(
   });
 
   // --- Builder Wallet Verification & Code Registration ---
-  app.post("/api/builders/:id/verify-wallet", isAuthenticated, async (req, res) => {
+  app.post("/api/builders/:id/verify-wallet", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
@@ -658,7 +708,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/builders/:id/builder-code", isAuthenticated, async (req, res) => {
+  app.post("/api/builders/:id/builder-code", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const id = parseInt(req.params.id as string);
       if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
@@ -2001,7 +2051,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/bankr/prompt", isAuthenticated, async (req, res) => {
+  app.post("/api/bankr/prompt", isAuthenticated, isAdmin, async (req, res) => {
     try {
       if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
       const schema = z.object({ prompt: z.string().min(1).max(1000) });
@@ -2033,7 +2083,7 @@ export async function registerRoutes(
     res.json(bankr.getPartnerInfo());
   });
 
-  app.post("/api/bankr/simulate", isAuthenticated, async (req, res) => {
+  app.post("/api/bankr/simulate", isAuthenticated, isAdmin, deployLimiter, async (req, res) => {
     try {
       if (!bankr.isPartnerConfigured()) return res.status(503).json({ error: "Bankr Partner API not configured" });
       const schema = z.object({
@@ -2058,7 +2108,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/bankr/deploy", isAuthenticated, async (req, res) => {
+  app.post("/api/bankr/deploy", isAuthenticated, isAdmin, deployLimiter, async (req, res) => {
     try {
       if (await isSystemPaused()) return res.status(403).json({ error: "System is paused" });
       if (!bankr.isPartnerConfigured()) return res.status(503).json({ error: "Bankr Partner API not configured" });
@@ -2097,14 +2147,7 @@ export async function registerRoutes(
         try {
           await storage.createHistoryLog({
             action: "token_deployed",
-            details: `Deployed token "${deployParams.tokenName}" on Base via Bankr Partner API. Token: ${result.tokenAddress}, Pool: ${result.poolId}`,
-            metadata: {
-              tokenAddress: result.tokenAddress,
-              poolId: result.poolId,
-              txHash: result.txHash,
-              chain: result.chain,
-              scoutId: scoutId || null,
-            },
+            reason: `Deployed token "${deployParams.tokenName}" on Base via Bankr Partner API. Token: ${result.tokenAddress || "unknown"}, Pool: ${result.poolId || "unknown"}, TX: ${result.txHash || "unknown"}.`,
           });
         } catch (e) {
           console.error("Failed to log deploy:", e);
@@ -2124,7 +2167,7 @@ export async function registerRoutes(
     res.json(scout.getScoutStatus());
   });
 
-  app.post("/api/scout/start", isAuthenticated, async (_req, res) => {
+  app.post("/api/scout/start", isAuthenticated, isAdmin, async (_req, res) => {
     try {
       await scout.startScouting();
       res.json({ message: "Scouting started", ...scout.getScoutStatus() });
@@ -2133,12 +2176,12 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/scout/stop", isAuthenticated, async (_req, res) => {
+  app.post("/api/scout/stop", isAuthenticated, isAdmin, async (_req, res) => {
     await scout.stopScouting();
     res.json({ message: "Scouting stopped", ...scout.getScoutStatus() });
   });
 
-  app.post("/api/scout/evaluate-url", isAuthenticated, async (req, res) => {
+  app.post("/api/scout/evaluate-url", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const { url } = req.body;
       if (!url || typeof url !== "string") {
@@ -2151,7 +2194,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/scout/scan", isAuthenticated, async (_req, res) => {
+  app.post("/api/scout/scan", isAuthenticated, isAdmin, async (_req, res) => {
     try {
       const result = await scout.triggerManualScan();
       res.json(result);

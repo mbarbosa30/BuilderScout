@@ -1,5 +1,12 @@
 const SELFCLAW_API_BASE = "https://selfclaw.ai/api/selfclaw";
 const CACHE_TTL = 30 * 60 * 1000;
+const FETCH_TIMEOUT = 10000;
+
+function fetchWithTimeout(url: string, timeoutMs = FETCH_TIMEOUT): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timer));
+}
 
 export interface PoCBreakdown {
   verification: number;
@@ -61,7 +68,7 @@ export async function lookupByWallet(wallet: string): Promise<SelfClawLookup | n
   if (cached && Date.now() - cached.ts < CACHE_TTL) return cached.data;
 
   try {
-    const res = await fetch(`${SELFCLAW_API_BASE}/v1/lookup/${encodeURIComponent(wallet)}`);
+    const res = await fetchWithTimeout(`${SELFCLAW_API_BASE}/v1/lookup/${encodeURIComponent(wallet)}`);
     if (!res.ok) return null;
     const json = await res.json();
     if (!json.success) return null;
@@ -82,7 +89,7 @@ export async function lookupByWallet(wallet: string): Promise<SelfClawLookup | n
 
 export async function getAgentDetails(identifier: string): Promise<any | null> {
   try {
-    const res = await fetch(`${SELFCLAW_API_BASE}/v1/agent/${encodeURIComponent(identifier)}`);
+    const res = await fetchWithTimeout(`${SELFCLAW_API_BASE}/v1/agent/${encodeURIComponent(identifier)}`);
     if (!res.ok) return null;
     const json = await res.json();
     return json.success ? json : null;

@@ -587,7 +587,7 @@ export default function BuilderPortal() {
   const bankrAutoSynced = useRef(false);
   const bankrScrollRef = useRef<HTMLDivElement>(null);
 
-  const { data: profile, isLoading: profileLoading } = useQuery<BuilderProfile>({
+  const { data: profile, isLoading: profileLoading, isError: profileError } = useQuery<BuilderProfile>({
     queryKey: ["/api/builder/profile"],
     queryFn: async () => {
       const res = await fetch("/api/builder/profile", { credentials: "include" });
@@ -1255,7 +1255,7 @@ export default function BuilderPortal() {
       <div className="flex-1 flex flex-col min-w-0">
         <header className="sticky top-0 z-20 bg-background border-b border-foreground/10 h-12 flex items-center justify-between px-4 md:px-6 shrink-0">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" className="lg:hidden text-muted-foreground -ml-2" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} data-testid="button-open-menu">
+            <Button variant="ghost" size="icon" className="lg:hidden text-muted-foreground -ml-2" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} data-testid="button-open-menu" aria-label="Open menu">
               <Menu className="h-5 w-5" />
             </Button>
             <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
@@ -1286,6 +1286,10 @@ export default function BuilderPortal() {
             <div className="space-y-6 max-w-3xl mx-auto">
               <div className="h-32 bg-muted/30 animate-pulse" />
               <div className="h-48 bg-muted/30 animate-pulse" />
+            </div>
+          ) : profileError ? (
+            <div className="space-y-6 max-w-3xl mx-auto text-center py-12" data-testid="panel-profile-error">
+              <p className="text-sm text-destructive font-mono">Failed to load your profile. Please try refreshing the page.</p>
             </div>
           ) : profile ? (
             <div className="space-y-6 max-w-3xl mx-auto">

@@ -8,9 +8,10 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/use-auth";
 import NotFound from "@/pages/not-found";
-import Dashboard from "@/pages/dashboard";
 import Landing from "@/pages/landing";
-import ScoutPage from "@/pages/scout";
+
+const Dashboard = React.lazy(() => import("@/pages/dashboard"));
+const ScoutPage = React.lazy(() => import("@/pages/scout"));
 import { Loader2 } from "lucide-react";
 
 const BuilderPortal = React.lazy(() => import("@/pages/builder-portal"));
@@ -71,19 +72,27 @@ function LazyFallback() {
 function Router() {
   const { user, isAuthenticated, isLoading } = useAuth();
 
+  const LazyScout = () => (
+    <Suspense fallback={<LazyFallback />}>
+      <ScoutPage />
+    </Suspense>
+  );
+
+  const LazyDashboard = () => (
+    <Suspense fallback={<LazyFallback />}>
+      <Dashboard />
+    </Suspense>
+  );
+
   if (isLoading) {
     return (
       <Switch>
-        <Route path="/scout" component={ScoutPage} />
+        <Route path="/scout" component={LazyScout} />
         <Route path="/admin">
-          <div className="min-h-screen flex items-center justify-center bg-background">
-            <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
-          </div>
+          <LazyFallback />
         </Route>
         <Route>
-          <div className="min-h-screen flex items-center justify-center bg-background">
-            <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
-          </div>
+          <LazyFallback />
         </Route>
       </Switch>
     );
@@ -92,9 +101,9 @@ function Router() {
   if (isAuthenticated && user?.role === 'admin') {
     return (
       <Switch>
-        <Route path="/scout" component={ScoutPage} />
-        <Route path="/admin" component={Dashboard} />
-        <Route path="/" component={Dashboard} />
+        <Route path="/scout" component={LazyScout} />
+        <Route path="/admin" component={LazyDashboard} />
+        <Route path="/" component={LazyDashboard} />
         <Route component={NotFound} />
       </Switch>
     );
@@ -103,7 +112,7 @@ function Router() {
   if (isAuthenticated && user?.role === 'builder') {
     return (
       <Switch>
-        <Route path="/scout" component={ScoutPage} />
+        <Route path="/scout" component={LazyScout} />
         <Route path="/admin">
           <Redirect to="/" />
         </Route>
@@ -119,7 +128,7 @@ function Router() {
 
   return (
     <Switch>
-      <Route path="/scout" component={ScoutPage} />
+      <Route path="/scout" component={LazyScout} />
       <Route path="/admin" component={Landing} />
       <Route path="/" component={Landing} />
       <Route component={NotFound} />

@@ -426,7 +426,7 @@ export default function ScoutPage() {
   const [bbEnabled, setBbEnabled] = useState(false);
   const feeGradientId = useId();
 
-  const { data: scoutData, isLoading, dataUpdatedAt } = useQuery<ScoutTokenData>({
+  const { data: scoutData, isLoading, isError: scoutError, dataUpdatedAt } = useQuery<ScoutTokenData>({
     queryKey: ["/api/scout-token"],
     refetchInterval: 60000,
   });
@@ -563,6 +563,13 @@ export default function ScoutPage() {
             <SkeletonRow lines={3} />
             <SkeletonRow lines={3} />
             <SkeletonRow lines={3} />
+          </div>
+        ) : scoutError ? (
+          <div className="space-y-6" data-testid="panel-scout-error">
+            <div>
+              <h2 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">$SCOUT Analytics</h2>
+              <p className="text-sm text-destructive mt-1">Failed to load token data. Please try refreshing the page.</p>
+            </div>
           </div>
         ) : !scoutData ? (
           <div className="space-y-6" data-testid="panel-scout-token">

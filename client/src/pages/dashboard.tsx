@@ -730,7 +730,7 @@ export default function Dashboard() {
       <div className="flex-1 flex flex-col min-w-0">
         <header className="sticky top-0 z-20 bg-background border-b border-foreground/10 h-12 flex items-center justify-between px-4 md:px-6 shrink-0">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" className="lg:hidden text-muted-foreground -ml-2" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} data-testid="button-open-menu">
+            <Button variant="ghost" size="icon" className="lg:hidden text-muted-foreground -ml-2" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} data-testid="button-open-menu" aria-label="Open menu">
               <Menu className="h-5 w-5" />
             </Button>
             <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
@@ -1116,7 +1116,7 @@ export default function Dashboard() {
                         data-testid="input-chat"
                         disabled={sendMessage.isPending}
                       />
-                      <Button type="submit" size="icon" className="absolute right-1 h-8 w-8" disabled={sendMessage.isPending} data-testid="button-send-chat">
+                      <Button type="submit" size="icon" className="absolute right-1 h-8 w-8" disabled={sendMessage.isPending} data-testid="button-send-chat" aria-label="Send message">
                         <ArrowUpRight className="h-4 w-4" />
                       </Button>
                     </form>
@@ -4688,6 +4688,7 @@ function BankrAgentPanel() {
                               toast({ title: "Copied", description: "Address copied to clipboard" });
                             }}
                             data-testid={`button-copy-wallet-${i}`}
+                            aria-label="Copy wallet address"
                           >
                             <Copy className="w-3 h-3" />
                           </Button>
