@@ -1,33 +1,42 @@
 # BuilderScout
 
-> AI-powered builder discovery and community token launch platform on Base blockchain.
+> Scout intelligence infrastructure for builder discovery and community token launches on Base blockchain. A Builders Infrastructure DeFi Primitive.
 
-BuilderScout is an AI agent that discovers talented crypto builders on X (Twitter), evaluates them using AI scoring and Talent Protocol reputation data, and facilitates community-driven fair token launches on the Base blockchain via Bankr. It serves as a Builders Infrastructure DeFi Primitive — connecting builders with communities through tokenized support.
+BuilderScout is a scout intelligence infrastructure — a Builders Infrastructure DeFi Primitive — that identifies talented crypto builders on X (Twitter), evaluates them using Talent Protocol reputation data, and facilitates community-driven fair token launches on the Base blockchain via Bankr. It connects builders with communities through tokenized support, creating ongoing income streams and a collective builder success index.
 
 ## Core Features
 
-- **AI Builder Scouting**: Automated discovery and scoring of crypto builders from X posts using Grok AI and Talent Protocol reputation scores.
+- **Builder Scouting**: Automated discovery and scoring of crypto builders from X posts using Talent Protocol reputation scores and intelligent evaluation.
 - **Fair Token Launches**: Community-driven token launches on Base via Bankr Partner API with ERC-8021 Builder Code attribution.
 - **$SCOUT Builder Index Token**: A unified index token representing all builders and projects launched through the platform.
-- **Builder Portal**: Authenticated dashboard for builders to manage profiles, projects, earnings, and AI-powered guidance.
+- **Builder Portal**: Authenticated dashboard for builders to manage profiles, projects, earnings, and receive personalized guidance.
 - **Platform Analytics**: Real-time token analytics, liquidity pool monitoring (Uniswap v4), and builder leaderboards.
-- **Bankr Agent Integration**: Natural language crypto agent for wallet monitoring, token operations, and builder-specific commands.
+- **Bankr Agent Integration**: Natural language commands for wallet monitoring, token operations, and builder-specific actions via Bankr.
 - **Community Feed**: Social features including posts, comments, likes, and notification center for builder engagement.
+- **Builder Reputation**: Talent Protocol credential verification, onchain activity analysis, and composite scoring.
 
 ## Use Cases
 
 - Discover and evaluate promising crypto builders and their projects.
-- Launch fair community tokens with transparent attribution to builders.
+- Launch fair community tokens with transparent ERC-8021 attribution to builders.
 - Monitor token performance, liquidity pools, and trading volume.
-- Get AI-powered analysis and advice on builder reputation and project potential.
-- Interact with the Bankr crypto agent for wallet and token operations on Base.
+- Evaluate builder reputation through Talent Protocol scores and onchain activity.
+- Interact with the Bankr agent for wallet and token operations on Base.
+
+## What BuilderScout Is
+
+BuilderScout is infrastructure, not an autonomous agent. It is a DeFi primitive that provides:
+- Intelligence layer for surfacing and scoring builder talent
+- Token launch pipeline from discovery to community-driven fair launch
+- Analytics and monitoring for builder tokens and Uniswap v4 liquidity pools
+- Builder reputation system backed by Talent Protocol credentials
 
 ## Technical Stack
 
 - Frontend: React, Vite, Tailwind CSS, shadcn/ui
 - Backend: Node.js, Express, PostgreSQL, Drizzle ORM
 - Blockchain: Base (Ethereum L2), Wagmi v2, ERC-8021
-- AI: Grok AI (xAI) for builder analysis and scoring
+- Evaluation: Grok (xAI) for builder analysis, Talent Protocol for reputation
 - APIs: Talent Protocol, DexScreener, Bankr, GitHub, X (Twitter)
 
 ## Links

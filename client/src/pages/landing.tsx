@@ -198,7 +198,7 @@ export default function Landing() {
                 <span className="font-mono text-primary">Empower missions.</span>
               </h1>
               <p className="text-lg text-muted-foreground max-w-3xl mb-12 leading-relaxed" data-testid="text-subheadline">
-                An AI agent that discovers great builders and triggers community-driven fair token launches. Unlocking new income streams and powering a collective builder success index.
+                Scout intelligence infrastructure that identifies great builders and triggers community-driven fair token launches. Unlocking new income streams and powering a collective builder success index.
               </p>
               <div className="flex items-center gap-4 mb-24">
                 <Button size="lg" onClick={() => scrollTo("auth")} className="h-12 px-8 font-mono text-sm uppercase tracking-[0.1em]" data-testid="button-hero-cta">
@@ -271,7 +271,7 @@ export default function Landing() {
                 {
                   step: "01",
                   title: "Scout",
-                  description: "AI discovers builders on X who are shipping real projects. Reputation verified through Talent Protocol credentials and onchain activity — not follower counts.",
+                  description: "BuilderScout surfaces builders on X who are shipping real projects. Reputation verified through Talent Protocol credentials and onchain activity — not follower counts.",
                 },
                 {
                   step: "02",

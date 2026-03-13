@@ -4641,7 +4641,7 @@ function BankrAgentPanel() {
     <div className="space-y-0" data-testid="panel-bankr">
       <div className="mb-8">
         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Bankr Agent</h2>
-        <p className="text-sm text-muted-foreground mt-1">Monitor your Bankr agent wallet, token balances, and interact with the Bankr AI agent directly.</p>
+        <p className="text-sm text-muted-foreground mt-1">Monitor the Bankr agent wallet, token balances, and send commands to the Bankr agent directly.</p>
       </div>
 
       <div className="border-t border-foreground/10 py-6">
@@ -5077,7 +5077,7 @@ function HowItWorksPanel() {
         <p className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-2">Powered By</p>
         <div className="text-sm text-muted-foreground leading-relaxed">
           <ul className="list-none space-y-1">
-            <li><span className="font-medium text-foreground">Zeno</span> — AI agent infrastructure powering builder discovery and fair launches</li>
+            <li><span className="font-medium text-foreground">Zeno</span> — Scout intelligence infrastructure powering builder discovery and fair launches</li>
             <li><span className="font-medium text-foreground">Talent Protocol</span> — Potential-based builder reputation and verified credentials</li>
             <li><span className="font-medium text-foreground">@bankrbot</span> — Community-driven fair token launches on Base</li>
             <li><span className="font-medium text-foreground">xAI Grok</span> — AI evaluation ensuring only genuine builders qualify</li>
