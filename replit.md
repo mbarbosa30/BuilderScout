@@ -18,6 +18,7 @@ The project is a full-stack TypeScript application.
 - **Database**: PostgreSQL, managed with Drizzle ORM and `drizzle-zod` for schema validation.
 - **Authentication**: Dual system with email/password for admins and SIWE (Sign-In With Ethereum) wallet auth for builders. Session storage in PostgreSQL with nonce-based verification. Auto-correlates with Talent Protocol.
 - **Security**: RBAC with `isAdmin` middleware on all admin/ops endpoints (config, scout controls, Twitter write, Bankr deploy, builder management). Builder portal endpoints use `isBuilder` + ownership checks. Rate limiting on auth, AI, deploy (3/min), and Twitter write (10/min) endpoints. Token launch has idempotency lock preventing double-deploy race conditions and DB-failure safety. Session regeneration on login. External API calls have 10-15s timeouts via AbortController.
+- **SEO & Discoverability**: Full SEO setup with `robots.txt`, `sitemap.xml`, `llms.txt` (for AI agents/Brave Search), `.well-known/ai-plugin.json` (agent manifest), JSON-LD structured data (Organization + SoftwareApplication + WebSite schemas), keyword-rich meta tags, canonical URL, and OpenGraph/Twitter Card optimization. Static files served from `client/public/`.
 - **Onchain Integration**: Wagmi v2 with injected connector, focusing on the Base chain, supporting ERC-8021 Builder Codes.
 
 ### Feature Specifications

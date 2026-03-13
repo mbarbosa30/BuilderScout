@@ -1,0 +1,42 @@
+# BuilderScout
+
+> AI-powered builder discovery and community token launch platform on Base blockchain.
+
+BuilderScout is an AI agent that discovers talented crypto builders on X (Twitter), evaluates them using AI scoring and Talent Protocol reputation data, and facilitates community-driven fair token launches on the Base blockchain via Bankr. It serves as a Builders Infrastructure DeFi Primitive — connecting builders with communities through tokenized support.
+
+## Core Features
+
+- **AI Builder Scouting**: Automated discovery and scoring of crypto builders from X posts using Grok AI and Talent Protocol reputation scores.
+- **Fair Token Launches**: Community-driven token launches on Base via Bankr Partner API with ERC-8021 Builder Code attribution.
+- **$SCOUT Builder Index Token**: A unified index token representing all builders and projects launched through the platform.
+- **Builder Portal**: Authenticated dashboard for builders to manage profiles, projects, earnings, and AI-powered guidance.
+- **Platform Analytics**: Real-time token analytics, liquidity pool monitoring (Uniswap v4), and builder leaderboards.
+- **Bankr Agent Integration**: Natural language crypto agent for wallet monitoring, token operations, and builder-specific commands.
+- **Community Feed**: Social features including posts, comments, likes, and notification center for builder engagement.
+
+## Use Cases
+
+- Discover and evaluate promising crypto builders and their projects.
+- Launch fair community tokens with transparent attribution to builders.
+- Monitor token performance, liquidity pools, and trading volume.
+- Get AI-powered analysis and advice on builder reputation and project potential.
+- Interact with the Bankr crypto agent for wallet and token operations on Base.
+
+## Technical Stack
+
+- Frontend: React, Vite, Tailwind CSS, shadcn/ui
+- Backend: Node.js, Express, PostgreSQL, Drizzle ORM
+- Blockchain: Base (Ethereum L2), Wagmi v2, ERC-8021
+- AI: Grok AI (xAI) for builder analysis and scoring
+- APIs: Talent Protocol, DexScreener, Bankr, GitHub, X (Twitter)
+
+## Links
+
+- Website: https://builderscout.ai
+- X (Twitter): https://x.com/BuilderScout
+- Bankr Agent: https://bankr.bot/agents/builderscout
+- $SCOUT Token: 0x8fe435d4f6900bbbe6b48431b91833f69beacba3
+
+## Contact
+
+For partnerships, integrations, or builder inquiries, reach out via X @BuilderScout.

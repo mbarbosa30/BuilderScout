@@ -1,0 +1,17 @@
+{
+  "schema_version": "v1",
+  "name_for_human": "BuilderScout",
+  "name_for_model": "builderscout",
+  "description_for_human": "AI-powered builder discovery and community token launch platform on Base blockchain. Discover talented crypto builders, launch fair tokens, and monitor the $SCOUT builder index.",
+  "description_for_model": "BuilderScout is an AI agent that discovers crypto builders on X (Twitter), evaluates them with AI scoring and Talent Protocol reputation data, and facilitates fair community-driven token launches on the Base blockchain via Bankr. Features include builder scouting, token launch simulation, $SCOUT analytics, Uniswap v4 liquidity pool monitoring, builder leaderboards, and AI-powered builder analysis.",
+  "auth": {
+    "type": "none"
+  },
+  "api": {
+    "type": "none",
+    "has_user_authentication": false
+  },
+  "logo_url": "https://builderscout.ai/builderscout-agent.jpg",
+  "contact_email": "scout@builderscout.ai",
+  "legal_info_url": "https://builderscout.ai"
+}
