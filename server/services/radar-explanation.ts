@@ -2,6 +2,11 @@ import OpenAI from "openai";
 import crypto from "crypto";
 import { storage } from "../storage";
 import type { Builder, BuilderSnapshot, RadarExplanation } from "@shared/schema";
+import {
+  computeBqi, buildPopulationArrays, buildPredictivePopulation,
+  computePredictiveScore, computeLiftMap, normalizeHandle,
+  getCredNumZero, CREDENTIAL_KEYS_FULL,
+} from "./scoring";
 
 const xai = new OpenAI({
   apiKey: process.env.XAI_API_KEY,
@@ -216,76 +221,11 @@ export async function getOrGenerateExplanation(
   const allScouts = await storage.getScouts();
   const snapshot = await storage.getLatestBuilderSnapshot(builderId);
 
-  const normalizeHandle = (h: string | null | undefined): string =>
-    (h || "").replace(/^@/, "").toLowerCase().trim();
-
   const winnerHandleSet = new Set(allWinners.map(w => normalizeHandle(w.author)));
 
-  const getCredNum = (b: typeof allBuilders[0], key: string): number => {
-    const creds = b.credentials as Record<string, unknown> | null;
-    if (!creds) return 0;
-    const v = creds[key];
-    return typeof v === "number" && isFinite(v) ? v : 0;
-  };
+  const pop = buildPopulationArrays(allBuilders);
+  const bqiResult = computeBqi(builder, pop);
 
-  const percentileRank = (values: number[], val: number): number => {
-    if (values.length === 0 || val <= 0) return 0;
-    const below = values.filter(v => v < val).length;
-    const equal = values.filter(v => v === val).length;
-    return (below + 0.5 * equal) / values.length;
-  };
-
-  const allGhContribs = allBuilders.map(b => getCredNum(b, "githubTotalContributions"));
-  const allGhStars = allBuilders.map(b => getCredNum(b, "githubStars"));
-  const allGhRepos = allBuilders.map(b => getCredNum(b, "githubRepositories"));
-  const allGhCrypto = allBuilders.map(b => getCredNum(b, "githubCryptoRepoCommits"));
-  const allFcFollowers = allBuilders.map(b => getCredNum(b, "farcasterFollowers"));
-  const allContracts = allBuilders.map(b => getCredNum(b, "onchainMainnetContractsDeployed"));
-  const allContractTx = allBuilders.map(b => getCredNum(b, "onchainTotalContractTx"));
-  const allActiveContracts = allBuilders.map(b => getCredNum(b, "onchainActiveContracts"));
-
-  const computeBqi = (b: typeof allBuilders[0]) => {
-    const codeScore = (
-      percentileRank(allGhContribs, getCredNum(b, "githubTotalContributions")) * 0.4 +
-      percentileRank(allGhStars, getCredNum(b, "githubStars")) * 0.25 +
-      percentileRank(allGhRepos, getCredNum(b, "githubRepositories")) * 0.2 +
-      percentileRank(allGhCrypto, getCredNum(b, "githubCryptoRepoCommits")) * 0.15
-    );
-    const socialScore = (
-      percentileRank(allFcFollowers, getCredNum(b, "farcasterFollowers")) * 0.7 +
-      (b.twitterHandle ? 0.3 : 0)
-    );
-    const onchainScore = (
-      percentileRank(allContracts, getCredNum(b, "onchainMainnetContractsDeployed")) * 0.5 +
-      percentileRank(allContractTx, getCredNum(b, "onchainTotalContractTx")) * 0.35 +
-      percentileRank(allActiveContracts, getCredNum(b, "onchainActiveContracts")) * 0.15
-    );
-    const creds = b.credentials as Record<string, unknown> | null;
-    const methods = (creds && Array.isArray(creds.humanVerificationMethods)) ? creds.humanVerificationMethods as string[] : [];
-    const verifyScore = (
-      (b.humanCheckmark ? 0.4 : 0) +
-      (methods.includes("coinbase_verified_account") ? 0.3 : 0) +
-      (methods.includes("world_id_human") ? 0.3 : 0)
-    );
-
-    const bqi = Math.min(Math.round(codeScore * 35 + socialScore * 25 + onchainScore * 30 + verifyScore * 10), 100);
-
-    const maxDim = Math.max(codeScore, socialScore, onchainScore);
-    const aboveThreshold = [codeScore, socialScore, onchainScore].filter(d => d >= 0.4).length;
-    let archetype = "Emerging";
-    if (aboveThreshold >= 3) archetype = "Full Stack";
-    else if (maxDim >= 0.15) {
-      if (maxDim === codeScore) archetype = "Code-First";
-      else if (maxDim === socialScore) archetype = "Social Builder";
-      else archetype = "Onchain Native";
-    }
-
-    return { bqi, archetype, dimensions: { code: codeScore, social: socialScore, onchain: onchainScore, verification: verifyScore } };
-  };
-
-  const bqiResult = computeBqi(builder);
-
-  const liftMap = new Map<string, number>();
   const successHandles = new Set<string>();
   for (const b of allBuilders) {
     if (winnerHandleSet.has(normalizeHandle(b.twitterHandle))) {
@@ -293,72 +233,20 @@ export async function getOrGenerateExplanation(
     }
   }
 
-  const credentialKeys = [
-    "twitter", "github", "human_verified", "farcaster",
-    "github_stars", "github_repos", "github_crypto_commits",
-    "mainnet_contracts", "onchain_transactions",
-  ];
-  const hasCredential = (b: typeof allBuilders[0], ck: string): boolean => {
-    if (ck === "twitter") return !!b.twitterHandle;
-    if (ck === "github") return !!b.githubHandle;
-    if (ck === "human_verified") return b.humanCheckmark;
-    const creds = b.credentials as Record<string, unknown> | null;
-    if (!creds) return false;
-    if (ck === "farcaster") return (creds.farcasterFollowers != null) || (creds.farcasterCasts != null);
-    if (ck === "github_stars") return creds.githubStars != null;
-    if (ck === "github_repos") return creds.githubRepositories != null;
-    if (ck === "github_crypto_commits") return creds.githubCryptoRepoCommits != null;
-    if (ck === "mainnet_contracts") return creds.onchainMainnetContractsDeployed != null;
-    if (ck === "onchain_transactions") return creds.onchainTotalContractTx != null;
-    return false;
-  };
-  for (const ck of credentialKeys) {
-    let withCred = 0, successWithCred = 0;
-    for (const b of allBuilders) {
-      if (hasCredential(b, ck)) {
-        withCred++;
-        if (successHandles.has(normalizeHandle(b.twitterHandle))) successWithCred++;
-      }
-    }
-    const baseRate = allBuilders.length > 0 ? successHandles.size / allBuilders.length : 0;
-    const credRate = withCred > 0 ? successWithCred / withCred : 0;
-    liftMap.set(ck, baseRate > 0 ? credRate / baseRate : 1);
-  }
-
-  const predictiveCredFields = [
-    { credField: "githubTotalContributions", credKey: "github", allVals: allGhContribs },
-    { credField: "githubStars", credKey: "github_stars", allVals: allGhStars },
-    { credField: "githubRepositories", credKey: "github_repos", allVals: allGhRepos },
-    { credField: "farcasterFollowers", credKey: "farcaster", allVals: allFcFollowers },
-    { credField: "onchainMainnetContractsDeployed", credKey: "mainnet_contracts", allVals: allContracts },
-    { credField: "onchainTotalContractTx", credKey: "onchain_transactions", allVals: allContractTx },
-    { credField: "githubCryptoRepoCommits", credKey: "github_crypto_commits", allVals: allGhCrypto },
-  ];
-
-  let weightedSum = 0, totalWeight = 0;
-  for (const pcf of predictiveCredFields) {
-    const lift = liftMap.get(pcf.credKey) ?? 1;
-    const val = getCredNum(builder, pcf.credField);
-    const pctile = percentileRank(pcf.allVals, val);
-    weightedSum += pctile * lift;
-    totalWeight += lift;
-  }
-  const hasHuman = builder.humanCheckmark ? 1 : 0;
-  const humanLift = liftMap.get("human_verified") ?? 1;
-  weightedSum += hasHuman * humanLift;
-  totalWeight += humanLift;
-  const predictiveScore = totalWeight > 0 ? Math.min(Math.round((weightedSum / totalWeight) * 100), 100) : 0;
+  const liftMap = computeLiftMap(allBuilders, successHandles, CREDENTIAL_KEYS_FULL);
+  const predPop = buildPredictivePopulation(pop);
+  const predictiveScore = computePredictiveScore(builder, predPop, liftMap);
 
   const archetypeCounts: Record<string, number> = {};
   let bqiSum = 0, scoreSum = 0, scoredCount = 0;
   for (const b of allBuilders) {
-    const bData = computeBqi(b);
+    const bData = computeBqi(b, pop);
     bqiSum += bData.bqi;
     archetypeCounts[bData.archetype] = (archetypeCounts[bData.archetype] || 0) + 1;
     if (b.score != null) { scoreSum += b.score; scoredCount++; }
   }
 
-  const input: RadarInput = {
+  const radarInput: RadarInput = {
     builder,
     snapshot,
     bqi: bqiResult.bqi,
@@ -374,5 +262,5 @@ export async function getOrGenerateExplanation(
     },
   };
 
-  return generateRadarExplanation(input, forceRegenerate);
+  return generateRadarExplanation(radarInput, forceRegenerate);
 }

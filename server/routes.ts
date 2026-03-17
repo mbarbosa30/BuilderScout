@@ -22,6 +22,13 @@ import { computeTalentRadar, computeTalentRadarBatch, type TalentRadarAssessment
 import { captureBuilderSnapshot } from "./services/builder-snapshots";
 import * as talentMarket from "./services/talent-market";
 import * as radarExplanation from "./services/radar-explanation";
+import {
+  computeBqi as sharedComputeBqi, buildPopulationArrays, buildPredictivePopulation,
+  computePredictiveScore as sharedComputePredictiveScore, computeLiftMap,
+  normalizeHandle as sharedNormalizeHandle, getCredNumZero as sharedGetCredNumZero,
+  hasCredential as sharedHasCredential, ARCHETYPE_COLORS, CREDENTIAL_KEYS_FULL,
+  type PopulationArrays, type BqiResult,
+} from "./services/scoring";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -2409,21 +2416,19 @@ export async function registerRoutes(
         return res.json(intelligenceCache.data);
       }
 
-      const normalizeHandle = (h: string | null | undefined): string => (h || "").replace(/^@/, "").toLowerCase().trim();
-
       const allBuilders = await storage.getBuilders({ limit: 500 });
       const allScouts = await storage.getScouts();
       const allWinners = await storage.getWinners();
 
-      const winnerHandleSet = new Set(allWinners.map(w => normalizeHandle(w.author)));
-      const scoutHandleSet = new Set(allScouts.map(s => normalizeHandle(s.author)));
+      const winnerHandleSet = new Set(allWinners.map(w => sharedNormalizeHandle(w.author)));
+      const scoutHandleSet = new Set(allScouts.map(s => sharedNormalizeHandle(s.author)));
       const tokenPerformanceMap = new Map<string, { volume24h: number; liquidity: number; priceChange24h: number | null }>();
       const winnersWithTokens = allWinners.filter(w => w.tokenAddress);
       const perfResults = await Promise.allSettled(
         winnersWithTokens.map(async (w) => {
           const pairs = await dexscreener.getTokenPairs(w.tokenAddress!);
           const basePair = pairs.find(p => p.chainId === "base") || pairs[0];
-          return { handle: normalizeHandle(w.author), basePair };
+          return { handle: sharedNormalizeHandle(w.author), basePair };
         })
       );
       for (const result of perfResults) {
@@ -2437,96 +2442,11 @@ export async function registerRoutes(
         }
       }
 
-      const getCredNum = (b: typeof allBuilders[0], key: string): number => {
-        const creds = b.credentials as Record<string, unknown> | null;
-        if (!creds) return 0;
-        const v = creds[key];
-        return typeof v === "number" && isFinite(v) ? v : 0;
-      };
+      const pop = buildPopulationArrays(allBuilders);
 
-      const percentileRank = (values: number[], val: number): number => {
-        if (values.length === 0 || val <= 0) return 0;
-        const below = values.filter(v => v < val).length;
-        const equal = values.filter(v => v === val).length;
-        return (below + 0.5 * equal) / values.length;
-      };
-
-      const allGhContribs = allBuilders.map(b => getCredNum(b, "githubTotalContributions"));
-      const allGhStars = allBuilders.map(b => getCredNum(b, "githubStars"));
-      const allGhRepos = allBuilders.map(b => getCredNum(b, "githubRepositories"));
-      const allGhCrypto = allBuilders.map(b => getCredNum(b, "githubCryptoRepoCommits"));
-      const allFcFollowers = allBuilders.map(b => getCredNum(b, "farcasterFollowers"));
-      const allContracts = allBuilders.map(b => getCredNum(b, "onchainMainnetContractsDeployed"));
-      const allContractTx = allBuilders.map(b => getCredNum(b, "onchainTotalContractTx"));
-      const allActiveContracts = allBuilders.map(b => getCredNum(b, "onchainActiveContracts"));
-
-      const ARCHETYPE_COLORS: Record<string, string> = {
-        "Code-First": "#3b82f6",
-        "Social Builder": "#f59e0b",
-        "Onchain Native": "#8b5cf6",
-        "Full Stack": "#10b981",
-        "Emerging": "#94a3b8",
-      };
-
-      const computeBqi = (b: typeof allBuilders[0]) => {
-        const ghC = getCredNum(b, "githubTotalContributions");
-        const ghS = getCredNum(b, "githubStars");
-        const ghR = getCredNum(b, "githubRepositories");
-        const ghCr = getCredNum(b, "githubCryptoRepoCommits");
-        const codeScore = (
-          percentileRank(allGhContribs, ghC) * 0.4 +
-          percentileRank(allGhStars, ghS) * 0.25 +
-          percentileRank(allGhRepos, ghR) * 0.2 +
-          percentileRank(allGhCrypto, ghCr) * 0.15
-        );
-
-        const fcF = getCredNum(b, "farcasterFollowers");
-        const hasTwitter = !!b.twitterHandle ? 1 : 0;
-        const socialScore = (
-          percentileRank(allFcFollowers, fcF) * 0.7 +
-          hasTwitter * 0.3
-        );
-
-        const contr = getCredNum(b, "onchainMainnetContractsDeployed");
-        const cTx = getCredNum(b, "onchainTotalContractTx");
-        const aCon = getCredNum(b, "onchainActiveContracts");
-        const onchainScore = (
-          percentileRank(allContracts, contr) * 0.5 +
-          percentileRank(allContractTx, cTx) * 0.35 +
-          percentileRank(allActiveContracts, aCon) * 0.15
-        );
-
-        const creds = b.credentials as Record<string, unknown> | null;
-        const methods = (creds && Array.isArray(creds.humanVerificationMethods)) ? creds.humanVerificationMethods as string[] : [];
-        const verifyScore = (
-          (b.humanCheckmark ? 0.4 : 0) +
-          (methods.includes("coinbase_verified_account") ? 0.3 : 0) +
-          (methods.includes("world_id_human") ? 0.3 : 0)
-        );
-
-        const bqi = Math.round(
-          (codeScore * 35 + socialScore * 25 + onchainScore * 30 + verifyScore * 10)
-        );
-
-        const dimensions = { code: codeScore, social: socialScore, onchain: onchainScore, verification: verifyScore };
-        const maxDim = Math.max(codeScore, socialScore, onchainScore);
-        const threshold = 0.4;
-        const aboveThreshold = [codeScore, socialScore, onchainScore].filter(d => d >= threshold).length;
-
-        let archetype = "Emerging";
-        if (aboveThreshold >= 3) archetype = "Full Stack";
-        else if (maxDim >= 0.15) {
-          if (maxDim === codeScore) archetype = "Code-First";
-          else if (maxDim === socialScore) archetype = "Social Builder";
-          else archetype = "Onchain Native";
-        }
-
-        return { bqi: Math.min(bqi, 100), archetype, dimensions };
-      };
-
-      const builderBqiMap = new Map<number, { bqi: number; archetype: string; dimensions: { code: number; social: number; onchain: number; verification: number } }>();
+      const builderBqiMap = new Map<number, BqiResult>();
       for (const b of allBuilders) {
-        builderBqiMap.set(b.id, computeBqi(b));
+        builderBqiMap.set(b.id, sharedComputeBqi(b, pop));
       }
 
       const archetypeCounts: Record<string, number> = {};
@@ -2566,19 +2486,10 @@ export async function registerRoutes(
 
       const successHandles = new Set<string>();
       for (const b of allBuilders) {
-        const handle = normalizeHandle(b.twitterHandle);
+        const handle = sharedNormalizeHandle(b.twitterHandle);
         if (winnerHandleSet.has(handle)) successHandles.add(handle);
       }
 
-      const credentialKeys = [
-        "twitter", "github", "human_verified", "talent_score",
-        "coinbase_verified_account", "self_verification", "world_id_human",
-        "farcaster", "ens", "linkedin", "onchain_balance", "onchain_transactions",
-        "github_crypto_commits", "github_base_eco_commits",
-        "base_contract_tx", "base_contracts_deployed", "base_active_contracts",
-        "github_stars", "github_followers", "github_repos",
-        "mainnet_contracts", "builder_rewards",
-      ];
       const credentialSuccessCorrelation: Array<{
         credential: string;
         totalCount: number;
@@ -2590,64 +2501,16 @@ export async function registerRoutes(
         liftRatio: number | null;
       }> = [];
 
-      for (const credKey of credentialKeys) {
+      for (const credKey of CREDENTIAL_KEYS_FULL) {
         let totalWithCred = 0;
         let successWithCred = 0;
         let nonSuccessWithCred = 0;
 
         for (const b of allBuilders) {
-          const handle = normalizeHandle(b.twitterHandle);
+          const handle = sharedNormalizeHandle(b.twitterHandle);
           const isSuccess = successHandles.has(handle);
-          let hasCred = false;
 
-          if (credKey === "twitter") hasCred = !!b.twitterHandle;
-          else if (credKey === "github") hasCred = !!b.githubHandle;
-          else if (credKey === "human_verified") hasCred = b.humanCheckmark;
-          else {
-            const creds = b.credentials as Record<string, unknown> | null;
-            const hasCredValue = (key: string) => {
-              const v = creds ? (creds as Record<string, unknown>)[key] : undefined;
-              return v != null;
-            };
-            if (credKey === "talent_score") {
-              hasCred = hasCredValue("builderScore");
-            } else if (credKey === "farcaster") {
-              hasCred = hasCredValue("farcasterFollowers") || hasCredValue("farcasterCasts");
-            } else if (credKey === "ens") {
-              hasCred = hasCredValue("ensOwnership");
-            } else if (credKey === "linkedin") {
-              hasCred = hasCredValue("linkedinVerified");
-            } else if (credKey === "onchain_balance") {
-              hasCred = hasCredValue("onchainWalletBalance");
-            } else if (credKey === "onchain_transactions") {
-              hasCred = hasCredValue("onchainTotalContractTx");
-            } else if (credKey === "github_crypto_commits") {
-              hasCred = hasCredValue("githubCryptoRepoCommits");
-            } else if (credKey === "github_base_eco_commits") {
-              hasCred = hasCredValue("githubBaseEcoCommits");
-            } else if (credKey === "base_contract_tx") {
-              hasCred = hasCredValue("baseTotalContractTx");
-            } else if (credKey === "base_contracts_deployed") {
-              hasCred = hasCredValue("baseMainnetContractsDeployed");
-            } else if (credKey === "base_active_contracts") {
-              hasCred = hasCredValue("baseActiveContracts");
-            } else if (credKey === "github_stars") {
-              hasCred = hasCredValue("githubStars");
-            } else if (credKey === "github_followers") {
-              hasCred = hasCredValue("githubFollowers");
-            } else if (credKey === "github_repos") {
-              hasCred = hasCredValue("githubRepositories");
-            } else if (credKey === "mainnet_contracts") {
-              hasCred = hasCredValue("onchainMainnetContractsDeployed");
-            } else if (credKey === "builder_rewards") {
-              hasCred = hasCredValue("talentBuilderRewardsUsd");
-            } else {
-              const methods = creds ? (creds as Record<string, unknown>).humanVerificationMethods : null;
-              hasCred = Array.isArray(methods) && methods.includes(credKey);
-            }
-          }
-
-          if (hasCred) {
+          if (sharedHasCredential(b, credKey)) {
             totalWithCred++;
             if (isSuccess) successWithCred++;
             else nonSuccessWithCred++;
@@ -2701,12 +2564,12 @@ export async function registerRoutes(
         return sorted[Math.min(idx, sorted.length - 1)];
       };
 
-      const successBuilders = allBuilders.filter(b => successHandles.has(normalizeHandle(b.twitterHandle)));
-      const nonSuccessBuilders = allBuilders.filter(b => !successHandles.has(normalizeHandle(b.twitterHandle)));
+      const successBuilders = allBuilders.filter(b => successHandles.has(sharedNormalizeHandle(b.twitterHandle)));
+      const nonSuccessBuilders = allBuilders.filter(b => !successHandles.has(sharedNormalizeHandle(b.twitterHandle)));
 
       const credentialDepth = numericCredDefs.map(def => {
-        const successVals = successBuilders.map(b => getCredNum(b, def.credField)).filter(v => v > 0);
-        const nonSuccessVals = nonSuccessBuilders.map(b => getCredNum(b, def.credField)).filter(v => v > 0);
+        const successVals = successBuilders.map(b => sharedGetCredNumZero(b, def.credField)).filter(v => v > 0);
+        const nonSuccessVals = nonSuccessBuilders.map(b => sharedGetCredNumZero(b, def.credField)).filter(v => v > 0);
         return {
           credential: def.label,
           key: def.key,
@@ -2726,44 +2589,16 @@ export async function registerRoutes(
         }
       }
 
-      const predictiveCredFields: Array<{ credField: string; credKey: string; allVals: number[] }> = [
-        { credField: "githubTotalContributions", credKey: "github", allVals: allGhContribs },
-        { credField: "githubStars", credKey: "github_stars", allVals: allGhStars },
-        { credField: "githubRepositories", credKey: "github_repos", allVals: allGhRepos },
-        { credField: "farcasterFollowers", credKey: "farcaster", allVals: allFcFollowers },
-        { credField: "onchainMainnetContractsDeployed", credKey: "mainnet_contracts", allVals: allContracts },
-        { credField: "onchainTotalContractTx", credKey: "onchain_transactions", allVals: allContractTx },
-        { credField: "githubCryptoRepoCommits", credKey: "github_crypto_commits", allVals: allGhCrypto },
-      ];
-
-      const computePredictiveScore = (b: typeof allBuilders[0]): number => {
-        let weightedSum = 0;
-        let totalWeight = 0;
-        for (const pcf of predictiveCredFields) {
-          const lift = liftMap.get(pcf.credKey) ?? 1;
-          const val = getCredNum(b, pcf.credField);
-          const pctile = percentileRank(pcf.allVals, val);
-          weightedSum += pctile * lift;
-          totalWeight += lift;
-        }
-        const hasHuman = b.humanCheckmark ? 1 : 0;
-        const humanLift = liftMap.get("human_verified") ?? 1;
-        weightedSum += hasHuman * humanLift;
-        totalWeight += humanLift;
-
-        if (totalWeight === 0) return 0;
-        return Math.min(Math.round((weightedSum / totalWeight) * 100), 100);
-      };
-
+      const predPop = buildPredictivePopulation(pop);
       const builderPredictiveMap = new Map<number, number>();
       for (const b of allBuilders) {
-        builderPredictiveMap.set(b.id, computePredictiveScore(b));
+        builderPredictiveMap.set(b.id, sharedComputePredictiveScore(b, predPop, liftMap));
       }
 
       const scoreDistribution = allBuilders
         .filter(b => b.score != null)
         .map(b => {
-          const handle = normalizeHandle(b.twitterHandle);
+          const handle = sharedNormalizeHandle(b.twitterHandle);
           const hasToken = winnerHandleSet.has(handle);
           const perf = tokenPerformanceMap.get(handle);
           const bqiData = builderBqiMap.get(b.id);
@@ -2796,7 +2631,7 @@ export async function registerRoutes(
       ];
 
       const corrVectors: number[][] = corrCredDefs.map(def =>
-        allBuilders.map(b => getCredNum(b, def.credField))
+        allBuilders.map(b => sharedGetCredNumZero(b, def.credField))
       );
 
       const pearson = (x: number[], y: number[]): number => {
@@ -2828,7 +2663,7 @@ export async function registerRoutes(
 
       const hiddenPotential = allBuilders
         .filter(b => {
-          const handle = normalizeHandle(b.twitterHandle);
+          const handle = sharedNormalizeHandle(b.twitterHandle);
           return !winnerHandleSet.has(handle) && !scoutHandleSet.has(handle) && (b.score || 0) >= 50;
         })
         .map(b => {
@@ -2872,7 +2707,7 @@ export async function registerRoutes(
 
       const highCredentialMissing = allBuilders
         .filter(b => {
-          const handle = normalizeHandle(b.twitterHandle);
+          const handle = sharedNormalizeHandle(b.twitterHandle);
           return !scoutHandleSet.has(handle) && b.humanCheckmark && (b.score || 0) >= 40;
         })
         .map(b => ({
@@ -2916,7 +2751,7 @@ export async function registerRoutes(
         highCredentialMissing,
         scoutStatusCounts,
         scoreHistogram: scoreHistogram.map(h => ({ range: h.range, count: h.count })),
-        conversionRate: allScouts.length > 0 ? (allWinners.filter(w => scoutHandleSet.has(normalizeHandle(w.author))).length / allScouts.length) * 100 : 0,
+        conversionRate: allScouts.length > 0 ? (allWinners.filter(w => scoutHandleSet.has(sharedNormalizeHandle(w.author))).length / allScouts.length) * 100 : 0,
         avgScore: allScouts.length > 0 ? allScouts.reduce((s, sc) => s + sc.score, 0) / allScouts.length : 0,
         avgBqi,
         archetypeDistribution,

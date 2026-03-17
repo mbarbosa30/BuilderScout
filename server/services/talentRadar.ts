@@ -1,4 +1,5 @@
 import type { Builder, BuilderSnapshot } from "@shared/schema";
+import { percentileRank } from "./scoring";
 
 export interface TalentRadarAssessment {
   builderId: number;
@@ -84,6 +85,7 @@ function getCredNum(creds: Record<string, unknown> | null, key: string): number 
   return typeof v === "number" && isFinite(v) ? v : 0;
 }
 
+
 interface MetricTimeSeries {
   key: string;
   values: { timestamp: number; value: number }[];
@@ -142,13 +144,6 @@ function computeAcceleration(series: { timestamp: number; value: number }[]): nu
   const v1 = computeVelocity(firstHalf);
   const v2 = computeVelocity(secondHalf);
   return v2 - v1;
-}
-
-function percentileRank(values: number[], val: number): number {
-  if (values.length === 0 || val <= 0) return 0;
-  const below = values.filter(v => v < val).length;
-  const equal = values.filter(v => v === val).length;
-  return (below + 0.5 * equal) / values.length;
 }
 
 export function computeTalentRadar(
