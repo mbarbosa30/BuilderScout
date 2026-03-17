@@ -17,6 +17,8 @@ import * as traction from "./services/traction";
 import * as bankr from "./services/bankr";
 import * as bankrSignals from "./services/bankr-signals";
 import * as botchan from "./services/botchan";
+import { computeTalentRadar, computeTalentRadarBatch, type TalentRadarAssessment } from "./services/talentRadar";
+import { captureBuilderSnapshot } from "./services/builder-snapshots";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -2895,6 +2897,94 @@ export async function registerRoutes(
       res.json(responseData);
     } catch (err: unknown) {
       res.status(500).json({ error: "Failed to compute analytics intelligence" });
+    }
+  });
+
+  let radarCache: { data: TalentRadarAssessment[]; ts: number } | null = null;
+  const RADAR_CACHE_TTL = 5 * 60 * 1000;
+
+  app.get("/api/talent-radar", async (_req, res) => {
+    try {
+      if (radarCache && Date.now() - radarCache.ts < RADAR_CACHE_TTL) {
+        return res.json({ risingStars: radarCache.data.filter(a => a.highPotential).sort((a, b) => b.radarScore - a.radarScore).slice(0, 25) });
+      }
+
+      const allBuilders = await storage.getBuilders({ limit: 500 });
+      const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+      const allSnapshots = await storage.getAllBuilderSnapshots(since);
+
+      const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
+      const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
+
+      const assessments = computeTalentRadarBatch(allBuilders, allSnapshots, { highPotentialThreshold });
+      radarCache = { data: assessments, ts: Date.now() };
+
+      const risingStars = assessments
+        .filter(a => a.highPotential)
+        .sort((a, b) => b.radarScore - a.radarScore)
+        .slice(0, 25);
+
+      res.json({ risingStars });
+    } catch (err: unknown) {
+      res.status(500).json({ error: "Failed to compute talent radar batch" });
+    }
+  });
+
+  app.post("/api/talent-radar/recalculate", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const allBuilders = await storage.getBuilders({ limit: 500 });
+
+      let snapshotsCreated = 0;
+      for (const builder of allBuilders) {
+        const captured = await captureBuilderSnapshot(builder, allBuilders);
+        if (captured) snapshotsCreated++;
+      }
+
+      const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+      const allSnapshots = await storage.getAllBuilderSnapshots(since);
+
+      const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
+      const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
+
+      const assessments = computeTalentRadarBatch(allBuilders, allSnapshots, { highPotentialThreshold });
+      radarCache = { data: assessments, ts: Date.now() };
+      intelligenceCache = null;
+
+      const risingStars = assessments
+        .filter(a => a.highPotential)
+        .sort((a, b) => b.radarScore - a.radarScore);
+
+      res.json({
+        message: "Talent Radar recalculated",
+        snapshotsCreated,
+        totalAssessments: assessments.length,
+        risingStarsCount: risingStars.length,
+        risingStars: risingStars.slice(0, 25),
+      });
+    } catch (err: unknown) {
+      res.status(500).json({ error: "Failed to recalculate talent radar" });
+    }
+  });
+
+  app.get("/api/talent-radar/:builderId", async (req, res) => {
+    try {
+      const builderId = parseInt(req.params.builderId);
+      if (isNaN(builderId)) return res.status(400).json({ error: "Invalid builder ID" });
+
+      const builder = await storage.getBuilderById(builderId);
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+
+      const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+      const snapshots = await storage.getBuilderSnapshots(builderId, since);
+      const allBuilders = await storage.getBuilders({ limit: 500 });
+
+      const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
+      const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
+
+      const assessment = computeTalentRadar(builder, snapshots, allBuilders, { highPotentialThreshold });
+      res.json(assessment);
+    } catch (err: unknown) {
+      res.status(500).json({ error: "Failed to compute talent radar" });
     }
   });
 

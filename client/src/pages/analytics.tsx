@@ -9,7 +9,7 @@ import {
 } from "recharts";
 import {
   ArrowLeft, TrendingUp, TrendingDown, BarChart3,
-  Users, Zap, Filter, Camera,
+  Users, Zap, Filter, Camera, Radar as RadarIcon,
 } from "lucide-react";
 
 const COLORS = [
@@ -189,6 +189,29 @@ interface Scout {
   createdAt: string;
 }
 
+interface TalentRadarStar {
+  builderId: number;
+  builderName: string;
+  twitterHandle: string | null;
+  radarScore: number;
+  confidence: "low" | "medium" | "high";
+  confidencePercent: number;
+  highPotential: boolean;
+  topFactors: string[];
+  components: {
+    currentStrength: number;
+    trajectoryMomentum: number;
+    earlySignalScore: number;
+    consistencyScore: number;
+  };
+  daysSinceFirstSeen: number;
+  snapshotCount: number;
+}
+
+interface TalentRadarResponse {
+  risingStars: TalentRadarStar[];
+}
+
 interface IntelligenceData {
   totalBuilders: number;
   totalScouts: number;
@@ -345,6 +368,11 @@ export default function AnalyticsPage() {
     latestSnapshot: string | null;
   }>({
     queryKey: ["/api/builder-snapshots/stats"],
+    refetchInterval: 300000,
+  });
+
+  const { data: talentRadar } = useQuery<TalentRadarResponse>({
+    queryKey: ["/api/talent-radar"],
     refetchInterval: 300000,
   });
 
@@ -518,6 +546,7 @@ export default function AnalyticsPage() {
 
   const sections = [
     { id: "builders", label: "Builders", icon: Users },
+    { id: "radar", label: "Rising Stars", icon: RadarIcon },
     { id: "scouting", label: "Scouting", icon: Zap },
     { id: "hidden", label: "Hidden Potential", icon: Filter },
     { id: "portfolio", label: "Portfolio", icon: BarChart3 },
@@ -664,6 +693,177 @@ export default function AnalyticsPage() {
                       <Line type="monotone" dataKey="eth" stroke="#6366f1" strokeWidth={2} dot={false} name="ETH" />
                     </LineChart>
                   </ResponsiveContainer>
+                </div>
+              </ChartCard>
+            )}
+          </div>
+        )}
+
+        {activeSection === "radar" && (
+          <div className="space-y-6" data-testid="section-radar">
+            <SectionTitle icon={RadarIcon} title="Rising Stars — Talent Radar" description="High-potential builders identified by trajectory analysis, early-signal pattern matching, and credential velocity." />
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <StatCard
+                label="Rising Stars"
+                value={String(talentRadar?.risingStars?.length ?? 0)}
+                sub="Flagged as high potential"
+                testId="stat-radar-count"
+              />
+              <StatCard
+                label="Avg Radar Score"
+                value={talentRadar?.risingStars?.length ? (talentRadar.risingStars.reduce((s, r) => s + r.radarScore, 0) / talentRadar.risingStars.length).toFixed(0) : "—"}
+                testId="stat-radar-avg"
+              />
+              <StatCard
+                label="High Confidence"
+                value={String(talentRadar?.risingStars?.filter(r => r.confidence === "high").length ?? 0)}
+                testId="stat-radar-high-conf"
+              />
+              <StatCard
+                label="New (<7 days)"
+                value={String(talentRadar?.risingStars?.filter(r => r.daysSinceFirstSeen <= 7).length ?? 0)}
+                testId="stat-radar-new"
+              />
+            </div>
+
+            {talentRadar?.risingStars && talentRadar.risingStars.length > 0 && (
+              <>
+                <ChartCard>
+                  <ChartLabel text="Rising Stars — Radar Score Breakdown" />
+                  <div className="h-72" data-testid="chart-radar-scores">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={talentRadar.risingStars.slice(0, 15)} layout="vertical">
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
+                        <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                        <YAxis type="category" dataKey="builderName" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} width={120} />
+                        <Tooltip content={({ active, payload }) => {
+                          if (!active || !payload?.length) return null;
+                          const d = payload[0]?.payload as TalentRadarStar;
+                          return (
+                            <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
+                              <p className="font-medium">{d?.builderName}</p>
+                              <p className="text-muted-foreground">Radar Score: {d?.radarScore}</p>
+                              <p className="text-muted-foreground">Confidence: {d?.confidence} ({d?.confidencePercent}%)</p>
+                              <p className="text-muted-foreground">Strength: {d?.components.currentStrength} | Momentum: {d?.components.trajectoryMomentum}</p>
+                              <p className="text-muted-foreground">Early Signal: {d?.components.earlySignalScore} | Consistency: {d?.components.consistencyScore}</p>
+                              <p className="text-muted-foreground">Days active: {d?.daysSinceFirstSeen} | Snapshots: {d?.snapshotCount}</p>
+                            </div>
+                          );
+                        }} />
+                        <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
+                        <Bar dataKey="radarScore" name="Radar Score" fill="#10b981" opacity={0.8} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </ChartCard>
+
+                <ChartCard>
+                  <ChartLabel text="Rising Stars Detail" />
+                  <div className="overflow-x-auto" data-testid="table-rising-stars">
+                    <table className="w-full font-mono text-xs">
+                      <thead>
+                        <tr className="border-b border-foreground/10">
+                          <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Builder</th>
+                          <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Radar</th>
+                          <th className="text-center py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Confidence</th>
+                          <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Strength</th>
+                          <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Momentum</th>
+                          <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Signal</th>
+                          <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Consistency</th>
+                          <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Days</th>
+                          <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Top Signals</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {talentRadar.risingStars.map((star, i) => (
+                          <tr key={star.builderId} className="border-b border-foreground/5 hover:bg-foreground/[0.02]" data-testid={`row-radar-${i}`}>
+                            <td className="py-2">
+                              <span className="font-medium">{star.builderName}</span>
+                              {star.twitterHandle && (
+                                <span className="text-muted-foreground/50 ml-1.5">@{star.twitterHandle}</span>
+                              )}
+                            </td>
+                            <td className="py-2 text-right">
+                              <span className={`font-semibold ${star.radarScore >= 80 ? "text-green-400" : star.radarScore >= 65 ? "text-green-500" : "text-amber-500"}`}>
+                                {star.radarScore}
+                              </span>
+                            </td>
+                            <td className="py-2 text-center">
+                              <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded ${
+                                star.confidence === "high" ? "bg-green-500/15 text-green-400" :
+                                star.confidence === "medium" ? "bg-amber-500/15 text-amber-400" :
+                                "bg-muted-foreground/10 text-muted-foreground"
+                              }`}>
+                                {star.confidence} ({star.confidencePercent}%)
+                              </span>
+                            </td>
+                            <td className="py-2 text-right text-muted-foreground">{star.components.currentStrength}</td>
+                            <td className="py-2 text-right">
+                              <span className={star.components.trajectoryMomentum >= 50 ? "text-green-500" : "text-muted-foreground"}>
+                                {star.components.trajectoryMomentum}
+                              </span>
+                            </td>
+                            <td className="py-2 text-right">
+                              <span className={star.components.earlySignalScore >= 50 ? "text-green-500" : "text-muted-foreground"}>
+                                {star.components.earlySignalScore}
+                              </span>
+                            </td>
+                            <td className="py-2 text-right text-muted-foreground">{star.components.consistencyScore}</td>
+                            <td className="py-2 text-right text-muted-foreground">{star.daysSinceFirstSeen}d</td>
+                            <td className="py-2 text-left max-w-[200px]">
+                              <div className="flex flex-wrap gap-1">
+                                {star.topFactors.slice(0, 2).map((f, fi) => (
+                                  <span key={fi} className="inline-block px-1.5 py-0.5 text-[9px] bg-primary/10 text-primary rounded">
+                                    {f}
+                                  </span>
+                                ))}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </ChartCard>
+
+                <ChartCard>
+                  <ChartLabel text="Score Components — Strength vs Momentum" />
+                  <div className="h-64" data-testid="chart-radar-scatter">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <ScatterChart>
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
+                        <XAxis type="number" dataKey="components.currentStrength" name="Strength" domain={[0, 100]} tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} label={{ value: "Current Strength", position: "insideBottom", offset: -5, fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                        <YAxis type="number" dataKey="components.trajectoryMomentum" name="Momentum" domain={[0, 100]} tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} label={{ value: "Trajectory Momentum", angle: -90, position: "insideLeft", fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                        <Tooltip content={({ active, payload }) => {
+                          if (!active || !payload?.length) return null;
+                          const d = payload[0]?.payload as TalentRadarStar;
+                          return (
+                            <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
+                              <p className="font-medium">{d?.builderName}</p>
+                              <p className="text-muted-foreground">Radar: {d?.radarScore} | Confidence: {d?.confidence}</p>
+                              <p className="text-muted-foreground">Strength: {d?.components.currentStrength} | Momentum: {d?.components.trajectoryMomentum}</p>
+                            </div>
+                          );
+                        }} />
+                        <Scatter data={talentRadar.risingStars} name="Rising Stars">
+                          {talentRadar.risingStars.map((star, i) => (
+                            <Cell key={i} fill={star.confidence === "high" ? "#10b981" : star.confidence === "medium" ? "#f59e0b" : "#94a3b8"} />
+                          ))}
+                        </Scatter>
+                      </ScatterChart>
+                    </ResponsiveContainer>
+                  </div>
+                </ChartCard>
+              </>
+            )}
+
+            {(!talentRadar?.risingStars || talentRadar.risingStars.length === 0) && (
+              <ChartCard>
+                <div className="py-12 text-center">
+                  <RadarIcon className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
+                  <p className="font-mono text-sm text-muted-foreground/60">No rising stars detected yet</p>
+                  <p className="font-mono text-xs text-muted-foreground/40 mt-1">Talent Radar scores are computed from builder credential snapshots over time.</p>
                 </div>
               </ChartCard>
             )}

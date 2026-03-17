@@ -80,6 +80,8 @@ export interface IStorage {
   getBuilderSnapshots(builderId: number, since?: Date): Promise<BuilderSnapshot[]>;
   getLatestBuilderSnapshot(builderId: number): Promise<BuilderSnapshot | undefined>;
   getBuilderSnapshotStats(): Promise<{ totalSnapshots: number; buildersTracked: number; earliestSnapshot: string | null; latestSnapshot: string | null }>;
+  getAllBuilderSnapshots(since?: Date): Promise<BuilderSnapshot[]>;
+  createBuilderSnapshotsBatch(snapshots: InsertBuilderSnapshot[]): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -555,6 +557,26 @@ export class DatabaseStorage implements IStorage {
       earliestSnapshot: earliest?.at || null,
       latestSnapshot: latest?.at || null,
     };
+  }
+
+  async getAllBuilderSnapshots(since?: Date): Promise<BuilderSnapshot[]> {
+    if (since) {
+      return db.select().from(builderSnapshots)
+        .where(gte(builderSnapshots.snapshotAt, since))
+        .orderBy(asc(builderSnapshots.snapshotAt));
+    }
+    return db.select().from(builderSnapshots)
+      .orderBy(asc(builderSnapshots.snapshotAt));
+  }
+
+  async createBuilderSnapshotsBatch(snapshots: InsertBuilderSnapshot[]): Promise<number> {
+    if (snapshots.length === 0) return 0;
+    await db.transaction(async (tx) => {
+      for (const snap of snapshots) {
+        await tx.insert(builderSnapshots).values(snap);
+      }
+    });
+    return snapshots.length;
   }
 }
 

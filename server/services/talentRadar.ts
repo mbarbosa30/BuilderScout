@@ -1,0 +1,332 @@
+import type { Builder, BuilderSnapshot } from "@shared/schema";
+
+export interface TalentRadarAssessment {
+  builderId: number;
+  builderName: string;
+  twitterHandle: string | null;
+  radarScore: number;
+  confidence: "low" | "medium" | "high";
+  confidencePercent: number;
+  highPotential: boolean;
+  topFactors: string[];
+  components: {
+    currentStrength: number;
+    trajectoryMomentum: number;
+    earlySignalScore: number;
+    consistencyScore: number;
+  };
+  daysSinceFirstSeen: number;
+  snapshotCount: number;
+}
+
+const METRIC_KEYS = [
+  "githubTotalContributions",
+  "githubStars",
+  "githubRepositories",
+  "githubCryptoRepoCommits",
+  "farcasterFollowers",
+  "onchainMainnetContractsDeployed",
+  "onchainTotalContractTx",
+  "onchainActiveContracts",
+] as const;
+
+const METRIC_WEIGHTS: Record<string, number> = {
+  githubTotalContributions: 0.20,
+  githubStars: 0.12,
+  githubRepositories: 0.08,
+  githubCryptoRepoCommits: 0.15,
+  farcasterFollowers: 0.10,
+  onchainMainnetContractsDeployed: 0.15,
+  onchainTotalContractTx: 0.10,
+  onchainActiveContracts: 0.10,
+};
+
+const METRIC_LABELS: Record<string, string> = {
+  githubTotalContributions: "GitHub contributions",
+  githubStars: "GitHub stars",
+  githubRepositories: "GitHub repositories",
+  githubCryptoRepoCommits: "crypto repo commits",
+  farcasterFollowers: "Farcaster followers",
+  onchainMainnetContractsDeployed: "mainnet contracts deployed",
+  onchainTotalContractTx: "contract transactions",
+  onchainActiveContracts: "active contracts",
+};
+
+const SUCCESSFUL_BUILDER_BASELINES_DAY7: Record<string, number> = {
+  githubTotalContributions: 50,
+  githubStars: 5,
+  githubRepositories: 3,
+  githubCryptoRepoCommits: 10,
+  farcasterFollowers: 20,
+  onchainMainnetContractsDeployed: 1,
+  onchainTotalContractTx: 5,
+  onchainActiveContracts: 1,
+};
+
+const SUCCESSFUL_BUILDER_BASELINES_DAY30: Record<string, number> = {
+  githubTotalContributions: 200,
+  githubStars: 15,
+  githubRepositories: 8,
+  githubCryptoRepoCommits: 40,
+  farcasterFollowers: 100,
+  onchainMainnetContractsDeployed: 3,
+  onchainTotalContractTx: 20,
+  onchainActiveContracts: 2,
+};
+
+const HIGH_POTENTIAL_THRESHOLD = 65;
+const CONFIDENCE_HIGH_SNAPSHOTS = 5;
+const CONFIDENCE_MEDIUM_SNAPSHOTS = 2;
+
+function getCredNum(creds: Record<string, unknown> | null, key: string): number {
+  if (!creds) return 0;
+  const v = creds[key];
+  return typeof v === "number" && isFinite(v) ? v : 0;
+}
+
+interface MetricTimeSeries {
+  key: string;
+  values: { timestamp: number; value: number }[];
+}
+
+const SNAPSHOT_COLUMN_MAP: Record<string, keyof BuilderSnapshot> = {
+  githubTotalContributions: "githubContributions",
+  githubStars: "githubStars",
+  githubRepositories: "githubRepos",
+  githubCryptoRepoCommits: "githubCryptoCommits",
+  farcasterFollowers: "farcasterFollowers",
+  onchainMainnetContractsDeployed: "onchainContractsDeployed",
+  onchainTotalContractTx: "onchainContractTx",
+  onchainActiveContracts: "onchainActiveContracts",
+};
+
+function getSnapshotMetric(snapshot: BuilderSnapshot, metricKey: string): number {
+  const col = SNAPSHOT_COLUMN_MAP[metricKey];
+  if (!col) return 0;
+  const v = snapshot[col];
+  return typeof v === "number" && isFinite(v) ? v : 0;
+}
+
+function buildTimeSeries(
+  snapshots: BuilderSnapshot[],
+  currentBuilder: Builder
+): MetricTimeSeries[] {
+  return METRIC_KEYS.map(key => {
+    const values = snapshots.map(s => ({
+      timestamp: new Date(s.snapshotAt).getTime(),
+      value: getSnapshotMetric(s, key),
+    }));
+    values.push({
+      timestamp: Date.now(),
+      value: getCredNum(currentBuilder.credentials as Record<string, unknown> | null, key),
+    });
+    values.sort((a, b) => a.timestamp - b.timestamp);
+    return { key, values };
+  });
+}
+
+function computeVelocity(series: { timestamp: number; value: number }[]): number {
+  if (series.length < 2) return 0;
+  const first = series[0];
+  const last = series[series.length - 1];
+  const timeDiffDays = (last.timestamp - first.timestamp) / (1000 * 60 * 60 * 24);
+  if (timeDiffDays < 0.5) return 0;
+  return (last.value - first.value) / timeDiffDays;
+}
+
+function computeAcceleration(series: { timestamp: number; value: number }[]): number {
+  if (series.length < 3) return 0;
+  const mid = Math.floor(series.length / 2);
+  const firstHalf = series.slice(0, mid + 1);
+  const secondHalf = series.slice(mid);
+  const v1 = computeVelocity(firstHalf);
+  const v2 = computeVelocity(secondHalf);
+  return v2 - v1;
+}
+
+function percentileRank(values: number[], val: number): number {
+  if (values.length === 0 || val <= 0) return 0;
+  const below = values.filter(v => v < val).length;
+  const equal = values.filter(v => v === val).length;
+  return (below + 0.5 * equal) / values.length;
+}
+
+export function computeTalentRadar(
+  builder: Builder,
+  snapshots: BuilderSnapshot[],
+  allBuilders: Builder[],
+  config?: { highPotentialThreshold?: number }
+): TalentRadarAssessment {
+  const threshold = config?.highPotentialThreshold ?? HIGH_POTENTIAL_THRESHOLD;
+  const creds = builder.credentials as Record<string, unknown> | null;
+  const daysSinceFirstSeen = Math.max(1, Math.floor(
+    (Date.now() - new Date(builder.discoveredAt).getTime()) / (1000 * 60 * 60 * 24)
+  ));
+  const snapshotCount = snapshots.length;
+
+  const allValues: Record<string, number[]> = {};
+  for (const key of METRIC_KEYS) {
+    allValues[key] = allBuilders.map(b =>
+      getCredNum(b.credentials as Record<string, unknown> | null, key)
+    );
+  }
+
+  let currentStrength = 0;
+  for (const key of METRIC_KEYS) {
+    const val = getCredNum(creds, key);
+    const pctile = percentileRank(allValues[key], val);
+    currentStrength += pctile * (METRIC_WEIGHTS[key] || 0);
+  }
+  const humanBonus = builder.humanCheckmark ? 0.1 : 0;
+  const twitterBonus = builder.twitterHandle ? 0.05 : 0;
+  currentStrength = Math.min(1, currentStrength + humanBonus + twitterBonus);
+
+  let trajectoryMomentum = 0;
+  const factorContributions: { factor: string; contribution: number }[] = [];
+
+  if (snapshotCount >= 1) {
+    const timeSeries = buildTimeSeries(snapshots, builder);
+    let weightedVelocity = 0;
+    let weightedAccel = 0;
+
+    for (const ts of timeSeries) {
+      const weight = METRIC_WEIGHTS[ts.key] || 0;
+      const velocity = computeVelocity(ts.values);
+      const accel = computeAcceleration(ts.values);
+
+      const baseline = SUCCESSFUL_BUILDER_BASELINES_DAY30[ts.key] || 1;
+      const normalizedVelocity = Math.min(1, Math.max(-0.5, velocity / (baseline / 30)));
+      const normalizedAccel = Math.min(0.5, Math.max(-0.25, accel / (baseline / 30)));
+
+      weightedVelocity += normalizedVelocity * weight;
+      weightedAccel += normalizedAccel * weight;
+
+      if (velocity > 0) {
+        factorContributions.push({
+          factor: `Growing ${METRIC_LABELS[ts.key] || ts.key} (+${velocity.toFixed(1)}/day)`,
+          contribution: normalizedVelocity * weight,
+        });
+      }
+    }
+
+    trajectoryMomentum = Math.max(0, Math.min(1,
+      weightedVelocity * 0.7 + weightedAccel * 0.3 + 0.3
+    ));
+  } else {
+    trajectoryMomentum = 0.3;
+  }
+
+  let earlySignalScore = 0;
+  const baselines = daysSinceFirstSeen <= 14
+    ? SUCCESSFUL_BUILDER_BASELINES_DAY7
+    : SUCCESSFUL_BUILDER_BASELINES_DAY30;
+
+  let metSignals = 0;
+  let totalSignals = 0;
+  for (const key of METRIC_KEYS) {
+    const val = getCredNum(creds, key);
+    const baseline = baselines[key] || 1;
+    totalSignals++;
+    if (val >= baseline) {
+      metSignals++;
+      const ratio = Math.min(2, val / baseline);
+      factorContributions.push({
+        factor: `${METRIC_LABELS[key] || key}: ${val} (${(ratio * 100).toFixed(0)}% of Day ${daysSinceFirstSeen <= 14 ? 7 : 30} target)`,
+        contribution: ratio * (METRIC_WEIGHTS[key] || 0),
+      });
+    }
+  }
+  earlySignalScore = totalSignals > 0 ? metSignals / totalSignals : 0;
+
+  let consistencyScore = 0.5;
+  if (snapshotCount >= 2) {
+    const sortedSnapshots = [...snapshots].sort(
+      (a, b) => new Date(a.snapshotAt).getTime() - new Date(b.snapshotAt).getTime()
+    );
+    let maxGapDays = 0;
+    for (let i = 1; i < sortedSnapshots.length; i++) {
+      const gap = (new Date(sortedSnapshots[i].snapshotAt).getTime() - new Date(sortedSnapshots[i - 1].snapshotAt).getTime()) / (1000 * 60 * 60 * 24);
+      maxGapDays = Math.max(maxGapDays, gap);
+    }
+    consistencyScore = maxGapDays <= 3 ? 1.0 : maxGapDays <= 7 ? 0.8 : maxGapDays <= 14 ? 0.5 : 0.2;
+
+    const hasGrowth = METRIC_KEYS.some(key => {
+      const first = getSnapshotMetric(sortedSnapshots[0], key);
+      const last = getCredNum(creds, key);
+      return last > first;
+    });
+    if (hasGrowth) {
+      consistencyScore = Math.min(1, consistencyScore + 0.15);
+      factorContributions.push({ factor: "Consistent activity growth", contribution: 0.1 });
+    }
+  } else {
+    consistencyScore = 0.4;
+  }
+
+  const radarScore = Math.min(100, Math.max(0, Math.round(
+    (currentStrength * 30 + trajectoryMomentum * 30 + earlySignalScore * 25 + consistencyScore * 15) * 100 / 100
+  )));
+
+  let confidencePercent: number;
+  let confidence: "low" | "medium" | "high";
+  if (snapshotCount >= CONFIDENCE_HIGH_SNAPSHOTS && daysSinceFirstSeen >= 14) {
+    confidencePercent = Math.min(95, 60 + snapshotCount * 3 + Math.min(20, daysSinceFirstSeen));
+    confidence = "high";
+  } else if (snapshotCount >= CONFIDENCE_MEDIUM_SNAPSHOTS || daysSinceFirstSeen >= 7) {
+    confidencePercent = Math.min(65, 30 + snapshotCount * 8 + Math.min(15, daysSinceFirstSeen));
+    confidence = "medium";
+  } else {
+    confidencePercent = Math.min(35, 10 + snapshotCount * 10 + Math.min(10, daysSinceFirstSeen));
+    confidence = "low";
+  }
+
+  if (builder.humanCheckmark) {
+    factorContributions.push({ factor: "Human verified", contribution: 0.1 });
+  }
+  if (builder.twitterHandle) {
+    factorContributions.push({ factor: "Has Twitter presence", contribution: 0.05 });
+  }
+  if (daysSinceFirstSeen <= 7 && currentStrength > 0.4) {
+    factorContributions.push({ factor: "Strong start in first 7 days", contribution: 0.15 });
+  }
+
+  factorContributions.sort((a, b) => b.contribution - a.contribution);
+  const topFactors = factorContributions.slice(0, 5).map(f => f.factor);
+
+  return {
+    builderId: builder.id,
+    builderName: builder.displayName,
+    twitterHandle: builder.twitterHandle,
+    radarScore,
+    confidence,
+    confidencePercent,
+    highPotential: radarScore >= threshold,
+    topFactors,
+    components: {
+      currentStrength: Math.round(currentStrength * 100),
+      trajectoryMomentum: Math.round(trajectoryMomentum * 100),
+      earlySignalScore: Math.round(earlySignalScore * 100),
+      consistencyScore: Math.round(consistencyScore * 100),
+    },
+    daysSinceFirstSeen,
+    snapshotCount,
+  };
+}
+
+export function computeTalentRadarBatch(
+  builders: Builder[],
+  allSnapshots: BuilderSnapshot[],
+  config?: { highPotentialThreshold?: number }
+): TalentRadarAssessment[] {
+  const snapshotsByBuilder = new Map<number, BuilderSnapshot[]>();
+  for (const snap of allSnapshots) {
+    const existing = snapshotsByBuilder.get(snap.builderId) || [];
+    existing.push(snap);
+    snapshotsByBuilder.set(snap.builderId, existing);
+  }
+
+  return builders.map(builder => {
+    const builderSnapshots = snapshotsByBuilder.get(builder.id) || [];
+    return computeTalentRadar(builder, builderSnapshots, builders, config);
+  });
+}
