@@ -187,9 +187,10 @@ export async function publishLaunchSignal(params: PublishSignalParams): Promise<
   try {
     const wallet = await getWalletAddress();
     const timestamp = Math.floor(Date.now() / 1000);
-    const token = params.tokenSymbol || params.tokenName || "TOKEN";
-    const message = `bankr-signals:signal:${wallet}:LONG:${token}:${timestamp}`;
+    const tokenIdentifier = params.tokenAddress;
+    const message = `bankr-signals:signal:${wallet}:LONG:${tokenIdentifier}:${timestamp}`;
     const { signature } = await signMessage(message);
+    const displayName = params.tokenSymbol || params.tokenName || "TOKEN";
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
@@ -200,16 +201,16 @@ export async function publishLaunchSignal(params: PublishSignalParams): Promise<
         body: JSON.stringify({
           provider: wallet,
           action: "LONG",
-          token,
+          token: tokenIdentifier,
           entryPrice: 0,
           collateralUsd: 0,
           leverage: 1,
           confidence: 1.0,
-          reasoning: `BuilderScout token launch: ${params.tokenName || token} (${params.tokenAddress}) deployed on Base.`,
+          reasoning: `BuilderScout token launch: ${displayName} (${params.tokenAddress}) deployed on Base.`,
           txHash: params.txHash,
           category: "spot",
           riskLevel: "high",
-          tags: ["token-launch", "builderscout", "base"],
+          tags: ["token-launch", "builderscout", "base", displayName],
           message,
           signature,
         }),
@@ -221,7 +222,7 @@ export async function publishLaunchSignal(params: PublishSignalParams): Promise<
         const signalId = (typeof data === "object" && data !== null && "signalId" in data)
           ? String((data as SignalResponse).signalId)
           : "ok";
-        console.log(`[bankr-signals] Published launch signal for ${token}: ${signalId}`);
+        console.log(`[bankr-signals] Published launch signal for ${displayName} (${tokenIdentifier}): ${signalId}`);
       } else {
         const body = await res.text().catch(() => "");
         console.error(`[bankr-signals] Failed to publish signal (${res.status}): ${body}`);
