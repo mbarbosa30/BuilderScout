@@ -676,11 +676,20 @@ export async function registerRoutes(
       try {
         const profile = await talent.getProfile(wallet, "wallet");
         if (profile) {
+          let humanVerified = builder.humanCheckmark;
+          let verificationMethods: string[] = [];
+          try {
+            const hv = await talent.checkHumanVerification(profile.id);
+            humanVerified = hv.verified;
+            verificationMethods = hv.methods;
+          } catch {}
+
           talentCorrelation = {
             found: true,
             displayName: profile.displayName,
             score: profile.score,
-            humanCheckmark: profile.humanCheckmark,
+            humanCheckmark: humanVerified,
+            verificationMethods,
             mainWallet: profile.mainWallet,
           };
           if (profile.score !== undefined && profile.score !== null) {
@@ -690,7 +699,7 @@ export async function registerRoutes(
               mainWallet: wallet,
               walletVerified: true,
               score: profile.score,
-              humanCheckmark: profile.humanCheckmark ?? builder.humanCheckmark,
+              humanCheckmark: humanVerified,
             });
           }
         }

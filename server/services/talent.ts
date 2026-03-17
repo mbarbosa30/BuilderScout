@@ -589,19 +589,31 @@ export async function discoverTopBuilders(
     await batchWithConcurrency(
       result,
       async (profile) => {
+        const builder = await storage.getBuilderByTalentId(profile.id);
+        if (!builder) return;
+
         try {
           const creds = await getBuilderCredentials(profile.id);
-          const builder = await storage.getBuilderByTalentId(profile.id);
-          if (builder) {
-            await storage.updateBuilderCredentials(builder.id, creds);
-            const hv = await checkHumanVerification(profile.id);
-            if (hv.verified !== builder.humanCheckmark) {
-              await db.update(builders).set({ humanCheckmark: hv.verified, updatedAt: new Date() }).where(eq(builders.id, builder.id));
-              console.log(`[Talent] Human verification for ${profile.displayName}: ${hv.verified} (${hv.methods.join(", ")})`);
-            }
+          await storage.updateBuilderCredentials(builder.id, creds);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err);
+          console.log(`[Talent] Credential fetch failed for ${profile.displayName}: ${msg}`);
+        }
+
+        try {
+          const hv = await checkHumanVerification(profile.id);
+          const existingCreds = (builder.credentials as Record<string, unknown>) || {};
+          await db.update(builders).set({
+            humanCheckmark: hv.verified,
+            credentials: { ...existingCreds, humanVerificationMethods: hv.methods },
+            updatedAt: new Date(),
+          }).where(eq(builders.id, builder.id));
+          if (hv.verified) {
+            console.log(`[Talent] Human verification for ${profile.displayName}: ${hv.verified} (${hv.methods.join(", ")})`);
           }
-        } catch (err: any) {
-          console.log(`[Talent] Failed to fetch credentials for ${profile.displayName}: ${err.message}`);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err);
+          console.log(`[Talent] Human verification check failed for ${profile.displayName}: ${msg}`);
         }
       },
       3
@@ -712,19 +724,31 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
   await batchWithConcurrency(
     enriched,
     async (profile) => {
+      const builder = await storage.getBuilderByTalentId(profile.id);
+      if (!builder) return;
+
       try {
         const creds = await getBuilderCredentials(profile.id);
-        const builder = await storage.getBuilderByTalentId(profile.id);
-        if (builder) {
-          await storage.updateBuilderCredentials(builder.id, creds);
-          const hv = await checkHumanVerification(profile.id);
-          if (hv.verified !== builder.humanCheckmark) {
-            await db.update(builders).set({ humanCheckmark: hv.verified, updatedAt: new Date() }).where(eq(builders.id, builder.id));
-            console.log(`[Talent] Sync human verification for ${profile.displayName}: ${hv.verified} (${hv.methods.join(", ")})`);
-          }
+        await storage.updateBuilderCredentials(builder.id, creds);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.log(`[Talent] Credential fetch failed for ${profile.displayName}: ${msg}`);
+      }
+
+      try {
+        const hv = await checkHumanVerification(profile.id);
+        const existingCreds = (builder.credentials as Record<string, unknown>) || {};
+        await db.update(builders).set({
+          humanCheckmark: hv.verified,
+          credentials: { ...existingCreds, humanVerificationMethods: hv.methods },
+          updatedAt: new Date(),
+        }).where(eq(builders.id, builder.id));
+        if (hv.verified) {
+          console.log(`[Talent] Sync human verification for ${profile.displayName}: ${hv.verified} (${hv.methods.join(", ")})`);
         }
-      } catch (err: any) {
-        console.log(`[Talent] Credential fetch failed for ${profile.displayName}: ${err.message}`);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.log(`[Talent] Sync human verification check failed for ${profile.displayName}: ${msg}`);
       }
     },
     3

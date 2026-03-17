@@ -3980,7 +3980,16 @@ function DiscoverBuildersPanel() {
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-medium truncate" data-testid={`text-name-${builder.id}`}>{builder.displayName || builder.name}</span>
                     {builder.humanCheckmark && (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-primary shrink-0" />
+                      <span className="flex items-center gap-1 shrink-0" data-testid={`badge-verified-${builder.id}`}>
+                        <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
+                        {(() => {
+                          const creds = builder.credentials as Record<string, unknown> | null;
+                          const methods = (creds?.humanVerificationMethods as string[]) || [];
+                          if (methods.length === 0) return null;
+                          const labels: Record<string, string> = { coinbase_verified_account: "Coinbase", self_verification: "Self", world_id_human: "World ID" };
+                          return <span className="font-mono text-[9px] text-primary/70">{methods.map(m => labels[m] || m).join(", ")}</span>;
+                        })()}
+                      </span>
                     )}
                     {builder.mainRole && (
                       <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground shrink-0">{builder.mainRole}</span>
@@ -4434,9 +4443,18 @@ function BuilderCodeManageDialog({ builder, open, onOpenChange }: { builder: Bui
                   </div>
                 )}
                 {builder.humanCheckmark && (
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1" data-testid={`detail-verified-${builder.id}`}>
                     <CheckCircle2 className="h-4 w-4 text-primary" />
-                    <span className="font-mono text-[10px] text-primary">Human</span>
+                    <div>
+                      <span className="font-mono text-[10px] text-primary">Human</span>
+                      {(() => {
+                        const creds = builder.credentials as Record<string, unknown> | null;
+                        const methods = (creds?.humanVerificationMethods as string[]) || [];
+                        if (methods.length === 0) return null;
+                        const labels: Record<string, string> = { coinbase_verified_account: "Coinbase", self_verification: "Self", world_id_human: "World ID" };
+                        return <p className="font-mono text-[9px] text-primary/60">{methods.map(m => labels[m] || m).join(", ")}</p>;
+                      })()}
+                    </div>
                   </div>
                 )}
               </div>
