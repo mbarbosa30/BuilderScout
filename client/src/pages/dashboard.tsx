@@ -1972,6 +1972,7 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
     { id: "ai-model", label: "AI Model" },
     { id: "behavior", label: "Behavior" },
     { id: "onchain", label: "Onchain" },
+    { id: "signals", label: "Signals" },
     { id: "pools", label: "Pools" },
   ];
   if (isAdmin) configSections.push({ id: "users", label: "Users" });
@@ -2184,6 +2185,8 @@ function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record
           <OnchainSection builderCode={builderCode} setBuilderCode={setBuilderCode} />
         </div>
 
+        <BankrSignalsSection />
+
         <div id="config-pools" className="border-t border-foreground/10 py-6 scroll-mt-20">
           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Platform Pools — Uniswap v4 LP Positions</p>
           <div className="space-y-5">
@@ -2349,6 +2352,101 @@ function OnchainSection({ builderCode, setBuilderCode }: { builderCode: string; 
             </p>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+function BankrSignalsSection() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: signalsStatus, isLoading, isError } = useQuery<{ registered: boolean; wallet: string | null; error?: string }>({
+    queryKey: ["/api/bankr/signals-status"],
+    queryFn: () => apiRequest("GET", "/api/bankr/signals-status").then(r => r.json()),
+    retry: false,
+  });
+
+  const registerMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/bankr/signals-register");
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/bankr/signals-status"] });
+      toast({ title: "Registered as signal provider", description: data.message });
+    },
+    onError: (err: any) => {
+      toast({ title: "Registration failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  return (
+    <div id="config-signals" className="border-t border-foreground/10 py-6 scroll-mt-20">
+      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Bankr Signals — Verified Trading Signals</p>
+      <div className="space-y-4">
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Publish token launches as transaction-verified trading signals on Bankr Signals. Other agents and traders can subscribe to BuilderScout's launch feed with on-chain verified track records.
+        </p>
+
+        <div className="flex items-center gap-3">
+          {isLoading ? (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>Checking status...</span>
+            </div>
+          ) : isError ? (
+            <div className="flex items-center gap-2">
+              <div className="h-2 w-2 bg-red-400" />
+              <span className="text-sm text-muted-foreground">
+                Unable to check status — Bankr API may not be configured
+              </span>
+            </div>
+          ) : signalsStatus?.registered ? (
+            <div className="flex items-center gap-2">
+              <div className="h-2 w-2 bg-emerald-400" />
+              <span className="text-sm text-muted-foreground">
+                Registered as signal provider
+              </span>
+              {signalsStatus.wallet && (
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  ({signalsStatus.wallet.slice(0, 6)}...{signalsStatus.wallet.slice(-4)})
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <div className="h-2 w-2 bg-amber-400" />
+                <span className="text-sm text-muted-foreground">Not registered</span>
+              </div>
+              <button
+                onClick={() => registerMutation.mutate()}
+                disabled={registerMutation.isPending}
+                className="px-4 py-2 border border-foreground/10 hover:border-foreground/20 font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                data-testid="button-register-signals"
+              >
+                {registerMutation.isPending ? (
+                  <span className="flex items-center gap-2"><Loader2 className="h-3 w-3 animate-spin" /> Registering...</span>
+                ) : (
+                  "Register as Signal Provider"
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+
+        <p className="text-[11px] text-muted-foreground">
+          Once registered, token launches will automatically be published as verified signals.{" "}
+          <a
+            href="https://bankrsignals.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary hover:underline inline-flex items-center gap-1"
+          >
+            View Dashboard <ExternalLink className="h-3 w-3" />
+          </a>
+        </p>
       </div>
     </div>
   );

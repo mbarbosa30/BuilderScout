@@ -13,6 +13,7 @@ import * as scout from "./services/scout";
 import * as review from "./services/review";
 import * as traction from "./services/traction";
 import * as bankr from "./services/bankr";
+import * as bankrSignals from "./services/bankr-signals";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -2083,6 +2084,27 @@ export async function registerRoutes(
     res.json(bankr.getPartnerInfo());
   });
 
+  app.get("/api/bankr/signals-status", isAuthenticated, isAdmin, async (_req, res) => {
+    if (!bankrSignals.isConfigured()) return res.status(503).json({ error: "Bankr API not configured" });
+    try {
+      const status = await bankrSignals.getProviderStatus();
+      res.json(status);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to check signals status" });
+    }
+  });
+
+  app.post("/api/bankr/signals-register", isAuthenticated, isAdmin, async (_req, res) => {
+    if (!bankrSignals.isConfigured()) return res.status(503).json({ error: "Bankr API not configured" });
+    try {
+      const result = await bankrSignals.registerProvider();
+      if (!result.success) return res.status(502).json({ error: result.message });
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to register as signal provider" });
+    }
+  });
+
   app.post("/api/bankr/simulate", isAuthenticated, isAdmin, deployLimiter, async (req, res) => {
     try {
       if (!bankr.isPartnerConfigured()) return res.status(503).json({ error: "Bankr Partner API not configured" });
@@ -2151,6 +2173,15 @@ export async function registerRoutes(
           });
         } catch (e) {
           console.error("Failed to log deploy:", e);
+        }
+
+        if (result.txHash) {
+          bankrSignals.publishLaunchSignal({
+            tokenSymbol: deployParams.tokenSymbol || deployParams.tokenName,
+            tokenAddress: result.tokenAddress,
+            txHash: result.txHash,
+            tokenName: deployParams.tokenName,
+          }).catch(err => console.error("[bankr-signals] Async publish error:", err));
         }
       }
 
