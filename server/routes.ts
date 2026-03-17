@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema, builders as buildersTable } from "@shared/schema";
+import { users } from "@shared/models/auth";
 import { z } from "zod";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -3140,6 +3141,14 @@ export async function registerRoutes(
       const builder = await storage.getBuilderById(builderId);
       if (!builder) return res.status(404).json({ error: "Builder not found" });
 
+      let isRequestAdmin = false;
+      if (req.session.userId) {
+        try {
+          const [reqUser] = await db.select().from(users).where(eq(users.id, req.session.userId));
+          isRequestAdmin = reqUser?.isAdmin === true;
+        } catch { /* not admin */ }
+      }
+
       const handle = builder.twitterHandle?.replace(/^@/, "").toLowerCase() || "";
 
       const [tokens, snapshots, marketData, allScouts, allWinners] = await Promise.all([
@@ -3255,8 +3264,8 @@ export async function registerRoutes(
           score: builder.score,
           twitterHandle: builder.twitterHandle,
           githubHandle: builder.githubHandle,
-          traction: builder.traction,
-          credentials: builder.credentials,
+          traction: isRequestAdmin ? builder.traction : null,
+          credentials: isRequestAdmin ? builder.credentials : null,
           discoveredAt: builder.discoveredAt,
           updatedAt: builder.updatedAt,
         },

@@ -322,13 +322,15 @@ function BuilderCard({ entry, rank, onLock }: { entry: LeaderboardEntry; rank: n
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-3">
           <span className="font-mono text-xs text-muted-foreground/40 w-6">#{rank}</span>
-          {entry.builder.imageUrl ? (
-            <img src={entry.builder.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover border border-foreground/10" />
-          ) : (
-            <div className="h-10 w-10 rounded-full bg-emerald-500/20 flex items-center justify-center font-mono text-sm font-bold text-emerald-500">
-              {entry.builder.displayName.charAt(0)}
-            </div>
-          )}
+          <Link href={`/builder/${entry.builder.id}`} data-testid={`link-builder-avatar-${entry.builder.id}`}>
+            {entry.builder.imageUrl ? (
+              <img src={entry.builder.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover border border-foreground/10 hover:ring-2 hover:ring-emerald-500/50 transition-all" />
+            ) : (
+              <div className="h-10 w-10 rounded-full bg-emerald-500/20 flex items-center justify-center font-mono text-sm font-bold text-emerald-500 hover:ring-2 hover:ring-emerald-500/50 transition-all">
+                {entry.builder.displayName.charAt(0)}
+              </div>
+            )}
+          </Link>
           <div>
             <Link
               href={`/builder/${entry.builder.id}`}
@@ -742,13 +744,15 @@ export default function TalentMarketPage() {
                     return (
                       <div key={b.id} className="flex items-center justify-between py-2 border-b border-foreground/5 last:border-0">
                         <div className="flex items-center gap-2">
-                          {b.imageUrl ? (
-                            <img src={b.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
-                          ) : (
-                            <div className="h-8 w-8 rounded-full bg-emerald-500/20 flex items-center justify-center font-mono text-xs font-bold text-emerald-500">{b.displayName.charAt(0)}</div>
-                          )}
+                          <Link href={`/builder/${b.id}`} data-testid={`link-search-avatar-${b.id}`}>
+                            {b.imageUrl ? (
+                              <img src={b.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover hover:ring-2 hover:ring-emerald-500/50 transition-all" />
+                            ) : (
+                              <div className="h-8 w-8 rounded-full bg-emerald-500/20 flex items-center justify-center font-mono text-xs font-bold text-emerald-500 hover:ring-2 hover:ring-emerald-500/50 transition-all">{b.displayName.charAt(0)}</div>
+                            )}
+                          </Link>
                           <div>
-                            <p className="font-mono text-sm">{b.displayName}</p>
+                            <Link href={`/builder/${b.id}`} className="font-mono text-sm hover:text-emerald-400 transition-colors" data-testid={`link-search-name-${b.id}`}>{b.displayName}</Link>
                             {b.twitterHandle && <p className="font-mono text-[10px] text-muted-foreground/50">@{b.twitterHandle}</p>}
                           </div>
                         </div>
@@ -814,13 +818,15 @@ export default function TalentMarketPage() {
                     <div key={pos.position.id} className={`${CHART_BG} p-4`} data-testid={`card-position-${pos.position.id}`}>
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                          {pos.builder.imageUrl ? (
-                            <img src={pos.builder.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover border border-foreground/10" />
-                          ) : (
-                            <div className="h-10 w-10 rounded-full bg-emerald-500/20 flex items-center justify-center font-mono text-sm font-bold text-emerald-500">{pos.builder.displayName.charAt(0)}</div>
-                          )}
+                          <Link href={`/builder/${pos.builder.id}`} data-testid={`link-position-avatar-${pos.builder.id}`}>
+                            {pos.builder.imageUrl ? (
+                              <img src={pos.builder.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover border border-foreground/10 hover:ring-2 hover:ring-emerald-500/50 transition-all" />
+                            ) : (
+                              <div className="h-10 w-10 rounded-full bg-emerald-500/20 flex items-center justify-center font-mono text-sm font-bold text-emerald-500 hover:ring-2 hover:ring-emerald-500/50 transition-all">{pos.builder.displayName.charAt(0)}</div>
+                            )}
+                          </Link>
                           <div>
-                            <p className="font-mono text-sm font-medium">{pos.builder.displayName}</p>
+                            <Link href={`/builder/${pos.builder.id}`} className="font-mono text-sm font-medium hover:text-emerald-400 transition-colors" data-testid={`link-position-name-${pos.builder.id}`}>{pos.builder.displayName}</Link>
                             <p className="font-mono text-[10px] text-muted-foreground/50">{pos.position.shares.toFixed(2)} shares</p>
                           </div>
                         </div>
