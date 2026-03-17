@@ -2181,7 +2181,9 @@ export async function registerRoutes(
             tokenAddress: result.tokenAddress,
             txHash: result.txHash,
             tokenName: deployParams.tokenName,
-          }).catch(err => console.error("[bankr-signals] Async publish error:", err));
+          });
+        } else {
+          console.warn("[bankr-signals] Deploy succeeded but no txHash returned — skipping signal publish");
         }
       }
 
