@@ -219,7 +219,7 @@ export async function registerRoutes(
         });
 
         return res.status(201).json({ userMessage: message, agentMessage });
-      } catch (err) {
+      } catch (err: unknown) {
         console.error("xAI API error:", err);
         const fallback = await storage.createMessage({
           role: "agent",
