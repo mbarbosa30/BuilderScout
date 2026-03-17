@@ -9,7 +9,7 @@ import {
 } from "recharts";
 import {
   ArrowLeft, TrendingUp, TrendingDown, BarChart3,
-  Activity, Droplets, Users, Zap, Filter, ChevronDown,
+  Users, Zap, Filter,
 } from "lucide-react";
 
 const COLORS = [
@@ -119,29 +119,6 @@ interface HistoryResponse {
   bollingerBands: Array<{ timestamp: string; sma: number; upper: number; lower: number }>;
   volumeFlow: Array<{ timestamp: string; value: number }>;
   feeRevenue: Array<{ timestamp: string; hourlyFees: number; cumulativeFees: number }>;
-}
-
-interface AnalyticsData {
-  liquidityDepth: number | null;
-  volumeLiquidityRatio: number | null;
-  buyPressure: { h1: number | null; h24: number | null };
-  hhi: number;
-  concentrationRisk: string;
-  poolDominance: Array<{ pair: string; quote: string; share: number; liquidity: number; volume24h: number; volumeShare: number; capitalEfficiency: number | null }>;
-  mcLiquidityRatio: number | null;
-  partnerAnalytics: Array<{
-    partnerToken: { symbol: string; address: string; name: string };
-    pairLabel: string;
-    price: string | null;
-    volume24h: number;
-    liquidity: number;
-    priceChange24h: number | null;
-    buys24h: number;
-    sells24h: number;
-    poolShare: number;
-    volumeShare: number;
-  }>;
-  aggregateByQuote: Array<{ quote: string; poolCount: number; totalLiquidity: number; totalVolume24h: number; liquidityShare: number; volumeShare: number }>;
 }
 
 interface HistoricalAnalytics {
@@ -310,7 +287,7 @@ const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?:
 
 export default function AnalyticsPage() {
   const [historyDays, setHistoryDays] = useState(7);
-  const [activeSection, setActiveSection] = useState<string>("market");
+  const [activeSection, setActiveSection] = useState<string>("builders");
   const [hiddenSortField, setHiddenSortField] = useState<"bqi" | "score" | "predictive">("predictive");
   const [hiddenSortAsc, setHiddenSortAsc] = useState(false);
   const [hiddenMinBqi, setHiddenMinBqi] = useState(0);
@@ -329,11 +306,6 @@ export default function AnalyticsPage() {
       return res.json();
     },
     refetchInterval: 300000,
-  });
-
-  const { data: analytics } = useQuery<AnalyticsData>({
-    queryKey: ["/api/scout-token/analytics"],
-    refetchInterval: 60000,
   });
 
   const { data: historical } = useQuery<HistoricalAnalytics>({
@@ -368,7 +340,6 @@ export default function AnalyticsPage() {
 
   const history = historyData?.snapshots ?? [];
   const feeRevenue = historyData?.feeRevenue ?? [];
-  const liquidityFlow = historyData?.liquidityFlow ?? [];
 
   const priceChartData = useMemo(() => {
     return history.map(s => ({
@@ -387,23 +358,6 @@ export default function AnalyticsPage() {
       cumulativeFees: f.cumulativeFees,
     }));
   }, [feeRevenue]);
-
-  const liquidityFlowData = useMemo(() => {
-    return liquidityFlow.map(l => ({
-      time: formatDate(l.timestamp),
-      delta: l.delta,
-      cumulative: l.cumulativeFlow,
-    }));
-  }, [liquidityFlow]);
-
-  const poolPieData = useMemo(() => {
-    if (!analytics?.poolDominance) return [];
-    return analytics.poolDominance.map(p => ({
-      name: p.pair,
-      value: p.liquidity,
-      share: p.share,
-    }));
-  }, [analytics]);
 
   const scoutStatusData = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -428,16 +382,6 @@ export default function AnalyticsPage() {
     return buckets.map(b => ({ range: b.range, count: b.count }));
   }, [scouts]);
 
-  const macdData = useMemo(() => {
-    if (!historical?.macd) return [];
-    return historical.macd.timestamps.map((ts, i) => ({
-      time: formatShortDate(ts),
-      macd: historical.macd!.line[i],
-      signal: historical.macd!.signal[i],
-      histogram: historical.macd!.histogram[i],
-    }));
-  }, [historical]);
-
   const comparativeData = useMemo(() => {
     if (!historical?.comparativePerformance) return [];
     const cp = historical.comparativePerformance;
@@ -445,14 +389,6 @@ export default function AnalyticsPage() {
       time: formatShortDate(ts),
       scout: cp.scoutIndexed[i],
       eth: cp.ethIndexed[i],
-    }));
-  }, [historical]);
-
-  const volumeProfileData = useMemo(() => {
-    if (!historical?.volumeProfile) return [];
-    return historical.volumeProfile.map(vp => ({
-      price: formatPrice(vp.priceLevel),
-      volume: vp.volume,
     }));
   }, [historical]);
 
@@ -480,17 +416,6 @@ export default function AnalyticsPage() {
       }))
       .sort((a, b) => b.value - a.value);
   }, [portfolio]);
-
-  const betaData = useMemo(() => {
-    if (!historical?.builderBetas) return [];
-    return historical.builderBetas
-      .filter(b => b.beta !== null)
-      .map(b => ({
-        name: `$${b.ticker}`,
-        beta: b.beta!,
-        fill: b.beta! > 1 ? "#ef4444" : b.beta! > 0.5 ? "#f59e0b" : "#10b981",
-      }));
-  }, [historical]);
 
   const pipelineFunnel = useMemo(() => {
     const totalScouts = intelligence?.totalScouts ?? scouts.length;
@@ -582,14 +507,12 @@ export default function AnalyticsPage() {
   }, [intelligence, hiddenMinBqi, hiddenArchetypeFilter, hiddenSortField, hiddenSortAsc]);
 
   const sections = [
-    { id: "market", label: "Market", icon: TrendingUp },
-    { id: "technical", label: "Technical", icon: Activity },
     { id: "builders", label: "Builders", icon: Users },
     { id: "scouting", label: "Scouting", icon: Zap },
-    { id: "liquidity", label: "Liquidity", icon: Droplets },
+    { id: "hidden", label: "Hidden Potential", icon: Filter },
     { id: "portfolio", label: "Portfolio", icon: BarChart3 },
     { id: "revenue", label: "Revenue", icon: BarChart3 },
-    { id: "hidden", label: "Hidden Potential", icon: Filter },
+    { id: "token", label: "Token Overview", icon: TrendingUp },
   ];
 
   return (
@@ -602,7 +525,7 @@ export default function AnalyticsPage() {
             </a>
             <span className="font-mono text-sm font-medium tracking-tight">BuilderScout</span>
             <span className="text-foreground/20 font-mono">|</span>
-            <span className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground">Intelligence Dashboard</span>
+            <span className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground">Builder Intelligence</span>
           </div>
           <div className="flex items-center gap-2">
             <select
@@ -620,38 +543,38 @@ export default function AnalyticsPage() {
       </header>
 
       <div className="max-w-5xl mx-auto px-6 py-4">
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 mb-6" data-testid="panel-summary-cards">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6" data-testid="panel-summary-cards">
           <StatCard
-            label="Price"
+            label="Total Builders"
+            value={String(intelligence?.totalBuilders ?? 0)}
+            testId="stat-top-builders"
+          />
+          <StatCard
+            label="Avg BQI"
+            value={intelligence ? String(intelligence.avgBqi) : "—"}
+            testId="stat-top-bqi"
+          />
+          <StatCard
+            label="Avg Predictive"
+            value={intelligence ? String(intelligence.avgPredictiveScore) : "—"}
+            testId="stat-top-predictive"
+          />
+          <StatCard
+            label="Conversion"
+            value={intelligence ? `${intelligence.conversionRate.toFixed(1)}%` : "—"}
+            testId="stat-top-conversion"
+          />
+          <StatCard
+            label="Top Archetype"
+            value={intelligence?.archetypeDistribution?.[0]?.name ?? "—"}
+            sub={intelligence?.archetypeDistribution?.[0] ? `${intelligence.archetypeDistribution[0].percent.toFixed(0)}%` : undefined}
+            testId="stat-top-archetype"
+          />
+          <StatCard
+            label="$SCOUT"
             value={formatPrice(summary?.price)}
             trend={summary?.priceChange24h}
-            testId="stat-price"
-          />
-          <StatCard
-            label="Market Cap"
-            value={formatUsd(summary?.marketCap)}
-            testId="stat-mcap"
-          />
-          <StatCard
-            label="Volume 24h"
-            value={formatUsd(summary?.volume24h)}
-            testId="stat-volume"
-          />
-          <StatCard
-            label="Liquidity"
-            value={formatUsd(summary?.liquidity)}
-            testId="stat-liquidity"
-          />
-          <StatCard
-            label="RSI"
-            value={historical?.rsi != null ? historical.rsi.toFixed(1) : "—"}
-            sub={historical?.rsi != null ? (historical.rsi > 70 ? "Overbought" : historical.rsi < 30 ? "Oversold" : "Neutral") : undefined}
-            testId="stat-rsi"
-          />
-          <StatCard
-            label="Sharpe Ratio"
-            value={historical?.sharpeRatio != null ? historical.sharpeRatio.toFixed(2) : "—"}
-            testId="stat-sharpe"
+            testId="stat-top-price"
           />
         </div>
 
@@ -673,13 +596,20 @@ export default function AnalyticsPage() {
           ))}
         </div>
 
-        {activeSection === "market" && (
-          <div className="space-y-6" data-testid="section-market">
-            <SectionTitle icon={TrendingUp} title="Market Overview" description="Price action, volume, and market metrics over time." />
+        {activeSection === "token" && (
+          <div className="space-y-6" data-testid="section-token">
+            <SectionTitle icon={TrendingUp} title="$SCOUT Token Overview" description="Price action, volume, liquidity, and comparative performance." />
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <StatCard label="Price" value={formatPrice(summary?.price)} trend={summary?.priceChange24h} testId="stat-token-price" />
+              <StatCard label="Market Cap" value={formatUsd(summary?.marketCap)} testId="stat-token-mcap" />
+              <StatCard label="Volume 24h" value={formatUsd(summary?.volume24h)} testId="stat-token-volume" />
+              <StatCard label="Liquidity" value={formatUsd(summary?.liquidity)} testId="stat-token-liquidity" />
+            </div>
 
             <ChartCard>
               <ChartLabel text="Price & Volume History" />
-              <div className="h-72" data-testid="chart-price-volume">
+              <div className="h-64" data-testid="chart-price-volume">
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={priceChartData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
@@ -698,7 +628,7 @@ export default function AnalyticsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <ChartCard>
                 <ChartLabel text="Liquidity Over Time" />
-                <div className="h-52" data-testid="chart-liquidity-time">
+                <div className="h-48" data-testid="chart-liquidity-time">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={priceChartData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
@@ -711,116 +641,25 @@ export default function AnalyticsPage() {
                 </div>
               </ChartCard>
 
-              <ChartCard>
-                <ChartLabel text="Market Cap Over Time" />
-                <div className="h-52" data-testid="chart-mcap-time">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={priceChartData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                      <XAxis dataKey="time" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} interval="preserveStartEnd" />
-                      <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={v => formatUsd(v)} />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Area type="monotone" dataKey="marketCap" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.15} strokeWidth={2} name="Market Cap" dot={false} />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </ChartCard>
+              {comparativeData.length > 0 && (
+                <ChartCard>
+                  <ChartLabel text="SCOUT vs ETH Performance (Indexed to 100)" />
+                  <div className="h-48" data-testid="chart-comparative">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={comparativeData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
+                        <XAxis dataKey="time" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} interval="preserveStartEnd" />
+                        <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                        <Tooltip content={<CustomTooltip />} />
+                        <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
+                        <Line type="monotone" dataKey="scout" stroke="#10b981" strokeWidth={2} dot={false} name="SCOUT" />
+                        <Line type="monotone" dataKey="eth" stroke="#6366f1" strokeWidth={2} dot={false} name="ETH" />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </ChartCard>
+              )}
             </div>
-
-            {comparativeData.length > 0 && (
-              <ChartCard>
-                <ChartLabel text="SCOUT vs ETH Performance (Indexed to 100)" />
-                <div className="h-60" data-testid="chart-comparative">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={comparativeData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                      <XAxis dataKey="time" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} interval="preserveStartEnd" />
-                      <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
-                      <Line type="monotone" dataKey="scout" stroke="#10b981" strokeWidth={2} dot={false} name="SCOUT" />
-                      <Line type="monotone" dataKey="eth" stroke="#6366f1" strokeWidth={2} dot={false} name="ETH" />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              </ChartCard>
-            )}
-          </div>
-        )}
-
-        {activeSection === "technical" && (
-          <div className="space-y-6" data-testid="section-technical">
-            <SectionTitle icon={Activity} title="Technical Indicators" description="MACD, Volume Profile, Bollinger context, drawdown metrics." />
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <StatCard label="VWAP" value={historical?.vwap != null ? formatPrice(historical.vwap) : "—"} testId="stat-vwap" />
-              <StatCard label="Price vs VWAP" value={historical?.priceVsVwap != null ? `${historical.priceVsVwap > 0 ? "+" : ""}${historical.priceVsVwap.toFixed(1)}%` : "—"} testId="stat-pvwap" />
-              <StatCard label="Max Drawdown" value={historical?.maxDrawdown != null ? `${historical.maxDrawdown.toFixed(1)}%` : "—"} testId="stat-drawdown" />
-              <StatCard label="Volatility" value={historical?.volatility != null ? `${historical.volatility.toFixed(1)}%` : "—"} testId="stat-volatility" />
-            </div>
-
-            {macdData.length > 0 && (
-              <ChartCard>
-                <ChartLabel text="MACD (12/26/9)" />
-                <div className="h-64" data-testid="chart-macd">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={macdData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                      <XAxis dataKey="time" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} interval="preserveStartEnd" />
-                      <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
-                      <Bar dataKey="histogram" name="Histogram">
-                        {macdData.map((entry, i) => (
-                          <Cell key={i} fill={entry.histogram >= 0 ? "#10b981" : "#ef4444"} opacity={0.6} />
-                        ))}
-                      </Bar>
-                      <Line type="monotone" dataKey="macd" stroke="#3b82f6" strokeWidth={1.5} dot={false} name="MACD" />
-                      <Line type="monotone" dataKey="signal" stroke="#f59e0b" strokeWidth={1.5} dot={false} name="Signal" />
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                </div>
-              </ChartCard>
-            )}
-
-            {volumeProfileData.length > 0 && (
-              <ChartCard>
-                <ChartLabel text="Volume Profile by Price Level" />
-                <div className="h-64" data-testid="chart-volume-profile">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={volumeProfileData} layout="vertical">
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                      <XAxis type="number" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={v => formatUsd(v)} />
-                      <YAxis type="category" dataKey="price" tick={{ fontSize: 9, fill: "var(--color-muted-foreground)" }} width={70} />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Bar dataKey="volume" fill="#8b5cf6" opacity={0.7} name="Volume" />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </ChartCard>
-            )}
-
-            {betaData.length > 0 && (
-              <ChartCard>
-                <ChartLabel text="Builder Token Beta (vs SCOUT)" />
-                <div className="h-56" data-testid="chart-beta">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={betaData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                      <XAxis dataKey="name" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                      <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Bar dataKey="beta" name="Beta">
-                        {betaData.map((entry, i) => (
-                          <Cell key={i} fill={entry.fill} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-                <p className="font-mono text-[10px] text-muted-foreground/40 mt-2">Beta &gt; 1 = more volatile than SCOUT. Beta &lt; 1 = less volatile.</p>
-              </ChartCard>
-            )}
           </div>
         )}
 
@@ -899,103 +738,6 @@ export default function AnalyticsPage() {
           </div>
         )}
 
-        {activeSection === "liquidity" && (
-          <div className="space-y-6" data-testid="section-liquidity">
-            <SectionTitle icon={Droplets} title="Liquidity Analysis" description="Pool composition, liquidity flow, concentration metrics." />
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <StatCard
-                label="Liquidity Depth"
-                value={analytics?.liquidityDepth != null ? `${(analytics.liquidityDepth * 100).toFixed(1)}%` : "—"}
-                testId="stat-liq-depth"
-              />
-              <StatCard
-                label="Vol/Liq Ratio"
-                value={analytics?.volumeLiquidityRatio != null ? analytics.volumeLiquidityRatio.toFixed(2) : "—"}
-                testId="stat-vol-liq"
-              />
-              <StatCard
-                label="Buy Pressure 24h"
-                value={analytics?.buyPressure.h24 != null ? `${(analytics.buyPressure.h24 * 100).toFixed(0)}%` : "—"}
-                testId="stat-buy-pressure"
-              />
-              <StatCard
-                label="Concentration (HHI)"
-                value={analytics?.hhi != null ? analytics.hhi.toFixed(3) : "—"}
-                sub={analytics?.concentrationRisk}
-                testId="stat-hhi"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <ChartCard>
-                <ChartLabel text="Pool Composition" />
-                <div className="h-56" data-testid="chart-pool-composition">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={poolPieData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={45}
-                        outerRadius={75}
-                        paddingAngle={2}
-                        dataKey="value"
-                        nameKey="name"
-                        label={({ name, share }) => `${name} ${share?.toFixed(0)}%`}
-                      >
-                        {poolPieData.map((_, i) => (
-                          <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip content={<CustomTooltip />} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              </ChartCard>
-
-              <ChartCard>
-                <ChartLabel text="Liquidity Net Flow" />
-                <div className="h-56" data-testid="chart-liq-flow">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={liquidityFlowData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                      <XAxis dataKey="time" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} interval="preserveStartEnd" />
-                      <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={v => formatUsd(v)} />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
-                      <Bar dataKey="delta" name="Delta">
-                        {liquidityFlowData.map((entry, i) => (
-                          <Cell key={i} fill={entry.delta >= 0 ? "#10b981" : "#ef4444"} opacity={0.5} />
-                        ))}
-                      </Bar>
-                      <Line type="monotone" dataKey="cumulative" stroke="#3b82f6" strokeWidth={2} dot={false} name="Cumulative" />
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                </div>
-              </ChartCard>
-            </div>
-
-            {analytics?.aggregateByQuote && analytics.aggregateByQuote.length > 0 && (
-              <ChartCard>
-                <ChartLabel text="Quote Token Breakdown" />
-                <div className="h-52" data-testid="chart-quote-breakdown">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={analytics.aggregateByQuote}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                      <XAxis dataKey="quote" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                      <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={v => formatUsd(v)} />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
-                      <Bar dataKey="totalLiquidity" fill="#8b5cf6" opacity={0.7} name="Liquidity" />
-                      <Bar dataKey="totalVolume24h" fill="#f59e0b" opacity={0.7} name="Volume 24h" />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </ChartCard>
-            )}
-          </div>
-        )}
 
         {activeSection === "portfolio" && (
           <div className="space-y-6" data-testid="section-portfolio">
