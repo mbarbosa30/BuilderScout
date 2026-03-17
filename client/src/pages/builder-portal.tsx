@@ -1628,7 +1628,7 @@ export default function BuilderPortal() {
                             className="font-mono text-[10px] uppercase tracking-[0.1em] px-2 py-1 border border-primary/30 text-primary hover:bg-primary/10 transition-colors flex items-center gap-1"
                             data-testid="link-token-swap"
                           >
-                            Swap <ExternalLink className="h-2.5 w-2.5" />
+                            Swap on Uniswap <ExternalLink className="h-2.5 w-2.5" />
                           </a>
                           {tokenData.url && (
                             <a href={tokenData.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1" data-testid="link-token-dex">
@@ -2100,7 +2100,7 @@ export default function BuilderPortal() {
                                     className="font-mono text-[9px] uppercase tracking-[0.1em] px-1.5 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
                                     data-testid={`link-swap-fee-token-${t.symbol}`}
                                   >
-                                    Swap
+                                    Swap on Uniswap
                                   </a>
                                   {tokenData?.url && (
                                     <a href={tokenData.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5">
