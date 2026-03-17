@@ -115,14 +115,19 @@ export async function registerProvider(): Promise<{ success: boolean; message: s
         console.log("[bankr-signals] Provider registered successfully:", wallet);
         return { success: true, message: `Registered as signal provider: ${wallet}` };
       }
-      if (res.status === 409) {
-        console.log("[bankr-signals] Provider already registered:", wallet);
-        return { success: true, message: `Already registered: ${wallet}` };
-      }
       const errorData: unknown = await res.json().catch(() => ({}));
       const errorMsg = (typeof errorData === "object" && errorData !== null && "error" in errorData)
         ? String((errorData as RegisterResponse).error)
         : `Registration failed (${res.status})`;
+      if (res.status === 409) {
+        const isAlreadyRegistered = errorMsg.toLowerCase().includes("already registered") ||
+          errorMsg.toLowerCase().includes("already exists");
+        if (isAlreadyRegistered) {
+          console.log("[bankr-signals] Provider already registered:", wallet);
+          return { success: true, message: `Already registered: ${wallet}` };
+        }
+        return { success: false, message: errorMsg };
+      }
       return { success: false, message: errorMsg };
     } finally {
       clearTimeout(timer);
