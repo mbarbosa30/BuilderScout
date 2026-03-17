@@ -372,7 +372,7 @@ function BuilderCard({ entry, rank, onLock }: { entry: LeaderboardEntry; rank: n
         <div className="flex items-end justify-end">
           {entry.builder.score != null && (
             <div className="text-right">
-              <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">BQI</p>
+              <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Score</p>
               <p className="font-mono text-sm font-medium text-blue-400">{entry.builder.score}</p>
             </div>
           )}
@@ -485,7 +485,7 @@ function DivergenceTable({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
         <div className="grid grid-cols-4 gap-2 font-mono text-[10px] text-muted-foreground/50 uppercase pb-1 border-b border-foreground/5">
           <span>Builder</span>
           <span className="text-right">Market</span>
-          <span className="text-right">BQI</span>
+          <span className="text-right">Score</span>
           <span className="text-right">Signal</span>
         </div>
         {divergent.map(e => (

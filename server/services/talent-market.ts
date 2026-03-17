@@ -115,8 +115,12 @@ export async function lockScout(userId: string, builderId: number, amount: numbe
         sharePrice: 1,
         normalizedScore: 0,
         backersCount: 0,
-      }).returning();
-      stats = created;
+      }).onConflictDoNothing().returning();
+      if (created) {
+        stats = created;
+      } else {
+        [stats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId)).for("update");
+      }
     }
 
     const buyPrice = computeBuyPrice(stats.totalScoutLocked, stats.totalShares);
