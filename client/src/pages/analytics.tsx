@@ -565,16 +565,15 @@ export default function AnalyticsPage() {
             testId="stat-top-conversion"
           />
           <StatCard
+            label="Scouted Projects"
+            value={String(intelligence?.totalScouts ?? scouts.length)}
+            testId="stat-top-scouted"
+          />
+          <StatCard
             label="Top Archetype"
             value={intelligence?.archetypeDistribution?.[0]?.name ?? "—"}
             sub={intelligence?.archetypeDistribution?.[0] ? `${intelligence.archetypeDistribution[0].percent.toFixed(0)}%` : undefined}
             testId="stat-top-archetype"
-          />
-          <StatCard
-            label="$SCOUT"
-            value={formatPrice(summary?.price)}
-            trend={summary?.priceChange24h}
-            testId="stat-top-price"
           />
         </div>
 
@@ -598,7 +597,7 @@ export default function AnalyticsPage() {
 
         {activeSection === "token" && (
           <div className="space-y-6" data-testid="section-token">
-            <SectionTitle icon={TrendingUp} title="$SCOUT Token Overview" description="Price action, volume, liquidity, and comparative performance." />
+            <SectionTitle icon={TrendingUp} title="$SCOUT Token Overview" description="Price action, volume, and comparative performance." />
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <StatCard label="Price" value={formatPrice(summary?.price)} trend={summary?.priceChange24h} testId="stat-token-price" />
@@ -625,41 +624,24 @@ export default function AnalyticsPage() {
               </div>
             </ChartCard>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {comparativeData.length > 0 && (
               <ChartCard>
-                <ChartLabel text="Liquidity Over Time" />
-                <div className="h-48" data-testid="chart-liquidity-time">
+                <ChartLabel text="SCOUT vs ETH Performance (Indexed to 100)" />
+                <div className="h-48" data-testid="chart-comparative">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={priceChartData}>
+                    <LineChart data={comparativeData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
                       <XAxis dataKey="time" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} interval="preserveStartEnd" />
-                      <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={v => formatUsd(v)} />
+                      <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
                       <Tooltip content={<CustomTooltip />} />
-                      <Area type="monotone" dataKey="liquidity" stroke="#8b5cf6" fill="#8b5cf6" fillOpacity={0.15} strokeWidth={2} name="Liquidity" dot={false} />
-                    </AreaChart>
+                      <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
+                      <Line type="monotone" dataKey="scout" stroke="#10b981" strokeWidth={2} dot={false} name="SCOUT" />
+                      <Line type="monotone" dataKey="eth" stroke="#6366f1" strokeWidth={2} dot={false} name="ETH" />
+                    </LineChart>
                   </ResponsiveContainer>
                 </div>
               </ChartCard>
-
-              {comparativeData.length > 0 && (
-                <ChartCard>
-                  <ChartLabel text="SCOUT vs ETH Performance (Indexed to 100)" />
-                  <div className="h-48" data-testid="chart-comparative">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={comparativeData}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                        <XAxis dataKey="time" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} interval="preserveStartEnd" />
-                        <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                        <Tooltip content={<CustomTooltip />} />
-                        <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
-                        <Line type="monotone" dataKey="scout" stroke="#10b981" strokeWidth={2} dot={false} name="SCOUT" />
-                        <Line type="monotone" dataKey="eth" stroke="#6366f1" strokeWidth={2} dot={false} name="ETH" />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                </ChartCard>
-              )}
-            </div>
+            )}
           </div>
         )}
 
