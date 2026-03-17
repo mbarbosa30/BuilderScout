@@ -590,6 +590,7 @@ export default function TalentMarketPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/market/leaderboard"] });
       queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/market/overview"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/builder-earnings"] });
       setLockTarget(null);
     },
   });
