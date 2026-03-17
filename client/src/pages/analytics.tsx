@@ -497,6 +497,11 @@ export default function AnalyticsPage() {
       coinbase_verified_account: "Coinbase Verified",
       self_verification: "Self Verified",
       world_id_human: "World ID",
+      farcaster: "Farcaster",
+      ens: "ENS Name",
+      linkedin: "LinkedIn",
+      onchain_balance: "Wallet Balance",
+      onchain_transactions: "Onchain TXs",
     };
     return intelligence.credentialSuccessCorrelation.map(c => ({
       credential: labels[c.credential] || c.credential,

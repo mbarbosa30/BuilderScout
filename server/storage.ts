@@ -7,7 +7,8 @@ import {
   type Builder, type InsertBuilder, builders,
   type BuilderReview, type InsertBuilderReview, builderReviews,
   type TokenSnapshot, type InsertTokenSnapshot, tokenSnapshots,
-  type AdvisorMessage, type InsertAdvisorMessage, advisorMessages
+  type AdvisorMessage, type InsertAdvisorMessage, advisorMessages,
+  builderProjects
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, gte, isNotNull, ilike, or, sql, count as drizzleCount } from "drizzle-orm";
@@ -59,6 +60,10 @@ export interface IStorage {
   updateBuilderCode(id: number, builderCode: string): Promise<Builder | undefined>;
   updateBuilderWalletVerified(id: number, wallet: string, verified: boolean): Promise<Builder | undefined>;
   getBuilderCodeForToken(tokenAddress: string): Promise<{ builderCode: string | null; builderName: string | null; twitterHandle: string | null } | null>;
+
+  getBuilderLinkedTokens(builderId: number): Promise<{ tokenAddress: string; tokenSymbol: string | null; source: string; name: string | null }[]>;
+  linkTokenToBuilder(builderId: number, tokenAddress: string, tokenSymbol: string, tokenName: string): Promise<void>;
+  unlinkTokenFromBuilder(builderId: number, tokenAddress: string): Promise<void>;
 
   createBuilderReview(review: InsertBuilderReview): Promise<BuilderReview>;
   getBuilderReview(builderId: number): Promise<BuilderReview | undefined>;
@@ -340,6 +345,102 @@ export class DatabaseStorage implements IStorage {
       builderName: builder?.displayName || winner.author,
       twitterHandle: builder?.twitterHandle || winner.author,
     };
+  }
+
+  async getBuilderLinkedTokens(builderId: number): Promise<{ tokenAddress: string; tokenSymbol: string | null; source: string; name: string | null }[]> {
+    const projects = await db.select().from(builderProjects)
+      .where(and(eq(builderProjects.builderId, builderId), isNotNull(builderProjects.tokenAddress)));
+
+    const builder = await this.getBuilderById(builderId);
+    const handle = builder?.twitterHandle?.replace(/^@/, "").toLowerCase();
+
+    const winnerTokens = handle
+      ? await db.select().from(winners).where(ilike(winners.author, handle))
+      : [];
+
+    const tokenMap = new Map<string, { tokenAddress: string; tokenSymbol: string | null; source: string; name: string | null }>();
+
+    for (const p of projects) {
+      if (p.tokenAddress) {
+        tokenMap.set(p.tokenAddress.toLowerCase(), {
+          tokenAddress: p.tokenAddress,
+          tokenSymbol: p.tokenSymbol,
+          source: p.source,
+          name: p.name,
+        });
+      }
+    }
+
+    for (const w of winnerTokens) {
+      if (w.tokenAddress) {
+        const key = w.tokenAddress.toLowerCase();
+        if (!tokenMap.has(key)) {
+          tokenMap.set(key, {
+            tokenAddress: w.tokenAddress,
+            tokenSymbol: w.ticker,
+            source: "winner",
+            name: w.name,
+          });
+        }
+      }
+    }
+
+    return Array.from(tokenMap.values());
+  }
+
+  async linkTokenToBuilder(builderId: number, tokenAddress: string, tokenSymbol: string, tokenName: string): Promise<void> {
+    const existing = await db.select().from(builderProjects)
+      .where(and(
+        eq(builderProjects.builderId, builderId),
+        ilike(builderProjects.tokenAddress, tokenAddress)
+      ));
+
+    if (existing.length === 0) {
+      await db.insert(builderProjects).values({
+        builderId,
+        name: tokenName,
+        tokenAddress: tokenAddress.toLowerCase(),
+        tokenSymbol,
+        status: "active",
+        source: "admin_linked",
+      });
+    }
+
+    const builder = await this.getBuilderById(builderId);
+    const handle = builder?.twitterHandle || builder?.displayName || `builder_${builderId}`;
+
+    const existingWinner = await db.select().from(winners)
+      .where(ilike(winners.tokenAddress, tokenAddress));
+
+    if (existingWinner.length === 0) {
+      await db.insert(winners).values({
+        name: tokenName,
+        author: handle,
+        ticker: tokenSymbol,
+        tokenAddress: tokenAddress.toLowerCase(),
+        builderCode: builder?.builderCode || null,
+        tags: [],
+      });
+    }
+  }
+
+  async unlinkTokenFromBuilder(builderId: number, tokenAddress: string): Promise<void> {
+    await db.delete(builderProjects)
+      .where(and(
+        eq(builderProjects.builderId, builderId),
+        ilike(builderProjects.tokenAddress, tokenAddress)
+      ));
+
+    const builder = await this.getBuilderById(builderId);
+    const handle = builder?.twitterHandle || builder?.displayName || `builder_${builderId}`;
+    const matchingWinners = await db.select().from(winners)
+      .where(and(
+        ilike(winners.tokenAddress, tokenAddress),
+        ilike(winners.author, handle)
+      ));
+    for (const w of matchingWinners) {
+      await db.delete(winners).where(eq(winners.id, w.id));
+    }
   }
 
   async createBuilderReview(review: InsertBuilderReview): Promise<BuilderReview> {

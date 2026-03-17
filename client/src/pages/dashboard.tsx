@@ -4434,6 +4434,8 @@ function BuilderCodeManageDialog({ builder, open, onOpenChange }: { builder: Bui
             )}
           </div>
 
+          <BuilderTokenManagement builderId={builder.id} builderName={builder.displayName || builder.name || `Builder #${builder.id}`} />
+
           {builder.score !== null && builder.score !== undefined && (
             <div className="border-t border-foreground/10 pt-3">
               <div className="flex items-center gap-4">
@@ -4467,6 +4469,198 @@ function BuilderCodeManageDialog({ builder, open, onOpenChange }: { builder: Bui
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+interface DexScreenerToken {
+  name: string;
+  symbol: string;
+  address: string;
+  chainId: string;
+}
+
+function BuilderTokenManagement({ builderId, builderName }: { builderId: number; builderName: string }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [tokenSearch, setTokenSearch] = useState("");
+  const [searchResults, setSearchResults] = useState<DexScreenerToken[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  const { data: linkedTokens } = useQuery<{ tokens: { tokenAddress: string; tokenSymbol: string | null; source: string; name: string | null }[] }>({
+    queryKey: [`/api/builders/${builderId}/tokens`],
+  });
+
+  const linkMutation = useMutation({
+    mutationFn: async (token: DexScreenerToken) => {
+      const res = await fetch(`/api/admin/builders/${builderId}/link-token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tokenAddress: token.address, tokenSymbol: token.symbol, tokenName: token.name }),
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to link token");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Token Linked", description: `Token linked to ${builderName}` });
+      queryClient.invalidateQueries({ queryKey: [`/api/builders/${builderId}/tokens`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/winners"] });
+      setSearchResults([]);
+      setTokenSearch("");
+    },
+    onError: (err: Error) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const unlinkMutation = useMutation({
+    mutationFn: async (tokenAddress: string) => {
+      const res = await fetch(`/api/admin/builders/${builderId}/unlink-token/${encodeURIComponent(tokenAddress)}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to unlink token");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Token Unlinked", description: `Token unlinked from ${builderName}` });
+      queryClient.invalidateQueries({ queryKey: [`/api/builders/${builderId}/tokens`] });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const handleSearch = async () => {
+    if (!tokenSearch.trim()) return;
+    setSearching(true);
+    try {
+      const isAddress = tokenSearch.startsWith("0x") && tokenSearch.length >= 40;
+      const url = isAddress
+        ? `https://api.dexscreener.com/latest/dex/tokens/${tokenSearch}`
+        : `https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(tokenSearch)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("DexScreener search failed");
+      const data = await res.json();
+      const pairs = data.pairs || [];
+      const seen = new Set<string>();
+      const results: DexScreenerToken[] = [];
+      for (const pair of pairs) {
+        const token = pair.baseToken;
+        if (!token?.address || seen.has(token.address.toLowerCase())) continue;
+        seen.add(token.address.toLowerCase());
+        results.push({
+          name: token.name || token.symbol,
+          symbol: token.symbol,
+          address: token.address,
+          chainId: pair.chainId || "base",
+        });
+        if (results.length >= 10) break;
+      }
+      setSearchResults(results);
+    } catch {
+      toast({ title: "Search Error", description: "Could not search DexScreener", variant: "destructive" });
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 border-t border-foreground/10 pt-4" data-testid="section-token-management">
+      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Linked Tokens</p>
+
+      {linkedTokens?.tokens && linkedTokens.tokens.length > 0 ? (
+        <div className="space-y-1.5">
+          {linkedTokens.tokens.map(t => (
+            <div key={t.tokenAddress} className="flex items-center justify-between px-3 py-2 border border-foreground/10 bg-foreground/[0.02]">
+              <div className="flex items-center gap-2 min-w-0">
+                <Link2 className="h-3 w-3 text-primary shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-mono truncate">{t.tokenSymbol || "?"} — {t.name || "Unknown"}</p>
+                  <p className="text-[9px] text-muted-foreground font-mono truncate">{t.tokenAddress}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-[9px] text-muted-foreground font-mono">{t.source}</span>
+                {t.source === "admin_linked" && (
+                  <button
+                    onClick={() => unlinkMutation.mutate(t.tokenAddress)}
+                    disabled={unlinkMutation.isPending}
+                    className="p-1 hover:bg-destructive/10 rounded transition-colors"
+                    data-testid={`button-unlink-token-${t.tokenAddress}`}
+                  >
+                    <Trash2 className="h-3 w-3 text-destructive/60 hover:text-destructive" />
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">No tokens linked to this builder.</p>
+      )}
+
+      <div className="space-y-2 pt-1">
+        <p className="text-xs text-muted-foreground">Search DexScreener to link a token to this builder.</p>
+        <div className="flex items-center gap-2">
+          <Input
+            placeholder="Token name or 0x address..."
+            value={tokenSearch}
+            onChange={(e) => setTokenSearch(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") handleSearch(); }}
+            className="h-8 text-xs font-mono flex-1"
+            data-testid="input-token-search"
+          />
+          <Button
+            onClick={handleSearch}
+            disabled={searching || !tokenSearch.trim()}
+            variant="outline"
+            className="h-8 px-3 text-xs font-mono uppercase tracking-[0.1em]"
+            data-testid="button-search-token"
+          >
+            {searching ? <Loader2 className="h-3 w-3 animate-spin" /> : <Search className="h-3 w-3" />}
+          </Button>
+        </div>
+
+        {searchResults.length > 0 && (
+          <div className="space-y-1 max-h-[200px] overflow-y-auto border border-foreground/10 p-1.5">
+            {searchResults.map(token => {
+              const alreadyLinked = linkedTokens?.tokens?.some(
+                t => t.tokenAddress.toLowerCase() === token.address.toLowerCase()
+              );
+              return (
+                <div key={token.address} className="flex items-center justify-between px-2 py-1.5 hover:bg-foreground/[0.03] transition-colors">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-mono truncate">{token.symbol} — {token.name}</p>
+                    <p className="text-[9px] text-muted-foreground font-mono truncate">{token.chainId} · {token.address}</p>
+                  </div>
+                  {alreadyLinked ? (
+                    <span className="text-[9px] text-emerald-400 font-mono shrink-0">Linked</span>
+                  ) : (
+                    <Button
+                      onClick={() => linkMutation.mutate(token)}
+                      disabled={linkMutation.isPending}
+                      variant="outline"
+                      size="sm"
+                      className="h-6 px-2 text-[10px] font-mono shrink-0"
+                      data-testid={`button-link-token-${token.address}`}
+                    >
+                      {linkMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : "Link"}
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

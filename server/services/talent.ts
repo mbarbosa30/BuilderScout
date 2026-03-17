@@ -95,6 +95,12 @@ export interface BuilderCredentials {
   baseMainnetContractsDeployed: number | null;
   baseActiveContracts: number | null;
   talentBuilderRewardsUsd: number | null;
+  farcasterFollowers: number | null;
+  farcasterCasts: number | null;
+  ensOwnership: number | null;
+  linkedinVerified: number | null;
+  onchainWalletBalance: number | null;
+  onchainTotalTransactions: number | null;
   builderScore: number | null;
   builderScoreRank: number | null;
 }
@@ -116,6 +122,12 @@ const CREDENTIAL_SLUGS_TO_FETCH = [
   "base_mainnet_contracts_deployed",
   "base_mainnet_active_contracts",
   "talent_builder_rewards_total_usd",
+  "farcaster_followers",
+  "farcaster_casts",
+  "ens_ownership",
+  "linkedin_verification",
+  "onchain_wallet_balance",
+  "onchain_total_transactions",
 ];
 
 const HUMAN_VERIFICATION_SLUGS = [
@@ -430,6 +442,12 @@ export async function getBuilderCredentials(talentId: string): Promise<BuilderCr
     baseMainnetContractsDeployed: parseNum("base_mainnet_contracts_deployed"),
     baseActiveContracts: parseNum("base_mainnet_active_contracts"),
     talentBuilderRewardsUsd: parseNum("talent_builder_rewards_total_usd"),
+    farcasterFollowers: parseNum("farcaster_followers"),
+    farcasterCasts: parseNum("farcaster_casts"),
+    ensOwnership: parseNum("ens_ownership"),
+    linkedinVerified: parseNum("linkedin_verification"),
+    onchainWalletBalance: parseNum("onchain_wallet_balance"),
+    onchainTotalTransactions: parseNum("onchain_total_transactions"),
     builderScore: scoreResult?.points ?? null,
     builderScoreRank: scoreResult?.rankPosition ?? null,
   };

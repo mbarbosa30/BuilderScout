@@ -27,6 +27,7 @@ The project is a full-stack TypeScript application.
 - **Traction Analysis**: Assesses builder project traction by analyzing GitHub, X, Hacker News, Tranco traffic, npm downloads, and Wayback Machine.
 - **Auto-Generated ERC-8021 Builder Codes**: Unique `bc_` codes generated for builders with Talent Protocol profiles, used for token attribution.
 - **Builder Projects Management**: Builders can create projects, link existing tokens, or launch new tokens via Bankr Partner API with simulation preview.
+- **Admin Token-Builder Linking**: Admin UI to manually link/unlink tokens to builders via DexScreener search. Endpoints: `POST /api/admin/builders/:id/link-token`, `DELETE /api/admin/builders/:id/unlink-token/:tokenAddress`, `GET /api/builders/:id/tokens`. Creates both `builder_projects` and `winners` entries for full correlation.
 - **Builder Portal**: Authenticated builder-facing dashboard with navigation for Profile, Projects, Earnings, Feed, Builders, AI Advisor, Bankr Agent, Notifications, Settings. Displays profile card, builder code, Talent credentials, token stats, pipeline progress, and activity analytics.
 - **Builder Leaderboard**: Ranks builders by a composite score, and displays top AI agents and top builder tokens by volume.
 - **Notification Center**: Auto-generates notifications for post interactions.

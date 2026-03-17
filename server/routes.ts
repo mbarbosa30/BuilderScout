@@ -758,6 +758,58 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/builders/:id/tokens", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const tokens = await storage.getBuilderLinkedTokens(id);
+      res.json({ tokens });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to get builder tokens";
+      res.status(500).json({ error: message });
+    }
+  });
+
+  app.post("/api/admin/builders/:id/link-token", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const builder = await storage.getBuilderById(id);
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+
+      const { tokenAddress, tokenSymbol, tokenName } = req.body;
+      if (!tokenAddress || typeof tokenAddress !== "string") {
+        return res.status(400).json({ error: "tokenAddress is required" });
+      }
+      if (!tokenSymbol || typeof tokenSymbol !== "string") {
+        return res.status(400).json({ error: "tokenSymbol is required" });
+      }
+
+      await storage.linkTokenToBuilder(id, tokenAddress, tokenSymbol, tokenName || tokenSymbol);
+      const tokens = await storage.getBuilderLinkedTokens(id);
+      res.json({ success: true, tokens });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to link token";
+      res.status(500).json({ error: message });
+    }
+  });
+
+  app.delete("/api/admin/builders/:id/unlink-token/:tokenAddress", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const tokenAddress = req.params.tokenAddress as string;
+      if (!tokenAddress) return res.status(400).json({ error: "Token address required" });
+
+      await storage.unlinkTokenFromBuilder(id, tokenAddress);
+      const tokens = await storage.getBuilderLinkedTokens(id);
+      res.json({ success: true, tokens });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to unlink token";
+      res.status(500).json({ error: message });
+    }
+  });
+
   app.get("/api/token/:address/builder-code", async (req, res) => {
     try {
       const address = req.params.address;
@@ -2323,7 +2375,11 @@ export async function registerRoutes(
         if (winnerHandleSet.has(handle)) successHandles.add(handle);
       }
 
-      const credentialKeys = ["twitter", "github", "human_verified", "talent_score", "coinbase_verified_account", "self_verification", "world_id_human"];
+      const credentialKeys = [
+        "twitter", "github", "human_verified", "talent_score",
+        "coinbase_verified_account", "self_verification", "world_id_human",
+        "farcaster", "ens", "linkedin", "onchain_balance", "onchain_transactions",
+      ];
       const credentialSuccessCorrelation: Array<{
         credential: string;
         totalCount: number;
@@ -2350,8 +2406,22 @@ export async function registerRoutes(
           else if (credKey === "human_verified") hasCred = b.humanCheckmark;
           else {
             const creds = b.credentials as Record<string, unknown> | null;
+            const hasCredValue = (key: string) => {
+              const v = creds ? (creds as Record<string, unknown>)[key] : undefined;
+              return v != null;
+            };
             if (credKey === "talent_score") {
-              hasCred = !!(creds && (creds as Record<string, unknown>).talentScore);
+              hasCred = hasCredValue("builderScore");
+            } else if (credKey === "farcaster") {
+              hasCred = hasCredValue("farcasterFollowers") || hasCredValue("farcasterCasts");
+            } else if (credKey === "ens") {
+              hasCred = hasCredValue("ensOwnership");
+            } else if (credKey === "linkedin") {
+              hasCred = hasCredValue("linkedinVerified");
+            } else if (credKey === "onchain_balance") {
+              hasCred = hasCredValue("onchainWalletBalance");
+            } else if (credKey === "onchain_transactions") {
+              hasCred = hasCredValue("onchainTotalTransactions");
             } else {
               const methods = creds ? (creds as Record<string, unknown>).humanVerificationMethods : null;
               hasCred = Array.isArray(methods) && methods.includes(credKey);
