@@ -33,6 +33,7 @@ interface LeaderboardEntry {
     score: number | null;
     twitterHandle: string | null;
     mainRole: string | null;
+    builderCode: string | null;
   };
 }
 
@@ -99,6 +100,7 @@ interface BuilderForSearch {
   score: number | null;
   twitterHandle: string | null;
   mainRole: string | null;
+  builderCode: string | null;
 }
 
 function formatNum(v: number): string {
@@ -185,9 +187,20 @@ function LockDialog({ builder, onClose, onLock }: {
               step="any"
             />
             {parseFloat(amount) > 0 && (
-              <p className="font-mono text-xs text-muted-foreground/50 mt-1">
-                ≈ {(parseFloat(amount) / builder.stats.sharePrice).toFixed(4)} shares at current price
-              </p>
+              <div className="mt-2 space-y-1">
+                <div className="flex justify-between font-mono text-xs text-muted-foreground/50">
+                  <span>Builder fee (1%)</span>
+                  <span data-testid="text-builder-fee">{(parseFloat(amount) * 0.01).toFixed(2)} SCOUT</span>
+                </div>
+                <div className="flex justify-between font-mono text-xs text-muted-foreground/50">
+                  <span>To pool</span>
+                  <span>{(parseFloat(amount) * 0.99).toFixed(2)} SCOUT</span>
+                </div>
+                <div className="flex justify-between font-mono text-xs text-muted-foreground/70 pt-1 border-t border-foreground/5">
+                  <span>Shares received</span>
+                  <span>≈ {((parseFloat(amount) * 0.99) / builder.stats.sharePrice).toFixed(4)}</span>
+                </div>
+              </div>
             )}
           </div>
           <div className="flex gap-2">
@@ -638,7 +651,7 @@ export default function TalentMarketPage() {
             </a>
             <div className="flex items-center gap-2">
               <Flame className="h-5 w-5 text-emerald-500" />
-              <h1 className="font-mono text-sm uppercase tracking-[0.2em] font-semibold">Talent Market</h1>
+              <h1 className="font-mono text-sm uppercase tracking-[0.2em] font-semibold">Conviction Market</h1>
             </div>
           </div>
           {isAuthenticated && balance && (
@@ -728,17 +741,20 @@ export default function TalentMarketPage() {
                             {b.twitterHandle && <p className="font-mono text-[10px] text-muted-foreground/50">@{b.twitterHandle}</p>}
                           </div>
                         </div>
-                        {!inMarket && isAuthenticated && (
+                        {!inMarket && isAuthenticated && b.builderCode && (
                           <button
                             onClick={() => setLockTarget({
                               stats: { id: 0, builderId: b.id, totalScoutLocked: 0, totalShares: 0, sharePrice: 1, normalizedScore: 0, backersCount: 0 },
-                              builder: { ...b, mainRole: b.mainRole },
+                              builder: { ...b, mainRole: b.mainRole, builderCode: b.builderCode },
                             })}
                             className="px-3 py-1 bg-emerald-600/10 text-emerald-500 font-mono text-xs rounded hover:bg-emerald-600/20 transition-colors"
                             data-testid={`button-lock-search-${b.id}`}
                           >
                             <Lock className="h-3 w-3 inline mr-1" />Lock
                           </button>
+                        )}
+                        {!inMarket && isAuthenticated && !b.builderCode && (
+                          <span className="font-mono text-[10px] text-muted-foreground/40 px-2">No builder code</span>
                         )}
                       </div>
                     );
@@ -883,7 +899,7 @@ export default function TalentMarketPage() {
             <div>
               <div className="flex items-center gap-2 mb-3">
                 <Flame className="h-4 w-4 text-emerald-500" />
-                <p className="font-mono text-xs uppercase tracking-wide font-medium">Talent Heat Map</p>
+                <p className="font-mono text-xs uppercase tracking-wide font-medium">Conviction Heat Map</p>
               </div>
               <div className={`${CHART_BG} p-4`}>
                 <HeatMapGrid leaderboard={leaderboard} />

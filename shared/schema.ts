@@ -352,6 +352,7 @@ export const marketTransactions = pgTable("market_transactions", {
   scoutAmount: real("scout_amount").notNull(),
   shares: real("shares").notNull(),
   pricePerShare: real("price_per_share").notNull(),
+  builderFee: real("builder_fee").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
   index("idx_market_transactions_user").on(table.userId),
