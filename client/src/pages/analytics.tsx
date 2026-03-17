@@ -543,7 +543,7 @@ export default function AnalyticsPage() {
       </header>
 
       <div className="max-w-5xl mx-auto px-6 py-4">
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6" data-testid="panel-summary-cards">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 mb-6" data-testid="panel-summary-cards">
           <StatCard
             label="Total Builders"
             value={String(intelligence?.totalBuilders ?? 0)}
@@ -575,6 +575,15 @@ export default function AnalyticsPage() {
             sub={intelligence?.archetypeDistribution?.[0] ? `${intelligence.archetypeDistribution[0].percent.toFixed(0)}%` : undefined}
             testId="stat-top-archetype"
           />
+          <div className={`${CHART_BG} p-3 flex items-center gap-2`} data-testid="stat-scout-price-badge">
+            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">$SCOUT</span>
+            <span className="font-mono text-xs font-medium">{formatPrice(summary?.price)}</span>
+            {summary?.priceChange24h != null && (
+              <span className={`font-mono text-[10px] ${summary.priceChange24h >= 0 ? "text-green-500" : "text-red-500"}`}>
+                {summary.priceChange24h >= 0 ? "+" : ""}{summary.priceChange24h.toFixed(1)}%
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="flex gap-1 mb-6 border-b border-foreground/10 overflow-x-auto" data-testid="nav-analytics-tabs">
