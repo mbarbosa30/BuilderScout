@@ -32,6 +32,7 @@ The project is a full-stack TypeScript application.
 - **Builder Leaderboard**: Ranks builders by a composite score, and displays top AI agents and top builder tokens by volume.
 - **Notification Center**: Auto-generates notifications for post interactions.
 - **Earnings Tab**: Dedicated dashboard with fee analytics, summary cards, charts, token breakdowns, and fee economics.
+- **Builder Quality Index (BQI) & Archetypes**: Composite 0-100 score per builder using percentile-normalized credential dimensions (Code 35%, Social 25%, Onchain 30%, Verification 10%). Classifies builders into archetypes: Code-First, Social Builder, Onchain Native, Full Stack, Emerging. Intelligence endpoint returns BQI, archetype per builder, plus aggregate stats (avgBqi, archetypeDistribution, archetypeRadar). Analytics Builders tab shows archetype pie chart, radar chart comparing archetype profiles, archetype-colored scatter plot, and BQI-sorted hidden potential table.
 - **Builder Pipeline Status**: Visual indicator of builder lifecycle progress.
 - **Builder Self-Review**: AI-powered profile review for X posts, GitHub repos, and Talent Protocol.
 - **Builder Wallet Verification**: Connects and verifies builder wallets, correlating with Talent Protocol.

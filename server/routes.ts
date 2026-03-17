@@ -2349,12 +2349,105 @@ export async function registerRoutes(
         }
       }
 
+      const getCredNum = (b: typeof allBuilders[0], key: string): number => {
+        const creds = b.credentials as Record<string, unknown> | null;
+        if (!creds) return 0;
+        const v = creds[key];
+        return typeof v === "number" && isFinite(v) ? v : 0;
+      };
+
+      const percentileRank = (values: number[], val: number): number => {
+        if (values.length === 0 || val <= 0) return 0;
+        const below = values.filter(v => v < val).length;
+        const equal = values.filter(v => v === val).length;
+        return (below + 0.5 * equal) / values.length;
+      };
+
+      const allGhContribs = allBuilders.map(b => getCredNum(b, "githubTotalContributions")).filter(v => v > 0);
+      const allGhStars = allBuilders.map(b => getCredNum(b, "githubStars")).filter(v => v > 0);
+      const allGhRepos = allBuilders.map(b => getCredNum(b, "githubRepositories")).filter(v => v > 0);
+      const allGhCrypto = allBuilders.map(b => getCredNum(b, "githubCryptoRepoCommits")).filter(v => v > 0);
+      const allFcFollowers = allBuilders.map(b => getCredNum(b, "farcasterFollowers")).filter(v => v > 0);
+      const allContracts = allBuilders.map(b => getCredNum(b, "onchainMainnetContractsDeployed")).filter(v => v > 0);
+      const allContractTx = allBuilders.map(b => getCredNum(b, "onchainTotalContractTx")).filter(v => v > 0);
+      const allActiveContracts = allBuilders.map(b => getCredNum(b, "onchainActiveContracts")).filter(v => v > 0);
+
+      const ARCHETYPE_COLORS: Record<string, string> = {
+        "Code-First": "#3b82f6",
+        "Social Builder": "#f59e0b",
+        "Onchain Native": "#8b5cf6",
+        "Full Stack": "#10b981",
+        "Emerging": "#94a3b8",
+      };
+
+      const computeBqi = (b: typeof allBuilders[0]) => {
+        const ghC = getCredNum(b, "githubTotalContributions");
+        const ghS = getCredNum(b, "githubStars");
+        const ghR = getCredNum(b, "githubRepositories");
+        const ghCr = getCredNum(b, "githubCryptoRepoCommits");
+        const codeScore = (
+          percentileRank(allGhContribs, ghC) * 0.4 +
+          percentileRank(allGhStars, ghS) * 0.25 +
+          percentileRank(allGhRepos, ghR) * 0.2 +
+          percentileRank(allGhCrypto, ghCr) * 0.15
+        );
+
+        const fcF = getCredNum(b, "farcasterFollowers");
+        const hasTwitter = !!b.twitterHandle ? 1 : 0;
+        const socialScore = (
+          percentileRank(allFcFollowers, fcF) * 0.7 +
+          hasTwitter * 0.3
+        );
+
+        const contr = getCredNum(b, "onchainMainnetContractsDeployed");
+        const cTx = getCredNum(b, "onchainTotalContractTx");
+        const aCon = getCredNum(b, "onchainActiveContracts");
+        const onchainScore = (
+          percentileRank(allContracts, contr) * 0.5 +
+          percentileRank(allContractTx, cTx) * 0.35 +
+          percentileRank(allActiveContracts, aCon) * 0.15
+        );
+
+        const creds = b.credentials as Record<string, unknown> | null;
+        const methods = (creds && Array.isArray(creds.humanVerificationMethods)) ? creds.humanVerificationMethods as string[] : [];
+        const verifyScore = (
+          (b.humanCheckmark ? 0.4 : 0) +
+          (methods.includes("coinbase_verified_account") ? 0.3 : 0) +
+          (methods.includes("world_id_human") ? 0.3 : 0)
+        );
+
+        const bqi = Math.round(
+          (codeScore * 35 + socialScore * 25 + onchainScore * 30 + verifyScore * 10)
+        );
+
+        const dimensions = { code: codeScore, social: socialScore, onchain: onchainScore, verification: verifyScore };
+        const maxDim = Math.max(codeScore, socialScore, onchainScore);
+        const threshold = 0.4;
+        const aboveThreshold = [codeScore, socialScore, onchainScore].filter(d => d >= threshold).length;
+
+        let archetype = "Emerging";
+        if (aboveThreshold >= 3) archetype = "Full Stack";
+        else if (maxDim >= 0.15) {
+          if (maxDim === codeScore) archetype = "Code-First";
+          else if (maxDim === socialScore) archetype = "Social Builder";
+          else archetype = "Onchain Native";
+        }
+
+        return { bqi: Math.min(bqi, 100), archetype, dimensions };
+      };
+
+      const builderBqiMap = new Map<number, { bqi: number; archetype: string; dimensions: { code: number; social: number; onchain: number; verification: number } }>();
+      for (const b of allBuilders) {
+        builderBqiMap.set(b.id, computeBqi(b));
+      }
+
       const scoreDistribution = allBuilders
         .filter(b => b.score != null)
         .map(b => {
           const handle = normalizeHandle(b.twitterHandle);
           const hasToken = winnerHandleSet.has(handle);
           const perf = tokenPerformanceMap.get(handle);
+          const bqiData = builderBqiMap.get(b.id);
           return {
             name: b.displayName,
             score: b.score!,
@@ -2366,8 +2459,45 @@ export async function registerRoutes(
             humanVerified: b.humanCheckmark,
             tags: b.tags || [],
             mainRole: b.mainRole || null,
+            builderQualityIndex: bqiData?.bqi ?? 0,
+            archetype: bqiData?.archetype ?? "Emerging",
           };
         });
+
+      const archetypeCounts: Record<string, number> = {};
+      const archetypeDimSums: Record<string, { code: number; social: number; onchain: number; verification: number; count: number }> = {};
+      let bqiSum = 0;
+      for (const [, v] of builderBqiMap) {
+        bqiSum += v.bqi;
+        archetypeCounts[v.archetype] = (archetypeCounts[v.archetype] || 0) + 1;
+        if (!archetypeDimSums[v.archetype]) {
+          archetypeDimSums[v.archetype] = { code: 0, social: 0, onchain: 0, verification: 0, count: 0 };
+        }
+        const s = archetypeDimSums[v.archetype];
+        s.code += v.dimensions.code;
+        s.social += v.dimensions.social;
+        s.onchain += v.dimensions.onchain;
+        s.verification += v.dimensions.verification;
+        s.count++;
+      }
+
+      const archetypeDistribution = Object.entries(archetypeCounts).map(([name, count]) => ({
+        name,
+        count,
+        percent: allBuilders.length > 0 ? (count / allBuilders.length) * 100 : 0,
+        color: ARCHETYPE_COLORS[name] || "#94a3b8",
+      })).sort((a, b) => b.count - a.count);
+
+      const archetypeRadar = Object.entries(archetypeDimSums).map(([name, s]) => ({
+        archetype: name,
+        code: s.count > 0 ? Math.round(s.code / s.count * 100) : 0,
+        social: s.count > 0 ? Math.round(s.social / s.count * 100) : 0,
+        onchain: s.count > 0 ? Math.round(s.onchain / s.count * 100) : 0,
+        verification: s.count > 0 ? Math.round(s.verification / s.count * 100) : 0,
+        color: ARCHETYPE_COLORS[name] || "#94a3b8",
+      }));
+
+      const avgBqi = allBuilders.length > 0 ? Math.round(bqiSum / allBuilders.length) : 0;
 
       const successHandles = new Set<string>();
       for (const b of allBuilders) {
@@ -2491,6 +2621,7 @@ export async function registerRoutes(
             const v = creds ? creds[key] : undefined;
             return typeof v === "number" ? v : null;
           };
+          const bqiData = builderBqiMap.get(b.id);
           return {
             name: b.displayName,
             score: b.score || 0,
@@ -2503,9 +2634,11 @@ export async function registerRoutes(
             githubStars: numVal("githubStars"),
             farcasterFollowers: numVal("farcasterFollowers"),
             contractsDeployed: numVal("onchainMainnetContractsDeployed"),
+            builderQualityIndex: bqiData?.bqi ?? 0,
+            archetype: bqiData?.archetype ?? "Emerging",
           };
         })
-        .sort((a, b) => b.score - a.score)
+        .sort((a, b) => b.builderQualityIndex - a.builderQualityIndex)
         .slice(0, 50);
 
       const highEngagementBelowThreshold = allScouts
@@ -2562,6 +2695,9 @@ export async function registerRoutes(
         scoreHistogram: scoreHistogram.map(h => ({ range: h.range, count: h.count })),
         conversionRate: allScouts.length > 0 ? (allWinners.length / allScouts.length) * 100 : 0,
         avgScore: allScouts.length > 0 ? allScouts.reduce((s, sc) => s + sc.score, 0) / allScouts.length : 0,
+        avgBqi,
+        archetypeDistribution,
+        archetypeRadar,
       };
 
       intelligenceCache = { data: responseData, ts: Date.now() };

@@ -227,6 +227,8 @@ interface IntelligenceData {
     humanVerified: boolean;
     tags: string[];
     mainRole: string | null;
+    builderQualityIndex: number;
+    archetype: string;
   }>;
   credentialSuccessCorrelation: Array<{
     credential: string;
@@ -250,6 +252,8 @@ interface IntelligenceData {
     githubStars: number | null;
     farcasterFollowers: number | null;
     contractsDeployed: number | null;
+    builderQualityIndex: number;
+    archetype: string;
   }>;
   highEngagementBelowThreshold: Array<{
     project: string;
@@ -268,6 +272,9 @@ interface IntelligenceData {
   scoreHistogram: Array<{ range: string; count: number }>;
   conversionRate: number;
   avgScore: number;
+  avgBqi: number;
+  archetypeDistribution: Array<{ name: string; count: number; percent: number; color: string }>;
+  archetypeRadar: Array<{ archetype: string; code: number; social: number; onchain: number; verification: number; color: string }>;
 }
 
 const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?: Array<{ name: string; value: number; color: string }>; label?: string }) => {
@@ -479,6 +486,14 @@ export default function AnalyticsPage() {
     ];
   }, [scouts, portfolio, intelligence]);
 
+  const ARCHETYPE_COLORS: Record<string, string> = {
+    "Code-First": "#3b82f6",
+    "Social Builder": "#f59e0b",
+    "Onchain Native": "#8b5cf6",
+    "Full Stack": "#10b981",
+    "Emerging": "#94a3b8",
+  };
+
   const builderScoreScatter = useMemo(() => {
     if (!intelligence?.scoreDistribution) return [];
     return intelligence.scoreDistribution.map(b => ({
@@ -486,7 +501,9 @@ export default function AnalyticsPage() {
       score: b.score,
       tokenVolume: b.tokenVolume24h ?? 0,
       hasToken: b.hasToken,
-      fill: b.hasToken ? "#10b981" : b.humanVerified ? "#3b82f6" : "#94a3b8",
+      bqi: b.builderQualityIndex,
+      archetype: b.archetype,
+      fill: ARCHETYPE_COLORS[b.archetype] || "#94a3b8",
       role: b.mainRole || "unknown",
     }));
   }, [intelligence]);
@@ -1150,16 +1167,25 @@ export default function AnalyticsPage() {
           <div className="space-y-6" data-testid="section-builders">
             <SectionTitle icon={Users} title="Builder Intelligence" description="Score distribution, credential coverage, and builder-token correlation analysis." />
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               <StatCard label="Total Builders" value={String(intelligence?.totalBuilders ?? 0)} testId="stat-total-builders" />
               <StatCard label="With Tokens" value={String(intelligence?.totalWinners ?? 0)} testId="stat-with-tokens" />
               <StatCard label="Conversion" value={intelligence ? `${intelligence.conversionRate.toFixed(1)}%` : "—"} testId="stat-builder-conversion" />
               <StatCard label="Avg Score" value={intelligence ? intelligence.avgScore.toFixed(0) : "—"} testId="stat-builder-avg" />
+              <StatCard label="Avg BQI" value={intelligence ? String(intelligence.avgBqi) : "—"} testId="stat-avg-bqi" />
             </div>
 
             {builderScoreScatter.length > 0 && (
               <ChartCard>
-                <ChartLabel text="Builder Score vs Token Volume (green = has token, blue = verified human, gray = other)" />
+                <ChartLabel text="Builder Score vs Token Volume — colored by archetype" />
+                <div className="flex flex-wrap gap-3 mb-2 px-1">
+                  {Object.entries(ARCHETYPE_COLORS).map(([name, color]) => (
+                    <span key={name} className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
+                      <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: color }} />
+                      {name}
+                    </span>
+                  ))}
+                </div>
                 <div className="h-64" data-testid="chart-builder-scatter">
                   <ResponsiveContainer width="100%" height="100%">
                     <ScatterChart>
@@ -1172,7 +1198,8 @@ export default function AnalyticsPage() {
                         return (
                           <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
                             <p className="font-medium">{d?.name}</p>
-                            <p className="text-muted-foreground">Score: {d?.score}</p>
+                            <p className="text-muted-foreground">Score: {d?.score} | BQI: {d?.bqi}</p>
+                            <p className="text-muted-foreground">Archetype: {d?.archetype}</p>
                             <p className="text-muted-foreground">24h Volume: {d?.tokenVolume > 0 ? `$${d.tokenVolume.toLocaleString()}` : "No token"}</p>
                             <p className="text-muted-foreground">Role: {d?.role}</p>
                           </div>
@@ -1187,6 +1214,60 @@ export default function AnalyticsPage() {
                   </ResponsiveContainer>
                 </div>
               </ChartCard>
+            )}
+
+            {intelligence?.archetypeDistribution && intelligence.archetypeDistribution.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <ChartCard>
+                  <ChartLabel text="Builder Archetype Distribution" />
+                  <div className="h-64" data-testid="chart-archetype-pie">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie data={intelligence.archetypeDistribution} dataKey="count" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false} fontSize={10}>
+                          {intelligence.archetypeDistribution.map((entry, i) => (
+                            <Cell key={i} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip content={({ active, payload }) => {
+                          if (!active || !payload?.length) return null;
+                          const d = payload[0]?.payload as typeof intelligence.archetypeDistribution[0];
+                          return (
+                            <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
+                              <p className="font-medium">{d?.name}</p>
+                              <p className="text-muted-foreground">{d?.count} builders ({d?.percent.toFixed(1)}%)</p>
+                            </div>
+                          );
+                        }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                </ChartCard>
+
+                {intelligence.archetypeRadar.length > 0 && (
+                  <ChartCard>
+                    <ChartLabel text="Archetype Profiles — avg dimension scores" />
+                    <div className="h-64" data-testid="chart-archetype-radar">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <RadarChart cx="50%" cy="50%" outerRadius={80} data={[
+                          { dimension: "Code", ...Object.fromEntries(intelligence.archetypeRadar.map(a => [a.archetype, a.code])) },
+                          { dimension: "Social", ...Object.fromEntries(intelligence.archetypeRadar.map(a => [a.archetype, a.social])) },
+                          { dimension: "Onchain", ...Object.fromEntries(intelligence.archetypeRadar.map(a => [a.archetype, a.onchain])) },
+                          { dimension: "Verify", ...Object.fromEntries(intelligence.archetypeRadar.map(a => [a.archetype, a.verification])) },
+                        ]}>
+                          <PolarGrid stroke="var(--color-muted-foreground)" opacity={0.15} />
+                          <PolarAngleAxis dataKey="dimension" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                          <PolarRadiusAxis tick={{ fontSize: 8, fill: "var(--color-muted-foreground)" }} domain={[0, 100]} />
+                          {intelligence.archetypeRadar.map(a => (
+                            <Radar key={a.archetype} name={a.archetype} dataKey={a.archetype} stroke={a.color} fill={a.color} fillOpacity={0.15} />
+                          ))}
+                          <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace" }} />
+                          <Tooltip contentStyle={{ fontSize: 10, fontFamily: "monospace" }} />
+                        </RadarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </ChartCard>
+                )}
+              </div>
             )}
 
             {credentialHeatData.length > 0 && (
@@ -1257,7 +1338,9 @@ export default function AnalyticsPage() {
                     <thead>
                       <tr className="border-b border-foreground/10">
                         <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Builder</th>
+                        <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">BQI</th>
                         <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Score</th>
+                        <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Archetype</th>
                         <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Role</th>
                         <th className="text-center py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Verified</th>
                         <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">GH Contribs</th>
@@ -1271,8 +1354,19 @@ export default function AnalyticsPage() {
                         <tr key={i} className="border-b border-foreground/5 hover:bg-foreground/[0.02]" data-testid={`row-hidden-${i}`}>
                           <td className="py-2 font-medium">{b.name}</td>
                           <td className="py-2 text-right">
+                            <span className={`font-medium ${b.builderQualityIndex >= 60 ? "text-green-500" : b.builderQualityIndex >= 30 ? "text-amber-500" : "text-muted-foreground"}`}>
+                              {b.builderQualityIndex}
+                            </span>
+                          </td>
+                          <td className="py-2 text-right">
                             <span className={`font-medium ${b.score >= 80 ? "text-green-500" : b.score >= 60 ? "text-amber-500" : "text-muted-foreground"}`}>
                               {b.score}
+                            </span>
+                          </td>
+                          <td className="py-2">
+                            <span className="inline-flex items-center gap-1">
+                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ARCHETYPE_COLORS[b.archetype] || "#94a3b8" }} />
+                              <span className="text-muted-foreground text-[10px]">{b.archetype}</span>
                             </span>
                           </td>
                           <td className="py-2 text-muted-foreground">{b.mainRole || "—"}</td>
