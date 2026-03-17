@@ -187,10 +187,9 @@ export async function publishLaunchSignal(params: PublishSignalParams): Promise<
   try {
     const wallet = await getWalletAddress();
     const timestamp = Math.floor(Date.now() / 1000);
-    const tokenIdentifier = params.tokenAddress;
-    const message = `bankr-signals:signal:${wallet}:LONG:${tokenIdentifier}:${timestamp}`;
-    const { signature } = await signMessage(message);
     const displayName = params.tokenSymbol || params.tokenName || "TOKEN";
+    const message = `bankr-signals:signal:${wallet}:LONG:${displayName}:${timestamp}`;
+    const { signature } = await signMessage(message);
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
@@ -201,7 +200,7 @@ export async function publishLaunchSignal(params: PublishSignalParams): Promise<
         body: JSON.stringify({
           provider: wallet,
           action: "LONG",
-          token: tokenIdentifier,
+          token: params.tokenAddress,
           entryPrice: 0,
           collateralUsd: 0,
           leverage: 1,
@@ -222,7 +221,7 @@ export async function publishLaunchSignal(params: PublishSignalParams): Promise<
         const signalId = (typeof data === "object" && data !== null && "signalId" in data)
           ? String((data as SignalResponse).signalId)
           : "ok";
-        console.log(`[bankr-signals] Published launch signal for ${displayName} (${tokenIdentifier}): ${signalId}`);
+        console.log(`[bankr-signals] Published launch signal for ${displayName} (${params.tokenAddress}): ${signalId}`);
       } else {
         const body = await res.text().catch(() => "");
         console.error(`[bankr-signals] Failed to publish signal (${res.status}): ${body}`);
