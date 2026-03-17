@@ -79,6 +79,10 @@ The project is a full-stack TypeScript application.
 - **Bankr Signals API**: Transaction-verified trading signal publishing (`https://bankrsignals.com/api`).
 - **SelfClaw API**: AI agent registry and Proof of Contribution (PoC) scores.
 
+### Post-Merge Setup
+- **Script**: `scripts/post-merge.sh` — runs `npm install` and `drizzle-kit push` after task merges.
+- **Timeout**: 180s
+
 ### Production Domain
 - **URL**: `https://builderscout.ai`
 
