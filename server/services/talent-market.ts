@@ -14,7 +14,7 @@ const INITIAL_CLAIM_AMOUNT = 1000;
 const PRICE_PREMIUM_FACTOR = 0.01;
 const BUILDER_BUY_FEE_RATE = 0.01;
 
-function round4(n: number): number {
+export function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
 }
 
@@ -61,12 +61,12 @@ export async function adminAdjustBalance(userId: string, amount: number, reason:
   return updated;
 }
 
-function computeSharePrice(totalScoutLocked: number, totalShares: number): number {
+export function computeSharePrice(totalScoutLocked: number, totalShares: number): number {
   if (totalShares <= 0 || totalScoutLocked <= 0) return 1;
   return totalScoutLocked / totalShares;
 }
 
-function computeBuyPrice(totalScoutLocked: number, totalShares: number): number {
+export function computeBuyPrice(totalScoutLocked: number, totalShares: number): number {
   const basePrice = computeSharePrice(totalScoutLocked, totalShares);
   return round4(basePrice * (1 + PRICE_PREMIUM_FACTOR * Math.sqrt(totalScoutLocked + 1)));
 }
