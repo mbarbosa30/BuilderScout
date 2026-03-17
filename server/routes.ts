@@ -2808,6 +2808,7 @@ export async function registerRoutes(
           const bqiData = builderBqiMap.get(b.id);
           const predScore = builderPredictiveMap.get(b.id) ?? 0;
           return {
+            id: b.id,
             name: b.displayName,
             score: b.score || 0,
             twitterHandle: b.twitterHandle,
@@ -3128,6 +3129,111 @@ export async function registerRoutes(
     } catch (err: any) {
       res.status(500).json({ error: err.message || "Failed to get score history" });
     
+    }
+  });
+
+  app.get("/api/public/builders/:id/profile", async (req, res) => {
+    try {
+      const builderId = parseInt(req.params.id);
+      if (isNaN(builderId)) return res.status(400).json({ error: "Invalid builder ID" });
+
+      const builder = await storage.getBuilderById(builderId);
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+
+      const [tokens, snapshots, marketData] = await Promise.all([
+        storage.getBuilderLinkedTokens(builderId),
+        storage.getBuilderSnapshots(builderId),
+        talentMarket.getBuilderMarketData(builderId),
+      ]);
+
+      const tokenMarketData: Array<{
+        tokenAddress: string;
+        tokenSymbol: string | null;
+        name: string | null;
+        source: string;
+        priceUsd: string | null;
+        volume24h: number | null;
+        liquidity: number | null;
+        priceChange24h: number | null;
+        marketCap: number | null;
+      }> = [];
+
+      const tokenFetches = await Promise.allSettled(
+        tokens.map(async (t) => {
+          const pairs = await dexscreener.getTokenPairs(t.tokenAddress);
+          const basePair = pairs.find((p: { chainId: string }) => p.chainId === "base") || pairs[0];
+          return { ...t, pair: basePair || null };
+        })
+      );
+
+      for (const result of tokenFetches) {
+        if (result.status === "fulfilled") {
+          const { pair, ...token } = result.value;
+          tokenMarketData.push({
+            tokenAddress: token.tokenAddress,
+            tokenSymbol: token.tokenSymbol,
+            name: token.name,
+            source: token.source,
+            priceUsd: pair?.priceUsd ?? null,
+            volume24h: pair?.volume?.h24 ?? null,
+            liquidity: pair?.liquidity?.usd ?? null,
+            priceChange24h: pair?.priceChange?.h24 ?? null,
+            marketCap: pair?.marketCap ?? null,
+          });
+        }
+      }
+
+      let radarAssessment: TalentRadarAssessment | null = null;
+      try {
+        const allBuilders = await storage.getBuilders({ limit: 500 });
+        const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
+        const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
+        const recentSnapshots = snapshots.filter(
+          (s) => s.snapshotAt.getTime() > Date.now() - 90 * 24 * 60 * 60 * 1000
+        );
+        radarAssessment = computeTalentRadar(builder, recentSnapshots, allBuilders, { highPotentialThreshold });
+      } catch {
+        radarAssessment = null;
+      }
+
+      res.json({
+        builder: {
+          id: builder.id,
+          displayName: builder.displayName,
+          name: builder.name,
+          bio: builder.bio,
+          imageUrl: builder.imageUrl,
+          humanCheckmark: builder.humanCheckmark,
+          walletVerified: builder.walletVerified,
+          builderCode: builder.builderCode,
+          tags: builder.tags,
+          mainRole: builder.mainRole,
+          rankPosition: builder.rankPosition,
+          score: builder.score,
+          twitterHandle: builder.twitterHandle,
+          githubHandle: builder.githubHandle,
+          traction: builder.traction,
+          credentials: builder.credentials,
+          discoveredAt: builder.discoveredAt,
+          updatedAt: builder.updatedAt,
+        },
+        tokens: tokenMarketData,
+        marketStats: marketData?.stats ?? null,
+        snapshots: snapshots.slice(-30).map((s) => ({
+          snapshotAt: s.snapshotAt,
+          score: s.score,
+          bqiScore: s.bqiScore,
+          archetype: s.archetype,
+          githubContributions: s.githubContributions,
+          githubStars: s.githubStars,
+          onchainContractTx: s.onchainContractTx,
+          farcasterFollowers: s.farcasterFollowers,
+        })),
+        radar: radarAssessment,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to get builder profile";
+      res.status(500).json({ error: message });
     }
   });
 

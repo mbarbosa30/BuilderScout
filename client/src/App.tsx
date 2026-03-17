@@ -19,6 +19,7 @@ import { Loader2 } from "lucide-react";
 
 const BuilderPortal = React.lazy(() => import("@/pages/builder-portal"));
 const TalentMarketPage = React.lazy(() => import("@/pages/talent-market"));
+const BuilderProfilePage = React.lazy(() => import("@/pages/builder-profile"));
 
 const GRID_DARK = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M 48 0 L 0 0 0 48' fill='none' stroke='rgba(255,255,255,0.03)' stroke-width='1'/%3E%3C/svg%3E\")";
 const GRID_LIGHT = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M 48 0 L 0 0 0 48' fill='none' stroke='rgba(0,0,0,0.025)' stroke-width='1'/%3E%3C/svg%3E\")";
@@ -100,12 +101,19 @@ function Router() {
     </Suspense>
   );
 
+  const LazyBuilderProfile = () => (
+    <Suspense fallback={<LazyFallback />}>
+      <BuilderProfilePage />
+    </Suspense>
+  );
+
   if (isLoading) {
     return (
       <Switch>
         <Route path="/scout" component={LazyScout} />
         <Route path="/analytics" component={LazyAnalytics} />
         <Route path="/market" component={LazyTalentMarket} />
+        <Route path="/builder/:id" component={LazyBuilderProfile} />
         <Route path="/admin">
           <LazyFallback />
         </Route>
@@ -122,6 +130,7 @@ function Router() {
         <Route path="/scout" component={LazyScout} />
         <Route path="/analytics" component={LazyAnalytics} />
         <Route path="/market" component={LazyTalentMarket} />
+        <Route path="/builder/:id" component={LazyBuilderProfile} />
         <Route path="/admin" component={LazyDashboard} />
         <Route path="/" component={LazyDashboard} />
         <Route component={NotFound} />
@@ -135,6 +144,7 @@ function Router() {
         <Route path="/scout" component={LazyScout} />
         <Route path="/analytics" component={LazyAnalytics} />
         <Route path="/market" component={LazyTalentMarket} />
+        <Route path="/builder/:id" component={LazyBuilderProfile} />
         <Route path="/admin">
           <Redirect to="/" />
         </Route>
@@ -153,6 +163,7 @@ function Router() {
       <Route path="/scout" component={LazyScout} />
       <Route path="/analytics" component={LazyAnalytics} />
       <Route path="/market" component={LazyTalentMarket} />
+      <Route path="/builder/:id" component={LazyBuilderProfile} />
       <Route path="/admin" component={Landing} />
       <Route path="/" component={Landing} />
       <Route component={NotFound} />

@@ -7,6 +7,7 @@ import {
   ScatterChart, Scatter, RadarChart, Radar, PolarGrid,
   PolarAngleAxis, PolarRadiusAxis,
 } from "recharts";
+import { Link } from "wouter";
 import {
   ArrowLeft, TrendingUp, TrendingDown, BarChart3,
   Users, Zap, Filter, Camera, Radar as RadarIcon,
@@ -242,6 +243,7 @@ interface IntelligenceData {
     liftRatio: number | null;
   }>;
   hiddenPotential: Array<{
+    id: number;
     name: string;
     score: number;
     twitterHandle: string | null;
@@ -1423,7 +1425,9 @@ export default function AnalyticsPage() {
                     <tbody>
                       {filteredHiddenPotential.map((b, i) => (
                         <tr key={i} className="border-b border-foreground/5 hover:bg-foreground/[0.02]" data-testid={`row-hidden-${i}`}>
-                          <td className="py-2 font-medium">{b.name}</td>
+                          <td className="py-2 font-medium">
+                            <Link href={`/builder/${b.id}`} className="hover:text-emerald-400 transition-colors" data-testid={`link-hidden-builder-${b.id}`}>{b.name}</Link>
+                          </td>
                           <td className="py-2 text-right">
                             <span className={`font-medium ${b.predictiveScore >= 60 ? "text-green-500" : b.predictiveScore >= 30 ? "text-amber-500" : "text-muted-foreground"}`}>
                               {b.predictiveScore}

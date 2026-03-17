@@ -8,6 +8,7 @@ import {
   PolarGrid, PolarAngleAxis, PolarRadiusAxis, Cell,
   LineChart, Line,
 } from "recharts";
+import { Link } from "wouter";
 import {
   TrendingUp, TrendingDown, ArrowLeft, Search, Lock, Unlock,
   BarChart3, Users, Trophy, Wallet, ChevronDown, ChevronUp,
@@ -329,7 +330,11 @@ function BuilderCard({ entry, rank, onLock }: { entry: LeaderboardEntry; rank: n
             </div>
           )}
           <div>
-            <p className="font-mono text-sm font-medium" data-testid={`text-builder-name-${entry.builder.id}`}>{entry.builder.displayName}</p>
+            <Link
+              href={`/builder/${entry.builder.id}`}
+              className="font-mono text-sm font-medium hover:text-emerald-400 transition-colors"
+              data-testid={`link-builder-profile-${entry.builder.id}`}
+            >{entry.builder.displayName}</Link>
             <div className="flex items-center gap-2 mt-0.5">
               {entry.builder.twitterHandle && (
                 <span className="font-mono text-[11px] text-muted-foreground/50">@{entry.builder.twitterHandle}</span>
