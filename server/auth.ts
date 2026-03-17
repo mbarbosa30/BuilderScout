@@ -356,6 +356,12 @@ export function registerAuthRoutes(app: Express) {
             credentials = await talent.getBuilderCredentials(talentProfile.id);
           } catch {}
 
+          let humanVerified = false;
+          try {
+            const hv = await talent.checkHumanVerification(talentProfile.id);
+            humanVerified = hv.verified;
+          } catch {}
+
           let selfclawAgents: any = null;
           try {
             const selfclaw = await import("./services/selfclaw");
@@ -375,7 +381,7 @@ export function registerAuthRoutes(app: Express) {
               bio: talentProfile.bio,
               imageUrl: talentProfile.imageUrl,
               mainWallet: normalizedWallet,
-              humanCheckmark: talentProfile.humanCheckmark || false,
+              humanCheckmark: humanVerified,
               walletVerified: true,
               builderCode: autoCode,
               codeWallet: normalizedWallet,
@@ -1006,7 +1012,12 @@ function registerBuilderRoutes(app: Express) {
         updateFields.name = talentProfile.name || builder.name;
         updateFields.bio = talentProfile.bio || builder.bio;
         updateFields.imageUrl = talentProfile.imageUrl || builder.imageUrl;
-        updateFields.humanCheckmark = talentProfile.humanCheckmark ?? builder.humanCheckmark;
+        try {
+          const hv = await talent.checkHumanVerification(talentProfile.id);
+          updateFields.humanCheckmark = hv.verified;
+        } catch {
+          updateFields.humanCheckmark = builder.humanCheckmark;
+        }
         updateFields.tags = talentProfile.tags || builder.tags;
         updateFields.mainRole = talentProfile.mainRole || builder.mainRole;
         updateFields.rankPosition = talentProfile.rankPosition ?? builder.rankPosition;

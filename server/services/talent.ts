@@ -1,5 +1,8 @@
 import { storage } from "../storage";
 import type { InsertBuilder } from "@shared/schema";
+import { builders } from "@shared/schema";
+import { db } from "../db";
+import { eq } from "drizzle-orm";
 
 const TALENT_API_BASE = "https://api.talentprotocol.com";
 const TALENT_FETCH_TIMEOUT = 10000;
@@ -16,6 +19,11 @@ function getApiKey(): string {
     throw new Error("TALENT_API_KEY is not configured");
   }
   return key;
+}
+
+export interface HumanVerification {
+  verified: boolean;
+  methods: string[];
 }
 
 export interface TalentProfile {
@@ -110,6 +118,26 @@ const CREDENTIAL_SLUGS_TO_FETCH = [
   "base_mainnet_active_contracts",
   "talent_builder_rewards_total_usd",
 ];
+
+const HUMAN_VERIFICATION_SLUGS = [
+  "coinbase_verified_account",
+  "self_verification",
+  "world_id_human",
+];
+
+export async function checkHumanVerification(id: string): Promise<HumanVerification> {
+  const methods: string[] = [];
+  const results = await Promise.all(
+    HUMAN_VERIFICATION_SLUGS.map(async (slug) => {
+      const dps = await getDataPoints(id, slug);
+      return { slug, hasData: dps.length > 0 };
+    })
+  );
+  for (const { slug, hasData } of results) {
+    if (hasData) methods.push(slug);
+  }
+  return { verified: methods.length > 0, methods };
+}
 
 export interface TalentEvent {
   id: string;
@@ -546,7 +574,7 @@ export async function discoverTopBuilders(
       bio: p.bio || null,
       imageUrl: p.imageUrl || null,
       mainWallet: p.mainWallet || null,
-      humanCheckmark: p.humanCheckmark || false,
+      humanCheckmark: false,
       tags: p.tags || [],
       mainRole: p.mainRole || null,
       rankPosition: p.rankPosition ?? null,
@@ -557,7 +585,7 @@ export async function discoverTopBuilders(
     const stats = await storage.upsertBuilders(builderData);
     console.log(`[Talent] Persisted builders to DB: ${stats.created} created, ${stats.updated} updated`);
 
-    console.log(`[Talent] Fetching credentials for ${result.length} profiles...`);
+    console.log(`[Talent] Fetching credentials + human verification for ${result.length} profiles...`);
     await batchWithConcurrency(
       result,
       async (profile) => {
@@ -566,6 +594,11 @@ export async function discoverTopBuilders(
           const builder = await storage.getBuilderByTalentId(profile.id);
           if (builder) {
             await storage.updateBuilderCredentials(builder.id, creds);
+            const hv = await checkHumanVerification(profile.id);
+            if (hv.verified !== builder.humanCheckmark) {
+              await db.update(builders).set({ humanCheckmark: hv.verified, updatedAt: new Date() }).where(eq(builders.id, builder.id));
+              console.log(`[Talent] Human verification for ${profile.displayName}: ${hv.verified} (${hv.methods.join(", ")})`);
+            }
           }
         } catch (err: any) {
           console.log(`[Talent] Failed to fetch credentials for ${profile.displayName}: ${err.message}`);
@@ -573,7 +606,7 @@ export async function discoverTopBuilders(
       },
       3
     );
-    console.log(`[Talent] Credentials fetch complete`);
+    console.log(`[Talent] Credentials + verification fetch complete`);
   } catch (err: any) {
     console.error(`[Talent] Failed to persist builders: ${err.message}`);
   }
@@ -663,7 +696,7 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
     bio: p.bio || null,
     imageUrl: p.imageUrl || null,
     mainWallet: p.mainWallet || null,
-    humanCheckmark: p.humanCheckmark || false,
+    humanCheckmark: false,
     tags: p.tags || [],
     mainRole: p.mainRole || null,
     rankPosition: p.rankPosition ?? null,
@@ -675,7 +708,7 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
   const stats = await storage.upsertBuilders(builderData);
   const newStats = await storage.getBuildersStats();
 
-  console.log(`[Talent] Sync: fetching credentials for ${enriched.length} profiles...`);
+  console.log(`[Talent] Sync: fetching credentials + human verification for ${enriched.length} profiles...`);
   await batchWithConcurrency(
     enriched,
     async (profile) => {
@@ -684,6 +717,11 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
         const builder = await storage.getBuilderByTalentId(profile.id);
         if (builder) {
           await storage.updateBuilderCredentials(builder.id, creds);
+          const hv = await checkHumanVerification(profile.id);
+          if (hv.verified !== builder.humanCheckmark) {
+            await db.update(builders).set({ humanCheckmark: hv.verified, updatedAt: new Date() }).where(eq(builders.id, builder.id));
+            console.log(`[Talent] Sync human verification for ${profile.displayName}: ${hv.verified} (${hv.methods.join(", ")})`);
+          }
         }
       } catch (err: any) {
         console.log(`[Talent] Credential fetch failed for ${profile.displayName}: ${err.message}`);
@@ -755,7 +793,7 @@ function mapProfile(p: any): TalentProfile {
     location: p.location || "",
     imageUrl: p.image_url || "",
     mainWallet: p.main_wallet_address || "",
-    humanCheckmark: p.human_checkmark || false,
+    humanCheckmark: false,
     ens: p.ens || "",
     rankPosition: rankPosition ?? p.rank_position ?? null,
     tags: p.tags || [],
@@ -792,6 +830,17 @@ export async function lookupAndSaveBuilder(twitterHandle: string): Promise<any> 
     score = scoreData?.points ?? profile.score ?? null;
   }
 
+  let humanVerified = false;
+  if (profile?.id && !profile.id.startsWith("manual_")) {
+    try {
+      const hv = await checkHumanVerification(profile.id);
+      humanVerified = hv.verified;
+      if (hv.verified) {
+        console.log(`[Talent] Human verified for @${cleanHandle}: ${hv.methods.join(", ")}`);
+      }
+    } catch {}
+  }
+
   const builderData: InsertBuilder = {
     talentId: profile?.id || `manual_${cleanHandle}`,
     displayName: profile?.displayName || cleanHandle,
@@ -799,7 +848,7 @@ export async function lookupAndSaveBuilder(twitterHandle: string): Promise<any> 
     bio: profile?.bio || null,
     imageUrl: profile?.imageUrl || null,
     mainWallet: profile?.mainWallet || null,
-    humanCheckmark: profile?.humanCheckmark || false,
+    humanCheckmark: humanVerified,
     tags: profile?.tags || [],
     mainRole: profile?.mainRole || null,
     rankPosition: profile?.rankPosition ?? null,
