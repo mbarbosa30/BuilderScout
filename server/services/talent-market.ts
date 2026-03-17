@@ -455,6 +455,26 @@ export async function getScoreHistory(builderId: number, since?: Date): Promise<
     .orderBy(asc(marketScoreHistory.recordedAt));
 }
 
+export async function getBuilderFeeEarnings(): Promise<Array<{
+  builderId: number;
+  totalFees: number;
+  transactionCount: number;
+}>> {
+  const results = await db.select({
+    builderId: marketTransactions.builderId,
+    totalFees: sql<number>`COALESCE(SUM(${marketTransactions.builderFee}), 0)`.as("total_fees"),
+    transactionCount: drizzleCount().as("tx_count"),
+  }).from(marketTransactions)
+    .where(sql`${marketTransactions.builderFee} > 0`)
+    .groupBy(marketTransactions.builderId)
+    .orderBy(desc(sql`total_fees`));
+  return results.map(r => ({
+    builderId: r.builderId,
+    totalFees: Number(r.totalFees),
+    transactionCount: Number(r.transactionCount),
+  }));
+}
+
 export async function recordScoreSnapshot(): Promise<void> {
   const allStats = await db.select().from(builderMarketStats);
   for (const stat of allStats) {

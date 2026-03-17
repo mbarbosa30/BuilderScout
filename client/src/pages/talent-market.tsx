@@ -547,6 +547,11 @@ export default function TalentMarketPage() {
     refetchInterval: 60000,
   });
 
+  const { data: builderEarnings = [] } = useQuery<Array<{ builderId: number; totalFees: number; transactionCount: number }>>({
+    queryKey: ["/api/market/builder-earnings"],
+    refetchInterval: 60000,
+  });
+
   const { data: scoreHistory = [] } = useQuery<ScoreHistoryEntry[]>({
     queryKey: ["/api/market/history", selectedBuilder],
     queryFn: async () => {
@@ -907,6 +912,40 @@ export default function TalentMarketPage() {
             </div>
 
             <ScoutFlowView overview={overview} />
+
+            {builderEarnings.length > 0 && (
+              <div className={`${CHART_BG} p-4`}>
+                <div className="flex items-center gap-2 mb-3">
+                  <Wallet className="h-4 w-4 text-amber-500" />
+                  <p className="font-mono text-xs uppercase tracking-wide font-medium">Builder Fee Earnings</p>
+                </div>
+                <p className="font-mono text-[10px] text-muted-foreground/50 mb-3">1% of every lock goes directly to the builder</p>
+                <div className="space-y-2">
+                  <div className="grid grid-cols-4 gap-2 font-mono text-[10px] text-muted-foreground/50 uppercase pb-2 border-b border-foreground/5">
+                    <span>Builder</span>
+                    <span className="text-right">Total Fees</span>
+                    <span className="text-right">Locks</span>
+                    <span className="text-right">Avg Fee</span>
+                  </div>
+                  {builderEarnings.map((e) => {
+                    const builder = leaderboard.find(l => l.builder.id === e.builderId);
+                    return (
+                      <div key={e.builderId} className="grid grid-cols-4 gap-2 items-center py-1.5" data-testid={`row-builder-earnings-${e.builderId}`}>
+                        <span className="font-mono text-xs truncate">{builder?.builder.displayName || `Builder #${e.builderId}`}</span>
+                        <span className="font-mono text-xs text-right font-medium text-amber-500">{formatNum(e.totalFees)} SCOUT</span>
+                        <span className="font-mono text-xs text-right">{e.transactionCount}</span>
+                        <span className="font-mono text-xs text-right text-muted-foreground/60">{(e.totalFees / e.transactionCount).toFixed(2)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 pt-3 border-t border-foreground/5 flex justify-between font-mono text-xs">
+                  <span className="text-muted-foreground/60">Total distributed</span>
+                  <span className="font-medium text-amber-500">{formatNum(builderEarnings.reduce((s, e) => s + e.totalFees, 0))} SCOUT</span>
+                </div>
+              </div>
+            )}
+
             <DivergenceTable leaderboard={leaderboard} />
 
             {leaderboard.length > 0 && (

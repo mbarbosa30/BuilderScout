@@ -2989,7 +2989,7 @@ export async function registerRoutes(
     }
   });
 
-  // --- Talent Prediction Market ---
+  // --- Conviction Market ---
   app.get("/api/market/balance", isAuthenticated, async (req, res) => {
     try {
       const userId = req.session.userId!;
@@ -3104,6 +3104,16 @@ export async function registerRoutes(
       res.json(overview);
     } catch (err: any) {
       res.status(500).json({ error: err.message || "Failed to get market overview" });
+    }
+  });
+
+  app.get("/api/market/builder-earnings", async (_req, res) => {
+    try {
+      const earnings = await talentMarket.getBuilderFeeEarnings();
+      res.json(earnings);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to get builder earnings";
+      res.status(500).json({ error: message });
     }
   });
 
