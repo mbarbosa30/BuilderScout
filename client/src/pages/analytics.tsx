@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import {
   AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
   LineChart, Line, XAxis, YAxis, CartesianGrid,
@@ -10,8 +10,10 @@ import {
 import { Link } from "wouter";
 import {
   ArrowLeft, TrendingUp, TrendingDown, BarChart3,
-  Users, Zap, Filter, Camera, Radar as RadarIcon,
+  Users, Zap, Filter, Camera, Radar as RadarIcon, ChevronDown, ChevronUp,
+  RefreshCw, Sparkles, Loader2,
 } from "lucide-react";
+import { useAuth } from "../hooks/use-auth";
 
 const COLORS = [
   "#10b981", "#3b82f6", "#f59e0b", "#ef4444", "#8b5cf6",
@@ -310,7 +312,149 @@ const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?:
   );
 };
 
+interface RadarExplanationData {
+  id: number;
+  builderId: number;
+  inputHash: string;
+  summary: string;
+  fullExplanation: string;
+  generatedAt: string;
+}
+
+function RadarExplanationRow({ builder, isAdmin }: {
+  builder: { id: number; name: string; score: number; predictiveScore: number; builderQualityIndex: number; archetype: string; mainRole: string | null; humanVerified: boolean; githubContributions: number | null; githubStars: number | null; farcasterFollowers: number | null; contractsDeployed: number | null; twitterHandle: string | null; githubHandle: string | null };
+  isAdmin: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const queryClient = useQueryClient();
+
+  const { data: explanation, isLoading, isFetching } = useQuery<RadarExplanationData>({
+    queryKey: [`/api/builders/${builder.id}/radar-explanation`],
+    enabled: expanded,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const regenerateMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/builders/${builder.id}/radar-explanation/regenerate`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to regenerate");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData([`/api/builders/${builder.id}/radar-explanation`], data);
+    },
+  });
+
+  const ARCHETYPE_COLORS: Record<string, string> = {
+    "Code-First": "#3b82f6",
+    "Social Builder": "#f59e0b",
+    "Onchain Native": "#8b5cf6",
+    "Full Stack": "#10b981",
+    "Emerging": "#94a3b8",
+  };
+
+  return (
+    <>
+      <tr
+        className="border-b border-foreground/5 hover:bg-foreground/[0.02] cursor-pointer"
+        onClick={() => setExpanded(!expanded)}
+        data-testid={`row-hidden-${builder.id}`}
+      >
+        <td className="py-2 font-medium">
+          <div className="flex items-center gap-1.5">
+            {expanded ? <ChevronUp className="h-3 w-3 text-muted-foreground" /> : <ChevronDown className="h-3 w-3 text-muted-foreground" />}
+            <Link href={`/builder/${builder.id}`} className="hover:text-emerald-400 transition-colors" onClick={(e: React.MouseEvent) => e.stopPropagation()} data-testid={`link-hidden-builder-${builder.id}`}>{builder.name}</Link>
+          </div>
+          {!expanded && explanation?.summary && (
+            <p className="text-[10px] text-muted-foreground/70 mt-0.5 ml-4.5 line-clamp-1 flex items-center gap-1">
+              <Sparkles className="h-2.5 w-2.5 text-amber-500 shrink-0" />
+              {explanation.summary}
+            </p>
+          )}
+        </td>
+        <td className="py-2 text-right">
+          <span className={`font-medium ${builder.predictiveScore >= 60 ? "text-green-500" : builder.predictiveScore >= 30 ? "text-amber-500" : "text-muted-foreground"}`}>
+            {builder.predictiveScore}
+          </span>
+        </td>
+        <td className="py-2 text-right">
+          <span className={`font-medium ${builder.builderQualityIndex >= 60 ? "text-green-500" : builder.builderQualityIndex >= 30 ? "text-amber-500" : "text-muted-foreground"}`}>
+            {builder.builderQualityIndex}
+          </span>
+        </td>
+        <td className="py-2 text-right">
+          <span className={`font-medium ${builder.score >= 80 ? "text-green-500" : builder.score >= 60 ? "text-amber-500" : "text-muted-foreground"}`}>
+            {builder.score}
+          </span>
+        </td>
+        <td className="py-2">
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ARCHETYPE_COLORS[builder.archetype] || "#94a3b8" }} />
+            <span className="text-muted-foreground text-[10px]">{builder.archetype}</span>
+          </span>
+        </td>
+        <td className="py-2 text-muted-foreground">{builder.mainRole || "—"}</td>
+        <td className="py-2 text-center">{builder.humanVerified ? "✓" : "—"}</td>
+        <td className="py-2 text-right text-muted-foreground">{builder.githubContributions != null ? formatNum(builder.githubContributions) : "—"}</td>
+        <td className="py-2 text-right text-muted-foreground">{builder.githubStars != null ? formatNum(builder.githubStars) : "—"}</td>
+        <td className="py-2 text-right text-muted-foreground">{builder.farcasterFollowers != null ? formatNum(builder.farcasterFollowers) : "—"}</td>
+        <td className="py-2 text-right text-muted-foreground">{builder.contractsDeployed != null ? String(builder.contractsDeployed) : "—"}</td>
+      </tr>
+      {expanded && (
+        <tr data-testid={`row-explanation-${builder.id}`}>
+          <td colSpan={11} className="px-4 py-3 bg-foreground/[0.02]">
+            {(isLoading || isFetching) && !explanation ? (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono py-4" data-testid={`loading-explanation-${builder.id}`}>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Generating Talent Radar explanation...
+              </div>
+            ) : explanation ? (
+              <div className="space-y-3" data-testid={`explanation-content-${builder.id}`}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                    <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-amber-500/80 font-medium">Talent Radar Assessment</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {explanation.generatedAt && (
+                      <span className="font-mono text-[9px] text-muted-foreground/40">
+                        Generated {new Date(explanation.generatedAt).toLocaleDateString()}
+                      </span>
+                    )}
+                    {isAdmin && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); regenerateMutation.mutate(); }}
+                        disabled={regenerateMutation.isPending}
+                        className="flex items-center gap-1 font-mono text-[10px] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                        data-testid={`btn-regenerate-${builder.id}`}
+                      >
+                        <RefreshCw className={`h-3 w-3 ${regenerateMutation.isPending ? "animate-spin" : ""}`} />
+                        Regenerate
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <p className="font-mono text-xs font-medium text-foreground/90">{explanation.summary}</p>
+                <div className="font-mono text-[11px] text-muted-foreground/80 leading-relaxed whitespace-pre-wrap">
+                  {explanation.fullExplanation}
+                </div>
+              </div>
+            ) : (
+              <p className="font-mono text-xs text-muted-foreground/60 py-2">Could not load explanation. Try again later.</p>
+            )}
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
 export default function AnalyticsPage() {
+  const { user } = useAuth();
+  const isUserAdmin = user?.isAdmin ?? false;
   const [historyDays, setHistoryDays] = useState(7);
   const [activeSection, setActiveSection] = useState<string>("builders");
   const [hiddenSortField, setHiddenSortField] = useState<"bqi" | "score" | "predictive">("predictive");
@@ -1423,39 +1567,8 @@ export default function AnalyticsPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredHiddenPotential.map((b, i) => (
-                        <tr key={i} className="border-b border-foreground/5 hover:bg-foreground/[0.02]" data-testid={`row-hidden-${i}`}>
-                          <td className="py-2 font-medium">
-                            <Link href={`/builder/${b.id}`} className="hover:text-emerald-400 transition-colors" data-testid={`link-hidden-builder-${b.id}`}>{b.name}</Link>
-                          </td>
-                          <td className="py-2 text-right">
-                            <span className={`font-medium ${b.predictiveScore >= 60 ? "text-green-500" : b.predictiveScore >= 30 ? "text-amber-500" : "text-muted-foreground"}`}>
-                              {b.predictiveScore}
-                            </span>
-                          </td>
-                          <td className="py-2 text-right">
-                            <span className={`font-medium ${b.builderQualityIndex >= 60 ? "text-green-500" : b.builderQualityIndex >= 30 ? "text-amber-500" : "text-muted-foreground"}`}>
-                              {b.builderQualityIndex}
-                            </span>
-                          </td>
-                          <td className="py-2 text-right">
-                            <span className={`font-medium ${b.score >= 80 ? "text-green-500" : b.score >= 60 ? "text-amber-500" : "text-muted-foreground"}`}>
-                              {b.score}
-                            </span>
-                          </td>
-                          <td className="py-2">
-                            <span className="inline-flex items-center gap-1">
-                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ARCHETYPE_COLORS[b.archetype] || "#94a3b8" }} />
-                              <span className="text-muted-foreground text-[10px]">{b.archetype}</span>
-                            </span>
-                          </td>
-                          <td className="py-2 text-muted-foreground">{b.mainRole || "—"}</td>
-                          <td className="py-2 text-center">{b.humanVerified ? "✓" : "—"}</td>
-                          <td className="py-2 text-right text-muted-foreground">{b.githubContributions != null ? formatNum(b.githubContributions) : "—"}</td>
-                          <td className="py-2 text-right text-muted-foreground">{b.githubStars != null ? formatNum(b.githubStars) : "—"}</td>
-                          <td className="py-2 text-right text-muted-foreground">{b.farcasterFollowers != null ? formatNum(b.farcasterFollowers) : "—"}</td>
-                          <td className="py-2 text-right text-muted-foreground">{b.contractsDeployed != null ? String(b.contractsDeployed) : "—"}</td>
-                        </tr>
+                      {filteredHiddenPotential.map((b) => (
+                        <RadarExplanationRow key={b.id} builder={b} isAdmin={isUserAdmin} />
                       ))}
                     </tbody>
                   </table>

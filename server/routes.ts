@@ -21,6 +21,7 @@ import * as botchan from "./services/botchan";
 import { computeTalentRadar, computeTalentRadarBatch, type TalentRadarAssessment } from "./services/talentRadar";
 import { captureBuilderSnapshot } from "./services/builder-snapshots";
 import * as talentMarket from "./services/talent-market";
+import * as radarExplanation from "./services/radar-explanation";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -562,6 +563,34 @@ export async function registerRoutes(
     } catch (err: any) {
       console.error("Deep review error:", err);
       res.status(500).json({ error: err.message || "Failed to perform deep review" });
+    }
+  });
+
+  app.get("/api/builders/:id/radar-explanation", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const builder = await storage.getBuilderById(id);
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+      const explanation = await radarExplanation.getOrGenerateExplanation(id);
+      res.json(explanation);
+    } catch (err: any) {
+      console.error("Radar explanation error:", err);
+      res.status(500).json({ error: err.message || "Failed to generate radar explanation" });
+    }
+  });
+
+  app.post("/api/builders/:id/radar-explanation/regenerate", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const builder = await storage.getBuilderById(id);
+      if (!builder) return res.status(404).json({ error: "Builder not found" });
+      const explanation = await radarExplanation.getOrGenerateExplanation(id, true);
+      res.json(explanation);
+    } catch (err: any) {
+      console.error("Radar explanation regenerate error:", err);
+      res.status(500).json({ error: err.message || "Failed to regenerate radar explanation" });
     }
   });
 

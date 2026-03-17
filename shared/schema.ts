@@ -261,6 +261,22 @@ export const insertBuilderNotificationSchema = createInsertSchema(builderNotific
 export type InsertBuilderNotification = z.infer<typeof insertBuilderNotificationSchema>;
 export type BuilderNotification = typeof builderNotifications.$inferSelect;
 
+export const radarExplanations = pgTable("radar_explanations", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").notNull(),
+  inputHash: text("input_hash").notNull(),
+  summary: text("summary").notNull(),
+  fullExplanation: text("full_explanation").notNull(),
+  generatedAt: timestamp("generated_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_radar_explanations_builder").on(table.builderId),
+  uniqueIndex("idx_radar_explanations_builder_hash").on(table.builderId, table.inputHash),
+]);
+
+export const insertRadarExplanationSchema = createInsertSchema(radarExplanations).omit({ id: true, generatedAt: true });
+export type InsertRadarExplanation = z.infer<typeof insertRadarExplanationSchema>;
+export type RadarExplanation = typeof radarExplanations.$inferSelect;
+
 export const advisorMessages = pgTable("advisor_messages", {
   id: serial("id").primaryKey(),
   builderId: integer("builder_id").notNull(),

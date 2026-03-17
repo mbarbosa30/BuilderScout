@@ -9,6 +9,7 @@ import {
   type TokenSnapshot, type InsertTokenSnapshot, tokenSnapshots,
   type BuilderSnapshot, type InsertBuilderSnapshot, builderSnapshots,
   type AdvisorMessage, type InsertAdvisorMessage, advisorMessages,
+  type RadarExplanation, type InsertRadarExplanation, radarExplanations,
   builderProjects
 } from "@shared/schema";
 import { db } from "./db";
@@ -82,6 +83,11 @@ export interface IStorage {
   getBuilderSnapshotStats(): Promise<{ totalSnapshots: number; buildersTracked: number; earliestSnapshot: string | null; latestSnapshot: string | null }>;
   getAllBuilderSnapshots(since?: Date): Promise<BuilderSnapshot[]>;
   createBuilderSnapshotsBatch(snapshots: InsertBuilderSnapshot[]): Promise<number>;
+
+  getRadarExplanation(builderId: number): Promise<RadarExplanation | undefined>;
+  getRadarExplanationByHash(builderId: number, inputHash: string): Promise<RadarExplanation | undefined>;
+  upsertRadarExplanation(data: InsertRadarExplanation): Promise<RadarExplanation>;
+  deleteRadarExplanation(builderId: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -577,6 +583,39 @@ export class DatabaseStorage implements IStorage {
       }
     });
     return snapshots.length;
+  }
+
+  async getRadarExplanation(builderId: number): Promise<RadarExplanation | undefined> {
+    const [found] = await db.select().from(radarExplanations)
+      .where(eq(radarExplanations.builderId, builderId))
+      .orderBy(desc(radarExplanations.generatedAt))
+      .limit(1);
+    return found;
+  }
+
+  async getRadarExplanationByHash(builderId: number, inputHash: string): Promise<RadarExplanation | undefined> {
+    const [found] = await db.select().from(radarExplanations)
+      .where(and(eq(radarExplanations.builderId, builderId), eq(radarExplanations.inputHash, inputHash)));
+    return found;
+  }
+
+  async upsertRadarExplanation(data: InsertRadarExplanation): Promise<RadarExplanation> {
+    const [result] = await db.insert(radarExplanations)
+      .values(data)
+      .onConflictDoUpdate({
+        target: [radarExplanations.builderId, radarExplanations.inputHash],
+        set: {
+          summary: data.summary,
+          fullExplanation: data.fullExplanation,
+          generatedAt: new Date(),
+        },
+      })
+      .returning();
+    return result;
+  }
+
+  async deleteRadarExplanation(builderId: number): Promise<void> {
+    await db.delete(radarExplanations).where(eq(radarExplanations.builderId, builderId));
   }
 }
 
