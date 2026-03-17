@@ -181,36 +181,33 @@ export default function BuilderProfilePage() {
     }));
   }, [data?.snapshots]);
 
-  const credentials = data?.builder?.credentials as Record<string, Record<string, unknown>> | null;
+  const credentials = data?.builder?.credentials as Record<string, unknown> | null;
 
   const githubData = useMemo(() => {
-    if (!credentials?.github) return null;
-    const g = credentials.github;
-    return {
-      contributions: (g.contributions as number) ?? null,
-      stars: (g.stars as number) ?? null,
-      repos: (g.repos as number) ?? null,
-      cryptoCommits: (g.crypto_commits as number) ?? null,
-    };
+    if (!credentials) return null;
+    const contributions = (credentials.githubTotalContributions as number) ?? (credentials.github7dContributions as number) ?? null;
+    const stars = (credentials.githubStars as number) ?? null;
+    const repos = (credentials.githubRepositories as number) ?? null;
+    const cryptoCommits = (credentials.githubCryptoRepoCommits as number) ?? (credentials.githubBaseEcoCommits as number) ?? null;
+    if (contributions == null && stars == null && repos == null && cryptoCommits == null) return null;
+    return { contributions, stars, repos, cryptoCommits };
   }, [credentials]);
 
   const onchainData = useMemo(() => {
-    if (!credentials?.onchain) return null;
-    const o = credentials.onchain;
-    return {
-      transactions: (o.contract_transactions as number) ?? null,
-      contractsDeployed: (o.contracts_deployed as number) ?? null,
-      activeContracts: (o.active_contracts as number) ?? null,
-    };
+    if (!credentials) return null;
+    const transactions = (credentials.onchainTotalContractTx as number) ?? (credentials.baseTotalContractTx as number) ?? null;
+    const contractsDeployed = (credentials.onchainMainnetContractsDeployed as number) ?? (credentials.baseMainnetContractsDeployed as number) ?? null;
+    const activeContracts = (credentials.onchainActiveContracts as number) ?? (credentials.baseActiveContracts as number) ?? null;
+    if (transactions == null && contractsDeployed == null && activeContracts == null) return null;
+    return { transactions, contractsDeployed, activeContracts };
   }, [credentials]);
 
   const socialData = useMemo(() => {
-    if (!credentials?.farcaster) return null;
-    const f = credentials.farcaster;
-    return {
-      followers: (f.followers as number) ?? null,
-      casts: (f.casts as number) ?? null,
-    };
+    if (!credentials) return null;
+    const followers = (credentials.farcasterFollowers as number) ?? null;
+    const casts = (credentials.farcasterCasts as number) ?? null;
+    if (followers == null && casts == null) return null;
+    return { followers, casts };
   }, [credentials]);
 
   if (isLoading) {
