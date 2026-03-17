@@ -819,6 +819,15 @@ export default function ScoutPage() {
                           <span className="font-mono text-xs text-muted-foreground">{pos.token1.symbol}</span>
                         </div>
                         <span className="font-mono text-[9px] px-1.5 py-0.5 border border-foreground/10 text-muted-foreground/60">v4 {pos.feeTier}</span>
+                        <a
+                          href={`https://app.uniswap.org/swap?outputCurrency=${pos.token0.symbol === "WETH" ? pos.token1.address : pos.token0.address}&chain=base`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-mono text-[9px] uppercase tracking-[0.1em] px-1.5 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
+                          data-testid={`link-swap-pool-${idx}`}
+                        >
+                          Swap
+                        </a>
                         {pos.dexScreenerUrl && (
                           <a
                             href={pos.dexScreenerUrl}
@@ -938,6 +947,15 @@ export default function ScoutPage() {
                               <span className="font-mono text-xs text-muted-foreground/60">{"\u2014"}</span>
                             )}
                           </div>
+                          <a
+                            href={`https://app.uniswap.org/swap?outputCurrency=${item.tokenAddress}&chain=base`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-mono text-[9px] uppercase tracking-[0.1em] px-1.5 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
+                            data-testid={`link-swap-portfolio-${item.id}`}
+                          >
+                            Swap
+                          </a>
                           {item.pair?.url && (
                             <a
                               href={item.pair.url}

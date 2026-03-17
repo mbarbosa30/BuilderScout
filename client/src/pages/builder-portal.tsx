@@ -1620,11 +1620,22 @@ export default function BuilderPortal() {
                           <p className="font-bold text-lg" data-testid="text-token-name">{tokenData.name}</p>
                           <p className="font-mono text-xs text-muted-foreground" data-testid="text-token-ticker">${tokenData.ticker}</p>
                         </div>
-                        {tokenData.url && (
-                          <a href={tokenData.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1" data-testid="link-token-dex">
-                            DexScreener <ExternalLink className="h-3 w-3" />
+                        <div className="flex items-center gap-2">
+                          <a
+                            href={`https://app.uniswap.org/swap?outputCurrency=${tokenData.tokenAddress}&chain=base`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-mono text-[10px] uppercase tracking-[0.1em] px-2 py-1 border border-primary/30 text-primary hover:bg-primary/10 transition-colors flex items-center gap-1"
+                            data-testid="link-token-swap"
+                          >
+                            Swap <ExternalLink className="h-2.5 w-2.5" />
                           </a>
-                        )}
+                          {tokenData.url && (
+                            <a href={tokenData.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1" data-testid="link-token-dex">
+                              DexScreener <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
                       </div>
                       {tokenData.priceUsd && (
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-foreground/10 pt-3">
@@ -1926,13 +1937,22 @@ export default function BuilderPortal() {
                                     {td.priceChange24h != null ? `${td.priceChange24h >= 0 ? "+" : ""}${td.priceChange24h.toFixed(2)}%` : "—"}
                                   </p>
                                 </div>
-                                {td.url && (
-                                  <div className="col-span-2 sm:col-span-4">
+                                <div className="col-span-2 sm:col-span-4 flex items-center gap-3">
+                                  <a
+                                    href={`https://app.uniswap.org/swap?outputCurrency=${project.tokenAddress}&chain=base`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 font-mono text-[10px] px-2 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
+                                    data-testid={`link-swap-project-${project.id}`}
+                                  >
+                                    Swap on Uniswap <ExternalLink className="h-2.5 w-2.5" />
+                                  </a>
+                                  {td.url && (
                                     <a href={td.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[10px] text-green-500 hover:text-green-400 transition-colors" data-testid={`link-dex-${project.id}`}>
-                                      View on DexScreener <ExternalLink className="h-2.5 w-2.5" />
+                                      DexScreener <ExternalLink className="h-2.5 w-2.5" />
                                     </a>
-                                  </div>
-                                )}
+                                  )}
+                                </div>
                               </div>
                             );
                           })()}
@@ -2068,11 +2088,22 @@ export default function BuilderPortal() {
                                     {t.address.slice(0, 6)}...{t.address.slice(-4)} <ExternalLink className="h-2.5 w-2.5" />
                                   </a>
                                 </div>
-                                {tokenData?.url && (
-                                  <a href={tokenData.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5">
-                                    DexScreener <ExternalLink className="h-2.5 w-2.5" />
+                                <div className="flex items-center gap-2">
+                                  <a
+                                    href={`https://app.uniswap.org/swap?outputCurrency=${t.address}&chain=base`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="font-mono text-[9px] uppercase tracking-[0.1em] px-1.5 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
+                                    data-testid={`link-swap-fee-token-${t.symbol}`}
+                                  >
+                                    Swap
                                   </a>
-                                )}
+                                  {tokenData?.url && (
+                                    <a href={tokenData.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5">
+                                      DexScreener <ExternalLink className="h-2.5 w-2.5" />
+                                    </a>
+                                  )}
+                                </div>
                               </div>
                               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
                                 <div>
