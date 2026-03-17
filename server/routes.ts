@@ -694,23 +694,20 @@ export async function registerRoutes(
             verificationMethods,
             mainWallet: profile.mainWallet,
           };
-          if (profile.score !== undefined && profile.score !== null) {
-            const { credentials: _cred, ...builderRest } = builder;
-            await storage.upsertBuilder({
-              ...builderRest,
-              mainWallet: wallet,
-              walletVerified: true,
-              score: profile.score,
-              humanCheckmark: humanVerified,
-            });
-            if (verificationMethods.length > 0) {
-              const freshBuilder = await storage.getBuilderById(builder.id);
-              const latestCreds = (freshBuilder?.credentials as Record<string, unknown>) || {};
-              await db.update(buildersTable).set({
-                credentials: { ...latestCreds, humanVerificationMethods: verificationMethods },
-              }).where(eq(buildersTable.id, builder.id));
-            }
-          }
+          const { credentials: _cred, ...builderRest } = builder;
+          await storage.upsertBuilder({
+            ...builderRest,
+            mainWallet: wallet,
+            walletVerified: true,
+            humanCheckmark: humanVerified,
+            ...(profile.score !== undefined && profile.score !== null ? { score: profile.score } : {}),
+          });
+
+          const freshBuilder = await storage.getBuilderById(builder.id);
+          const latestCreds = (freshBuilder?.credentials as Record<string, unknown>) || {};
+          await db.update(buildersTable).set({
+            credentials: { ...latestCreds, humanVerificationMethods: verificationMethods },
+          }).where(eq(buildersTable.id, builder.id));
         }
       } catch (talentErr) {
         console.log("[Builder] Talent Protocol correlation failed:", talentErr);

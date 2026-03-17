@@ -316,10 +316,17 @@ export function registerAuthRoutes(app: Express) {
               if (tw && !existingByTalent.twitterHandle) refreshUpdates.twitterHandle = tw;
               if (gh && !existingByTalent.githubHandle) refreshUpdates.githubHandle = gh;
             } catch {}
+            let freshCreds = (existingByTalent.credentials as Record<string, unknown>) || {};
             try {
               const creds = await talent.getBuilderCredentials(talentProfile.id);
-              if (creds) refreshUpdates.credentials = creds;
+              if (creds) freshCreds = { ...freshCreds, ...creds };
             } catch {}
+            try {
+              const hv = await talent.checkHumanVerification(talentProfile.id);
+              refreshUpdates.humanCheckmark = hv.verified;
+              freshCreds = { ...freshCreds, humanVerificationMethods: hv.methods };
+            } catch {}
+            refreshUpdates.credentials = freshCreds;
             try {
               const selfclaw = await import("./services/selfclaw");
               const scData = await selfclaw.lookupByWallet(normalizedWallet);
@@ -1046,6 +1053,13 @@ function registerBuilderRoutes(app: Express) {
         codeWallet = builder.mainWallet;
       }
 
+      const finalCredentials = updateFields.credentials
+        ? updateFields.credentials
+        : credentials
+          ? { ...(builder.credentials as Record<string, unknown> || {}), ...credentials }
+          : builder.credentials;
+      delete updateFields.credentials;
+
       const [updated] = await db
         .update(builders)
         .set({
@@ -1053,7 +1067,7 @@ function registerBuilderRoutes(app: Express) {
           score,
           twitterHandle,
           githubHandle,
-          credentials,
+          credentials: finalCredentials,
           selfclawAgents,
           builderCode,
           codeWallet,
