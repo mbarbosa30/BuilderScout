@@ -2914,7 +2914,7 @@ export async function registerRoutes(
         highCredentialMissing,
         scoutStatusCounts,
         scoreHistogram: scoreHistogram.map(h => ({ range: h.range, count: h.count })),
-        conversionRate: allScouts.length > 0 ? (allWinners.length / allScouts.length) * 100 : 0,
+        conversionRate: allScouts.length > 0 ? (allWinners.filter(w => scoutHandleSet.has(normalizeHandle(w.author))).length / allScouts.length) * 100 : 0,
         avgScore: allScouts.length > 0 ? allScouts.reduce((s, sc) => s + sc.score, 0) / allScouts.length : 0,
         avgBqi,
         archetypeDistribution,

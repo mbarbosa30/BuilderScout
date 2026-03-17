@@ -48,7 +48,7 @@ export async function adminAdjustBalance(userId: string, amount: number, reason:
   const bal = await getOrCreateBalance(userId);
   const newBalance = round4(bal.balance + amount);
   if (newBalance < 0) throw new Error("Adjustment would result in negative balance");
-  const updates: Record<string, any> = {
+  const updates: Partial<Pick<ScoutBalance, "balance" | "updatedAt" | "totalDeposited" | "totalWithdrawn">> = {
     balance: newBalance,
     updatedAt: new Date(),
   };
@@ -68,7 +68,7 @@ function computeBuyPrice(totalScoutLocked: number, totalShares: number): number 
   return round4(basePrice * (1 + PRICE_PREMIUM_FACTOR * Math.sqrt(totalScoutLocked + 1)));
 }
 
-async function recalculateNormalizedScores(txDb: any): Promise<void> {
+async function recalculateNormalizedScores(txDb: Parameters<Parameters<typeof db.transaction>[0]>[0]): Promise<void> {
   const allStats = await txDb.select().from(builderMarketStats);
   const totalScoutInSystem = allStats.reduce((sum: number, s: BuilderMarketStats) => sum + s.totalScoutLocked, 0);
   for (const stat of allStats) {

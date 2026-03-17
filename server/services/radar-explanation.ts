@@ -293,15 +293,29 @@ export async function getOrGenerateExplanation(
     }
   }
 
-  const credentialKeys = ["github", "human_verified", "twitter"];
+  const credentialKeys = [
+    "twitter", "github", "human_verified", "farcaster",
+    "github_stars", "github_repos", "github_crypto_commits",
+    "mainnet_contracts", "onchain_transactions",
+  ];
+  const hasCredential = (b: typeof allBuilders[0], ck: string): boolean => {
+    if (ck === "twitter") return !!b.twitterHandle;
+    if (ck === "github") return !!b.githubHandle;
+    if (ck === "human_verified") return b.humanCheckmark;
+    const creds = b.credentials as Record<string, unknown> | null;
+    if (!creds) return false;
+    if (ck === "farcaster") return (creds.farcasterFollowers != null) || (creds.farcasterCasts != null);
+    if (ck === "github_stars") return creds.githubStars != null;
+    if (ck === "github_repos") return creds.githubRepositories != null;
+    if (ck === "github_crypto_commits") return creds.githubCryptoRepoCommits != null;
+    if (ck === "mainnet_contracts") return creds.onchainMainnetContractsDeployed != null;
+    if (ck === "onchain_transactions") return creds.onchainTotalContractTx != null;
+    return false;
+  };
   for (const ck of credentialKeys) {
     let withCred = 0, successWithCred = 0;
     for (const b of allBuilders) {
-      let has = false;
-      if (ck === "twitter") has = !!b.twitterHandle;
-      else if (ck === "github") has = !!b.githubHandle;
-      else if (ck === "human_verified") has = b.humanCheckmark;
-      if (has) {
+      if (hasCredential(b, ck)) {
         withCred++;
         if (successHandles.has(normalizeHandle(b.twitterHandle))) successWithCred++;
       }
@@ -356,7 +370,7 @@ export async function getOrGenerateExplanation(
       avgBqi: allBuilders.length > 0 ? Math.round(bqiSum / allBuilders.length) : 0,
       totalBuilders: allBuilders.length,
       archetypeCount: archetypeCounts[bqiResult.archetype] || 0,
-      successRate: allBuilders.length > 0 ? (allWinners.length / Math.max(allScouts.length, 1)) * 100 : 0,
+      successRate: allScouts.length > 0 ? (allWinners.filter(w => new Set(allScouts.map(s => normalizeHandle(s.author))).has(normalizeHandle(w.author))).length / allScouts.length) * 100 : 0,
     },
   };
 

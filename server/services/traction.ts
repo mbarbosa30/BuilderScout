@@ -493,7 +493,9 @@ function computeTractionLevel(params: {
 
 export async function analyzeBuilderTraction(githubHandle: string, twitterHandle?: string | null): Promise<TractionResult> {
   const normalizedHandle = githubHandle.toLowerCase();
-  const cached = tractionCache.get(normalizedHandle);
+  const normalizedTwitter = twitterHandle ? twitterHandle.replace(/^@/, "").toLowerCase() : "";
+  const cacheKey = normalizedTwitter ? `${normalizedHandle}:${normalizedTwitter}` : normalizedHandle;
+  const cached = tractionCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
     console.log(`[Traction] Returning cached results for ${githubHandle}`);
     return cached.data;
@@ -620,6 +622,6 @@ export async function analyzeBuilderTraction(githubHandle: string, twitterHandle
 
   console.log(`[Traction] Analysis complete for @${githubHandle}: level=${tractionLevel}, stars=${totalStars}, npm=${totalNpmDownloads}, commits/mo=${activity.monthlyCommits}, tweets=${socialBuzz?.tweetCount ?? 0}, hn=${hackerNews?.totalStories ?? 0}`);
 
-  tractionCache.set(normalizedHandle, { data: result, timestamp: Date.now() });
+  tractionCache.set(cacheKey, { data: result, timestamp: Date.now() });
   return result;
 }

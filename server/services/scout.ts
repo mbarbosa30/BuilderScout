@@ -104,8 +104,9 @@ async function getFollowedAccounts(xHandle: string): Promise<string[]> {
     followingLastFetched = new Date();
     log(`Fetched ${cachedFollowing.length} followed accounts from @${xHandle.replace(/^@/, "")}`, "scout");
     return cachedFollowing;
-  } catch (err: any) {
-    log(`Failed to fetch following list: ${err.message}`, "scout");
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Unknown error";
+    log(`Failed to fetch following list: ${message}`, "scout");
     return cachedFollowing;
   }
 }
@@ -281,8 +282,9 @@ If no tweets meet the threshold, return an empty array: []`;
     }
 
     return scored;
-  } catch (err: any) {
-    log(`AI scoring error: ${err.message}`, "scout");
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Unknown error";
+    log(`AI scoring error: ${message}`, "scout");
     return new Map();
   }
 }
@@ -310,8 +312,9 @@ async function runScanCycle() {
       try {
         const tweets = await twitter.searchTweets(query, 10);
         allTweets.push(...tweets);
-      } catch (err: any) {
-        log(`Search query failed: "${query}" — ${err.message}`, "scout");
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "Unknown error";
+        log(`Search query failed: "${query}" — ${message}`, "scout");
       }
     }
 
@@ -411,11 +414,12 @@ async function runScanCycle() {
     });
 
     log(`Scan complete: ${addedCount} projects added from ${newTweets.length} tweets`, "scout");
-  } catch (err: any) {
-    log(`Scan cycle error: ${err.message}`, "scout");
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Unknown error during scan cycle.";
+    log(`Scan cycle error: ${message}`, "scout");
     await storage.createHistoryLog({
       action: "Scan error",
-      reason: err.message || "Unknown error during scan cycle.",
+      reason: message,
     });
   } finally {
     scanInProgress = false;

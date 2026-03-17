@@ -33,14 +33,11 @@ function getTractionLevel(builder: Builder): string | null {
   return (traction.tractionLevel as string) || null;
 }
 
-function percentileRank(sorted: number[], value: number | null): number {
-  if (value == null || sorted.length === 0) return 0;
-  let count = 0;
-  for (const v of sorted) {
-    if (v < value) count++;
-    else break;
-  }
-  return count / sorted.length;
+function percentileRank(values: number[], value: number | null): number {
+  if (value == null || value <= 0 || values.length === 0) return 0;
+  const below = values.filter(v => v < value).length;
+  const equal = values.filter(v => v === value).length;
+  return (below + 0.5 * equal) / values.length;
 }
 
 function computeBqi(builder: Builder, allBuilders: Builder[]): { bqi: number; archetype: string } {
