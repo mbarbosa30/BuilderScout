@@ -73,6 +73,11 @@ interface BuilderProfileData {
       consistencyScore: number;
     };
   } | null;
+  recentActivity: Array<{
+    type: string;
+    description: string;
+    date: string;
+  }>;
 }
 
 const CHART_BG = "bg-foreground/[0.02] border border-foreground/8";
@@ -535,6 +540,33 @@ export default function BuilderProfilePage() {
                       </a>
                     </div>
                   </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {data.recentActivity && data.recentActivity.length > 0 && (
+          <div className="mb-6" data-testid="section-activity">
+            <div className="flex items-center gap-2 mb-3">
+              <Zap className="h-4 w-4 text-primary" />
+              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Recent Activity</h3>
+            </div>
+            <div className={`${CHART_BG} divide-y divide-foreground/5`}>
+              {data.recentActivity.map((item, i) => (
+                <div key={i} className="px-4 py-3 flex items-start gap-3" data-testid={`activity-item-${i}`}>
+                  <div className={`mt-1 h-2 w-2 rounded-full shrink-0 ${
+                    item.type === "token_launched" ? "bg-amber-500" :
+                    item.type === "scouted" ? "bg-emerald-500" :
+                    "bg-blue-500"
+                  }`} />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-mono text-xs text-foreground" data-testid={`text-activity-desc-${i}`}>{item.description}</p>
+                    <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">{timeAgo(item.date)}</p>
+                  </div>
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground/30 shrink-0">
+                    {item.type.replace(/_/g, " ")}
+                  </span>
                 </div>
               ))}
             </div>

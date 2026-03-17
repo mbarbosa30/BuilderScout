@@ -3132,7 +3132,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/public/builders/:id/profile", async (req, res) => {
+  app.get(["/api/public/builders/:id/profile", "/api/builders/:id/profile"], async (req, res) => {
     try {
       const builderId = parseInt(req.params.id);
       if (isNaN(builderId)) return res.status(400).json({ error: "Invalid builder ID" });
@@ -3140,11 +3140,54 @@ export async function registerRoutes(
       const builder = await storage.getBuilderById(builderId);
       if (!builder) return res.status(404).json({ error: "Builder not found" });
 
-      const [tokens, snapshots, marketData] = await Promise.all([
+      const handle = builder.twitterHandle?.replace(/^@/, "").toLowerCase() || "";
+
+      const [tokens, snapshots, marketData, allScouts, allWinners] = await Promise.all([
         storage.getBuilderLinkedTokens(builderId),
         storage.getBuilderSnapshots(builderId),
         talentMarket.getBuilderMarketData(builderId),
+        storage.getScouts(),
+        storage.getWinners(),
       ]);
+
+      const recentActivity: Array<{ type: string; description: string; date: string }> = [];
+
+      if (handle) {
+        const builderScouts = allScouts
+          .filter((s) => s.author.replace(/^@/, "").toLowerCase() === handle)
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+          .slice(0, 5);
+        for (const s of builderScouts) {
+          recentActivity.push({
+            type: "scouted",
+            description: `Project "${s.project}" scouted (score: ${s.score}, status: ${s.status})`,
+            date: new Date(s.createdAt).toISOString(),
+          });
+        }
+
+        const builderWinners = allWinners
+          .filter((w) => w.author.replace(/^@/, "").toLowerCase() === handle)
+          .sort((a, b) => new Date(b.graduatedAt || b.createdAt).getTime() - new Date(a.graduatedAt || a.createdAt).getTime())
+          .slice(0, 5);
+        for (const w of builderWinners) {
+          recentActivity.push({
+            type: "token_launched",
+            description: `Token $${w.ticker || w.name} launched${w.tokenAddress ? ` (${w.tokenAddress.slice(0, 10)}...)` : ""}`,
+            date: new Date(w.graduatedAt || w.createdAt).toISOString(),
+          });
+        }
+      }
+
+      const recentSnapshots = snapshots.slice(-5);
+      for (const snap of recentSnapshots) {
+        recentActivity.push({
+          type: "snapshot",
+          description: `Profile snapshot captured${snap.score != null ? ` (score: ${snap.score})` : ""}${snap.bqiScore != null ? `, BQI: ${snap.bqiScore}` : ""}`,
+          date: new Date(snap.snapshotAt).toISOString(),
+        });
+      }
+
+      recentActivity.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
       const tokenMarketData: Array<{
         tokenAddress: string;
@@ -3230,6 +3273,7 @@ export async function registerRoutes(
           farcasterFollowers: s.farcasterFollowers,
         })),
         radar: radarAssessment,
+        recentActivity: recentActivity.slice(0, 15),
       });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to get builder profile";

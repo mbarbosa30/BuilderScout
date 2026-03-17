@@ -114,6 +114,7 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Progress } from "@/components/ui/progress";
+import { Link } from "wouter";
 import type { Scout, Winner, Message, HistoryLog, BuilderReview } from "@shared/schema";
 
 function timeAgo(date: string | Date): string {
@@ -3984,7 +3985,7 @@ function DiscoverBuildersPanel() {
 
                 <div className="flex-1 min-w-0 space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-medium truncate" data-testid={`text-name-${builder.id}`}>{builder.displayName || builder.name}</span>
+                    <Link href={`/builder/${builder.id}`} className="text-sm font-medium truncate hover:text-emerald-400 transition-colors" data-testid={`text-name-${builder.id}`}>{builder.displayName || builder.name}</Link>
                     {builder.humanCheckmark && (
                       <span className="flex items-center gap-1 shrink-0" data-testid={`badge-verified-${builder.id}`}>
                         <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
