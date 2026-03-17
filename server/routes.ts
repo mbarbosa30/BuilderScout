@@ -2717,10 +2717,13 @@ export async function registerRoutes(
         };
       });
 
+      const baseSuccessRate = allBuilders.length > 0 ? successHandles.size / allBuilders.length : 0;
       const liftMap = new Map<string, number>();
       for (const c of credentialSuccessCorrelation) {
-        if (c.liftRatio != null && c.liftRatio > 0) {
-          liftMap.set(c.credential, c.liftRatio);
+        if (c.totalCount > 0 && baseSuccessRate > 0) {
+          const credSuccessRate = c.successCount / c.totalCount;
+          const lift = credSuccessRate / baseSuccessRate;
+          if (lift > 0) liftMap.set(c.credential, lift);
         }
       }
 
