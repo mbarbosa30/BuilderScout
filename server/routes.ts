@@ -2582,12 +2582,7 @@ export async function registerRoutes(
         };
       });
 
-      const liftMap = new Map<string, number>();
-      for (const c of credentialSuccessCorrelation) {
-        if (c.liftRatio != null && c.liftRatio > 0) {
-          liftMap.set(c.credential, c.liftRatio);
-        }
-      }
+      const liftMap = computeLiftMap(allBuilders, successHandles, CREDENTIAL_KEYS_FULL);
 
       const predPop = buildPredictivePopulation(pop);
       const builderPredictiveMap = new Map<number, number>();
