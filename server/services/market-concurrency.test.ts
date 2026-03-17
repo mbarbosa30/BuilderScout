@@ -68,6 +68,14 @@ async function getBalance(userId: string): Promise<number> {
   return row?.balance ?? 0;
 }
 
+async function countTransactions(userId: string, type: string): Promise<number> {
+  const rows = await db
+    .select()
+    .from(marketTransactions)
+    .where(and(eq(marketTransactions.userId, userId), eq(marketTransactions.type, type)));
+  return rows.length;
+}
+
 async function callClaimInitialBalance(userId: string): Promise<{ ok: boolean; error?: string }> {
   const { claimInitialBalance } = await import("./talent-market");
   try {
@@ -188,6 +196,9 @@ describe("Market concurrency integration tests", () => {
       const finalBalance = await getBalance(userId);
       expect(finalBalance).toBeGreaterThanOrEqual(0);
       expect(finalBalance).toBeCloseTo(startingBalance - successes * 30, 1);
+
+      const txCount = await countTransactions(userId, "lock");
+      expect(txCount).toBe(successes);
     });
 
     it("concurrent locks from different users for same builder all succeed", async () => {
@@ -269,6 +280,9 @@ describe("Market concurrency integration tests", () => {
         expect(stats.totalShares).toBeGreaterThanOrEqual(0);
         expect(stats.totalScoutLocked).toBeGreaterThanOrEqual(0);
       }
+
+      const txCount = await countTransactions(userId, "unlock");
+      expect(txCount).toBe(successes);
     });
 
     it("full concurrent sell-alls result in exactly one full exit", async () => {
@@ -308,6 +322,9 @@ describe("Market concurrency integration tests", () => {
           )
         );
       expect(remaining.length).toBe(0);
+
+      const txCount = await countTransactions(userId, "unlock");
+      expect(txCount).toBe(1);
     });
   });
 });
