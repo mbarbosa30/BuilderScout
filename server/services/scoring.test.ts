@@ -234,22 +234,34 @@ describe("computeBqi", () => {
     expect(result.archetype).toBe("Emerging");
   });
 
-  it("threshold boundary: maxDim exactly 0.15 triggers non-Emerging", () => {
+  it("threshold boundary: maxDim >= 0.15 triggers non-Emerging", () => {
     const builder = makeBuilder({
       credentials: { farcasterFollowers: 10 },
     });
     const pop: PopulationArrays = {
       ...zeroPop(),
-      fcFollowers: [0, 0, 0, 0, 0, 0, 10],
+      fcFollowers: [0, 10],
     };
     const result = computeBqi(builder, pop);
-    const socialDim = result.dimensions.social;
-    if (socialDim >= 0.15) {
-      expect(result.archetype).not.toBe("Emerging");
-    }
+    expect(result.dimensions.social).toBeGreaterThanOrEqual(0.15);
+    expect(result.archetype).not.toBe("Emerging");
+    expect(result.archetype).toBe("Social Builder");
   });
 
-  it("threshold boundary: dims exactly 0.4 count toward Full Stack", () => {
+  it("threshold boundary: maxDim < 0.15 stays Emerging", () => {
+    const builder = makeBuilder({
+      credentials: { farcasterFollowers: 1 },
+    });
+    const pop: PopulationArrays = {
+      ...zeroPop(),
+      fcFollowers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+    };
+    const result = computeBqi(builder, pop);
+    expect(result.dimensions.social).toBeLessThan(0.15);
+    expect(result.archetype).toBe("Emerging");
+  });
+
+  it("threshold boundary: all 3 dims >= 0.4 gives Full Stack", () => {
     const builder = makeBuilder({
       twitterHandle: "t",
       credentials: {
@@ -270,12 +282,13 @@ describe("computeBqi", () => {
     }});
     const pop = buildPopulationArrays([builder, low]);
     const result = computeBqi(builder, pop);
-    if (result.dimensions.code >= 0.4 && result.dimensions.social >= 0.4 && result.dimensions.onchain >= 0.4) {
-      expect(result.archetype).toBe("Full Stack");
-    }
+    expect(result.dimensions.code).toBeGreaterThanOrEqual(0.4);
+    expect(result.dimensions.social).toBeGreaterThanOrEqual(0.4);
+    expect(result.dimensions.onchain).toBeGreaterThanOrEqual(0.4);
+    expect(result.archetype).toBe("Full Stack");
   });
 
-  it("archetype is not Full Stack when only 2 dims >= 0.4", () => {
+  it("threshold boundary: only 2 dims >= 0.4 does not give Full Stack", () => {
     const builder = makeBuilder({
       twitterHandle: "t",
       credentials: {
@@ -292,9 +305,10 @@ describe("computeBqi", () => {
     }});
     const pop = buildPopulationArrays([builder, low]);
     const result = computeBqi(builder, pop);
-    if (result.dimensions.onchain < 0.4) {
-      expect(result.archetype).not.toBe("Full Stack");
-    }
+    expect(result.dimensions.code).toBeGreaterThanOrEqual(0.4);
+    expect(result.dimensions.social).toBeGreaterThanOrEqual(0.4);
+    expect(result.dimensions.onchain).toBeLessThan(0.4);
+    expect(result.archetype).not.toBe("Full Stack");
   });
 
   it("verification score adds up correctly for full verification", () => {
