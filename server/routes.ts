@@ -14,6 +14,7 @@ import * as review from "./services/review";
 import * as traction from "./services/traction";
 import * as bankr from "./services/bankr";
 import * as bankrSignals from "./services/bankr-signals";
+import * as botchan from "./services/botchan";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -2182,8 +2183,16 @@ export async function registerRoutes(
             txHash: result.txHash,
             tokenName: deployParams.tokenName,
           });
+
+          botchan.publishLaunchToFeed({
+            tokenName: deployParams.tokenName,
+            tokenSymbol: deployParams.tokenSymbol || deployParams.tokenName,
+            tokenAddress: result.tokenAddress,
+            builderHandle: deployParams.feeRecipient.type === "x" ? deployParams.feeRecipient.value : "unknown",
+            txHash: result.txHash,
+          });
         } else {
-          console.warn("[bankr-signals] Deploy succeeded but no txHash returned — skipping signal publish");
+          console.warn("[bankr-signals] Deploy succeeded but no txHash returned — skipping signal publish and on-chain feed post");
         }
       }
 
