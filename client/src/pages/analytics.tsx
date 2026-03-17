@@ -220,12 +220,24 @@ interface IntelligenceData {
     name: string;
     score: number;
     hasToken: boolean;
+    tokenVolume24h: number | null;
+    tokenLiquidity: number | null;
+    tokenPriceChange24h: number | null;
     twitterHandle: string | null;
     humanVerified: boolean;
     tags: string[];
     mainRole: string | null;
   }>;
-  credentialBreakdown: Array<{ credential: string; count: number; percent: number }>;
+  credentialSuccessCorrelation: Array<{
+    credential: string;
+    totalCount: number;
+    totalPercent: number;
+    successCount: number;
+    successPercent: number;
+    nonSuccessCount: number;
+    nonSuccessPercent: number;
+    liftRatio: number | null;
+  }>;
   hiddenPotential: Array<{
     name: string;
     score: number;
@@ -468,14 +480,15 @@ export default function AnalyticsPage() {
     return intelligence.scoreDistribution.map(b => ({
       name: b.name,
       score: b.score,
-      hasToken: b.hasToken ? 1 : 0,
+      tokenVolume: b.tokenVolume24h ?? 0,
+      hasToken: b.hasToken,
       fill: b.hasToken ? "#10b981" : b.humanVerified ? "#3b82f6" : "#94a3b8",
       role: b.mainRole || "unknown",
     }));
   }, [intelligence]);
 
   const credentialHeatData = useMemo(() => {
-    if (!intelligence?.credentialBreakdown) return [];
+    if (!intelligence?.credentialSuccessCorrelation) return [];
     const labels: Record<string, string> = {
       twitter: "Twitter",
       github: "GitHub",
@@ -485,10 +498,13 @@ export default function AnalyticsPage() {
       self_verification: "Self Verified",
       world_id_human: "World ID",
     };
-    return intelligence.credentialBreakdown.map(c => ({
+    return intelligence.credentialSuccessCorrelation.map(c => ({
       credential: labels[c.credential] || c.credential,
-      count: c.count,
-      percent: c.percent,
+      totalCount: c.totalCount,
+      totalPercent: c.totalPercent,
+      successPercent: c.successPercent,
+      nonSuccessPercent: c.nonSuccessPercent,
+      liftRatio: c.liftRatio,
     }));
   }, [intelligence]);
 
@@ -1124,13 +1140,13 @@ export default function AnalyticsPage() {
 
             {builderScoreScatter.length > 0 && (
               <ChartCard>
-                <ChartLabel text="Builder Score vs Token Launch (green = has token, blue = verified, gray = other)" />
+                <ChartLabel text="Builder Score vs Token Volume (green = has token, blue = verified human, gray = other)" />
                 <div className="h-64" data-testid="chart-builder-scatter">
                   <ResponsiveContainer width="100%" height="100%">
                     <ScatterChart>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                      <XAxis type="number" dataKey="score" name="Score" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} domain={[0, 100]} />
-                      <YAxis type="number" dataKey="hasToken" name="Token" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} domain={[-0.5, 1.5]} ticks={[0, 1]} tickFormatter={v => v === 1 ? "Yes" : "No"} />
+                      <XAxis type="number" dataKey="score" name="Score" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} domain={[0, 100]} label={{ value: "Builder Score", position: "insideBottom", offset: -5, fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                      <YAxis type="number" dataKey="tokenVolume" name="24h Volume" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={v => v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`} label={{ value: "Token 24h Volume ($)", angle: -90, position: "insideLeft", fontSize: 10, fill: "var(--color-muted-foreground)" }} />
                       <Tooltip content={({ active, payload }) => {
                         if (!active || !payload?.length) return null;
                         const d = payload[0]?.payload as typeof builderScoreScatter[0];
@@ -1138,7 +1154,7 @@ export default function AnalyticsPage() {
                           <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
                             <p className="font-medium">{d?.name}</p>
                             <p className="text-muted-foreground">Score: {d?.score}</p>
-                            <p className="text-muted-foreground">Token: {d?.hasToken ? "Yes" : "No"}</p>
+                            <p className="text-muted-foreground">24h Volume: {d?.tokenVolume > 0 ? `$${d.tokenVolume.toLocaleString()}` : "No token"}</p>
                             <p className="text-muted-foreground">Role: {d?.role}</p>
                           </div>
                         );
@@ -1156,28 +1172,29 @@ export default function AnalyticsPage() {
 
             {credentialHeatData.length > 0 && (
               <ChartCard>
-                <ChartLabel text="Credential Coverage Breakdown" />
-                <div className="h-64" data-testid="chart-credential-heatmap">
+                <ChartLabel text="Credential-to-Success Correlation (success = token launched)" />
+                <div className="h-72" data-testid="chart-credential-heatmap">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={credentialHeatData} layout="vertical">
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                      <XAxis type="number" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={v => `${v}%`} />
-                      <YAxis type="category" dataKey="credential" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} width={110} />
+                      <XAxis type="number" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={v => `${v}%`} label={{ value: "Prevalence (%)", position: "insideBottom", offset: -5, fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                      <YAxis type="category" dataKey="credential" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} width={120} />
                       <Tooltip content={({ active, payload }) => {
                         if (!active || !payload?.length) return null;
                         const d = payload[0]?.payload as typeof credentialHeatData[0];
                         return (
                           <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
                             <p className="font-medium">{d?.credential}</p>
-                            <p className="text-muted-foreground">{d?.count} builders ({d?.percent.toFixed(1)}%)</p>
+                            <p className="text-muted-foreground">In successful builders: {d?.successPercent.toFixed(0)}%</p>
+                            <p className="text-muted-foreground">In non-successful: {d?.nonSuccessPercent.toFixed(0)}%</p>
+                            <p className="text-muted-foreground">Lift ratio: {d?.liftRatio != null ? `${d.liftRatio.toFixed(1)}x` : "N/A"}</p>
+                            <p className="text-muted-foreground">Total: {d?.totalCount} ({d?.totalPercent.toFixed(0)}%)</p>
                           </div>
                         );
                       }} />
-                      <Bar dataKey="percent" name="Coverage %">
-                        {credentialHeatData.map((_, i) => (
-                          <Cell key={i} fill={COLORS[i % COLORS.length]} opacity={0.8} />
-                        ))}
-                      </Bar>
+                      <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
+                      <Bar dataKey="successPercent" name="In Successful %" fill="#10b981" opacity={0.8} />
+                      <Bar dataKey="nonSuccessPercent" name="In Non-Successful %" fill="#94a3b8" opacity={0.6} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

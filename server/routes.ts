@@ -2262,47 +2262,123 @@ export async function registerRoutes(
 
   app.get("/api/public/analytics-intelligence", async (_req, res) => {
     try {
+      const normalizeHandle = (h: string | null | undefined): string => (h || "").replace(/^@/, "").toLowerCase().trim();
+
       const allBuilders = await storage.getBuilders({ limit: 500 });
       const allScouts = await storage.getScouts();
       const allWinners = await storage.getWinners();
 
+      const winnerHandleSet = new Set(allWinners.map(w => normalizeHandle(w.author)));
+      const scoutHandleSet = new Set(allScouts.map(s => normalizeHandle(s.author)));
+      const tokenPerformanceMap = new Map<string, { volume24h: number; liquidity: number; priceChange24h: number | null }>();
+      for (const w of allWinners) {
+        if (!w.tokenAddress) continue;
+        try {
+          const pairs = await dexscreener.getTokenPairs(w.tokenAddress);
+          const basePair = pairs.find(p => p.chainId === "base") || pairs[0];
+          if (basePair) {
+            tokenPerformanceMap.set(normalizeHandle(w.author), {
+              volume24h: basePair.volume?.h24 || 0,
+              liquidity: basePair.liquidity?.usd || 0,
+              priceChange24h: basePair.priceChange?.h24 ?? null,
+            });
+          }
+        } catch {}
+      }
+
       const scoreDistribution = allBuilders
         .filter(b => b.score != null)
-        .map(b => ({
-          name: b.displayName,
-          score: b.score!,
-          hasToken: allWinners.some(w => w.author === b.twitterHandle),
-          twitterHandle: b.twitterHandle,
-          humanVerified: b.humanCheckmark,
-          tags: b.tags || [],
-          mainRole: b.mainRole || null,
-        }));
+        .map(b => {
+          const handle = normalizeHandle(b.twitterHandle);
+          const hasToken = winnerHandleSet.has(handle);
+          const perf = tokenPerformanceMap.get(handle);
+          return {
+            name: b.displayName,
+            score: b.score!,
+            hasToken,
+            tokenVolume24h: perf?.volume24h ?? null,
+            tokenLiquidity: perf?.liquidity ?? null,
+            tokenPriceChange24h: perf?.priceChange24h ?? null,
+            twitterHandle: b.twitterHandle,
+            humanVerified: b.humanCheckmark,
+            tags: b.tags || [],
+            mainRole: b.mainRole || null,
+          };
+        });
 
-      const credentialMap: Record<string, number> = {};
+      const successHandles = new Set<string>();
       for (const b of allBuilders) {
-        const creds = b.credentials as Record<string, unknown> | null;
-        if (creds) {
-          const methods = (creds as Record<string, unknown>).humanVerificationMethods;
-          if (Array.isArray(methods)) {
-            for (const m of methods) {
-              credentialMap[String(m)] = (credentialMap[String(m)] || 0) + 1;
+        const handle = normalizeHandle(b.twitterHandle);
+        if (winnerHandleSet.has(handle)) successHandles.add(handle);
+      }
+
+      const credentialKeys = ["twitter", "github", "human_verified", "talent_score", "coinbase_verified_account", "self_verification", "world_id_human"];
+      const credentialSuccessCorrelation: Array<{
+        credential: string;
+        totalCount: number;
+        totalPercent: number;
+        successCount: number;
+        successPercent: number;
+        nonSuccessCount: number;
+        nonSuccessPercent: number;
+        liftRatio: number | null;
+      }> = [];
+
+      for (const credKey of credentialKeys) {
+        let totalWithCred = 0;
+        let successWithCred = 0;
+        let nonSuccessWithCred = 0;
+
+        for (const b of allBuilders) {
+          const handle = normalizeHandle(b.twitterHandle);
+          const isSuccess = successHandles.has(handle);
+          let hasCred = false;
+
+          if (credKey === "twitter") hasCred = !!b.twitterHandle;
+          else if (credKey === "github") hasCred = !!b.githubHandle;
+          else if (credKey === "human_verified") hasCred = b.humanCheckmark;
+          else {
+            const creds = b.credentials as Record<string, unknown> | null;
+            if (credKey === "talent_score") {
+              hasCred = !!(creds && (creds as Record<string, unknown>).talentScore);
+            } else {
+              const methods = creds ? (creds as Record<string, unknown>).humanVerificationMethods : null;
+              hasCred = Array.isArray(methods) && methods.includes(credKey);
             }
           }
-          if ((creds as Record<string, unknown>).talentScore) credentialMap["talent_score"] = (credentialMap["talent_score"] || 0) + 1;
+
+          if (hasCred) {
+            totalWithCred++;
+            if (isSuccess) successWithCred++;
+            else nonSuccessWithCred++;
+          }
         }
-        if (b.twitterHandle) credentialMap["twitter"] = (credentialMap["twitter"] || 0) + 1;
-        if (b.githubHandle) credentialMap["github"] = (credentialMap["github"] || 0) + 1;
-        if (b.humanCheckmark) credentialMap["human_verified"] = (credentialMap["human_verified"] || 0) + 1;
+
+        const totalPercent = allBuilders.length > 0 ? (totalWithCred / allBuilders.length) * 100 : 0;
+        const successPercent = successHandles.size > 0 ? (successWithCred / successHandles.size) * 100 : 0;
+        const nonSuccessCount2 = allBuilders.length - successHandles.size;
+        const nonSuccessPercent = nonSuccessCount2 > 0 ? (nonSuccessWithCred / nonSuccessCount2) * 100 : 0;
+        const liftRatio = nonSuccessPercent > 0 ? successPercent / nonSuccessPercent : null;
+
+        if (totalWithCred > 0) {
+          credentialSuccessCorrelation.push({
+            credential: credKey,
+            totalCount: totalWithCred,
+            totalPercent,
+            successCount: successWithCred,
+            successPercent,
+            nonSuccessCount: nonSuccessWithCred,
+            nonSuccessPercent,
+            liftRatio,
+          });
+        }
       }
-      const credentialBreakdown = Object.entries(credentialMap)
-        .map(([credential, count]) => ({ credential, count, percent: allBuilders.length > 0 ? (count / allBuilders.length) * 100 : 0 }))
-        .sort((a, b) => b.count - a.count);
+      credentialSuccessCorrelation.sort((a, b) => (b.liftRatio ?? 0) - (a.liftRatio ?? 0));
 
       const hiddenPotential = allBuilders
         .filter(b => {
-          const hasToken = allWinners.some(w => w.author === b.twitterHandle);
-          const inPipeline = allScouts.some(s => s.author === b.twitterHandle);
-          return !hasToken && !inPipeline && (b.score || 0) >= 50;
+          const handle = normalizeHandle(b.twitterHandle);
+          return !winnerHandleSet.has(handle) && !scoutHandleSet.has(handle) && (b.score || 0) >= 50;
         })
         .map(b => ({
           name: b.displayName,
@@ -2328,8 +2404,8 @@ export async function registerRoutes(
 
       const highCredentialMissing = allBuilders
         .filter(b => {
-          const inPipeline = allScouts.some(s => s.author === b.twitterHandle);
-          return !inPipeline && b.humanCheckmark && (b.score || 0) >= 40;
+          const handle = normalizeHandle(b.twitterHandle);
+          return !scoutHandleSet.has(handle) && b.humanCheckmark && (b.score || 0) >= 40;
         })
         .map(b => ({
           name: b.displayName,
@@ -2362,7 +2438,7 @@ export async function registerRoutes(
         totalScouts: allScouts.length,
         totalWinners: allWinners.length,
         scoreDistribution,
-        credentialBreakdown,
+        credentialSuccessCorrelation,
         hiddenPotential,
         highEngagementBelowThreshold,
         highCredentialMissing,
