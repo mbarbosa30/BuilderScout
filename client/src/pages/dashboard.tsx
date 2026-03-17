@@ -4588,16 +4588,14 @@ function BuilderTokenManagement({ builderId, builderName }: { builderId: number;
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className="text-[9px] text-muted-foreground font-mono">{t.source}</span>
-                {t.source === "admin_linked" && (
-                  <button
-                    onClick={() => unlinkMutation.mutate(t.tokenAddress)}
-                    disabled={unlinkMutation.isPending}
-                    className="p-1 hover:bg-destructive/10 rounded transition-colors"
-                    data-testid={`button-unlink-token-${t.tokenAddress}`}
-                  >
-                    <Trash2 className="h-3 w-3 text-destructive/60 hover:text-destructive" />
-                  </button>
-                )}
+                <button
+                  onClick={() => unlinkMutation.mutate(t.tokenAddress)}
+                  disabled={unlinkMutation.isPending}
+                  className="p-1 hover:bg-destructive/10 rounded transition-colors"
+                  data-testid={`button-unlink-token-${t.tokenAddress}`}
+                >
+                  <Trash2 className="h-3 w-3 text-destructive/60 hover:text-destructive" />
+                </button>
               </div>
             </div>
           ))}

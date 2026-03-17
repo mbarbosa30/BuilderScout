@@ -354,9 +354,13 @@ export class DatabaseStorage implements IStorage {
     const builder = await this.getBuilderById(builderId);
     const handle = builder?.twitterHandle?.replace(/^@/, "").toLowerCase();
 
-    const winnerTokens = handle
-      ? await db.select().from(winners).where(ilike(winners.author, handle))
-      : [];
+    let winnerTokens: typeof winners.$inferSelect[] = [];
+    if (handle) {
+      const allWinners = await db.select().from(winners).where(isNotNull(winners.tokenAddress));
+      winnerTokens = allWinners.filter(w => 
+        w.author.replace(/^@/, "").toLowerCase() === handle
+      );
+    }
 
     const tokenMap = new Map<string, { tokenAddress: string; tokenSymbol: string | null; source: string; name: string | null }>();
 
@@ -407,12 +411,12 @@ export class DatabaseStorage implements IStorage {
     }
 
     const builder = await this.getBuilderById(builderId);
-    const handle = builder?.twitterHandle || builder?.displayName || `builder_${builderId}`;
+    const handle = (builder?.twitterHandle || builder?.displayName || `builder_${builderId}`).replace(/^@/, "");
 
-    const existingWinner = await db.select().from(winners)
+    const existingWinners = await db.select().from(winners)
       .where(ilike(winners.tokenAddress, tokenAddress));
 
-    if (existingWinner.length === 0) {
+    if (existingWinners.length === 0) {
       await db.insert(winners).values({
         name: tokenName,
         author: handle,
@@ -421,6 +425,15 @@ export class DatabaseStorage implements IStorage {
         builderCode: builder?.builderCode || null,
         tags: [],
       });
+    } else {
+      for (const w of existingWinners) {
+        await db.update(winners)
+          .set({
+            author: handle,
+            builderCode: builder?.builderCode || w.builderCode,
+          })
+          .where(eq(winners.id, w.id));
+      }
     }
   }
 
@@ -432,14 +445,16 @@ export class DatabaseStorage implements IStorage {
       ));
 
     const builder = await this.getBuilderById(builderId);
-    const handle = builder?.twitterHandle || builder?.displayName || `builder_${builderId}`;
+    const handle = (builder?.twitterHandle || builder?.displayName || `builder_${builderId}`).replace(/^@/, "");
+
     const matchingWinners = await db.select().from(winners)
-      .where(and(
-        ilike(winners.tokenAddress, tokenAddress),
-        ilike(winners.author, handle)
-      ));
+      .where(ilike(winners.tokenAddress, tokenAddress));
+
     for (const w of matchingWinners) {
-      await db.delete(winners).where(eq(winners.id, w.id));
+      const winnerHandle = w.author.replace(/^@/, "").toLowerCase();
+      if (winnerHandle === handle.toLowerCase()) {
+        await db.delete(winners).where(eq(winners.id, w.id));
+      }
     }
   }
 
