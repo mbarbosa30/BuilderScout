@@ -3,6 +3,25 @@ const BANKR_API = "https://api.bankr.bot";
 
 let cachedWallet: string | null = null;
 
+interface SignResponse {
+  success: boolean;
+  signature: string;
+  signer: string;
+}
+
+interface ProviderRecord {
+  address: string;
+  name?: string;
+}
+
+interface RegisterResponse {
+  error?: string;
+}
+
+interface SignalResponse {
+  signalId?: string;
+}
+
 function getApiKey(): string {
   const key = process.env.BANKR_API_KEY;
   if (!key) throw new Error("BANKR_API_KEY not configured");
@@ -11,6 +30,15 @@ function getApiKey(): string {
 
 export function isConfigured(): boolean {
   return !!process.env.BANKR_API_KEY;
+}
+
+function isSignResponse(data: unknown): data is SignResponse {
+  return (
+    typeof data === "object" && data !== null &&
+    "success" in data && "signature" in data && "signer" in data &&
+    typeof (data as SignResponse).signature === "string" &&
+    typeof (data as SignResponse).signer === "string"
+  );
 }
 
 async function signMessage(message: string): Promise<{ signature: string; signer: string }> {
@@ -33,9 +61,12 @@ async function signMessage(message: string): Promise<{ signature: string; signer
       const body = await res.text().catch(() => "");
       throw new Error(`Bankr sign failed (${res.status}): ${body}`);
     }
-    const data = await res.json() as any;
-    if (!data.success || !data.signature || !data.signer) {
-      throw new Error("Invalid sign response");
+    const data: unknown = await res.json();
+    if (!isSignResponse(data)) {
+      throw new Error("Invalid sign response shape");
+    }
+    if (!data.success) {
+      throw new Error("Sign request returned success=false");
     }
     return { signature: data.signature, signer: data.signer };
   } finally {
@@ -80,7 +111,6 @@ export async function registerProvider(): Promise<{ success: boolean; message: s
         }),
         signal: controller.signal,
       });
-      const data = await res.json() as any;
       if (res.ok) {
         console.log("[bankr-signals] Provider registered successfully:", wallet);
         return { success: true, message: `Registered as signal provider: ${wallet}` };
@@ -89,7 +119,11 @@ export async function registerProvider(): Promise<{ success: boolean; message: s
         console.log("[bankr-signals] Provider already registered:", wallet);
         return { success: true, message: `Already registered: ${wallet}` };
       }
-      return { success: false, message: data.error || `Registration failed (${res.status})` };
+      const errorData: unknown = await res.json().catch(() => ({}));
+      const errorMsg = (typeof errorData === "object" && errorData !== null && "error" in errorData)
+        ? String((errorData as RegisterResponse).error)
+        : `Registration failed (${res.status})`;
+      return { success: false, message: errorMsg };
     } finally {
       clearTimeout(timer);
     }
@@ -98,6 +132,19 @@ export async function registerProvider(): Promise<{ success: boolean; message: s
     console.error("[bankr-signals] Registration error:", msg);
     return { success: false, message: msg };
   }
+}
+
+function extractProviders(data: unknown): ProviderRecord[] {
+  if (Array.isArray(data)) return data as ProviderRecord[];
+  if (typeof data === "object" && data !== null) {
+    if ("providers" in data && Array.isArray((data as { providers: unknown }).providers)) {
+      return (data as { providers: ProviderRecord[] }).providers;
+    }
+    if ("address" in data && typeof (data as ProviderRecord).address === "string") {
+      return [data as ProviderRecord];
+    }
+  }
+  return [];
 }
 
 export async function getProviderStatus(): Promise<{ registered: boolean; wallet: string | null; error?: string }> {
@@ -112,9 +159,9 @@ export async function getProviderStatus(): Promise<{ registered: boolean; wallet
         signal: controller.signal,
       });
       if (!res.ok) return { registered: false, wallet };
-      const data = await res.json() as any;
-      const providers = Array.isArray(data) ? data : (data.providers || []);
-      const found = providers.some((p: any) => p.address?.toLowerCase() === wallet.toLowerCase());
+      const data: unknown = await res.json();
+      const providers = extractProviders(data);
+      const found = providers.some(p => p.address?.toLowerCase() === wallet.toLowerCase());
       return { registered: found, wallet };
     } finally {
       clearTimeout(timer);
@@ -170,8 +217,11 @@ export async function publishLaunchSignal(params: PublishSignalParams): Promise<
       });
 
       if (res.ok) {
-        const data = await res.json() as any;
-        console.log(`[bankr-signals] Published launch signal for ${token}: ${data.signalId || "ok"}`);
+        const data: unknown = await res.json();
+        const signalId = (typeof data === "object" && data !== null && "signalId" in data)
+          ? String((data as SignalResponse).signalId)
+          : "ok";
+        console.log(`[bankr-signals] Published launch signal for ${token}: ${signalId}`);
       } else {
         const body = await res.text().catch(() => "");
         console.error(`[bankr-signals] Failed to publish signal (${res.status}): ${body}`);
