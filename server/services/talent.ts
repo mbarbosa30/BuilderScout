@@ -34,7 +34,6 @@ export interface TalentProfile {
   location: string;
   imageUrl: string;
   mainWallet: string;
-  humanCheckmark: boolean;
   ens: string;
   rankPosition: number | null;
   tags: string[];
@@ -831,7 +830,6 @@ function mapProfile(p: any): TalentProfile {
     location: p.location || "",
     imageUrl: p.image_url || "",
     mainWallet: p.main_wallet_address || "",
-    humanCheckmark: false,
     ens: p.ens || "",
     rankPosition: rankPosition ?? p.rank_position ?? null,
     tags: p.tags || [],
