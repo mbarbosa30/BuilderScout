@@ -353,31 +353,39 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
   stats: BuilderMarketStats;
   builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null };
 }>> {
-  const allStats = await db.select().from(builderMarketStats)
+  const rows = await db
+    .select({
+      stats: builderMarketStats,
+      builderId: builders.id,
+      displayName: builders.displayName,
+      imageUrl: builders.imageUrl,
+      score: builders.score,
+      twitterHandle: builders.twitterHandle,
+      mainRole: builders.mainRole,
+      builderCode: builders.builderCode,
+    })
+    .from(builderMarketStats)
+    .innerJoin(builders, and(
+      eq(builderMarketStats.builderId, builders.id),
+      sql`${builders.builderCode} IS NOT NULL`,
+      sql`${builderMarketStats.totalScoutLocked} > 0`
+    ))
     .orderBy(desc(builderMarketStats.normalizedScore))
     .limit(limit)
     .offset(offset);
 
-  const results = [];
-  for (const stat of allStats) {
-    if (stat.totalScoutLocked <= 0) continue;
-    const [builder] = await db.select().from(builders).where(eq(builders.id, stat.builderId));
-    if (!builder || !builder.builderCode) continue;
-    results.push({
-      stats: stat,
-      builder: {
-        id: builder.id,
-        displayName: builder.displayName,
-        imageUrl: builder.imageUrl,
-        score: builder.score,
-        twitterHandle: builder.twitterHandle,
-        mainRole: builder.mainRole,
-        builderCode: builder.builderCode,
-      },
-    });
-  }
-
-  return results;
+  return rows.map(row => ({
+    stats: row.stats,
+    builder: {
+      id: row.builderId,
+      displayName: row.displayName,
+      imageUrl: row.imageUrl,
+      score: row.score,
+      twitterHandle: row.twitterHandle,
+      mainRole: row.mainRole,
+      builderCode: row.builderCode,
+    },
+  }));
 }
 
 export async function getTopScouts(limit = 50): Promise<Array<{
