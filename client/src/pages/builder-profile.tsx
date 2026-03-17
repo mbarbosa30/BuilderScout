@@ -377,22 +377,26 @@ export default function BuilderProfilePage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-          <div data-testid="section-credentials">
-            <div className="flex items-center gap-2 mb-3">
-              <Code className="h-4 w-4 text-primary" />
-              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Credentials</h3>
+          {(githubData || onchainData || socialData) ? (
+            <div data-testid="section-credentials">
+              <div className="flex items-center gap-2 mb-3">
+                <Code className="h-4 w-4 text-primary" />
+                <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Credentials</h3>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <CredentialCard label="GitHub Contributions" value={githubData?.contributions != null ? formatNum(githubData.contributions) : null} icon={Github} />
+                <CredentialCard label="GitHub Stars" value={githubData?.stars != null ? formatNum(githubData.stars) : null} icon={Star} />
+                <CredentialCard label="Repos" value={githubData?.repos != null ? formatNum(githubData.repos) : null} icon={Code} />
+                <CredentialCard label="Crypto Commits" value={githubData?.cryptoCommits != null ? formatNum(githubData.cryptoCommits) : null} icon={Zap} />
+                <CredentialCard label="Onchain Txns" value={onchainData?.transactions != null ? formatNum(onchainData.transactions) : null} icon={Globe} />
+                <CredentialCard label="Contracts Deployed" value={onchainData?.contractsDeployed != null ? formatNum(onchainData.contractsDeployed) : null} icon={Award} />
+                <CredentialCard label="Farcaster Followers" value={socialData?.followers != null ? formatNum(socialData.followers) : null} icon={Users} />
+                <CredentialCard label="Farcaster Casts" value={socialData?.casts != null ? formatNum(socialData.casts) : null} icon={BarChart3} />
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <CredentialCard label="GitHub Contributions" value={githubData?.contributions != null ? formatNum(githubData.contributions) : null} icon={Github} />
-              <CredentialCard label="GitHub Stars" value={githubData?.stars != null ? formatNum(githubData.stars) : null} icon={Star} />
-              <CredentialCard label="Repos" value={githubData?.repos != null ? formatNum(githubData.repos) : null} icon={Code} />
-              <CredentialCard label="Crypto Commits" value={githubData?.cryptoCommits != null ? formatNum(githubData.cryptoCommits) : null} icon={Zap} />
-              <CredentialCard label="Onchain Txns" value={onchainData?.transactions != null ? formatNum(onchainData.transactions) : null} icon={Globe} />
-              <CredentialCard label="Contracts Deployed" value={onchainData?.contractsDeployed != null ? formatNum(onchainData.contractsDeployed) : null} icon={Award} />
-              <CredentialCard label="Farcaster Followers" value={socialData?.followers != null ? formatNum(socialData.followers) : null} icon={Users} />
-              <CredentialCard label="Farcaster Casts" value={socialData?.casts != null ? formatNum(socialData.casts) : null} icon={BarChart3} />
-            </div>
-          </div>
+          ) : (
+            <div data-testid="section-credentials-empty" />
+          )}
 
           {radar && (
             <div data-testid="section-radar">
