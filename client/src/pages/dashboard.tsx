@@ -357,6 +357,12 @@ function TradeDialog({ tokenAddress, tokenSymbol, open, onOpenChange }: { tokenA
   );
 }
 
+const VERIFICATION_METHOD_LABELS: Record<string, string> = {
+  coinbase_verified_account: "Coinbase",
+  self_verification: "Self",
+  world_id_human: "World ID",
+};
+
 export default function Dashboard() {
   const [chatInput, setChatInput] = useState("");
   const [activeTab, setActiveTab] = useState("feed");
@@ -3986,8 +3992,7 @@ function DiscoverBuildersPanel() {
                           const creds = builder.credentials as Record<string, unknown> | null;
                           const methods = (creds?.humanVerificationMethods as string[]) || [];
                           if (methods.length === 0) return null;
-                          const labels: Record<string, string> = { coinbase_verified_account: "Coinbase", self_verification: "Self", world_id_human: "World ID" };
-                          return <span className="font-mono text-[9px] text-primary/70">{methods.map(m => labels[m] || m).join(", ")}</span>;
+                          return <span className="font-mono text-[9px] text-primary/70">{methods.map(m => VERIFICATION_METHOD_LABELS[m] || m).join(", ")}</span>;
                         })()}
                       </span>
                     )}
@@ -4451,8 +4456,7 @@ function BuilderCodeManageDialog({ builder, open, onOpenChange }: { builder: Bui
                         const creds = builder.credentials as Record<string, unknown> | null;
                         const methods = (creds?.humanVerificationMethods as string[]) || [];
                         if (methods.length === 0) return null;
-                        const labels: Record<string, string> = { coinbase_verified_account: "Coinbase", self_verification: "Self", world_id_human: "World ID" };
-                        return <p className="font-mono text-[9px] text-primary/60">{methods.map(m => labels[m] || m).join(", ")}</p>;
+                        return <p className="font-mono text-[9px] text-primary/60">{methods.map(m => VERIFICATION_METHOD_LABELS[m] || m).join(", ")}</p>;
                       })()}
                     </div>
                   </div>

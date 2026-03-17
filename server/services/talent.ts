@@ -567,6 +567,12 @@ export async function discoverTopBuilders(
   const result = enriched;
 
   try {
+    const existingBuilders = new Map<string, boolean>();
+    for (const p of result) {
+      const existing = await storage.getBuilderByTalentId(p.id);
+      if (existing) existingBuilders.set(p.id, existing.humanCheckmark);
+    }
+
     const builderData: InsertBuilder[] = result.map(p => ({
       talentId: p.id,
       displayName: p.displayName || p.name || "Unknown",
@@ -574,7 +580,7 @@ export async function discoverTopBuilders(
       bio: p.bio || null,
       imageUrl: p.imageUrl || null,
       mainWallet: p.mainWallet || null,
-      humanCheckmark: false,
+      humanCheckmark: existingBuilders.get(p.id) ?? false,
       tags: p.tags || [],
       mainRole: p.mainRole || null,
       rankPosition: p.rankPosition ?? null,
@@ -702,6 +708,12 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
     5
   );
 
+  const existingHumanStatus = new Map<string, boolean>();
+  for (const p of enriched) {
+    const existing = await storage.getBuilderByTalentId(p.id);
+    if (existing) existingHumanStatus.set(p.id, existing.humanCheckmark);
+  }
+
   const builderData: InsertBuilder[] = enriched.map(p => ({
     talentId: p.id,
     displayName: p.displayName || p.name || "Unknown",
@@ -709,7 +721,7 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
     bio: p.bio || null,
     imageUrl: p.imageUrl || null,
     mainWallet: p.mainWallet || null,
-    humanCheckmark: false,
+    humanCheckmark: existingHumanStatus.get(p.id) ?? false,
     tags: p.tags || [],
     mainRole: p.mainRole || null,
     rankPosition: p.rankPosition ?? null,
