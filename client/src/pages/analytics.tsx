@@ -246,6 +246,10 @@ interface IntelligenceData {
     humanVerified: boolean;
     mainRole: string | null;
     tags: string[];
+    githubContributions: number | null;
+    githubStars: number | null;
+    farcasterFollowers: number | null;
+    contractsDeployed: number | null;
   }>;
   highEngagementBelowThreshold: Array<{
     project: string;
@@ -507,6 +511,11 @@ export default function AnalyticsPage() {
       base_contract_tx: "Base Contract TXs",
       base_contracts_deployed: "Base Contracts Deployed",
       base_active_contracts: "Base Active Contracts",
+      github_stars: "GitHub Stars",
+      github_followers: "GitHub Followers",
+      github_repos: "GitHub Repos",
+      mainnet_contracts: "Mainnet Contracts",
+      builder_rewards: "Builder Rewards",
     };
     return intelligence.credentialSuccessCorrelation.map(c => ({
       credential: labels[c.credential] || c.credential,
@@ -1251,7 +1260,10 @@ export default function AnalyticsPage() {
                         <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Score</th>
                         <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Role</th>
                         <th className="text-center py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Verified</th>
-                        <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Twitter</th>
+                        <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">GH Contribs</th>
+                        <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">GH Stars</th>
+                        <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">FC Followers</th>
+                        <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Contracts</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1265,7 +1277,10 @@ export default function AnalyticsPage() {
                           </td>
                           <td className="py-2 text-muted-foreground">{b.mainRole || "—"}</td>
                           <td className="py-2 text-center">{b.humanVerified ? "✓" : "—"}</td>
-                          <td className="py-2 text-muted-foreground">{b.twitterHandle ? `@${b.twitterHandle}` : "—"}</td>
+                          <td className="py-2 text-right text-muted-foreground">{b.githubContributions != null ? formatNum(b.githubContributions) : "—"}</td>
+                          <td className="py-2 text-right text-muted-foreground">{b.githubStars != null ? formatNum(b.githubStars) : "—"}</td>
+                          <td className="py-2 text-right text-muted-foreground">{b.farcasterFollowers != null ? formatNum(b.farcasterFollowers) : "—"}</td>
+                          <td className="py-2 text-right text-muted-foreground">{b.contractsDeployed != null ? String(b.contractsDeployed) : "—"}</td>
                         </tr>
                       ))}
                     </tbody>

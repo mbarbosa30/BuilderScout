@@ -2381,6 +2381,8 @@ export async function registerRoutes(
         "farcaster", "ens", "linkedin", "onchain_balance", "onchain_transactions",
         "github_crypto_commits", "github_base_eco_commits",
         "base_contract_tx", "base_contracts_deployed", "base_active_contracts",
+        "github_stars", "github_followers", "github_repos",
+        "mainnet_contracts", "builder_rewards",
       ];
       const credentialSuccessCorrelation: Array<{
         credential: string;
@@ -2423,7 +2425,7 @@ export async function registerRoutes(
             } else if (credKey === "onchain_balance") {
               hasCred = hasCredValue("onchainWalletBalance");
             } else if (credKey === "onchain_transactions") {
-              hasCred = hasCredValue("onchainTotalTransactions");
+              hasCred = hasCredValue("onchainTotalContractTx");
             } else if (credKey === "github_crypto_commits") {
               hasCred = hasCredValue("githubCryptoRepoCommits");
             } else if (credKey === "github_base_eco_commits") {
@@ -2434,6 +2436,16 @@ export async function registerRoutes(
               hasCred = hasCredValue("baseMainnetContractsDeployed");
             } else if (credKey === "base_active_contracts") {
               hasCred = hasCredValue("baseActiveContracts");
+            } else if (credKey === "github_stars") {
+              hasCred = hasCredValue("githubStars");
+            } else if (credKey === "github_followers") {
+              hasCred = hasCredValue("githubFollowers");
+            } else if (credKey === "github_repos") {
+              hasCred = hasCredValue("githubRepositories");
+            } else if (credKey === "mainnet_contracts") {
+              hasCred = hasCredValue("onchainMainnetContractsDeployed");
+            } else if (credKey === "builder_rewards") {
+              hasCred = hasCredValue("talentBuilderRewardsUsd");
             } else {
               const methods = creds ? (creds as Record<string, unknown>).humanVerificationMethods : null;
               hasCred = Array.isArray(methods) && methods.includes(credKey);
@@ -2473,15 +2485,26 @@ export async function registerRoutes(
           const handle = normalizeHandle(b.twitterHandle);
           return !winnerHandleSet.has(handle) && !scoutHandleSet.has(handle) && (b.score || 0) >= 50;
         })
-        .map(b => ({
-          name: b.displayName,
-          score: b.score || 0,
-          twitterHandle: b.twitterHandle,
-          githubHandle: b.githubHandle,
-          humanVerified: b.humanCheckmark,
-          mainRole: b.mainRole,
-          tags: b.tags || [],
-        }))
+        .map(b => {
+          const creds = b.credentials as Record<string, unknown> | null;
+          const numVal = (key: string): number | null => {
+            const v = creds ? creds[key] : undefined;
+            return typeof v === "number" ? v : null;
+          };
+          return {
+            name: b.displayName,
+            score: b.score || 0,
+            twitterHandle: b.twitterHandle,
+            githubHandle: b.githubHandle,
+            humanVerified: b.humanCheckmark,
+            mainRole: b.mainRole,
+            tags: b.tags || [],
+            githubContributions: numVal("githubTotalContributions"),
+            githubStars: numVal("githubStars"),
+            farcasterFollowers: numVal("farcasterFollowers"),
+            contractsDeployed: numVal("onchainMainnetContractsDeployed"),
+          };
+        })
         .sort((a, b) => b.score - a.score)
         .slice(0, 50);
 
