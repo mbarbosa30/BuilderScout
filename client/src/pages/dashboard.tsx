@@ -367,6 +367,9 @@ const VERIFICATION_METHOD_LABELS: Record<string, string> = {
 export default function Dashboard() {
   const [chatInput, setChatInput] = useState("");
   const [activeTab, setActiveTab] = useState("feed");
+  const [chatMode, setChatMode] = useState<"scout" | "bankr">("scout");
+  const [marketSubTab, setMarketSubTab] = useState<"scout-token" | "launches" | "graduated">("scout-token");
+  const [showAllHistory, setShowAllHistory] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [scoutUrl, setScoutUrl] = useState("");
   const [showAddProject, setShowAddProject] = useState(false);
@@ -606,37 +609,12 @@ export default function Dashboard() {
   const launchReadyCount = scouts.filter(s => s.score >= parseInt(configData.minThreshold || "85") && s.type !== "launch").length;
   const launchedCount = scouts.filter(s => s.type === "launch").length;
 
-  const navSections = [
-    {
-      label: "Scouting",
-      items: [
-        { id: "feed", label: "Scout Feed", icon: Radar, count: scouts.length },
-        { id: "chat", label: "Chat", icon: MessageSquare, count: null },
-      ],
-    },
-    {
-      label: "Market",
-      items: [
-        { id: "scout-token", label: "$SCOUT", icon: Activity, count: null },
-        { id: "tokens", label: "Launches", icon: Coins, count: null },
-        { id: "gallery", label: "Graduated", icon: Award, count: winnersData.length || null },
-      ],
-    },
-    {
-      label: "Intelligence",
-      items: [
-        { id: "discover", label: "Discover", icon: Compass, count: null },
-        { id: "history", label: "Decision Log", icon: History, count: historyData.length || null },
-      ],
-    },
-    {
-      label: "System",
-      items: [
-        { id: "config", label: "Settings", icon: Settings, count: null },
-        { id: "bankr", label: "Bankr Agent", icon: Terminal, count: null },
-        { id: "how-it-works", label: "How It Works", icon: HelpCircle, count: null },
-      ],
-    },
+  const navItems = [
+    { id: "feed", label: "Scout Feed", icon: Radar, count: scouts.length },
+    { id: "market", label: "Market", icon: Activity, count: null },
+    { id: "intelligence", label: "Intelligence", icon: Compass, count: null },
+    { id: "chat", label: "Chat", icon: MessageSquare, count: null },
+    { id: "config", label: "Settings", icon: Settings, count: null },
   ];
 
   const launchCount = scouts.filter(s => s.type === "launch").length;
@@ -664,38 +642,28 @@ export default function Dashboard() {
         </div>
 
         <nav className="flex-1 overflow-y-auto py-3" data-testid="nav-sidebar">
-          {navSections.map((section) => (
-            <div key={section.label} className="mb-1">
-              {sidebarOpen && (
-                <p className="font-mono text-[9px] uppercase tracking-[0.15em] text-muted-foreground/50 px-4 py-2">{section.label}</p>
-              )}
-              {!sidebarOpen && section.label !== navSections[0].label && (
-                <div className="border-t border-foreground/5 mx-2 my-1" />
-              )}
-              {section.items.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => { setActiveTab(item.id); setIsMobileMenuOpen(false); }}
-                    className={`w-full flex items-center gap-3 transition-colors ${sidebarOpen ? 'px-4 py-2' : 'px-0 py-2 justify-center'} ${isActive ? 'text-foreground bg-foreground/[0.05] border-l-2 border-primary' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/[0.02] border-l-2 border-transparent'}`}
-                    data-testid={`nav-${item.id}`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    {sidebarOpen && (
-                      <>
-                        <span className="font-mono text-[11px] uppercase tracking-[0.08em] flex-1 text-left">{item.label}</span>
-                        {item.count != null && item.count > 0 && (
-                          <span className="font-mono text-[10px] text-muted-foreground/50">{item.count}</span>
-                        )}
-                      </>
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => { setActiveTab(item.id); setIsMobileMenuOpen(false); }}
+                className={`w-full flex items-center gap-3 transition-colors ${sidebarOpen ? 'px-4 py-2.5' : 'px-0 py-2.5 justify-center'} ${isActive ? 'text-foreground bg-foreground/[0.05] border-l-2 border-primary' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/[0.02] border-l-2 border-transparent'}`}
+                data-testid={`nav-${item.id}`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                {sidebarOpen && (
+                  <>
+                    <span className="font-mono text-[11px] uppercase tracking-[0.08em] flex-1 text-left">{item.label}</span>
+                    {item.count != null && item.count > 0 && (
+                      <span className="font-mono text-[10px] text-muted-foreground/50">{item.count}</span>
                     )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+                  </>
+                )}
+              </button>
+            );
+          })}
         </nav>
 
         {sidebarOpen && (
@@ -741,7 +709,7 @@ export default function Dashboard() {
               <Menu className="h-5 w-5" />
             </Button>
             <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
-              {navSections.flatMap(s => s.items).find(i => i.id === activeTab)?.label}
+              {navItems.find(i => i.id === activeTab)?.label}
             </span>
           </div>
 
@@ -756,6 +724,16 @@ export default function Dashboard() {
             >
               {togglePause.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : isPaused ? "Resume" : "Pause"}
             </button>
+            <a
+              href="/#how-it-works"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+              aria-label="How it works"
+              data-testid="link-how-it-works"
+            >
+              <HelpCircle className="h-4 w-4" />
+            </a>
             <button
               onClick={() => {
                 const isDark = document.documentElement.classList.toggle('dark');
@@ -1058,14 +1036,41 @@ export default function Dashboard() {
               </div>
             )}
 
-            {/* ========== CHAT ========== */}
+            {/* ========== CHAT (Scout AI + Bankr Agent) ========== */}
             {activeTab === "chat" && (
               <div className="h-full flex flex-col">
-                <div className="mb-6">
-                  <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Agent Chat</h2>
-                  <p className="text-sm text-muted-foreground mt-1">Talk to BuilderScout — ask about builders, evaluate projects, or adjust strategy.</p>
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Chat</h2>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {chatMode === "scout" ? "Talk to BuilderScout — ask about builders, evaluate projects, or adjust strategy." : "Talk to Bankr — manage wallets, deploy tokens, and execute transactions."}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-0 border border-foreground/10">
+                    <button
+                      onClick={() => setChatMode("scout")}
+                      aria-pressed={chatMode === "scout"}
+                      className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors ${
+                        chatMode === "scout" ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                      data-testid="chat-mode-scout"
+                    >
+                      Scout AI
+                    </button>
+                    <button
+                      onClick={() => setChatMode("bankr")}
+                      aria-pressed={chatMode === "bankr"}
+                      className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors border-l border-foreground/10 ${
+                        chatMode === "bankr" ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                      data-testid="chat-mode-bankr"
+                    >
+                      Bankr Agent
+                    </button>
+                  </div>
                 </div>
-                
+
+                {chatMode === "scout" ? (
                 <div className="border border-foreground/10 flex flex-col overflow-hidden h-[calc(100vh-200px)]">
                   <div className="flex-1 overflow-auto p-6 space-y-4">
                     {loadingMessages ? (
@@ -1141,138 +1146,159 @@ export default function Dashboard() {
                     </div>
                   </div>
                 </div>
+                ) : (
+                  <BankrAgentPanel />
+                )}
               </div>
             )}
 
-            {/* ========== WINNERS GALLERY ========== */}
-            {activeTab === "gallery" && (
+            {/* ========== MARKET (merged: $SCOUT + Launches + Graduated) ========== */}
+            {activeTab === "market" && (
               <div className="space-y-0">
-                <div className="mb-6">
-                  <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Graduated</h2>
-                  <p className="text-sm text-muted-foreground mt-1">Projects that hit volume targets and graduated to $SCOUT LP pairing. Manage token lifecycle via Coinbase Token Manager.</p>
-                </div>
-
-                {winnersData.length > 0 && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-px border border-foreground/10 mb-6" data-testid="graduated-stats">
-                    <div className="p-3 bg-foreground/[0.02]">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Total</p>
-                      <p className="font-mono text-lg font-bold mt-1" data-testid="stat-total-graduated">{winnersData.length}</p>
-                    </div>
-                    <div className="p-3 bg-foreground/[0.02]">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Vesting Active</p>
-                      <p className="font-mono text-lg font-bold mt-1 text-emerald-400" data-testid="stat-vesting-active">{winnersData.filter(w => w.vestingStatus === "active").length}</p>
-                    </div>
-                    <div className="p-3 bg-foreground/[0.02]">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Airdrops Done</p>
-                      <p className="font-mono text-lg font-bold mt-1 text-blue-400" data-testid="stat-airdrops-done">{winnersData.filter(w => w.airdropStatus === "distributed").length}</p>
-                    </div>
-                    <div className="p-3 bg-foreground/[0.02]">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">References</p>
-                      <p className="font-mono text-lg font-bold mt-1" data-testid="stat-references">{winnersData.filter(w => w.isReference).length}</p>
-                    </div>
-                  </div>
-                )}
-
-                {loadingWinners ? (
-                  <div data-testid="skeleton-graduated">
-                    <SkeletonRow />
-                    <SkeletonRow />
-                    <SkeletonRow />
-                  </div>
-                ) : winnersData.length === 0 ? (
-                  <div className="py-16 text-center border-t border-foreground/10">
-                    <Award className="h-8 w-8 text-muted-foreground/20 mx-auto mb-3" />
-                    <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">No Graduated Projects</p>
-                    <p className="text-sm text-muted-foreground">Projects that hit volume targets will appear here after graduating to $SCOUT LP pairing.</p>
-                    <p className="text-xs text-muted-foreground/60 mt-2">Add graduated projects manually below, or wait for auto-graduation from the feed.</p>
-                  </div>
-                ) : (
+                <div className="mb-4 flex items-center justify-between">
                   <div>
-                    {winnersData.map(winner => (
-                      <GraduatedCard key={winner.id} winner={winner} onToggleRef={(id, isRef) => toggleWinnerRef.mutate({ id, isReference: isRef })} />
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Market</h2>
+                    <p className="text-sm text-muted-foreground mt-1">$SCOUT token, active launches, and graduated projects.</p>
+                  </div>
+                  <div className="flex items-center gap-0 border border-foreground/10">
+                    {([
+                      { id: "scout-token" as const, label: "$SCOUT" },
+                      { id: "launches" as const, label: "Launches" },
+                      { id: "graduated" as const, label: "Graduated" },
+                    ]).map((tab, idx) => (
+                      <button
+                        key={tab.id}
+                        onClick={() => setMarketSubTab(tab.id)}
+                        className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors ${
+                          idx > 0 ? 'border-l border-foreground/10' : ''
+                        } ${
+                          marketSubTab === tab.id ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                        data-testid={`market-tab-${tab.id}`}
+                      >
+                        {tab.label}
+                      </button>
                     ))}
                   </div>
-                )}
-                <div className="border-t border-foreground/10 py-4">
-                  <AddWinnerCard onAdd={(data) => createWinner.mutate(data)} isPending={createWinner.isPending} />
                 </div>
 
-                <div className="border-t border-foreground/10 pt-4 mt-2">
-                  <a
-                    href="https://tokenmanager.coinbase.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground hover:text-foreground transition-colors underline"
-                    data-testid="link-token-manager"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                    Open Coinbase Token Manager
-                  </a>
-                </div>
-              </div>
-            )}
-
-            {/* ========== HISTORY LOG ========== */}
-            {activeTab === "history" && (
-              <div className="space-y-0">
-                <div className="mb-6">
-                  <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Decision Log</h2>
-                  <p className="text-sm text-muted-foreground mt-1">Every scouting decision, launch evaluation, and graduation event with full reasoning.</p>
-                </div>
-                
-                {loadingHistory ? (
-                  <div data-testid="skeleton-history">
-                    <SkeletonRow lines={2} />
-                    <SkeletonRow lines={2} />
-                    <SkeletonRow lines={2} />
-                    <SkeletonRow lines={2} />
-                  </div>
-                ) : historyData.length === 0 ? (
-                  <div className="py-16 text-center border-t border-foreground/10">
-                    <History className="h-8 w-8 text-muted-foreground/20 mx-auto mb-3" />
-                    <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">No History</p>
-                    <p className="text-sm text-muted-foreground">Agent decisions will appear here as you interact with BuilderScout.</p>
-                    <p className="text-xs text-muted-foreground/60 mt-2">Scout a tweet, start auto-scouting, or chat with the agent to see entries here.</p>
-                  </div>
-                ) : (
+                {marketSubTab === "scout-token" && <ScoutTokenPanel />}
+                {marketSubTab === "launches" && <TokenDashboard />}
+                {marketSubTab === "graduated" && (
                   <div>
-                    {historyData.map((log, index) => (
-                      <div key={log.id} className={`border-t border-foreground/10 py-4 hover:bg-foreground/[0.02] transition-colors ${index % 2 === 1 ? 'bg-foreground/[0.01]' : ''}`} data-testid={`log-${log.id}`}>
-                        <div className="flex justify-between items-start mb-1">
-                          <p className="text-sm font-medium text-foreground">{log.action}</p>
-                          <span className="font-mono text-[10px] text-muted-foreground shrink-0 ml-4">{timeAgo(log.createdAt)}</span>
+                    {winnersData.length > 0 && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-px border border-foreground/10 mb-6" data-testid="graduated-stats">
+                        <div className="p-3 bg-foreground/[0.02]">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Total</p>
+                          <p className="font-mono text-lg font-bold mt-1" data-testid="stat-total-graduated">{winnersData.length}</p>
                         </div>
-                        <p className="text-sm text-muted-foreground leading-relaxed break-words">{log.reason}</p>
+                        <div className="p-3 bg-foreground/[0.02]">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Vesting Active</p>
+                          <p className="font-mono text-lg font-bold mt-1 text-emerald-400" data-testid="stat-vesting-active">{winnersData.filter(w => w.vestingStatus === "active").length}</p>
+                        </div>
+                        <div className="p-3 bg-foreground/[0.02]">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Airdrops Done</p>
+                          <p className="font-mono text-lg font-bold mt-1 text-blue-400" data-testid="stat-airdrops-done">{winnersData.filter(w => w.airdropStatus === "distributed").length}</p>
+                        </div>
+                        <div className="p-3 bg-foreground/[0.02]">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">References</p>
+                          <p className="font-mono text-lg font-bold mt-1" data-testid="stat-references">{winnersData.filter(w => w.isReference).length}</p>
+                        </div>
                       </div>
-                    ))}
+                    )}
+
+                    {loadingWinners ? (
+                      <div data-testid="skeleton-graduated">
+                        <SkeletonRow />
+                        <SkeletonRow />
+                        <SkeletonRow />
+                      </div>
+                    ) : winnersData.length === 0 ? (
+                      <div className="py-16 text-center border-t border-foreground/10">
+                        <Award className="h-8 w-8 text-muted-foreground/20 mx-auto mb-3" />
+                        <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">No Graduated Projects</p>
+                        <p className="text-sm text-muted-foreground">Projects that hit volume targets will appear here after graduating to $SCOUT LP pairing.</p>
+                      </div>
+                    ) : (
+                      <div>
+                        {winnersData.map(winner => (
+                          <GraduatedCard key={winner.id} winner={winner} onToggleRef={(id, isRef) => toggleWinnerRef.mutate({ id, isReference: isRef })} />
+                        ))}
+                      </div>
+                    )}
+                    <div className="border-t border-foreground/10 py-4">
+                      <AddWinnerCard onAdd={(data) => createWinner.mutate(data)} isPending={createWinner.isPending} />
+                    </div>
+                    <div className="border-t border-foreground/10 pt-4 mt-2">
+                      <a
+                        href="https://tokenmanager.coinbase.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground hover:text-foreground transition-colors underline"
+                        data-testid="link-token-manager"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        Open Coinbase Token Manager
+                      </a>
+                    </div>
                   </div>
                 )}
               </div>
             )}
 
-            {/* ========== CONFIG ========== */}
-            {activeTab === "config" && (
-              <ConfigPanel configData={configData} updateConfig={updateConfig} isAdmin={user?.isAdmin} />
-            )}
-
-            {activeTab === "scout-token" && (
-              <ScoutTokenPanel />
-            )}
-
-            {activeTab === "tokens" && (
-              <TokenDashboard />
-            )}
-
-            {activeTab === "discover" && (
+            {/* ========== INTELLIGENCE (merged: Discover) ========== */}
+            {activeTab === "intelligence" && (
               <DiscoverBuildersPanel />
             )}
 
-            {activeTab === "bankr" && (
-              <BankrAgentPanel />
-            )}
+            {/* ========== SETTINGS (merged: Config + Decision Log) ========== */}
+            {activeTab === "config" && (
+              <div className="space-y-6">
+                <ConfigPanel configData={configData} updateConfig={updateConfig} isAdmin={user?.isAdmin} />
 
-            {activeTab === "how-it-works" && (
-              <HowItWorksPanel />
+                <div className="border-t border-foreground/10 pt-6">
+                  <div className="mb-4 flex items-center justify-between">
+                    <h3 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                      <History className="h-4 w-4" />
+                      Decision Log
+                    </h3>
+                    <span className="font-mono text-[10px] text-muted-foreground">{historyData.length} entries</span>
+                  </div>
+
+                  {loadingHistory ? (
+                    <div data-testid="skeleton-history">
+                      <SkeletonRow lines={2} />
+                      <SkeletonRow lines={2} />
+                    </div>
+                  ) : historyData.length === 0 ? (
+                    <div className="py-8 text-center">
+                      <History className="h-6 w-6 text-muted-foreground/20 mx-auto mb-2" />
+                      <p className="text-sm text-muted-foreground">No decisions logged yet.</p>
+                    </div>
+                  ) : (
+                    <div className={showAllHistory ? '' : 'max-h-[400px] overflow-y-auto'}>
+                      {(showAllHistory ? historyData : historyData.slice(0, 20)).map((log, index) => (
+                        <div key={log.id} className={`border-t border-foreground/10 py-3 hover:bg-foreground/[0.02] transition-colors ${index % 2 === 1 ? 'bg-foreground/[0.01]' : ''}`} data-testid={`log-${log.id}`}>
+                          <div className="flex justify-between items-start mb-1">
+                            <p className="text-sm font-medium text-foreground">{log.action}</p>
+                            <span className="font-mono text-[10px] text-muted-foreground shrink-0 ml-4">{timeAgo(log.createdAt)}</span>
+                          </div>
+                          <p className="text-sm text-muted-foreground leading-relaxed break-words">{log.reason}</p>
+                        </div>
+                      ))}
+                      {historyData.length > 20 && (
+                        <button
+                          onClick={() => setShowAllHistory(!showAllHistory)}
+                          className="w-full text-center py-3 font-mono text-[10px] text-muted-foreground hover:text-foreground transition-colors underline"
+                          data-testid="button-toggle-history"
+                        >
+                          {showAllHistory ? 'Show less' : `Show all ${historyData.length} entries`}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
 
           </div>
