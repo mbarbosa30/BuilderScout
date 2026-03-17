@@ -41,30 +41,32 @@ function percentileRank(values: number[], value: number | null): number {
 }
 
 function computeBqi(builder: Builder, allBuilders: Builder[]): { bqi: number; archetype: string } {
-  const extractSorted = (key: string): number[] => {
-    return allBuilders
-      .map(b => getCredNum(b, key))
-      .filter((v): v is number => v != null)
-      .sort((a, b) => a - b);
+  const getCredNumZero = (b: Builder, key: string): number => {
+    const val = getCredNum(b, key);
+    return val ?? 0;
   };
 
-  const allGhContribs = extractSorted("githubTotalContributions");
-  const allGhStars = extractSorted("githubStars");
-  const allGhRepos = extractSorted("githubRepositories");
-  const allGhCrypto = extractSorted("githubCryptoRepoCommits");
-  const allFcFollowers = extractSorted("farcasterFollowers");
-  const allContracts = extractSorted("onchainMainnetContractsDeployed");
-  const allContractTx = extractSorted("onchainTotalContractTx");
-  const allActiveContracts = extractSorted("onchainActiveContracts");
+  const extractAll = (key: string): number[] => {
+    return allBuilders.map(b => getCredNumZero(b, key));
+  };
+
+  const allGhContribs = extractAll("githubTotalContributions");
+  const allGhStars = extractAll("githubStars");
+  const allGhRepos = extractAll("githubRepositories");
+  const allGhCrypto = extractAll("githubCryptoRepoCommits");
+  const allFcFollowers = extractAll("farcasterFollowers");
+  const allContracts = extractAll("onchainMainnetContractsDeployed");
+  const allContractTx = extractAll("onchainTotalContractTx");
+  const allActiveContracts = extractAll("onchainActiveContracts");
 
   const codeScore = (
-    percentileRank(allGhContribs, getCredNum(builder, "githubTotalContributions")) * 0.4 +
-    percentileRank(allGhStars, getCredNum(builder, "githubStars")) * 0.25 +
-    percentileRank(allGhRepos, getCredNum(builder, "githubRepositories")) * 0.2 +
-    percentileRank(allGhCrypto, getCredNum(builder, "githubCryptoRepoCommits")) * 0.15
+    percentileRank(allGhContribs, getCredNumZero(builder, "githubTotalContributions")) * 0.4 +
+    percentileRank(allGhStars, getCredNumZero(builder, "githubStars")) * 0.25 +
+    percentileRank(allGhRepos, getCredNumZero(builder, "githubRepositories")) * 0.2 +
+    percentileRank(allGhCrypto, getCredNumZero(builder, "githubCryptoRepoCommits")) * 0.15
   );
 
-  const fcF = getCredNum(builder, "farcasterFollowers");
+  const fcF = getCredNumZero(builder, "farcasterFollowers");
   const hasTwitter = builder.twitterHandle ? 1 : 0;
   const socialScore = (
     percentileRank(allFcFollowers, fcF) * 0.7 +
@@ -72,9 +74,9 @@ function computeBqi(builder: Builder, allBuilders: Builder[]): { bqi: number; ar
   );
 
   const onchainScore = (
-    percentileRank(allContracts, getCredNum(builder, "onchainMainnetContractsDeployed")) * 0.5 +
-    percentileRank(allContractTx, getCredNum(builder, "onchainTotalContractTx")) * 0.35 +
-    percentileRank(allActiveContracts, getCredNum(builder, "onchainActiveContracts")) * 0.15
+    percentileRank(allContracts, getCredNumZero(builder, "onchainMainnetContractsDeployed")) * 0.5 +
+    percentileRank(allContractTx, getCredNumZero(builder, "onchainTotalContractTx")) * 0.35 +
+    percentileRank(allActiveContracts, getCredNumZero(builder, "onchainActiveContracts")) * 0.15
   );
 
   const creds = builder.credentials as Record<string, unknown> | null;

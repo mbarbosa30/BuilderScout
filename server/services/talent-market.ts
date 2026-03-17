@@ -35,13 +35,16 @@ export async function claimInitialBalance(userId: string): Promise<ScoutBalance>
   if (bal.lastClaimedAt) {
     throw new Error("Already claimed initial balance");
   }
-  const [updated] = await db.update(scoutBalances).set({
+  const result = await db.update(scoutBalances).set({
     balance: round4(bal.balance + INITIAL_CLAIM_AMOUNT),
     totalDeposited: round4(bal.totalDeposited + INITIAL_CLAIM_AMOUNT),
     lastClaimedAt: new Date(),
     updatedAt: new Date(),
-  }).where(eq(scoutBalances.userId, userId)).returning();
-  return updated;
+  }).where(and(eq(scoutBalances.userId, userId), sql`${scoutBalances.lastClaimedAt} IS NULL`)).returning();
+  if (result.length === 0) {
+    throw new Error("Already claimed initial balance");
+  }
+  return result[0];
 }
 
 export async function adminAdjustBalance(userId: string, amount: number, reason: string): Promise<ScoutBalance> {
