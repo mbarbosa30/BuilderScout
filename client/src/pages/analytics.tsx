@@ -565,8 +565,13 @@ export default function AnalyticsPage() {
             testId="stat-top-conversion"
           />
           <StatCard
-            label="Scouted Projects"
-            value={String(intelligence?.totalScouts ?? scouts.length)}
+            label="Scouted This Week"
+            value={String(scouts.filter(s => {
+              const d = new Date(s.createdAt);
+              const now = new Date();
+              return (now.getTime() - d.getTime()) < 7 * 24 * 60 * 60 * 1000;
+            }).length)}
+            sub={`${intelligence?.totalScouts ?? scouts.length} total`}
             testId="stat-top-scouted"
           />
           <StatCard
