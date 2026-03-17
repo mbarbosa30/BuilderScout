@@ -102,11 +102,11 @@ export async function lockScout(userId: string, builderId: number, amount: numbe
   const amountToPool = round4(amount * (1 - BUILDER_BUY_FEE_RATE));
 
   return await db.transaction(async (tx) => {
-    const [bal] = await tx.select().from(scoutBalances).where(eq(scoutBalances.userId, userId));
+    const [bal] = await tx.select().from(scoutBalances).where(eq(scoutBalances.userId, userId)).for("update");
     if (!bal) throw new Error("No balance record. Claim initial balance first.");
     if (bal.balance < amount) throw new Error("Insufficient SCOUT balance");
 
-    let [stats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId));
+    let [stats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId)).for("update");
     if (!stats) {
       const [created] = await tx.insert(builderMarketStats).values({
         builderId,
@@ -214,20 +214,21 @@ export async function unlockScout(userId: string, builderId: number, sharesToSel
 
   return await db.transaction(async (tx) => {
     const [pos] = await tx.select().from(marketPositions)
-      .where(and(eq(marketPositions.userId, userId), eq(marketPositions.builderId, builderId)));
+      .where(and(eq(marketPositions.userId, userId), eq(marketPositions.builderId, builderId)))
+      .for("update");
 
     if (!pos || pos.shares <= 0) throw new Error("No position found");
     if (sharesToSell > pos.shares * 1.001) throw new Error("Cannot sell more shares than owned");
 
     const actualSharesToSell = round4(Math.min(sharesToSell, pos.shares));
 
-    const [stats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId));
+    const [stats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId)).for("update");
     if (!stats) throw new Error("Builder market stats not found");
 
     const currentPrice = computeSharePrice(stats.totalScoutLocked, stats.totalShares);
     const scoutReturned = round4(actualSharesToSell * currentPrice);
 
-    const [bal] = await tx.select().from(scoutBalances).where(eq(scoutBalances.userId, userId));
+    const [bal] = await tx.select().from(scoutBalances).where(eq(scoutBalances.userId, userId)).for("update");
     if (!bal) throw new Error("No balance record found");
 
     await tx.update(scoutBalances).set({

@@ -2658,7 +2658,9 @@ export async function registerRoutes(
         const successPercent = successHandles.size > 0 ? (successWithCred / successHandles.size) * 100 : 0;
         const nonSuccessCount2 = allBuilders.length - successHandles.size;
         const nonSuccessPercent = nonSuccessCount2 > 0 ? (nonSuccessWithCred / nonSuccessCount2) * 100 : 0;
-        const liftRatio = nonSuccessPercent > 0 ? successPercent / nonSuccessPercent : null;
+        const baseRate = allBuilders.length > 0 ? successHandles.size / allBuilders.length : 0;
+        const credSuccessRate = totalWithCred > 0 ? successWithCred / totalWithCred : 0;
+        const liftRatio = baseRate > 0 ? credSuccessRate / baseRate : null;
 
         if (totalWithCred > 0) {
           credentialSuccessCorrelation.push({
@@ -2717,13 +2719,10 @@ export async function registerRoutes(
         };
       });
 
-      const baseSuccessRate = allBuilders.length > 0 ? successHandles.size / allBuilders.length : 0;
       const liftMap = new Map<string, number>();
       for (const c of credentialSuccessCorrelation) {
-        if (c.totalCount > 0 && baseSuccessRate > 0) {
-          const credSuccessRate = c.successCount / c.totalCount;
-          const lift = credSuccessRate / baseSuccessRate;
-          if (lift > 0) liftMap.set(c.credential, lift);
+        if (c.liftRatio != null && c.liftRatio > 0) {
+          liftMap.set(c.credential, c.liftRatio);
         }
       }
 
