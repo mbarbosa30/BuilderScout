@@ -305,9 +305,9 @@ export async function registerRoutes(
       if (!query) return res.status(400).json({ error: "Query parameter 'q' is required" });
       const tweets = await twitter.searchTweets(query, maxResults);
       res.json(tweets);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Twitter search error:", err);
-      res.status(500).json({ error: err.message || "Failed to search tweets" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to search tweets") });
     }
   });
 
@@ -324,9 +324,9 @@ export async function registerRoutes(
         reason: `Replied to tweet ${tweetId}: "${text.substring(0, 80)}"`,
       });
       res.json(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Twitter reply error:", err);
-      res.status(500).json({ error: err.message || "Failed to post reply" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to post reply") });
     }
   });
 
@@ -343,9 +343,9 @@ export async function registerRoutes(
         reason: `DM to user ${userId}: "${text.substring(0, 80)}"`,
       });
       res.json(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Twitter DM error:", err);
-      res.status(500).json({ error: err.message || "Failed to send DM" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to send DM") });
     }
   });
 
@@ -355,9 +355,9 @@ export async function registerRoutes(
       const user = await twitter.getUserByUsername(username);
       if (!user) return res.status(404).json({ error: "User not found" });
       res.json(user);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Twitter user lookup error:", err);
-      res.status(500).json({ error: err.message || "Failed to look up user" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to look up user") });
     }
   });
 
@@ -366,9 +366,9 @@ export async function registerRoutes(
       const username = req.params.username as string;
       const following = await twitter.getFollowing(username, 200);
       res.json({ accounts: following, count: following.length });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Twitter following error:", err);
-      res.status(500).json({ error: err.message || "Failed to get following list" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get following list") });
     }
   });
 
@@ -381,9 +381,9 @@ export async function registerRoutes(
       const profile = await talent.getProfile(id, accountSource);
       if (!profile) return res.status(404).json({ error: "Profile not found" });
       res.json(profile);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Talent profile error:", err);
-      res.status(500).json({ error: err.message || "Failed to fetch profile" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch profile") });
     }
   });
 
@@ -395,9 +395,9 @@ export async function registerRoutes(
       const score = await talent.getScore(id, accountSource);
       if (!score) return res.status(404).json({ error: "Score not found" });
       res.json(score);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Talent score error:", err);
-      res.status(500).json({ error: err.message || "Failed to fetch score" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch score") });
     }
   });
 
@@ -408,9 +408,9 @@ export async function registerRoutes(
       const page = parseInt(req.query.page as string) || 1;
       const result = await talent.searchByIdentity(query, page);
       res.json(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Talent search error:", err);
-      res.status(500).json({ error: err.message || "Failed to search profiles" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to search profiles") });
     }
   });
 
@@ -420,9 +420,9 @@ export async function registerRoutes(
       const perPage = parseInt(req.query.per_page as string) || 20;
       const result = await talent.getTopBuilders(page, perPage);
       res.json(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Talent top builders error:", err);
-      res.status(500).json({ error: err.message || "Failed to fetch top builders" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch top builders") });
     }
   });
 
@@ -439,9 +439,9 @@ export async function registerRoutes(
         total: profiles.length,
         withTwitter: profiles.filter((p) => p.twitterHandle).length,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Talent discover error:", err);
-      res.status(500).json({ error: err.message || "Failed to discover builders" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to discover builders") });
     }
   });
 
@@ -449,9 +449,9 @@ export async function registerRoutes(
     try {
       const credentials = await talent.getCredentialsMeta();
       res.json(credentials);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Talent credentials meta error:", err);
-      res.status(500).json({ error: err.message || "Failed to fetch credentials" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch credentials") });
     }
   });
 
@@ -469,8 +469,8 @@ export async function registerRoutes(
       if (!options.limit) options.limit = 100;
       const builders = await storage.getBuilders(options);
       res.json(builders);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to fetch builders" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch builders") });
     }
   });
 
@@ -478,8 +478,8 @@ export async function registerRoutes(
     try {
       const stats = await storage.getBuildersStats();
       res.json(stats);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to fetch builder stats" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch builder stats") });
     }
   });
 
@@ -492,9 +492,9 @@ export async function registerRoutes(
         reason: `Fetched ${result.fetched} builders: ${result.created} new, ${result.updated} updated. Total: ${result.total}.`,
       });
       res.json(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Builder sync error:", err);
-      res.status(500).json({ error: err.message || "Failed to sync builders" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to sync builders") });
     }
   });
 
@@ -517,9 +517,9 @@ export async function registerRoutes(
         reason: `Added @${twitterHandle.replace(/^@/, "")} to builder database${builder.githubHandle ? ` (GitHub: ${builder.githubHandle})` : ""}.`,
       });
       res.status(201).json(builder);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Builder add error:", err);
-      res.status(500).json({ error: err.message || "Failed to add builder" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to add builder") });
     }
   });
 
@@ -531,8 +531,8 @@ export async function registerRoutes(
         reason: `Cleared all ${deleted} builders from the database.`,
       });
       res.json({ deleted });
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to clear builders" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to clear builders") });
     }
   });
 
@@ -542,8 +542,8 @@ export async function registerRoutes(
       if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
       await storage.deleteBuilder(id);
       res.status(204).send();
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to delete builder" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to delete builder") });
     }
   });
 
@@ -554,8 +554,8 @@ export async function registerRoutes(
       const existing = await storage.getBuilderReview(id);
       if (!existing) return res.status(404).json({ error: "No review found for this builder" });
       res.json(existing);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to fetch review" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch review") });
     }
   });
 
@@ -567,9 +567,9 @@ export async function registerRoutes(
       if (!builder) return res.status(404).json({ error: "Builder not found" });
       const result = await review.deepReviewBuilder(builder);
       res.json(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Deep review error:", err);
-      res.status(500).json({ error: err.message || "Failed to perform deep review" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to perform deep review") });
     }
   });
 
@@ -581,9 +581,9 @@ export async function registerRoutes(
       if (!builder) return res.status(404).json({ error: "Builder not found" });
       const explanation = await radarExplanation.getOrGenerateExplanation(id);
       res.json(explanation);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Radar explanation error:", err);
-      res.status(500).json({ error: err.message || "Failed to generate radar explanation" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to generate radar explanation") });
     }
   });
 
@@ -595,9 +595,9 @@ export async function registerRoutes(
       if (!builder) return res.status(404).json({ error: "Builder not found" });
       const explanation = await radarExplanation.getOrGenerateExplanation(id, true);
       res.json(explanation);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Radar explanation regenerate error:", err);
-      res.status(500).json({ error: err.message || "Failed to regenerate radar explanation" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to regenerate radar explanation") });
     }
   });
 
@@ -609,8 +609,8 @@ export async function registerRoutes(
       if (!builder) return res.status(404).json({ error: "Builder not found" });
       if (builder.traction) return res.json(builder.traction);
       return res.json({});
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to fetch traction data" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch traction data") });
     }
   });
 
@@ -624,9 +624,9 @@ export async function registerRoutes(
       const result = await traction.analyzeBuilderTraction(builder.githubHandle, builder.twitterHandle);
       await storage.updateBuilderTraction(id, result);
       res.json(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Traction analysis error:", err);
-      res.status(500).json({ error: err.message || "Failed to analyze traction" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to analyze traction") });
     }
   });
 
@@ -640,7 +640,7 @@ export async function registerRoutes(
       const stored = builder.selfclawAgents as any;
       if (stored && stored.agents) return res.json(stored);
       return res.json({ agentCount: 0, agents: [] });
-    } catch (err: any) {
+    } catch (err: unknown) {
       res.status(500).json({ error: "Failed to fetch agent data" });
     }
   });
@@ -653,8 +653,8 @@ export async function registerRoutes(
       if (!builder) return res.status(404).json({ error: "Builder not found" });
       if (builder.credentials) return res.json(builder.credentials);
       return res.json({});
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to fetch credentials" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch credentials") });
     }
   });
 
@@ -673,9 +673,9 @@ export async function registerRoutes(
       }
       await storage.updateBuilderCredentials(id, result);
       res.json(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Credentials fetch error:", err);
-      res.status(500).json({ error: err.message || "Failed to fetch credentials" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch credentials") });
     }
   });
 
@@ -684,8 +684,8 @@ export async function registerRoutes(
     try {
       const stats = await storage.getBuilderSnapshotStats();
       res.json(stats);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to fetch snapshot stats" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch snapshot stats") });
     }
   });
 
@@ -697,8 +697,8 @@ export async function registerRoutes(
       const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
       const snapshots = await storage.getBuilderSnapshots(id, since);
       res.json(snapshots);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to fetch builder snapshots" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch builder snapshots") });
     }
   });
 
@@ -728,9 +728,9 @@ export async function registerRoutes(
         });
         res.json(result);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Builder snapshot capture error:", err);
-      res.status(500).json({ error: err.message || "Failed to capture builder snapshots" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to capture builder snapshots") });
     }
   });
 
@@ -814,9 +814,9 @@ export async function registerRoutes(
         builder: updated,
         talentCorrelation: talentCorrelation || { found: false },
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Wallet verification error:", err);
-      res.status(500).json({ error: err.message || "Failed to verify wallet" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to verify wallet") });
     }
   });
 
@@ -848,8 +848,8 @@ export async function registerRoutes(
       }
 
       res.json({ success: true, builder: updated });
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to set builder code" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to set builder code") });
     }
   });
 
@@ -929,8 +929,8 @@ export async function registerRoutes(
       }
 
       res.json({ ...result, source: "builder" });
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to get builder code for token" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get builder code for token") });
     }
   });
 
@@ -959,8 +959,8 @@ export async function registerRoutes(
           talentLinked: b.talentId && !b.talentId.startsWith("manual_"),
         })),
       });
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to get builder code registry" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get builder code registry") });
     }
   });
 
@@ -986,7 +986,7 @@ export async function registerRoutes(
         page: req.query.page ? parseInt(req.query.page as string) : 1,
       });
       res.json(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Builder events error:", err);
       res.status(500).json({ error: "Failed to fetch builder events" });
     }
@@ -1006,7 +1006,7 @@ export async function registerRoutes(
       const perPage = req.query.perPage ? parseInt(req.query.perPage as string) : 25;
       const result = await talent.getRecentEventsByType(type, dateRange, page, perPage);
       res.json(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Recent events error:", err);
       res.status(500).json({ error: "Failed to fetch recent events" });
     }
@@ -1019,9 +1019,9 @@ export async function registerRoutes(
       if (!query) return res.status(400).json({ error: "Query parameter 'q' is required" });
       const pairs = await dexscreener.searchPairs(query);
       res.json(pairs);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("DexScreener search error:", err);
-      res.status(500).json({ error: err.message || "Failed to search pairs" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to search pairs") });
     }
   });
 
@@ -1030,9 +1030,9 @@ export async function registerRoutes(
       const address = req.params.address as string;
       const pairs = await dexscreener.getTokenPairs(address);
       res.json(pairs);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("DexScreener token pairs error:", err);
-      res.status(500).json({ error: err.message || "Failed to fetch token pairs" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch token pairs") });
     }
   });
 
@@ -1042,9 +1042,9 @@ export async function registerRoutes(
       const pair = await dexscreener.getPairByChain(chainId, pairAddress);
       if (!pair) return res.status(404).json({ error: "Pair not found" });
       res.json(pair);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("DexScreener pair error:", err);
-      res.status(500).json({ error: err.message || "Failed to fetch pair" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch pair") });
     }
   });
 
@@ -1053,9 +1053,9 @@ export async function registerRoutes(
       const symbol = req.params.symbol as string;
       const pairs = await dexscreener.getBasePairs(symbol);
       res.json(pairs);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("DexScreener base pairs error:", err);
-      res.status(500).json({ error: err.message || "Failed to fetch Base pairs" });
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch Base pairs") });
     }
   });
 
@@ -1092,8 +1092,8 @@ export async function registerRoutes(
       }
 
       res.json(results);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to fetch token data" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch token data") });
     }
   });
 
@@ -1162,7 +1162,7 @@ export async function registerRoutes(
           return { ...p, capitalEfficiency: liq > 0 ? (vol * 0.01 / liq) * 365 * 100 : null };
         }),
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       res.status(500).json({ error: "Failed to fetch SCOUT token data" });
     }
   });
@@ -1178,7 +1178,7 @@ export async function registerRoutes(
         liquidity: totalLiquidity,
         marketCap: mainPair?.marketCap || null,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       res.status(500).json({ error: "Failed to fetch SCOUT summary" });
     }
   });
@@ -1320,7 +1320,7 @@ export async function registerRoutes(
         partnerAnalytics,
         aggregateByQuote,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       res.status(500).json({ error: "Failed to compute analytics" });
     }
   });
@@ -1557,7 +1557,7 @@ export async function registerRoutes(
         volumeProfile,
         comparativePerformance,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       res.status(500).json({ error: "Failed to compute historical analytics" });
     }
   });
@@ -1788,7 +1788,7 @@ export async function registerRoutes(
           fdv,
         },
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       res.status(500).json({ error: "Failed to compute valuations" });
     }
   });
@@ -1848,8 +1848,8 @@ export async function registerRoutes(
       const grade = overall > 70 ? "strong" : overall > 40 ? "developing" : "early";
 
       res.json({ scores, overall, grade });
-    } catch (err: any) {
-      console.error("[fair-launch-score] Error:", err?.message || err);
+    } catch (err: unknown) {
+      console.error("[fair-launch-score] Error:", err instanceof Error ? err.message : err);
       res.status(500).json({ error: "Failed to compute fair launch score" });
     }
   });
@@ -1892,7 +1892,7 @@ export async function registerRoutes(
       }
 
       res.json(portfolio);
-    } catch (err: any) {
+    } catch (err: unknown) {
       res.status(500).json({ error: "Failed to fetch portfolio data" });
     }
   });
@@ -1967,7 +1967,7 @@ export async function registerRoutes(
       }
 
       res.json({ snapshots, liquidityFlow, bollingerBands, volumeFlow, feeRevenue });
-    } catch (err: any) {
+    } catch (err: unknown) {
       res.status(500).json({ error: "Failed to fetch SCOUT history" });
     }
   });
@@ -1991,7 +1991,7 @@ export async function registerRoutes(
       }
 
       res.json(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       res.status(500).json({ error: "Failed to fetch portfolio history" });
     }
   });
@@ -2053,7 +2053,7 @@ export async function registerRoutes(
       }
 
       res.json({ tokens: tokenList.map(t => t.ticker), matrix });
-    } catch (err: any) {
+    } catch (err: unknown) {
       res.status(500).json({ error: "Failed to compute correlation matrix" });
     }
   });
@@ -2115,7 +2115,7 @@ export async function registerRoutes(
         builderFeeShare: BUILDER_SHARE,
         swapFeeRate: SWAP_FEE_RATE_BR,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       res.status(500).json({ error: "Failed to compute builder revenue" });
     }
   });
@@ -2144,7 +2144,7 @@ export async function registerRoutes(
       } else {
         res.json({ holders: [], totalHolders: 0, topHolderConcentration: 0, note: "Basescan API limit or no data" });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       res.json({ holders: [], totalHolders: 0, topHolderConcentration: 0, note: "Failed to fetch holder data" });
     }
   });
@@ -2182,7 +2182,7 @@ export async function registerRoutes(
       }));
 
       res.json({ poolImpacts, aggregateImpacts, totalLiquidity: totalLiq });
-    } catch (err: any) {
+    } catch (err: unknown) {
       res.status(500).json({ error: "Failed to compute price impact" });
     }
   });
@@ -2197,7 +2197,7 @@ export async function registerRoutes(
       if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
       const info = await bankr.getUserInfo();
       res.json(info);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Bankr user info error:", err);
       res.status(500).json({ error: "Failed to fetch Bankr user info" });
     }
@@ -2209,7 +2209,7 @@ export async function registerRoutes(
       const chain = req.query.chain as string | undefined;
       const balances = await bankr.getBalances(chain);
       res.json(balances);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Bankr balances error:", err);
       res.status(500).json({ error: "Failed to fetch Bankr balances" });
     }
@@ -2222,8 +2222,8 @@ export async function registerRoutes(
       const { prompt } = schema.parse(req.body);
       const result = await bankr.submitPrompt(prompt);
       res.json(result);
-    } catch (err: any) {
-      if (err.name === "ZodError") return res.status(400).json({ error: "Invalid prompt" });
+    } catch (err: unknown) {
+      if ((err instanceof Error && err.name === "ZodError")) return res.status(400).json({ error: "Invalid prompt" });
       console.error("Bankr prompt error:", err);
       res.status(500).json({ error: "Failed to submit prompt" });
     }
@@ -2236,7 +2236,7 @@ export async function registerRoutes(
       if (!/^[\w-]+$/.test(jobId)) return res.status(400).json({ error: "Invalid job ID" });
       const status = await bankr.getJobStatus(jobId);
       res.json(status);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Bankr job status error:", err);
       res.status(500).json({ error: "Failed to fetch job status" });
     }
@@ -2252,8 +2252,8 @@ export async function registerRoutes(
     try {
       const status = await bankrSignals.getProviderStatus();
       res.json(status);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to check signals status" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to check signals status") });
     }
   });
 
@@ -2263,8 +2263,8 @@ export async function registerRoutes(
       const result = await bankrSignals.registerProvider();
       if (!result.success) return res.status(502).json({ error: result.message });
       res.json(result);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to register as signal provider" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to register as signal provider") });
     }
   });
 
@@ -2286,8 +2286,8 @@ export async function registerRoutes(
       const params = schema.parse(req.body);
       const result = await bankr.simulateToken(params);
       res.json(result);
-    } catch (err: any) {
-      if (err.name === "ZodError") return res.status(400).json({ error: "Invalid deploy parameters" });
+    } catch (err: unknown) {
+      if ((err instanceof Error && err.name === "ZodError")) return res.status(400).json({ error: "Invalid deploy parameters" });
       console.error("Bankr simulate error:", err);
       res.status(500).json({ error: "Failed to simulate token deploy" });
     }
@@ -2359,8 +2359,8 @@ export async function registerRoutes(
       }
 
       res.status(201).json(result);
-    } catch (err: any) {
-      if (err.name === "ZodError") return res.status(400).json({ error: "Invalid deploy parameters" });
+    } catch (err: unknown) {
+      if ((err instanceof Error && err.name === "ZodError")) return res.status(400).json({ error: "Invalid deploy parameters" });
       console.error("Bankr deploy error:", err);
       res.status(500).json({ error: "Failed to deploy token" });
     }
@@ -2375,8 +2375,8 @@ export async function registerRoutes(
     try {
       await scout.startScouting();
       res.json({ message: "Scouting started", ...scout.getScoutStatus() });
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(400).json({ error: (err instanceof Error ? err.message : "Unknown error") });
     }
   });
 
@@ -2393,8 +2393,8 @@ export async function registerRoutes(
       }
       const result = await scout.evaluateTweetUrl(url);
       res.json(result);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(400).json({ error: (err instanceof Error ? err.message : "Unknown error") });
     }
   });
 
@@ -2402,8 +2402,8 @@ export async function registerRoutes(
     try {
       const result = await scout.triggerManualScan();
       res.json(result);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Unknown error") });
     }
   });
 
@@ -2858,8 +2858,8 @@ export async function registerRoutes(
       const userId = req.session.userId!;
       const balance = await talentMarket.getOrCreateBalance(userId);
       res.json(balance);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to get balance" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get balance") });
     }
   });
 
@@ -2868,8 +2868,8 @@ export async function registerRoutes(
       const userId = req.session.userId!;
       const balance = await talentMarket.claimInitialBalance(userId);
       res.json(balance);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message || "Failed to claim balance" });
+    } catch (err: unknown) {
+      res.status(400).json({ error: (err instanceof Error ? err.message : "Failed to claim balance") });
     }
   });
 
@@ -2879,8 +2879,8 @@ export async function registerRoutes(
       if (!userId || amount == null) return res.status(400).json({ error: "userId and amount required" });
       const balance = await talentMarket.adminAdjustBalance(userId, Number(amount), reason || "Admin adjustment");
       res.json(balance);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message || "Failed to adjust balance" });
+    } catch (err: unknown) {
+      res.status(400).json({ error: (err instanceof Error ? err.message : "Failed to adjust balance") });
     }
   });
 
@@ -2896,8 +2896,8 @@ export async function registerRoutes(
       const userId = req.session.userId!;
       const result = await talentMarket.lockScout(userId, parsed.data.builderId, parsed.data.amount);
       res.json(result);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message || "Failed to lock SCOUT" });
+    } catch (err: unknown) {
+      res.status(400).json({ error: (err instanceof Error ? err.message : "Failed to lock SCOUT") });
     }
   });
 
@@ -2913,8 +2913,8 @@ export async function registerRoutes(
       const userId = req.session.userId!;
       const result = await talentMarket.unlockScout(userId, parsed.data.builderId, parsed.data.shares);
       res.json(result);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message || "Failed to unlock SCOUT" });
+    } catch (err: unknown) {
+      res.status(400).json({ error: (err instanceof Error ? err.message : "Failed to unlock SCOUT") });
     }
   });
 
@@ -2923,8 +2923,8 @@ export async function registerRoutes(
       const userId = req.session.userId!;
       const positions = await talentMarket.getUserPositions(userId);
       res.json(positions);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to get positions" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get positions") });
     }
   });
 
@@ -2935,8 +2935,8 @@ export async function registerRoutes(
       const data = await talentMarket.getBuilderMarketData(builderId);
       if (!data) return res.status(404).json({ error: "Builder not found" });
       res.json(data);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to get builder market data" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get builder market data") });
     }
   });
 
@@ -2946,8 +2946,8 @@ export async function registerRoutes(
       const offset = parseInt(req.query.offset as string) || 0;
       const leaderboard = await talentMarket.getMarketLeaderboard(limit, offset);
       res.json(leaderboard);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to get leaderboard" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get leaderboard") });
     }
   });
 
@@ -2956,8 +2956,8 @@ export async function registerRoutes(
       const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
       const topScouts = await talentMarket.getTopScouts(limit);
       res.json(topScouts);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to get top scouts" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get top scouts") });
     }
   });
 
@@ -2965,8 +2965,8 @@ export async function registerRoutes(
     try {
       const overview = await talentMarket.getMarketOverview();
       res.json(overview);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to get market overview" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get market overview") });
     }
   });
 
@@ -2988,8 +2988,8 @@ export async function registerRoutes(
       const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
       const history = await talentMarket.getScoreHistory(builderId, since);
       res.json(history);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message || "Failed to get score history" });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get score history") });
     
     }
   });
