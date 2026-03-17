@@ -296,6 +296,10 @@ const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?:
 export default function AnalyticsPage() {
   const [historyDays, setHistoryDays] = useState(7);
   const [activeSection, setActiveSection] = useState<string>("market");
+  const [hiddenSortField, setHiddenSortField] = useState<"bqi" | "score">("bqi");
+  const [hiddenSortAsc, setHiddenSortAsc] = useState(false);
+  const [hiddenMinBqi, setHiddenMinBqi] = useState(0);
+  const [hiddenArchetypeFilter, setHiddenArchetypeFilter] = useState<string>("all");
 
   const { data: summary } = useQuery<ScoutSummary>({
     queryKey: ["/api/scout-token/summary"],
@@ -543,6 +547,20 @@ export default function AnalyticsPage() {
       liftRatio: c.liftRatio,
     }));
   }, [intelligence]);
+
+  const filteredHiddenPotential = useMemo(() => {
+    if (!intelligence?.hiddenPotential) return [];
+    let filtered = intelligence.hiddenPotential.filter(b => b.builderQualityIndex >= hiddenMinBqi);
+    if (hiddenArchetypeFilter !== "all") {
+      filtered = filtered.filter(b => b.archetype === hiddenArchetypeFilter);
+    }
+    filtered.sort((a, b) => {
+      const aVal = hiddenSortField === "bqi" ? a.builderQualityIndex : a.score;
+      const bVal = hiddenSortField === "bqi" ? b.builderQualityIndex : b.score;
+      return hiddenSortAsc ? aVal - bVal : bVal - aVal;
+    });
+    return filtered;
+  }, [intelligence, hiddenMinBqi, hiddenArchetypeFilter, hiddenSortField, hiddenSortAsc]);
 
   const sections = [
     { id: "market", label: "Market", icon: TrendingUp },
@@ -1333,13 +1351,27 @@ export default function AnalyticsPage() {
             {intelligence?.hiddenPotential && intelligence.hiddenPotential.length > 0 && (
               <ChartCard>
                 <ChartLabel text="High-Score Builders Without Tokens" />
+                <div className="flex flex-wrap items-center gap-3 mb-3 px-1">
+                  <label className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
+                    Min BQI:
+                    <input type="number" min={0} max={100} value={hiddenMinBqi} onChange={e => setHiddenMinBqi(Number(e.target.value) || 0)} className="w-14 bg-foreground/5 border border-foreground/10 rounded px-1.5 py-0.5 text-[10px] font-mono" data-testid="input-hidden-min-bqi" />
+                  </label>
+                  <label className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
+                    Archetype:
+                    <select value={hiddenArchetypeFilter} onChange={e => setHiddenArchetypeFilter(e.target.value)} className="bg-foreground/5 border border-foreground/10 rounded px-1.5 py-0.5 text-[10px] font-mono" data-testid="select-hidden-archetype">
+                      <option value="all">All</option>
+                      {Object.keys(ARCHETYPE_COLORS).map(a => <option key={a} value={a}>{a}</option>)}
+                    </select>
+                  </label>
+                  <span className="text-[10px] font-mono text-muted-foreground/60">{filteredHiddenPotential.length} results</span>
+                </div>
                 <div className="overflow-x-auto" data-testid="table-hidden-potential">
                   <table className="w-full font-mono text-xs">
                     <thead>
                       <tr className="border-b border-foreground/10">
                         <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Builder</th>
-                        <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">BQI</th>
-                        <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Score</th>
+                        <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px] cursor-pointer select-none" onClick={() => { if (hiddenSortField === "bqi") setHiddenSortAsc(!hiddenSortAsc); else { setHiddenSortField("bqi"); setHiddenSortAsc(false); } }} data-testid="sort-bqi">BQI {hiddenSortField === "bqi" ? (hiddenSortAsc ? "\u25B2" : "\u25BC") : ""}</th>
+                        <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px] cursor-pointer select-none" onClick={() => { if (hiddenSortField === "score") setHiddenSortAsc(!hiddenSortAsc); else { setHiddenSortField("score"); setHiddenSortAsc(false); } }} data-testid="sort-score">Score {hiddenSortField === "score" ? (hiddenSortAsc ? "\u25B2" : "\u25BC") : ""}</th>
                         <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Archetype</th>
                         <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Role</th>
                         <th className="text-center py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Verified</th>
@@ -1350,7 +1382,7 @@ export default function AnalyticsPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {intelligence.hiddenPotential.map((b, i) => (
+                      {filteredHiddenPotential.map((b, i) => (
                         <tr key={i} className="border-b border-foreground/5 hover:bg-foreground/[0.02]" data-testid={`row-hidden-${i}`}>
                           <td className="py-2 font-medium">{b.name}</td>
                           <td className="py-2 text-right">

@@ -2363,14 +2363,14 @@ export async function registerRoutes(
         return (below + 0.5 * equal) / values.length;
       };
 
-      const allGhContribs = allBuilders.map(b => getCredNum(b, "githubTotalContributions")).filter(v => v > 0);
-      const allGhStars = allBuilders.map(b => getCredNum(b, "githubStars")).filter(v => v > 0);
-      const allGhRepos = allBuilders.map(b => getCredNum(b, "githubRepositories")).filter(v => v > 0);
-      const allGhCrypto = allBuilders.map(b => getCredNum(b, "githubCryptoRepoCommits")).filter(v => v > 0);
-      const allFcFollowers = allBuilders.map(b => getCredNum(b, "farcasterFollowers")).filter(v => v > 0);
-      const allContracts = allBuilders.map(b => getCredNum(b, "onchainMainnetContractsDeployed")).filter(v => v > 0);
-      const allContractTx = allBuilders.map(b => getCredNum(b, "onchainTotalContractTx")).filter(v => v > 0);
-      const allActiveContracts = allBuilders.map(b => getCredNum(b, "onchainActiveContracts")).filter(v => v > 0);
+      const allGhContribs = allBuilders.map(b => getCredNum(b, "githubTotalContributions"));
+      const allGhStars = allBuilders.map(b => getCredNum(b, "githubStars"));
+      const allGhRepos = allBuilders.map(b => getCredNum(b, "githubRepositories"));
+      const allGhCrypto = allBuilders.map(b => getCredNum(b, "githubCryptoRepoCommits"));
+      const allFcFollowers = allBuilders.map(b => getCredNum(b, "farcasterFollowers"));
+      const allContracts = allBuilders.map(b => getCredNum(b, "onchainMainnetContractsDeployed"));
+      const allContractTx = allBuilders.map(b => getCredNum(b, "onchainTotalContractTx"));
+      const allActiveContracts = allBuilders.map(b => getCredNum(b, "onchainActiveContracts"));
 
       const ARCHETYPE_COLORS: Record<string, string> = {
         "Code-First": "#3b82f6",
