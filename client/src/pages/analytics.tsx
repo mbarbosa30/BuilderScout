@@ -9,7 +9,7 @@ import {
 } from "recharts";
 import {
   ArrowLeft, TrendingUp, TrendingDown, BarChart3,
-  Users, Zap, Filter,
+  Users, Zap, Filter, Camera,
 } from "lucide-react";
 
 const COLORS = [
@@ -338,6 +338,16 @@ export default function AnalyticsPage() {
     refetchInterval: 300000,
   });
 
+  const { data: snapshotStats } = useQuery<{
+    totalSnapshots: number;
+    buildersTracked: number;
+    earliestSnapshot: string | null;
+    latestSnapshot: string | null;
+  }>({
+    queryKey: ["/api/builder-snapshots/stats"],
+    refetchInterval: 300000,
+  });
+
   const history = historyData?.snapshots ?? [];
   const feeRevenue = historyData?.feeRevenue ?? [];
 
@@ -513,6 +523,7 @@ export default function AnalyticsPage() {
     { id: "portfolio", label: "Portfolio", icon: BarChart3 },
     { id: "revenue", label: "Revenue", icon: BarChart3 },
     { id: "token", label: "Token Overview", icon: TrendingUp },
+    { id: "snapshots", label: "Snapshots", icon: Camera },
   ];
 
   return (
@@ -1303,6 +1314,49 @@ export default function AnalyticsPage() {
                 </div>
               </ChartCard>
             )}
+          </div>
+        )}
+
+        {activeSection === "snapshots" && (
+          <div className="space-y-6" data-testid="section-snapshots">
+            <SectionTitle icon={Camera} title="Builder Snapshots" description="Longitudinal data capture tracking builder profile changes over time." />
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <StatCard
+                label="Total Snapshots"
+                value={formatNum(snapshotStats?.totalSnapshots ?? 0)}
+                testId="stat-total-snapshots"
+              />
+              <StatCard
+                label="Builders Tracked"
+                value={formatNum(snapshotStats?.buildersTracked ?? 0)}
+                testId="stat-builders-tracked"
+              />
+              <StatCard
+                label="First Snapshot"
+                value={snapshotStats?.earliestSnapshot ? formatShortDate(snapshotStats.earliestSnapshot) : "—"}
+                testId="stat-earliest-snapshot"
+              />
+              <StatCard
+                label="Latest Snapshot"
+                value={snapshotStats?.latestSnapshot ? formatShortDate(snapshotStats.latestSnapshot) : "—"}
+                testId="stat-latest-snapshot"
+              />
+            </div>
+
+            <ChartCard>
+              <ChartLabel text="Snapshot Coverage" />
+              <div className="font-mono text-xs text-muted-foreground space-y-2">
+                <p>Builder snapshots capture daily longitudinal data for all active builders.</p>
+                <p>Each snapshot records: Talent Protocol score, rank, credentials (GitHub, onchain, Farcaster), traction level, and human verification status.</p>
+                <p>Snapshots use change detection — a new row is only stored when builder data has actually changed, keeping storage efficient.</p>
+                {snapshotStats && snapshotStats.totalSnapshots > 0 && snapshotStats.buildersTracked > 0 && (
+                  <p className="text-foreground/80 mt-3">
+                    Average {(snapshotStats.totalSnapshots / snapshotStats.buildersTracked).toFixed(1)} snapshots per builder tracked.
+                  </p>
+                )}
+              </div>
+            </ChartCard>
           </div>
         )}
 

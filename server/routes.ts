@@ -639,6 +639,61 @@ export async function registerRoutes(
     }
   });
 
+  // --- Builder Snapshots ---
+  app.get("/api/builder-snapshots/stats", isAuthenticated, async (_req, res) => {
+    try {
+      const stats = await storage.getBuilderSnapshotStats();
+      res.json(stats);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to fetch snapshot stats" });
+    }
+  });
+
+  app.get("/api/builders/:id/snapshots", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
+      const days = parseInt(req.query.days as string) || 90;
+      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      const snapshots = await storage.getBuilderSnapshots(id, since);
+      res.json(snapshots);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to fetch builder snapshots" });
+    }
+  });
+
+  const snapshotCaptureSchema = z.object({
+    builderId: z.number().int().positive().optional(),
+  }).optional();
+
+  app.post("/api/builder-snapshots/capture", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const parsed = snapshotCaptureSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+
+      const { captureAllBuilderSnapshots } = await import("./services/builder-snapshots");
+      const builderId = parsed.data?.builderId ?? null;
+
+      if (builderId) {
+        const builder = await storage.getBuilderById(builderId);
+        if (!builder) return res.status(404).json({ error: "Builder not found" });
+        const result = await captureAllBuilderSnapshots([builderId]);
+        const changed = result.captured > 0;
+        res.json({ builderId, captured: changed, message: changed ? "Snapshot captured" : "No changes detected" });
+      } else {
+        const result = await captureAllBuilderSnapshots();
+        await storage.createHistoryLog({
+          action: "Builder snapshots captured",
+          reason: `Manual trigger: ${result.captured} captured, ${result.unchanged} unchanged out of ${result.total} builders.`,
+        });
+        res.json(result);
+      }
+    } catch (err: any) {
+      console.error("Builder snapshot capture error:", err);
+      res.status(500).json({ error: err.message || "Failed to capture builder snapshots" });
+    }
+  });
+
   // --- Builder Wallet Verification & Code Registration ---
   app.post("/api/builders/:id/verify-wallet", isAuthenticated, isAdmin, async (req, res) => {
     try {

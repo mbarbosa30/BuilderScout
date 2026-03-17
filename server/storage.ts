@@ -7,6 +7,7 @@ import {
   type Builder, type InsertBuilder, builders,
   type BuilderReview, type InsertBuilderReview, builderReviews,
   type TokenSnapshot, type InsertTokenSnapshot, tokenSnapshots,
+  type BuilderSnapshot, type InsertBuilderSnapshot, builderSnapshots,
   type AdvisorMessage, type InsertAdvisorMessage, advisorMessages,
   builderProjects
 } from "@shared/schema";
@@ -74,6 +75,11 @@ export interface IStorage {
 
   getAdvisorMessages(builderId: number): Promise<AdvisorMessage[]>;
   addAdvisorMessage(msg: InsertAdvisorMessage): Promise<AdvisorMessage>;
+
+  createBuilderSnapshot(snapshot: InsertBuilderSnapshot): Promise<BuilderSnapshot>;
+  getBuilderSnapshots(builderId: number, since?: Date): Promise<BuilderSnapshot[]>;
+  getLatestBuilderSnapshot(builderId: number): Promise<BuilderSnapshot | undefined>;
+  getBuilderSnapshotStats(): Promise<{ totalSnapshots: number; buildersTracked: number; earliestSnapshot: string | null; latestSnapshot: string | null }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -511,6 +517,44 @@ export class DatabaseStorage implements IStorage {
   async addAdvisorMessage(msg: InsertAdvisorMessage): Promise<AdvisorMessage> {
     const [created] = await db.insert(advisorMessages).values(msg).returning();
     return created;
+  }
+
+  async createBuilderSnapshot(snapshot: InsertBuilderSnapshot): Promise<BuilderSnapshot> {
+    const [created] = await db.insert(builderSnapshots).values(snapshot).returning();
+    return created;
+  }
+
+  async getBuilderSnapshots(builderId: number, since?: Date): Promise<BuilderSnapshot[]> {
+    const conditions = [eq(builderSnapshots.builderId, builderId)];
+    if (since) {
+      conditions.push(gte(builderSnapshots.snapshotAt, since));
+    }
+    return db.select().from(builderSnapshots)
+      .where(and(...conditions))
+      .orderBy(asc(builderSnapshots.snapshotAt));
+  }
+
+  async getLatestBuilderSnapshot(builderId: number): Promise<BuilderSnapshot | undefined> {
+    const [found] = await db.select().from(builderSnapshots)
+      .where(eq(builderSnapshots.builderId, builderId))
+      .orderBy(desc(builderSnapshots.snapshotAt))
+      .limit(1);
+    return found;
+  }
+
+  async getBuilderSnapshotStats(): Promise<{ totalSnapshots: number; buildersTracked: number; earliestSnapshot: string | null; latestSnapshot: string | null }> {
+    const [totalResult] = await db.select({ count: drizzleCount() }).from(builderSnapshots);
+    const [buildersResult] = await db.select({
+      count: sql<number>`count(distinct ${builderSnapshots.builderId})`
+    }).from(builderSnapshots);
+    const [earliest] = await db.select({ at: sql<string>`min(${builderSnapshots.snapshotAt})` }).from(builderSnapshots);
+    const [latest] = await db.select({ at: sql<string>`max(${builderSnapshots.snapshotAt})` }).from(builderSnapshots);
+    return {
+      totalSnapshots: totalResult?.count || 0,
+      buildersTracked: Number(buildersResult?.count) || 0,
+      earliestSnapshot: earliest?.at || null,
+      latestSnapshot: latest?.at || null,
+    };
   }
 }
 

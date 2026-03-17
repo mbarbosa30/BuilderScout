@@ -152,6 +152,37 @@ export const insertTokenSnapshotSchema = createInsertSchema(tokenSnapshots).omit
 export type InsertTokenSnapshot = z.infer<typeof insertTokenSnapshotSchema>;
 export type TokenSnapshot = typeof tokenSnapshots.$inferSelect;
 
+export const builderSnapshots = pgTable("builder_snapshots", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").notNull(),
+  talentId: text("talent_id").notNull(),
+  displayName: text("display_name").notNull(),
+  score: integer("score"),
+  rankPosition: integer("rank_position"),
+  humanCheckmark: boolean("human_checkmark").notNull().default(false),
+  githubContributions: integer("github_contributions"),
+  githubStars: integer("github_stars"),
+  githubRepos: integer("github_repos"),
+  githubCryptoCommits: integer("github_crypto_commits"),
+  onchainContractTx: integer("onchain_contract_tx"),
+  onchainContractsDeployed: integer("onchain_contracts_deployed"),
+  onchainActiveContracts: integer("onchain_active_contracts"),
+  farcasterFollowers: integer("farcaster_followers"),
+  farcasterCasts: integer("farcaster_casts"),
+  bqiScore: integer("bqi_score"),
+  archetype: text("archetype"),
+  tractionLevel: text("traction_level"),
+  credentialsHash: text("credentials_hash").notNull(),
+  snapshotAt: timestamp("snapshot_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_builder_snapshots_builder_at").on(table.builderId, table.snapshotAt),
+  index("idx_builder_snapshots_talent_at").on(table.talentId, table.snapshotAt),
+]);
+
+export const insertBuilderSnapshotSchema = createInsertSchema(builderSnapshots).omit({ id: true, snapshotAt: true });
+export type InsertBuilderSnapshot = z.infer<typeof insertBuilderSnapshotSchema>;
+export type BuilderSnapshot = typeof builderSnapshots.$inferSelect;
+
 export const builderProjects = pgTable("builder_projects", {
   id: serial("id").primaryKey(),
   builderId: integer("builder_id").notNull(),
