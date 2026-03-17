@@ -2,7 +2,7 @@ import { storage } from "../storage";
 import { log } from "../index";
 import { createHash } from "crypto";
 import type { Builder, InsertBuilderSnapshot } from "@shared/schema";
-import { computeBqi as sharedComputeBqi, buildPopulationArrays, getCredNumZero } from "./scoring";
+import { computeBqi as sharedComputeBqi, buildPopulationArrays } from "./scoring";
 
 const DEFAULT_INTERVAL_HOURS = 24;
 const SNAPSHOT_INTERVAL_MS = (parseInt(process.env.BUILDER_SNAPSHOT_INTERVAL_HOURS || String(DEFAULT_INTERVAL_HOURS)) || DEFAULT_INTERVAL_HOURS) * 60 * 60 * 1000;
