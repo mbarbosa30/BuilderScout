@@ -1,8 +1,10 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema } from "@shared/schema";
+import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema, builders as buildersTable } from "@shared/schema";
 import { z } from "zod";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
 import OpenAI from "openai";
 import { isAuthenticated, isAdmin } from "./auth";
 import rateLimit from "express-rate-limit";
@@ -701,6 +703,13 @@ export async function registerRoutes(
               score: profile.score,
               humanCheckmark: humanVerified,
             });
+            if (verificationMethods.length > 0) {
+              const freshBuilder = await storage.getBuilderById(builder.id);
+              const latestCreds = (freshBuilder?.credentials as Record<string, unknown>) || {};
+              await db.update(buildersTable).set({
+                credentials: { ...latestCreds, humanVerificationMethods: verificationMethods },
+              }).where(eq(buildersTable.id, builder.id));
+            }
           }
         }
       } catch (talentErr) {

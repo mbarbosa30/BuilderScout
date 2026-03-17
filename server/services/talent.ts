@@ -602,10 +602,11 @@ export async function discoverTopBuilders(
 
         try {
           const hv = await checkHumanVerification(profile.id);
-          const existingCreds = (builder.credentials as Record<string, unknown>) || {};
+          const freshBuilder = await storage.getBuilderByTalentId(profile.id);
+          const latestCreds = (freshBuilder?.credentials as Record<string, unknown>) || {};
           await db.update(builders).set({
             humanCheckmark: hv.verified,
-            credentials: { ...existingCreds, humanVerificationMethods: hv.methods },
+            credentials: { ...latestCreds, humanVerificationMethods: hv.methods },
             updatedAt: new Date(),
           }).where(eq(builders.id, builder.id));
           if (hv.verified) {
@@ -737,10 +738,11 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
 
       try {
         const hv = await checkHumanVerification(profile.id);
-        const existingCreds = (builder.credentials as Record<string, unknown>) || {};
+        const freshBuilder = await storage.getBuilderByTalentId(profile.id);
+        const latestCreds = (freshBuilder?.credentials as Record<string, unknown>) || {};
         await db.update(builders).set({
           humanCheckmark: hv.verified,
-          credentials: { ...existingCreds, humanVerificationMethods: hv.methods },
+          credentials: { ...latestCreds, humanVerificationMethods: hv.methods },
           updatedAt: new Date(),
         }).where(eq(builders.id, builder.id));
         if (hv.verified) {
@@ -855,10 +857,12 @@ export async function lookupAndSaveBuilder(twitterHandle: string): Promise<any> 
   }
 
   let humanVerified = false;
+  let verificationMethods: string[] = [];
   if (profile?.id && !profile.id.startsWith("manual_")) {
     try {
       const hv = await checkHumanVerification(profile.id);
       humanVerified = hv.verified;
+      verificationMethods = hv.methods;
       if (hv.verified) {
         console.log(`[Talent] Human verified for @${cleanHandle}: ${hv.methods.join(", ")}`);
       }
@@ -891,6 +895,14 @@ export async function lookupAndSaveBuilder(twitterHandle: string): Promise<any> 
       console.log(`[Talent] Credentials saved for @${cleanHandle}`);
     } catch (err: any) {
       console.log(`[Talent] Credential fetch failed for @${cleanHandle}: ${err.message}`);
+    }
+
+    if (verificationMethods.length > 0) {
+      const freshBuilder = await storage.getBuilderById(saved.id);
+      const latestCreds = (freshBuilder?.credentials as Record<string, unknown>) || {};
+      await db.update(builders).set({
+        credentials: { ...latestCreds, humanVerificationMethods: verificationMethods },
+      }).where(eq(builders.id, saved.id));
     }
   }
 

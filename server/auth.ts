@@ -357,9 +357,11 @@ export function registerAuthRoutes(app: Express) {
           } catch {}
 
           let humanVerified = false;
+          let verificationMethods: string[] = [];
           try {
             const hv = await talent.checkHumanVerification(talentProfile.id);
             humanVerified = hv.verified;
+            verificationMethods = hv.methods;
           } catch {}
 
           let selfclawAgents: any = null;
@@ -391,7 +393,7 @@ export function registerAuthRoutes(app: Express) {
               score: score,
               twitterHandle,
               githubHandle,
-              credentials,
+              credentials: credentials ? { ...credentials, humanVerificationMethods: verificationMethods } : { humanVerificationMethods: verificationMethods },
               selfclawAgents,
             })
             .returning();
@@ -1015,6 +1017,9 @@ function registerBuilderRoutes(app: Express) {
         try {
           const hv = await talent.checkHumanVerification(talentProfile.id);
           updateFields.humanCheckmark = hv.verified;
+          const existingCreds = (builder.credentials as Record<string, unknown>) || {};
+          const mergedCreds = credentials ? { ...existingCreds, ...credentials, humanVerificationMethods: hv.methods } : { ...existingCreds, humanVerificationMethods: hv.methods };
+          updateFields.credentials = mergedCreds;
         } catch {
           updateFields.humanCheckmark = builder.humanCheckmark;
         }
