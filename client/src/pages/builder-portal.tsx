@@ -1147,12 +1147,12 @@ export default function BuilderPortal() {
 
   const unreadCount = notificationsData?.unreadCount || 0;
 
-  const navItems = [
-    { key: "dashboard" as const, label: "Dashboard", icon: User },
-    { key: "projects" as const, label: "Projects", icon: FolderOpen },
-    { key: "community" as const, label: "Community", icon: Users, badge: unreadCount },
-    { key: "assistant" as const, label: "AI Assistant", icon: Sparkles },
-    { key: "settings" as const, label: "Settings", icon: Settings },
+  const navItems: Array<{ key: "dashboard" | "projects" | "community" | "assistant" | "settings"; label: string; icon: typeof User; badge?: number }> = [
+    { key: "dashboard", label: "Dashboard", icon: User },
+    { key: "projects", label: "Projects", icon: FolderOpen },
+    { key: "community", label: "Community", icon: Users, badge: unreadCount },
+    { key: "assistant", label: "AI Assistant", icon: Sparkles },
+    { key: "settings", label: "Settings", icon: Settings },
   ];
 
   return (
@@ -1206,7 +1206,7 @@ export default function BuilderPortal() {
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.key;
-            const badge = "badge" in item ? (item as any).badge : 0;
+            const badge = item.badge ?? 0;
             return (
               <button
                 key={item.key}
