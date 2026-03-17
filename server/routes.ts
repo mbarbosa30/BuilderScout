@@ -2379,6 +2379,8 @@ export async function registerRoutes(
         "twitter", "github", "human_verified", "talent_score",
         "coinbase_verified_account", "self_verification", "world_id_human",
         "farcaster", "ens", "linkedin", "onchain_balance", "onchain_transactions",
+        "github_crypto_commits", "github_base_eco_commits",
+        "base_contract_tx", "base_contracts_deployed", "base_active_contracts",
       ];
       const credentialSuccessCorrelation: Array<{
         credential: string;
@@ -2422,6 +2424,16 @@ export async function registerRoutes(
               hasCred = hasCredValue("onchainWalletBalance");
             } else if (credKey === "onchain_transactions") {
               hasCred = hasCredValue("onchainTotalTransactions");
+            } else if (credKey === "github_crypto_commits") {
+              hasCred = hasCredValue("githubCryptoRepoCommits");
+            } else if (credKey === "github_base_eco_commits") {
+              hasCred = hasCredValue("githubBaseEcoCommits");
+            } else if (credKey === "base_contract_tx") {
+              hasCred = hasCredValue("baseTotalContractTx");
+            } else if (credKey === "base_contracts_deployed") {
+              hasCred = hasCredValue("baseMainnetContractsDeployed");
+            } else if (credKey === "base_active_contracts") {
+              hasCred = hasCredValue("baseActiveContracts");
             } else {
               const methods = creds ? (creds as Record<string, unknown>).humanVerificationMethods : null;
               hasCred = Array.isArray(methods) && methods.includes(credKey);

@@ -502,6 +502,11 @@ export default function AnalyticsPage() {
       linkedin: "LinkedIn",
       onchain_balance: "Wallet Balance",
       onchain_transactions: "Onchain TXs",
+      github_crypto_commits: "Crypto Commits",
+      github_base_eco_commits: "Base Eco Commits",
+      base_contract_tx: "Base Contract TXs",
+      base_contracts_deployed: "Base Contracts Deployed",
+      base_active_contracts: "Base Active Contracts",
     };
     return intelligence.credentialSuccessCorrelation.map(c => ({
       credential: labels[c.credential] || c.credential,
