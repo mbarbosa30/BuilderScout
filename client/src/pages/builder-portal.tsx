@@ -1915,29 +1915,33 @@ export default function BuilderPortal() {
                               <span className="flex items-center gap-1">Token: {truncateAddress(project.tokenAddress)} {project.tokenSymbol && `($${project.tokenSymbol})`}</span>
                             )}
                           </div>
-                          {project.tokenAddress && projectTokenData?.[project.tokenAddress.toLowerCase()] && (() => {
-                            const td = projectTokenData[project.tokenAddress!.toLowerCase()];
+                          {project.tokenAddress && (() => {
+                            const td = projectTokenData?.[project.tokenAddress!.toLowerCase()];
                             return (
-                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 border-t border-foreground/5 pt-3" data-testid={`token-data-${project.id}`}>
-                                <div>
-                                  <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Price</p>
-                                  <p className="font-mono text-xs font-medium">{td.priceUsd ? `$${Number(td.priceUsd).toFixed(6)}` : "—"}</p>
-                                </div>
-                                <div>
-                                  <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">24h Volume</p>
-                                  <p className="font-mono text-xs font-medium">{formatUsd(td.volume24h)}</p>
-                                </div>
-                                <div>
-                                  <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Liquidity</p>
-                                  <p className="font-mono text-xs font-medium">{formatUsd(td.liquidity)}</p>
-                                </div>
-                                <div>
-                                  <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">24h Change</p>
-                                  <p className={`font-mono text-xs font-medium ${(td.priceChange24h ?? 0) >= 0 ? "text-green-500" : "text-red-500"}`}>
-                                    {td.priceChange24h != null ? `${td.priceChange24h >= 0 ? "+" : ""}${td.priceChange24h.toFixed(2)}%` : "—"}
-                                  </p>
-                                </div>
-                                <div className="col-span-2 sm:col-span-4 flex items-center gap-3">
+                              <div className="mt-3 border-t border-foreground/5 pt-3 space-y-3" data-testid={`token-data-${project.id}`}>
+                                {td && (
+                                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                    <div>
+                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Price</p>
+                                      <p className="font-mono text-xs font-medium">{td.priceUsd ? `$${Number(td.priceUsd).toFixed(6)}` : "—"}</p>
+                                    </div>
+                                    <div>
+                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">24h Volume</p>
+                                      <p className="font-mono text-xs font-medium">{formatUsd(td.volume24h)}</p>
+                                    </div>
+                                    <div>
+                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Liquidity</p>
+                                      <p className="font-mono text-xs font-medium">{formatUsd(td.liquidity)}</p>
+                                    </div>
+                                    <div>
+                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">24h Change</p>
+                                      <p className={`font-mono text-xs font-medium ${(td.priceChange24h ?? 0) >= 0 ? "text-green-500" : "text-red-500"}`}>
+                                        {td.priceChange24h != null ? `${td.priceChange24h >= 0 ? "+" : ""}${td.priceChange24h.toFixed(2)}%` : "—"}
+                                      </p>
+                                    </div>
+                                  </div>
+                                )}
+                                <div className="flex items-center gap-3">
                                   <a
                                     href={`https://app.uniswap.org/swap?outputCurrency=${project.tokenAddress}&chain=base`}
                                     target="_blank"
@@ -1947,7 +1951,7 @@ export default function BuilderPortal() {
                                   >
                                     Swap on Uniswap <ExternalLink className="h-2.5 w-2.5" />
                                   </a>
-                                  {td.url && (
+                                  {td?.url && (
                                     <a href={td.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[10px] text-green-500 hover:text-green-400 transition-colors" data-testid={`link-dex-${project.id}`}>
                                       DexScreener <ExternalLink className="h-2.5 w-2.5" />
                                     </a>
