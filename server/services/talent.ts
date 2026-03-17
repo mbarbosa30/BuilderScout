@@ -430,10 +430,15 @@ export async function getAllDataPoints(id: string): Promise<DataPoint[]> {
     }
     if (process.env.TALENT_DEBUG_SYNC === "true") {
       const slugCounts = new Map<string, number>();
+      const slugSamples = new Map<string, string>();
       for (const p of points) {
         slugCounts.set(p.credentialSlug, (slugCounts.get(p.credentialSlug) || 0) + 1);
+        if (!slugSamples.has(p.credentialSlug)) {
+          slugSamples.set(p.credentialSlug, p.readableValue.substring(0, 60));
+        }
       }
       console.log(`[Talent] Debug: ${points.length} data points for ${id}:`, Object.fromEntries(slugCounts));
+      console.log(`[Talent] Debug samples:`, Object.fromEntries(slugSamples));
     }
     return points;
   } catch {
