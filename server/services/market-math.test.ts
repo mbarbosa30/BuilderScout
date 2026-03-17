@@ -1,20 +1,23 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
-const PRICE_PREMIUM_FACTOR = 0.01;
+vi.mock("../db", () => ({
+  db: {
+    select: vi.fn(),
+    insert: vi.fn(),
+    update: vi.fn(),
+    transaction: vi.fn(),
+  },
+}));
 
-function round4(n: number): number {
-  return Math.round(n * 10000) / 10000;
-}
+vi.mock("drizzle-orm/node-postgres", () => ({
+  drizzle: vi.fn(),
+}));
 
-function computeSharePrice(totalScoutLocked: number, totalShares: number): number {
-  if (totalShares <= 0 || totalScoutLocked <= 0) return 1;
-  return totalScoutLocked / totalShares;
-}
+vi.mock("pg", () => ({
+  default: { Pool: vi.fn() },
+}));
 
-function computeBuyPrice(totalScoutLocked: number, totalShares: number): number {
-  const basePrice = computeSharePrice(totalScoutLocked, totalShares);
-  return round4(basePrice * (1 + PRICE_PREMIUM_FACTOR * Math.sqrt(totalScoutLocked + 1)));
-}
+import { round4, computeSharePrice, computeBuyPrice } from "./talent-market";
 
 describe("round4", () => {
   it("rounds to 4 decimal places", () => {
@@ -96,7 +99,8 @@ describe("computeBuyPrice", () => {
     expect(price).toBeGreaterThanOrEqual(1);
   });
 
-  it("returns base price 1 with premium when no scout locked", () => {
+  it("returns base price with premium when no scout locked", () => {
+    const PRICE_PREMIUM_FACTOR = 0.01;
     const price = computeBuyPrice(0, 0);
     expect(price).toBe(round4(1 * (1 + PRICE_PREMIUM_FACTOR * Math.sqrt(1))));
   });

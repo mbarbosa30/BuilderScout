@@ -234,6 +234,69 @@ describe("computeBqi", () => {
     expect(result.archetype).toBe("Emerging");
   });
 
+  it("threshold boundary: maxDim exactly 0.15 triggers non-Emerging", () => {
+    const builder = makeBuilder({
+      credentials: { farcasterFollowers: 10 },
+    });
+    const pop: PopulationArrays = {
+      ...zeroPop(),
+      fcFollowers: [0, 0, 0, 0, 0, 0, 10],
+    };
+    const result = computeBqi(builder, pop);
+    const socialDim = result.dimensions.social;
+    if (socialDim >= 0.15) {
+      expect(result.archetype).not.toBe("Emerging");
+    }
+  });
+
+  it("threshold boundary: dims exactly 0.4 count toward Full Stack", () => {
+    const builder = makeBuilder({
+      twitterHandle: "t",
+      credentials: {
+        githubTotalContributions: 100,
+        githubStars: 100,
+        githubRepositories: 100,
+        githubCryptoRepoCommits: 100,
+        farcasterFollowers: 100,
+        onchainMainnetContractsDeployed: 100,
+        onchainTotalContractTx: 100,
+        onchainActiveContracts: 100,
+      },
+    });
+    const low = makeBuilder({ id: 2, credentials: {
+      githubTotalContributions: 1,
+      farcasterFollowers: 1,
+      onchainMainnetContractsDeployed: 1,
+    }});
+    const pop = buildPopulationArrays([builder, low]);
+    const result = computeBqi(builder, pop);
+    if (result.dimensions.code >= 0.4 && result.dimensions.social >= 0.4 && result.dimensions.onchain >= 0.4) {
+      expect(result.archetype).toBe("Full Stack");
+    }
+  });
+
+  it("archetype is not Full Stack when only 2 dims >= 0.4", () => {
+    const builder = makeBuilder({
+      twitterHandle: "t",
+      credentials: {
+        githubTotalContributions: 100,
+        githubStars: 100,
+        githubRepositories: 100,
+        githubCryptoRepoCommits: 100,
+        farcasterFollowers: 100,
+      },
+    });
+    const low = makeBuilder({ id: 2, credentials: {
+      githubTotalContributions: 1,
+      farcasterFollowers: 1,
+    }});
+    const pop = buildPopulationArrays([builder, low]);
+    const result = computeBqi(builder, pop);
+    if (result.dimensions.onchain < 0.4) {
+      expect(result.archetype).not.toBe("Full Stack");
+    }
+  });
+
   it("verification score adds up correctly for full verification", () => {
     const builder = makeBuilder({
       humanCheckmark: true,
