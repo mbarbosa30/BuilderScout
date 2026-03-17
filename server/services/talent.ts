@@ -386,13 +386,18 @@ export async function getDataPoints(id: string, credentialSlug: string): Promise
     });
     if (!res.ok) return [];
     const data = await res.json();
-    const allPoints: DataPoint[] = (data.data_points || []).map((dp: any) => ({
-      credentialSlug: dp.credential_slug || credentialSlug,
-      readableValue: dp.readable_value || "0",
-      recalculatedAt: dp.recalculated_at || null,
-      accountSource: dp.account_source || null,
-    }));
-    return allPoints.filter((dp) => dp.credentialSlug === credentialSlug);
+    const allPoints: DataPoint[] = [];
+    for (const dp of data.data_points || []) {
+      if (!dp.credential_slug || dp.credential_slug !== credentialSlug) continue;
+      if (dp.readable_value == null || typeof dp.readable_value !== "string") continue;
+      allPoints.push({
+        credentialSlug: dp.credential_slug,
+        readableValue: dp.readable_value,
+        recalculatedAt: dp.recalculated_at || null,
+        accountSource: dp.account_source || null,
+      });
+    }
+    return allPoints;
   } catch {
     return [];
   }
@@ -407,12 +412,30 @@ export async function getAllDataPoints(id: string): Promise<DataPoint[]> {
     });
     if (!res.ok) return [];
     const data = await res.json();
-    return (data.data_points || []).map((dp: any) => ({
-      credentialSlug: dp.credential_slug || "",
-      readableValue: dp.readable_value || "0",
-      recalculatedAt: dp.recalculated_at || null,
-      accountSource: dp.account_source || null,
-    }));
+    const points: DataPoint[] = [];
+    for (const dp of data.data_points || []) {
+      if (!dp.credential_slug || typeof dp.credential_slug !== "string") {
+        console.warn(`[Talent] Skipping data point with missing slug for ${id}`);
+        continue;
+      }
+      if (dp.readable_value == null || typeof dp.readable_value !== "string") {
+        continue;
+      }
+      points.push({
+        credentialSlug: dp.credential_slug,
+        readableValue: dp.readable_value,
+        recalculatedAt: dp.recalculated_at || null,
+        accountSource: dp.account_source || null,
+      });
+    }
+    if (process.env.TALENT_DEBUG_SYNC === "true") {
+      const slugCounts = new Map<string, number>();
+      for (const p of points) {
+        slugCounts.set(p.credentialSlug, (slugCounts.get(p.credentialSlug) || 0) + 1);
+      }
+      console.log(`[Talent] Debug: ${points.length} data points for ${id}:`, Object.fromEntries(slugCounts));
+    }
+    return points;
   } catch {
     return [];
   }
@@ -439,7 +462,9 @@ export async function getBuilderCredentials(talentId: string): Promise<BuilderCr
     const values = credMap.get(slug);
     if (!values || values.length === 0) return null;
     const val = values[0];
+    if (val.startsWith("0x") || val.match(/^[a-fA-F0-9]{40}/)) return null;
     const cleaned = val.replace(/[^0-9.\-]/g, "");
+    if (!cleaned) return null;
     const num = parseFloat(cleaned);
     return isNaN(num) ? null : num;
   }
