@@ -1,0 +1,446 @@
+commit 2e729c3f81f0ee4eb0433f35db2c1af6ecae6ec2
+Author: marco149 <37123968-marco149@users.noreply.replit.com>
+Date:   Tue Mar 17 23:43:15 2026 +0000
+
+    Task #28: Consolidate builder portal from 9 tabs to 5
+    
+    - Merged advisor + bankr tabs into single "AI Assistant" tab with toggle
+    - Merged feed + builders + notifications into single "Community" tab with sub-nav
+    - Merged earnings content into Dashboard tab (earnings sections now render under dashboard)
+    - Fixed JSX nesting: earnings sections correctly scoped under dashboard conditional
+    - Fixed notification mark-read logic: only triggers when viewing notifications sub-view
+    - Updated activeTab type to 5 values: dashboard | projects | community | assistant | settings
+    - navItems reduced to 5 flat sidebar items with no section headers
+    - aria-pressed attributes on all toggle buttons
+    - All original content preserved, just reorganized under fewer top-level tabs
+
+diff --git a/client/src/pages/builder-portal.tsx b/client/src/pages/builder-portal.tsx
+index 1be3b83..623bcce 100644
+--- a/client/src/pages/builder-portal.tsx
++++ b/client/src/pages/builder-portal.tsx
+@@ -563,7 +563,9 @@ export default function BuilderPortal() {
+   const { toast } = useToast();
+   const queryClient = useQueryClient();
+   const [copiedField, setCopiedField] = useState<string | null>(null);
+-  const [activeTab, setActiveTab] = useState<"profile" | "projects" | "earnings" | "feed" | "builders" | "advisor" | "bankr" | "notifications" | "settings">("profile");
++  const [activeTab, setActiveTab] = useState<"dashboard" | "projects" | "community" | "assistant" | "settings">("dashboard");
++  const [assistantMode, setAssistantMode] = useState<"advisor" | "bankr">("advisor");
++  const [communityView, setCommunityView] = useState<"feed" | "leaderboard" | "notifications">("feed");
+   const [showAllBuilders, setShowAllBuilders] = useState(false);
+   const [sidebarOpen, setSidebarOpen] = useState(true);
+   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+@@ -687,7 +689,7 @@ export default function BuilderPortal() {
+       if (!res.ok) throw new Error("Failed");
+       return res.json();
+     },
+-    enabled: activeTab === "bankr",
++    enabled: activeTab === "assistant" && assistantMode === "bankr",
+   });
+ 
+   const projectTokenAddresses = projects.filter(p => p.tokenAddress).map(p => p.tokenAddress!);
+@@ -714,7 +716,7 @@ export default function BuilderPortal() {
+       }));
+       return results;
+     },
+-    enabled: projectTokenAddresses.length > 0 && (activeTab === "projects" || activeTab === "earnings"),
++    enabled: projectTokenAddresses.length > 0 && (activeTab === "projects" || activeTab === "dashboard"),
+     refetchInterval: 60000,
+   });
+ 
+@@ -792,11 +794,11 @@ export default function BuilderPortal() {
+   };
+ 
+   useEffect(() => {
+-    if (activeTab === "bankr" && bankrStatus && !bankrAutoSynced.current && bankrStatus.hasXHandle && bankrStatus.configured && bankrStatus.launchedTokens?.length === 0) {
++    if (activeTab === "assistant" && assistantMode === "bankr" && bankrStatus && !bankrAutoSynced.current && bankrStatus.hasXHandle && bankrStatus.configured && bankrStatus.launchedTokens?.length === 0) {
+       bankrAutoSynced.current = true;
+       syncBankrTokens();
+     }
+-  }, [activeTab, bankrStatus]);
++  }, [activeTab, assistantMode, bankrStatus]);
+ 
+   useEffect(() => {
+     if (bankrScrollRef.current) {
+@@ -1146,14 +1148,10 @@ export default function BuilderPortal() {
+   const unreadCount = notificationsData?.unreadCount || 0;
+ 
+   const navItems = [
+-    { key: "profile" as const, label: "Profile", icon: User },
++    { key: "dashboard" as const, label: "Dashboard", icon: User },
+     { key: "projects" as const, label: "Projects", icon: FolderOpen },
+-    { key: "earnings" as const, label: "Earnings", icon: DollarSign },
+-    { key: "feed" as const, label: "Feed", icon: MessageCircle },
+-    { key: "builders" as const, label: "Leaderboards", icon: Users },
+-    { key: "advisor" as const, label: "AI Advisor", icon: Sparkles },
+-    { key: "bankr" as const, label: "Bankr Agent", icon: Bot },
+-    { key: "notifications" as const, label: "Notifications", icon: Bell, badge: unreadCount },
++    { key: "community" as const, label: "Community", icon: Users, badge: unreadCount },
++    { key: "assistant" as const, label: "AI Assistant", icon: Sparkles },
+     { key: "settings" as const, label: "Settings", icon: Settings },
+   ];
+ 
+@@ -1212,7 +1210,7 @@ export default function BuilderPortal() {
+             return (
+               <button
+                 key={item.key}
+-                onClick={() => { setActiveTab(item.key); setIsMobileMenuOpen(false); if (item.key === "notifications" && unreadCount > 0) markNotificationsReadMutation.mutate(); }}
++                onClick={() => { setActiveTab(item.key); setIsMobileMenuOpen(false); if (item.key === "community") { setCommunityView("feed"); } }}
+                 className={`w-full flex items-center gap-3 transition-colors ${sidebarOpen ? "px-4 py-2.5" : "px-0 py-2.5 justify-center"} ${isActive ? "text-foreground bg-foreground/[0.05] border-l-2 border-primary" : "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.02] border-l-2 border-transparent"}`}
+                 data-testid={`nav-${item.key}`}
+               >
+@@ -1294,7 +1292,7 @@ export default function BuilderPortal() {
+           ) : profile ? (
+             <div className="space-y-6 max-w-3xl mx-auto">
+ 
+-              {activeTab === "profile" && (
++              {activeTab === "dashboard" && (
+                 <>
+                   {!dismissedWelcome && pipelineStatus && !pipelineStatus.launched && (
+                     <section className="border border-green-500/30 bg-green-500/[0.03] p-4 sm:p-6" data-testid="section-welcome">
+@@ -1688,9 +1686,9 @@ export default function BuilderPortal() {
+                         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                           <DollarSign className="h-4 w-4" /> Fee Earnings
+                         </h2>
+-                        <button onClick={() => setActiveTab("earnings")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors" data-testid="link-earnings-tab">
++                        <a href="#section-earnings-summary" className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors" data-testid="link-earnings-detail">
+                           View Details <ArrowRight className="h-3 w-3" />
+-                        </button>
++                        </a>
+                       </div>
+                       <div className="grid grid-cols-2 gap-3">
+                         <div className="border border-border p-3" data-testid="stat-daily-fees-compact">
+@@ -1830,6 +1828,13 @@ export default function BuilderPortal() {
+                       </div>
+                     </section>
+                   )}
++
++                  <div className="border-t border-foreground/10 pt-4 mt-2">
++                    <h3 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
++                      <DollarSign className="h-4 w-4" /> Earnings
++                    </h3>
++                    <p className="text-xs text-muted-foreground mb-4">Swap fee revenue from your tokens' trading volume. Fees = Volume × 1% swap fee × 57% builder share.</p>
++                  </div>
+                 </>
+               )}
+ 
+@@ -2013,13 +2018,12 @@ export default function BuilderPortal() {
+                 </section>
+               )}
+ 
+-              {activeTab === "earnings" && (
++              {activeTab === "dashboard" && (
+                 <>
+-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-earnings-summary">
+-                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
+-                      <DollarSign className="h-4 w-4" /> Earnings Dashboard
++                  <section id="section-earnings-summary" className="border border-border bg-card p-4 sm:p-6" data-testid="section-earnings-summary">
++                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
++                      <DollarSign className="h-4 w-4" /> Earnings
+                     </h2>
+-                    <p className="text-xs text-muted-foreground mb-4">Swap fee revenue from your tokens' trading volume. Fees = Volume × 1% swap fee × 57% builder share.</p>
+ 
+                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                       <div className="border border-border p-3" data-testid="stat-daily-fees">
+@@ -2221,47 +2225,75 @@ export default function BuilderPortal() {
+                 </>
+               )}
+ 
+-              {activeTab === "advisor" && (
+-                <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-ai-advisor">
+-                  <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
+-                    <Sparkles className="h-4 w-4" /> AI Advisor
+-                  </h2>
+-                  <p className="text-xs text-muted-foreground mb-4">Your AI advisor uses your Talent score, credentials, and project data to give personalized, actionable guidance for your builder journey.</p>
+-
+-                  {aiMessages.length === 0 && (
+-                    <div className="flex flex-wrap gap-2 mb-4">
+-                      {["How can I grow my builder score?", "What should I build next?", "How do I attract more community?"].map((q) => (
+-                        <button key={q} onClick={() => sendAiQuestion(q)} className="font-mono text-[10px] px-3 py-1.5 border border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors" data-testid={`button-suggestion-${q.slice(0, 10)}`}>{q}</button>
+-                      ))}
++              {activeTab === "assistant" && (
++                <div className="space-y-4">
++                  <div className="flex items-center justify-between">
++                    <div>
++                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">AI Assistant</h2>
++                      <p className="text-xs text-muted-foreground mt-1">
++                        {assistantMode === "advisor" ? "Personalized guidance for your builder journey." : "Manage wallets, deploy tokens, and execute transactions."}
++                      </p>
+                     </div>
+-                  )}
++                    <div className="flex items-center gap-0 border border-foreground/10">
++                      <button
++                        onClick={() => setAssistantMode("advisor")}
++                        aria-pressed={assistantMode === "advisor"}
++                        className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors ${
++                          assistantMode === "advisor" ? "bg-foreground text-background font-medium" : "text-muted-foreground hover:text-foreground"
++                        }`}
++                        data-testid="assistant-mode-advisor"
++                      >
++                        AI Advisor
++                      </button>
++                      <button
++                        onClick={() => setAssistantMode("bankr")}
++                        aria-pressed={assistantMode === "bankr"}
++                        className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors border-l border-foreground/10 ${
++                          assistantMode === "bankr" ? "bg-foreground text-background font-medium" : "text-muted-foreground hover:text-foreground"
++                        }`}
++                        data-testid="assistant-mode-bankr"
++                      >
++                        Bankr Agent
++                      </button>
++                    </div>
++                  </div>
+ 
+-                  {aiMessages.length > 0 && (
+-                    <div ref={aiScrollRef} className="max-h-80 overflow-y-auto space-y-3 mb-4 border border-border p-4">
+-                      {aiMessages.slice(-6).map((msg, i) => (
+-                        <div key={i} className={`text-xs ${msg.role === "user" ? "text-foreground font-medium" : "text-muted-foreground"}`} data-testid={`ai-message-${i}`}>
+-                          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 block mb-0.5">{msg.role === "user" ? "You" : "Advisor"}</span>
+-                          <p className="whitespace-pre-wrap">{msg.content}</p>
++                  {assistantMode === "advisor" && (
++                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-ai-advisor">
++                      {aiMessages.length === 0 && (
++                        <div className="flex flex-wrap gap-2 mb-4">
++                          {["How can I grow my builder score?", "What should I build next?", "How do I attract more community?"].map((q) => (
++                            <button key={q} onClick={() => sendAiQuestion(q)} className="font-mono text-[10px] px-3 py-1.5 border border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors" data-testid={`button-suggestion-${q.slice(0, 10)}`}>{q}</button>
++                          ))}
+                         </div>
+-                      ))}
+-                      {aiGuidanceMutation.isPending && (
+-                        <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Thinking...</div>
+                       )}
+-                    </div>
+-                  )}
+ 
+-                  <div className="flex items-center gap-2">
+-                    <input value={aiInput} onChange={(e) => setAiInput(e.target.value)} placeholder="Ask anything about your builder journey..." className="flex-1 h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" onKeyDown={(e) => { if (e.key === "Enter" && aiInput.trim()) sendAiQuestion(aiInput); }} data-testid="input-ai-question" />
+-                    <Button size="sm" onClick={() => sendAiQuestion(aiInput)} disabled={!aiInput.trim() || aiGuidanceMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-send-ai">
+-                      <Send className="h-3.5 w-3.5" />
+-                    </Button>
+-                  </div>
+-                </section>
+-              )}
++                      {aiMessages.length > 0 && (
++                        <div ref={aiScrollRef} className="max-h-80 overflow-y-auto space-y-3 mb-4 border border-border p-4">
++                          {aiMessages.slice(-6).map((msg, i) => (
++                            <div key={i} className={`text-xs ${msg.role === "user" ? "text-foreground font-medium" : "text-muted-foreground"}`} data-testid={`ai-message-${i}`}>
++                              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 block mb-0.5">{msg.role === "user" ? "You" : "Advisor"}</span>
++                              <p className="whitespace-pre-wrap">{msg.content}</p>
++                            </div>
++                          ))}
++                          {aiGuidanceMutation.isPending && (
++                            <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Thinking...</div>
++                          )}
++                        </div>
++                      )}
+ 
+-              {activeTab === "bankr" && (
+-                <div className="space-y-4" data-testid="section-bankr-agent">
+-                  <section className="border border-border bg-card p-4 sm:p-6">
++                      <div className="flex items-center gap-2">
++                        <input value={aiInput} onChange={(e) => setAiInput(e.target.value)} placeholder="Ask anything about your builder journey..." className="flex-1 h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" onKeyDown={(e) => { if (e.key === "Enter" && aiInput.trim()) sendAiQuestion(aiInput); }} data-testid="input-ai-question" />
++                        <Button size="sm" onClick={() => sendAiQuestion(aiInput)} disabled={!aiInput.trim() || aiGuidanceMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-send-ai">
++                          <Send className="h-3.5 w-3.5" />
++                        </Button>
++                      </div>
++                    </section>
++                  )}
++
++                  {assistantMode === "bankr" && (
++                    <div className="space-y-4" data-testid="section-bankr-agent">
++                      <section className="border border-border bg-card p-4 sm:p-6">
+                     <div className="flex items-center justify-between mb-4">
+                       <div>
+                         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+@@ -2441,7 +2473,9 @@ export default function BuilderPortal() {
+                         ? `Fees are attributed onchain via your builder code (${bankrStatus.builderCode}). The more your community trades, the more you earn.`
+                         : "Once your wallet is verified and linked to Talent Protocol, you'll receive a unique builder code for onchain fee attribution."}
+                     </p>
+-                  </section>
++                      </section>
++                    </div>
++                  )}
+                 </div>
+               )}
+ 
+@@ -2585,40 +2619,66 @@ export default function BuilderPortal() {
+                 </div>
+               )}
+ 
+-              {activeTab === "feed" && (
+-                <section className="border border-border bg-card" data-testid="section-feed">
+-                  <div className="p-4 sm:p-6 border-b border-foreground/10">
+-                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Builder Feed</h2>
+-                    <p className="text-xs text-muted-foreground mt-1">Share updates, connect with other builders.</p>
+-                  </div>
+-                  <div className="p-4 sm:p-6 border-b border-foreground/10">
+-                    <textarea value={postContent} onChange={(e) => setPostContent(e.target.value)} placeholder="What are you building?" maxLength={1000} rows={3} className="w-full px-3 py-2 font-mono text-sm bg-background border border-border focus:outline-none focus:border-foreground/30 resize-none" data-testid="input-new-post" />
+-                    <div className="flex items-center justify-between mt-2">
+-                      <span className="font-mono text-[10px] text-muted-foreground">{postContent.length}/1000</span>
+-                      <Button size="sm" onClick={() => postContent.trim() && createPostMutation.mutate(postContent.trim())} disabled={!postContent.trim() || createPostMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-publish-post">
+-                        {createPostMutation.isPending ? "Publishing..." : "Publish"}
+-                      </Button>
+-                    </div>
+-                  </div>
+-                  {feedLoading ? (
+-                    <div className="p-6"><div className="h-24 bg-muted/30 animate-pulse" /></div>
+-                  ) : feed.length === 0 ? (
+-                    <div className="p-6 text-center space-y-2" data-testid="empty-feed">
+-                      <MessageCircle className="h-8 w-8 text-muted-foreground/30 mx-auto" />
+-                      <p className="text-sm font-medium">No posts yet</p>
+-                      <p className="text-xs text-muted-foreground max-w-sm mx-auto">Share updates, milestones, and progress with other builders. Your posts help build credibility and grow your community.</p>
+-                    </div>
+-                  ) : (
++              {activeTab === "community" && (
++                <div className="space-y-4">
++                  <div className="flex items-center justify-between">
+                     <div>
+-                      {feed.map((post) => (
+-                        <PostCard key={post.id} post={post} onLikeToggle={(id) => likeMutation.mutate(id)} />
++                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Community</h2>
++                      <p className="text-xs text-muted-foreground mt-1">Feed, leaderboards, and notifications.</p>
++                    </div>
++                    <div className="flex items-center gap-0 border border-foreground/10">
++                      {([
++                        { id: "feed" as const, label: "Feed" },
++                        { id: "leaderboard" as const, label: "Leaderboard" },
++                        { id: "notifications" as const, label: `Notifications${unreadCount > 0 ? ` (${unreadCount})` : ""}` },
++                      ]).map((tab, idx) => (
++                        <button
++                          key={tab.id}
++                          onClick={() => { setCommunityView(tab.id); if (tab.id === "notifications" && unreadCount > 0) markNotificationsReadMutation.mutate(); }}
++                          className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors ${
++                            idx > 0 ? "border-l border-foreground/10" : ""
++                          } ${
++                            communityView === tab.id ? "bg-foreground text-background font-medium" : "text-muted-foreground hover:text-foreground"
++                          }`}
++                          aria-pressed={communityView === tab.id}
++                          data-testid={`community-tab-${tab.id}`}
++                        >
++                          {tab.label}
++                        </button>
+                       ))}
+                     </div>
++                  </div>
++
++                  {communityView === "feed" && (
++                    <section className="border border-border bg-card" data-testid="section-feed">
++                      <div className="p-4 sm:p-6 border-b border-foreground/10">
++                        <textarea value={postContent} onChange={(e) => setPostContent(e.target.value)} placeholder="What are you building?" maxLength={1000} rows={3} className="w-full px-3 py-2 font-mono text-sm bg-background border border-border focus:outline-none focus:border-foreground/30 resize-none" data-testid="input-new-post" />
++                        <div className="flex items-center justify-between mt-2">
++                          <span className="font-mono text-[10px] text-muted-foreground">{postContent.length}/1000</span>
++                          <Button size="sm" onClick={() => postContent.trim() && createPostMutation.mutate(postContent.trim())} disabled={!postContent.trim() || createPostMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-publish-post">
++                            {createPostMutation.isPending ? "Publishing..." : "Publish"}
++                          </Button>
++                        </div>
++                      </div>
++                      {feedLoading ? (
++                        <div className="p-6"><div className="h-24 bg-muted/30 animate-pulse" /></div>
++                      ) : feed.length === 0 ? (
++                        <div className="p-6 text-center space-y-2" data-testid="empty-feed">
++                          <MessageCircle className="h-8 w-8 text-muted-foreground/30 mx-auto" />
++                          <p className="text-sm font-medium">No posts yet</p>
++                          <p className="text-xs text-muted-foreground max-w-sm mx-auto">Share updates, milestones, and progress with other builders.</p>
++                        </div>
++                      ) : (
++                        <div>
++                          {feed.map((post) => (
++                            <PostCard key={post.id} post={post} onLikeToggle={(id) => likeMutation.mutate(id)} />
++                          ))}
++                        </div>
++                      )}
++                    </section>
+                   )}
+-                </section>
+-              )}
+ 
+-              {activeTab === "builders" && (
++                  {communityView === "leaderboard" && (
+                 <>
+                   <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-builders">
+                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
+@@ -2786,47 +2846,46 @@ export default function BuilderPortal() {
+                       </div>
+                     </section>
+                   )}
+-                </>
+-              )}
++                  </>
++                  )}
+ 
+-              {activeTab === "notifications" && (
+-                <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-notifications">
+-                  <div className="flex items-center justify-between mb-4">
+-                    <div>
+-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+-                        <Bell className="h-4 w-4" /> Notifications
+-                      </h2>
+-                      <p className="text-xs text-muted-foreground mt-1">Activity on your posts and projects.</p>
+-                    </div>
+-                    {(notificationsData?.unreadCount || 0) > 0 && (
+-                      <Button variant="outline" size="sm" onClick={() => markNotificationsReadMutation.mutate()} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-mark-all-read">
+-                        Mark all read
+-                      </Button>
+-                    )}
+-                  </div>
+-                  {!notificationsData?.notifications?.length ? (
+-                    <div className="py-6 text-center space-y-2" data-testid="empty-notifications">
+-                      <Bell className="h-8 w-8 text-muted-foreground/30 mx-auto" />
+-                      <p className="text-sm font-medium">No notifications yet</p>
+-                      <p className="text-xs text-muted-foreground max-w-sm mx-auto">You'll get notified when other builders like or comment on your posts. Start sharing in the Feed tab to get the conversation going.</p>
+-                    </div>
+-                  ) : (
+-                    <div className="space-y-1">
+-                      {notificationsData.notifications.map((n) => (
+-                        <div key={n.id} className={`flex items-center gap-3 p-3 border border-border transition-colors ${!n.read ? "bg-foreground/[0.03]" : ""}`} data-testid={`notification-${n.id}`}>
+-                          <div className={`h-8 w-8 flex items-center justify-center shrink-0 ${n.type === "like" ? "text-red-500" : n.type === "comment" ? "text-blue-500" : "text-muted-foreground"}`}>
+-                            {n.type === "like" ? <Heart className="h-4 w-4" /> : n.type === "comment" ? <MessageCircle className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
+-                          </div>
+-                          <div className="flex-1 min-w-0">
+-                            <p className="text-sm truncate" data-testid={`text-notification-message-${n.id}`}>{n.message}</p>
+-                            <p className="font-mono text-[10px] text-muted-foreground">{timeAgo(n.createdAt)}</p>
+-                          </div>
+-                          {!n.read && <div className="h-2 w-2 bg-primary shrink-0" />}
++                  {communityView === "notifications" && (
++                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-notifications">
++                      <div className="flex items-center justify-between mb-4">
++                        <div>
++                          <p className="text-xs text-muted-foreground">Activity on your posts and projects.</p>
+                         </div>
+-                      ))}
+-                    </div>
++                        {(notificationsData?.unreadCount || 0) > 0 && (
++                          <Button variant="outline" size="sm" onClick={() => markNotificationsReadMutation.mutate()} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-mark-all-read">
++                            Mark all read
++                          </Button>
++                        )}
++                      </div>
++                      {!notificationsData?.notifications?.length ? (
++                        <div className="py-6 text-center space-y-2" data-testid="empty-notifications">
++                          <Bell className="h-8 w-8 text-muted-foreground/30 mx-auto" />
++                          <p className="text-sm font-medium">No notifications yet</p>
++                          <p className="text-xs text-muted-foreground max-w-sm mx-auto">You'll get notified when other builders like or comment on your posts.</p>
++                        </div>
++                      ) : (
++                        <div className="space-y-1">
++                          {notificationsData.notifications.map((n) => (
++                            <div key={n.id} className={`flex items-center gap-3 p-3 border border-border transition-colors ${!n.read ? "bg-foreground/[0.03]" : ""}`} data-testid={`notification-${n.id}`}>
++                              <div className={`h-8 w-8 flex items-center justify-center shrink-0 ${n.type === "like" ? "text-red-500" : n.type === "comment" ? "text-blue-500" : "text-muted-foreground"}`}>
++                                {n.type === "like" ? <Heart className="h-4 w-4" /> : n.type === "comment" ? <MessageCircle className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
++                              </div>
++                              <div className="flex-1 min-w-0">
++                                <p className="text-sm truncate" data-testid={`text-notification-message-${n.id}`}>{n.message}</p>
++                                <p className="font-mono text-[10px] text-muted-foreground">{timeAgo(n.createdAt)}</p>
++                              </div>
++                              {!n.read && <div className="h-2 w-2 bg-primary shrink-0" />}
++                            </div>
++                          ))}
++                        </div>
++                      )}
++                    </section>
+                   )}
+-                </section>
++                </div>
+               )}
+ 
+             </div>
