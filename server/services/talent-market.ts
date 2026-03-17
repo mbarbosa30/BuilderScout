@@ -1,0 +1,442 @@
+import { db } from "../db";
+import pg from "pg";
+import {
+  scoutBalances, marketPositions, builderMarketStats,
+  marketScoreHistory, marketTransactions, builders,
+  type ScoutBalance, type MarketPosition, type BuilderMarketStats,
+  type MarketScoreHistory, type MarketTransaction,
+} from "@shared/schema";
+import { eq, desc, asc, and, gte, sql, count as drizzleCount } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import * as schema from "@shared/schema";
+
+const INITIAL_CLAIM_AMOUNT = 1000;
+const PRICE_PREMIUM_FACTOR = 0.01;
+
+function round4(n: number): number {
+  return Math.round(n * 10000) / 10000;
+}
+
+export async function getOrCreateBalance(userId: string): Promise<ScoutBalance> {
+  const [existing] = await db.select().from(scoutBalances).where(eq(scoutBalances.userId, userId));
+  if (existing) return existing;
+  const [created] = await db.insert(scoutBalances).values({
+    userId,
+    balance: 0,
+    totalDeposited: 0,
+    totalWithdrawn: 0,
+  }).returning();
+  return created;
+}
+
+export async function claimInitialBalance(userId: string): Promise<ScoutBalance> {
+  const bal = await getOrCreateBalance(userId);
+  if (bal.lastClaimedAt) {
+    throw new Error("Already claimed initial balance");
+  }
+  const [updated] = await db.update(scoutBalances).set({
+    balance: round4(bal.balance + INITIAL_CLAIM_AMOUNT),
+    totalDeposited: round4(bal.totalDeposited + INITIAL_CLAIM_AMOUNT),
+    lastClaimedAt: new Date(),
+    updatedAt: new Date(),
+  }).where(eq(scoutBalances.userId, userId)).returning();
+  return updated;
+}
+
+export async function adminAdjustBalance(userId: string, amount: number, reason: string): Promise<ScoutBalance> {
+  const bal = await getOrCreateBalance(userId);
+  const newBalance = round4(bal.balance + amount);
+  if (newBalance < 0) throw new Error("Adjustment would result in negative balance");
+  const updates: Record<string, any> = {
+    balance: newBalance,
+    updatedAt: new Date(),
+  };
+  if (amount > 0) updates.totalDeposited = round4(bal.totalDeposited + amount);
+  else updates.totalWithdrawn = round4(bal.totalWithdrawn + Math.abs(amount));
+  const [updated] = await db.update(scoutBalances).set(updates).where(eq(scoutBalances.userId, userId)).returning();
+  return updated;
+}
+
+function computeSharePrice(totalScoutLocked: number, totalShares: number): number {
+  if (totalShares <= 0 || totalScoutLocked <= 0) return 1;
+  return totalScoutLocked / totalShares;
+}
+
+function computeBuyPrice(totalScoutLocked: number, totalShares: number): number {
+  const basePrice = computeSharePrice(totalScoutLocked, totalShares);
+  return round4(basePrice * (1 + PRICE_PREMIUM_FACTOR * Math.sqrt(totalScoutLocked + 1)));
+}
+
+async function recalculateNormalizedScores(txDb: any): Promise<void> {
+  const allStats = await txDb.select().from(builderMarketStats);
+  const totalScoutInSystem = allStats.reduce((sum: number, s: BuilderMarketStats) => sum + s.totalScoutLocked, 0);
+  for (const stat of allStats) {
+    const rawScore = totalScoutInSystem > 0
+      ? (stat.totalScoutLocked / totalScoutInSystem) * 100
+      : 0;
+    await txDb.update(builderMarketStats).set({
+      normalizedScore: round4(rawScore),
+      updatedAt: new Date(),
+    }).where(eq(builderMarketStats.id, stat.id));
+  }
+}
+
+export async function lockScout(userId: string, builderId: number, amount: number): Promise<{
+  position: MarketPosition;
+  stats: BuilderMarketStats;
+  transaction: MarketTransaction;
+}> {
+  if (amount <= 0) throw new Error("Amount must be positive");
+
+  const [builder] = await db.select().from(builders).where(eq(builders.id, builderId));
+  if (!builder) throw new Error("Builder not found");
+
+  return await db.transaction(async (tx) => {
+    const [bal] = await tx.select().from(scoutBalances).where(eq(scoutBalances.userId, userId));
+    if (!bal) throw new Error("No balance record. Claim initial balance first.");
+    if (bal.balance < amount) throw new Error("Insufficient SCOUT balance");
+
+    let [stats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId));
+    if (!stats) {
+      const [created] = await tx.insert(builderMarketStats).values({
+        builderId,
+        totalScoutLocked: 0,
+        totalShares: 0,
+        sharePrice: 1,
+        normalizedScore: 0,
+        backersCount: 0,
+      }).returning();
+      stats = created;
+    }
+
+    const buyPrice = computeBuyPrice(stats.totalScoutLocked, stats.totalShares);
+    const sharesToMint = round4(amount / buyPrice);
+
+    await tx.update(scoutBalances).set({
+      balance: round4(bal.balance - amount),
+      updatedAt: new Date(),
+    }).where(eq(scoutBalances.userId, userId));
+
+    const newTotalScout = round4(stats.totalScoutLocked + amount);
+    const newTotalShares = round4(stats.totalShares + sharesToMint);
+    const newPrice = round4(computeSharePrice(newTotalScout, newTotalShares));
+
+    const [existingPos] = await tx.select().from(marketPositions)
+      .where(and(eq(marketPositions.userId, userId), eq(marketPositions.builderId, builderId)));
+
+    const backersCountDelta = existingPos ? 0 : 1;
+
+    await tx.update(builderMarketStats).set({
+      totalScoutLocked: newTotalScout,
+      totalShares: newTotalShares,
+      sharePrice: newPrice,
+      backersCount: stats.backersCount + backersCountDelta,
+      updatedAt: new Date(),
+    }).where(eq(builderMarketStats.id, stats.id));
+
+    let position: MarketPosition;
+    if (existingPos) {
+      const newShares = round4(existingPos.shares + sharesToMint);
+      const newTotalLocked = round4(existingPos.totalScoutLocked + amount);
+      const newAvgEntry = round4(newTotalLocked / newShares);
+      const [updated] = await tx.update(marketPositions).set({
+        shares: newShares,
+        totalScoutLocked: newTotalLocked,
+        avgEntryPrice: newAvgEntry,
+        updatedAt: new Date(),
+      }).where(eq(marketPositions.id, existingPos.id)).returning();
+      position = updated;
+    } else {
+      const [created] = await tx.insert(marketPositions).values({
+        userId,
+        builderId,
+        shares: sharesToMint,
+        totalScoutLocked: amount,
+        avgEntryPrice: buyPrice,
+      }).returning();
+      position = created;
+    }
+
+    const [transaction] = await tx.insert(marketTransactions).values({
+      userId,
+      builderId,
+      type: "lock",
+      scoutAmount: amount,
+      shares: sharesToMint,
+      pricePerShare: buyPrice,
+    }).returning();
+
+    await recalculateNormalizedScores(tx);
+
+    const [updatedStats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId));
+
+    return { position, stats: updatedStats, transaction };
+  });
+}
+
+export async function unlockScout(userId: string, builderId: number, sharesToSell: number): Promise<{
+  position: MarketPosition | null;
+  stats: BuilderMarketStats;
+  transaction: MarketTransaction;
+  scoutReturned: number;
+}> {
+  if (sharesToSell <= 0) throw new Error("Shares must be positive");
+
+  return await db.transaction(async (tx) => {
+    const [pos] = await tx.select().from(marketPositions)
+      .where(and(eq(marketPositions.userId, userId), eq(marketPositions.builderId, builderId)));
+
+    if (!pos || pos.shares <= 0) throw new Error("No position found");
+    if (sharesToSell > pos.shares * 1.001) throw new Error("Cannot sell more shares than owned");
+
+    const actualSharesToSell = round4(Math.min(sharesToSell, pos.shares));
+
+    const [stats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId));
+    if (!stats) throw new Error("Builder market stats not found");
+
+    const currentPrice = computeSharePrice(stats.totalScoutLocked, stats.totalShares);
+    const scoutReturned = round4(actualSharesToSell * currentPrice);
+
+    const [bal] = await tx.select().from(scoutBalances).where(eq(scoutBalances.userId, userId));
+    if (!bal) throw new Error("No balance record found");
+
+    await tx.update(scoutBalances).set({
+      balance: round4(bal.balance + scoutReturned),
+      updatedAt: new Date(),
+    }).where(eq(scoutBalances.userId, userId));
+
+    const newTotalScout = round4(Math.max(0, stats.totalScoutLocked - scoutReturned));
+    const newTotalShares = round4(Math.max(0, stats.totalShares - actualSharesToSell));
+    const newPrice = round4(computeSharePrice(newTotalScout, newTotalShares));
+
+    const remainingShares = round4(pos.shares - actualSharesToSell);
+    const isFullExit = remainingShares < 0.001;
+
+    await tx.update(builderMarketStats).set({
+      totalScoutLocked: newTotalScout,
+      totalShares: newTotalShares,
+      sharePrice: newPrice,
+      backersCount: isFullExit ? Math.max(0, stats.backersCount - 1) : stats.backersCount,
+      updatedAt: new Date(),
+    }).where(eq(builderMarketStats.id, stats.id));
+
+    let position: MarketPosition | null = null;
+    if (isFullExit) {
+      await tx.delete(marketPositions).where(eq(marketPositions.id, pos.id));
+    } else {
+      const proportionSold = actualSharesToSell / pos.shares;
+      const scoutRemoved = round4(pos.totalScoutLocked * proportionSold);
+      const [updated] = await tx.update(marketPositions).set({
+        shares: remainingShares,
+        totalScoutLocked: round4(pos.totalScoutLocked - scoutRemoved),
+        updatedAt: new Date(),
+      }).where(eq(marketPositions.id, pos.id)).returning();
+      position = updated;
+    }
+
+    const [transaction] = await tx.insert(marketTransactions).values({
+      userId,
+      builderId,
+      type: "unlock",
+      scoutAmount: scoutReturned,
+      shares: actualSharesToSell,
+      pricePerShare: currentPrice,
+    }).returning();
+
+    await recalculateNormalizedScores(tx);
+
+    const [updatedStats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId));
+
+    return { position, stats: updatedStats, transaction, scoutReturned };
+  });
+}
+
+export async function getUserPositions(userId: string): Promise<Array<{
+  position: MarketPosition;
+  builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null };
+  currentPrice: number;
+  currentValue: number;
+  pnl: number;
+  pnlPercent: number;
+}>> {
+  const positions = await db.select().from(marketPositions)
+    .where(eq(marketPositions.userId, userId))
+    .orderBy(desc(marketPositions.updatedAt));
+
+  const results = [];
+  for (const pos of positions) {
+    const [builder] = await db.select().from(builders).where(eq(builders.id, pos.builderId));
+    if (!builder) continue;
+    const [stats] = await db.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, pos.builderId));
+    const currentPrice = stats ? computeSharePrice(stats.totalScoutLocked, stats.totalShares) : 1;
+    const currentValue = round4(pos.shares * currentPrice);
+    const pnl = round4(currentValue - pos.totalScoutLocked);
+    const pnlPercent = pos.totalScoutLocked > 0 ? round4((pnl / pos.totalScoutLocked) * 100) : 0;
+
+    results.push({
+      position: pos,
+      builder: {
+        id: builder.id,
+        displayName: builder.displayName,
+        imageUrl: builder.imageUrl,
+        score: builder.score,
+        twitterHandle: builder.twitterHandle,
+      },
+      currentPrice,
+      currentValue,
+      pnl,
+      pnlPercent,
+    });
+  }
+
+  return results;
+}
+
+export async function getBuilderMarketData(builderId: number): Promise<{
+  stats: BuilderMarketStats;
+  builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null };
+} | null> {
+  const [builder] = await db.select().from(builders).where(eq(builders.id, builderId));
+  if (!builder) return null;
+  let [stats] = await db.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId));
+  if (!stats) {
+    const [created] = await db.insert(builderMarketStats).values({
+      builderId,
+      totalScoutLocked: 0,
+      totalShares: 0,
+      sharePrice: 1,
+      normalizedScore: 0,
+      backersCount: 0,
+    }).returning();
+    stats = created;
+  }
+  return {
+    stats,
+    builder: {
+      id: builder.id,
+      displayName: builder.displayName,
+      imageUrl: builder.imageUrl,
+      score: builder.score,
+      twitterHandle: builder.twitterHandle,
+    },
+  };
+}
+
+export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Array<{
+  stats: BuilderMarketStats;
+  builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null };
+}>> {
+  const allStats = await db.select().from(builderMarketStats)
+    .orderBy(desc(builderMarketStats.normalizedScore))
+    .limit(limit)
+    .offset(offset);
+
+  const results = [];
+  for (const stat of allStats) {
+    if (stat.totalScoutLocked <= 0) continue;
+    const [builder] = await db.select().from(builders).where(eq(builders.id, stat.builderId));
+    if (!builder) continue;
+    results.push({
+      stats: stat,
+      builder: {
+        id: builder.id,
+        displayName: builder.displayName,
+        imageUrl: builder.imageUrl,
+        score: builder.score,
+        twitterHandle: builder.twitterHandle,
+        mainRole: builder.mainRole,
+      },
+    });
+  }
+
+  return results;
+}
+
+export async function getTopScouts(limit = 50): Promise<Array<{
+  userId: string;
+  totalPnl: number;
+  totalPositions: number;
+  totalValue: number;
+}>> {
+  const allPositions = await db.select().from(marketPositions);
+  const userMap = new Map<string, { totalPnl: number; totalPositions: number; totalValue: number }>();
+
+  for (const pos of allPositions) {
+    const [stats] = await db.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, pos.builderId));
+    const currentPrice = stats ? computeSharePrice(stats.totalScoutLocked, stats.totalShares) : 1;
+    const currentValue = round4(pos.shares * currentPrice);
+    const pnl = round4(currentValue - pos.totalScoutLocked);
+
+    const existing = userMap.get(pos.userId) || { totalPnl: 0, totalPositions: 0, totalValue: 0 };
+    existing.totalPnl = round4(existing.totalPnl + pnl);
+    existing.totalPositions += 1;
+    existing.totalValue = round4(existing.totalValue + currentValue);
+    userMap.set(pos.userId, existing);
+  }
+
+  const sorted = Array.from(userMap.entries())
+    .map(([userId, data]) => ({ userId, ...data }))
+    .sort((a, b) => b.totalPnl - a.totalPnl)
+    .slice(0, limit);
+
+  return sorted;
+}
+
+export async function getMarketOverview(): Promise<{
+  totalScoutLocked: number;
+  totalBuilders: number;
+  totalPositions: number;
+  topGainers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
+  topLosers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
+}> {
+  const allStats = await db.select().from(builderMarketStats);
+  const totalScoutLocked = round4(allStats.reduce((s, stat) => s + stat.totalScoutLocked, 0));
+  const activeStats = allStats.filter(s => s.totalScoutLocked > 0);
+
+  const [posCount] = await db.select({ count: drizzleCount() }).from(marketPositions);
+
+  const withBuilders = [];
+  for (const stat of activeStats) {
+    const [builder] = await db.select().from(builders).where(eq(builders.id, stat.builderId));
+    if (builder) {
+      withBuilders.push({
+        builderId: builder.id,
+        displayName: builder.displayName,
+        normalizedScore: stat.normalizedScore,
+        sharePrice: stat.sharePrice,
+      });
+    }
+  }
+
+  withBuilders.sort((a, b) => b.normalizedScore - a.normalizedScore);
+
+  return {
+    totalScoutLocked,
+    totalBuilders: activeStats.length,
+    totalPositions: posCount?.count || 0,
+    topGainers: withBuilders.slice(0, 5),
+    topLosers: withBuilders.slice(-5).reverse(),
+  };
+}
+
+export async function getScoreHistory(builderId: number, since?: Date): Promise<MarketScoreHistory[]> {
+  const conditions = [eq(marketScoreHistory.builderId, builderId)];
+  if (since) conditions.push(gte(marketScoreHistory.recordedAt, since));
+  return db.select().from(marketScoreHistory)
+    .where(and(...conditions))
+    .orderBy(asc(marketScoreHistory.recordedAt));
+}
+
+export async function recordScoreSnapshot(): Promise<void> {
+  const allStats = await db.select().from(builderMarketStats);
+  for (const stat of allStats) {
+    if (stat.totalScoutLocked <= 0) continue;
+    await db.insert(marketScoreHistory).values({
+      builderId: stat.builderId,
+      normalizedScore: stat.normalizedScore,
+      sharePrice: stat.sharePrice,
+      totalScoutLocked: stat.totalScoutLocked,
+      backersCount: stat.backersCount,
+    });
+  }
+}

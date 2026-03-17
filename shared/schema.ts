@@ -274,3 +274,90 @@ export const advisorMessages = pgTable("advisor_messages", {
 export const insertAdvisorMessageSchema = createInsertSchema(advisorMessages).omit({ id: true, createdAt: true });
 export type InsertAdvisorMessage = z.infer<typeof insertAdvisorMessageSchema>;
 export type AdvisorMessage = typeof advisorMessages.$inferSelect;
+
+export const scoutBalances = pgTable("scout_balances", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().unique(),
+  balance: real("balance").notNull().default(0),
+  totalDeposited: real("total_deposited").notNull().default(0),
+  totalWithdrawn: real("total_withdrawn").notNull().default(0),
+  lastClaimedAt: timestamp("last_claimed_at"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_scout_balances_user").on(table.userId),
+]);
+
+export const insertScoutBalanceSchema = createInsertSchema(scoutBalances).omit({ id: true, updatedAt: true });
+export type InsertScoutBalance = z.infer<typeof insertScoutBalanceSchema>;
+export type ScoutBalance = typeof scoutBalances.$inferSelect;
+
+export const marketPositions = pgTable("market_positions", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull(),
+  builderId: integer("builder_id").notNull(),
+  shares: real("shares").notNull().default(0),
+  totalScoutLocked: real("total_scout_locked").notNull().default(0),
+  avgEntryPrice: real("avg_entry_price").notNull().default(1),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("market_positions_user_builder").on(table.userId, table.builderId),
+  index("idx_market_positions_user").on(table.userId),
+  index("idx_market_positions_builder").on(table.builderId),
+]);
+
+export const insertMarketPositionSchema = createInsertSchema(marketPositions).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertMarketPosition = z.infer<typeof insertMarketPositionSchema>;
+export type MarketPosition = typeof marketPositions.$inferSelect;
+
+export const builderMarketStats = pgTable("builder_market_stats", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").notNull().unique(),
+  totalScoutLocked: real("total_scout_locked").notNull().default(0),
+  totalShares: real("total_shares").notNull().default(0),
+  sharePrice: real("share_price").notNull().default(1),
+  normalizedScore: real("normalized_score").notNull().default(0),
+  backersCount: integer("backers_count").notNull().default(0),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_builder_market_stats_builder").on(table.builderId),
+  index("idx_builder_market_stats_score").on(table.normalizedScore),
+]);
+
+export const insertBuilderMarketStatsSchema = createInsertSchema(builderMarketStats).omit({ id: true, updatedAt: true });
+export type InsertBuilderMarketStats = z.infer<typeof insertBuilderMarketStatsSchema>;
+export type BuilderMarketStats = typeof builderMarketStats.$inferSelect;
+
+export const marketScoreHistory = pgTable("market_score_history", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").notNull(),
+  normalizedScore: real("normalized_score").notNull(),
+  sharePrice: real("share_price").notNull(),
+  totalScoutLocked: real("total_scout_locked").notNull(),
+  backersCount: integer("backers_count").notNull().default(0),
+  recordedAt: timestamp("recorded_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_market_score_history_builder_at").on(table.builderId, table.recordedAt),
+]);
+
+export const insertMarketScoreHistorySchema = createInsertSchema(marketScoreHistory).omit({ id: true, recordedAt: true });
+export type InsertMarketScoreHistory = z.infer<typeof insertMarketScoreHistorySchema>;
+export type MarketScoreHistory = typeof marketScoreHistory.$inferSelect;
+
+export const marketTransactions = pgTable("market_transactions", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull(),
+  builderId: integer("builder_id").notNull(),
+  type: text("type").notNull(),
+  scoutAmount: real("scout_amount").notNull(),
+  shares: real("shares").notNull(),
+  pricePerShare: real("price_per_share").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_market_transactions_user").on(table.userId),
+  index("idx_market_transactions_builder").on(table.builderId),
+]);
+
+export const insertMarketTransactionSchema = createInsertSchema(marketTransactions).omit({ id: true, createdAt: true });
+export type InsertMarketTransaction = z.infer<typeof insertMarketTransactionSchema>;
+export type MarketTransaction = typeof marketTransactions.$inferSelect;

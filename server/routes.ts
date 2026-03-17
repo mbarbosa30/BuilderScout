@@ -19,6 +19,7 @@ import * as bankrSignals from "./services/bankr-signals";
 import * as botchan from "./services/botchan";
 import { computeTalentRadar, computeTalentRadarBatch, type TalentRadarAssessment } from "./services/talentRadar";
 import { captureBuilderSnapshot } from "./services/builder-snapshots";
+import * as talentMarket from "./services/talent-market";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -2985,6 +2986,138 @@ export async function registerRoutes(
       res.json(assessment);
     } catch (err: unknown) {
       res.status(500).json({ error: "Failed to compute talent radar" });
+    }
+  });
+
+  // --- Talent Prediction Market ---
+  app.get("/api/market/balance", isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const balance = await talentMarket.getOrCreateBalance(userId);
+      res.json(balance);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to get balance" });
+    }
+  });
+
+  app.post("/api/market/claim", isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const balance = await talentMarket.claimInitialBalance(userId);
+      res.json(balance);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || "Failed to claim balance" });
+    }
+  });
+
+  app.post("/api/market/admin/adjust-balance", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const { userId, amount, reason } = req.body;
+      if (!userId || amount == null) return res.status(400).json({ error: "userId and amount required" });
+      const balance = await talentMarket.adminAdjustBalance(userId, Number(amount), reason || "Admin adjustment");
+      res.json(balance);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || "Failed to adjust balance" });
+    }
+  });
+
+  const lockSchema = z.object({
+    builderId: z.number().int().positive(),
+    amount: z.number().positive(),
+  });
+
+  app.post("/api/market/lock", isAuthenticated, async (req, res) => {
+    try {
+      const parsed = lockSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+      const userId = req.session.userId!;
+      const result = await talentMarket.lockScout(userId, parsed.data.builderId, parsed.data.amount);
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || "Failed to lock SCOUT" });
+    }
+  });
+
+  const unlockSchema = z.object({
+    builderId: z.number().int().positive(),
+    shares: z.number().positive(),
+  });
+
+  app.post("/api/market/unlock", isAuthenticated, async (req, res) => {
+    try {
+      const parsed = unlockSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+      const userId = req.session.userId!;
+      const result = await talentMarket.unlockScout(userId, parsed.data.builderId, parsed.data.shares);
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || "Failed to unlock SCOUT" });
+    }
+  });
+
+  app.get("/api/market/positions", isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const positions = await talentMarket.getUserPositions(userId);
+      res.json(positions);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to get positions" });
+    }
+  });
+
+  app.get("/api/market/builder/:id", async (req, res) => {
+    try {
+      const builderId = parseInt(req.params.id);
+      if (isNaN(builderId)) return res.status(400).json({ error: "Invalid builder ID" });
+      const data = await talentMarket.getBuilderMarketData(builderId);
+      if (!data) return res.status(404).json({ error: "Builder not found" });
+      res.json(data);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to get builder market data" });
+    }
+  });
+
+  app.get("/api/market/leaderboard", async (req, res) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
+      const offset = parseInt(req.query.offset as string) || 0;
+      const leaderboard = await talentMarket.getMarketLeaderboard(limit, offset);
+      res.json(leaderboard);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to get leaderboard" });
+    }
+  });
+
+  app.get("/api/market/top-scouts", async (req, res) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
+      const topScouts = await talentMarket.getTopScouts(limit);
+      res.json(topScouts);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to get top scouts" });
+    }
+  });
+
+  app.get("/api/market/overview", async (req, res) => {
+    try {
+      const overview = await talentMarket.getMarketOverview();
+      res.json(overview);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to get market overview" });
+    }
+  });
+
+  app.get("/api/market/history/:builderId", async (req, res) => {
+    try {
+      const builderId = parseInt(req.params.builderId);
+      if (isNaN(builderId)) return res.status(400).json({ error: "Invalid builder ID" });
+      const days = parseInt(req.query.days as string) || 30;
+      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      const history = await talentMarket.getScoreHistory(builderId, since);
+      res.json(history);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Failed to get score history" });
+    
     }
   });
 

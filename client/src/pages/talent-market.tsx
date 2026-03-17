@@ -1,0 +1,983 @@
+import { useState, useMemo } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/use-auth";
+import { apiRequest } from "@/lib/queryClient";
+import {
+  AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
+  ResponsiveContainer, Tooltip, Legend, RadarChart, Radar,
+  PolarGrid, PolarAngleAxis, PolarRadiusAxis, Cell,
+  LineChart, Line,
+} from "recharts";
+import {
+  TrendingUp, TrendingDown, ArrowLeft, Search, Lock, Unlock,
+  BarChart3, Users, Trophy, Wallet, ChevronDown, ChevronUp,
+  Flame, Target, ArrowUpRight, ArrowDownRight, Zap,
+} from "lucide-react";
+
+interface BuilderMarketStats {
+  id: number;
+  builderId: number;
+  totalScoutLocked: number;
+  totalShares: number;
+  sharePrice: number;
+  normalizedScore: number;
+  backersCount: number;
+}
+
+interface LeaderboardEntry {
+  stats: BuilderMarketStats;
+  builder: {
+    id: number;
+    displayName: string;
+    imageUrl: string | null;
+    score: number | null;
+    twitterHandle: string | null;
+    mainRole: string | null;
+  };
+}
+
+interface PositionEntry {
+  position: {
+    id: number;
+    userId: string;
+    builderId: number;
+    shares: number;
+    totalScoutLocked: number;
+    avgEntryPrice: number;
+  };
+  builder: {
+    id: number;
+    displayName: string;
+    imageUrl: string | null;
+    score: number | null;
+    twitterHandle: string | null;
+  };
+  currentPrice: number;
+  currentValue: number;
+  pnl: number;
+  pnlPercent: number;
+}
+
+interface ScoutBalance {
+  id: number;
+  userId: string;
+  balance: number;
+  totalDeposited: number;
+  totalWithdrawn: number;
+  lastClaimedAt: string | null;
+}
+
+interface MarketOverview {
+  totalScoutLocked: number;
+  totalBuilders: number;
+  totalPositions: number;
+  topGainers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
+  topLosers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
+}
+
+interface TopScout {
+  userId: string;
+  totalPnl: number;
+  totalPositions: number;
+  totalValue: number;
+}
+
+interface ScoreHistoryEntry {
+  id: number;
+  builderId: number;
+  normalizedScore: number;
+  sharePrice: number;
+  totalScoutLocked: number;
+  backersCount: number;
+  recordedAt: string;
+}
+
+interface BuilderForSearch {
+  id: number;
+  displayName: string;
+  imageUrl: string | null;
+  score: number | null;
+  twitterHandle: string | null;
+  mainRole: string | null;
+}
+
+function formatNum(v: number): string {
+  if (Math.abs(v) >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
+  if (Math.abs(v) >= 1e3) return `${(v / 1e3).toFixed(1)}K`;
+  return v.toFixed(v < 10 ? 2 : 0);
+}
+
+function formatDate(ts: string): string {
+  const d = new Date(ts);
+  return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+const CHART_BG = "bg-foreground/[0.02] border border-foreground/8";
+
+function StatCard({ label, value, sub, icon: Icon, trend }: {
+  label: string; value: string; sub?: string; icon?: any; trend?: number | null;
+}) {
+  return (
+    <div className={`${CHART_BG} p-4`}>
+      <div className="flex items-center gap-2 mb-1">
+        {Icon && <Icon className="h-4 w-4 text-emerald-500" />}
+        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">{label}</p>
+      </div>
+      <div className="flex items-baseline gap-2">
+        <p className="font-mono text-xl font-semibold">{value}</p>
+        {trend != null && (
+          <span className={`font-mono text-xs font-medium flex items-center gap-0.5 ${trend >= 0 ? "text-green-500" : "text-red-500"}`}>
+            {trend >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+            {trend >= 0 ? "+" : ""}{trend.toFixed(1)}%
+          </span>
+        )}
+      </div>
+      {sub && <p className="font-mono text-[11px] text-muted-foreground/50 mt-0.5">{sub}</p>}
+    </div>
+  );
+}
+
+function LockDialog({ builder, onClose, onLock }: {
+  builder: LeaderboardEntry | null;
+  onClose: () => void;
+  onLock: (builderId: number, amount: number) => void;
+}) {
+  const [amount, setAmount] = useState("");
+  if (!builder) return null;
+
+  const handleSubmit = () => {
+    const num = parseFloat(amount);
+    if (num > 0) onLock(builder.builder.id, num);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="dialog-lock-scout">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-md mx-4 bg-background border border-foreground/10 rounded-lg shadow-xl">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+          <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+            <Lock className="h-4 w-4 text-emerald-500" />
+            Lock SCOUT on {builder.builder.displayName}
+          </h3>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground" data-testid="button-close-lock">×</button>
+        </div>
+        <div className="p-4 space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className={`${CHART_BG} p-3`}>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Share Price</p>
+              <p className="font-mono text-lg font-semibold">{builder.stats.sharePrice.toFixed(4)}</p>
+            </div>
+            <div className={`${CHART_BG} p-3`}>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Market Score</p>
+              <p className="font-mono text-lg font-semibold">{builder.stats.normalizedScore.toFixed(1)}</p>
+            </div>
+          </div>
+          <div>
+            <label className="font-mono text-xs text-muted-foreground/70 uppercase tracking-wide">Amount (SCOUT)</label>
+            <input
+              type="number"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="100"
+              className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-emerald-500"
+              data-testid="input-lock-amount"
+              min="0"
+              step="any"
+            />
+            {parseFloat(amount) > 0 && (
+              <p className="font-mono text-xs text-muted-foreground/50 mt-1">
+                ≈ {(parseFloat(amount) / builder.stats.sharePrice).toFixed(4)} shares at current price
+              </p>
+            )}
+          </div>
+          <div className="flex gap-2">
+            {[10, 50, 100, 500].map(v => (
+              <button
+                key={v}
+                onClick={() => setAmount(String(v))}
+                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/10 rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
+                data-testid={`button-preset-${v}`}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={handleSubmit}
+            disabled={!amount || parseFloat(amount) <= 0}
+            className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
+            data-testid="button-confirm-lock"
+          >
+            Lock {amount || "0"} SCOUT
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function UnlockDialog({ position, onClose, onUnlock }: {
+  position: PositionEntry | null;
+  onClose: () => void;
+  onUnlock: (builderId: number, shares: number) => void;
+}) {
+  const [shareAmount, setShareAmount] = useState("");
+  if (!position) return null;
+
+  const handleSubmit = () => {
+    const num = parseFloat(shareAmount);
+    if (num > 0) onUnlock(position.position.builderId, num);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="dialog-unlock-scout">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-md mx-4 bg-background border border-foreground/10 rounded-lg shadow-xl">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+          <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+            <Unlock className="h-4 w-4 text-amber-500" />
+            Unlock from {position.builder.displayName}
+          </h3>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground" data-testid="button-close-unlock">×</button>
+        </div>
+        <div className="p-4 space-y-4">
+          <div className="grid grid-cols-3 gap-3">
+            <div className={`${CHART_BG} p-3`}>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Your Shares</p>
+              <p className="font-mono text-sm font-semibold">{position.position.shares.toFixed(2)}</p>
+            </div>
+            <div className={`${CHART_BG} p-3`}>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Current Value</p>
+              <p className="font-mono text-sm font-semibold">{position.currentValue.toFixed(2)}</p>
+            </div>
+            <div className={`${CHART_BG} p-3`}>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">P&L</p>
+              <p className={`font-mono text-sm font-semibold ${position.pnl >= 0 ? "text-green-500" : "text-red-500"}`}>
+                {position.pnl >= 0 ? "+" : ""}{position.pnl.toFixed(2)}
+              </p>
+            </div>
+          </div>
+          <div>
+            <label className="font-mono text-xs text-muted-foreground/70 uppercase tracking-wide">Shares to sell</label>
+            <input
+              type="number"
+              value={shareAmount}
+              onChange={(e) => setShareAmount(e.target.value)}
+              placeholder={position.position.shares.toFixed(2)}
+              className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-amber-500"
+              data-testid="input-unlock-shares"
+              min="0"
+              max={position.position.shares}
+              step="any"
+            />
+            {parseFloat(shareAmount) > 0 && (
+              <p className="font-mono text-xs text-muted-foreground/50 mt-1">
+                ≈ {(parseFloat(shareAmount) * position.currentPrice).toFixed(2)} SCOUT at current price
+              </p>
+            )}
+          </div>
+          <div className="flex gap-2">
+            {[25, 50, 75, 100].map(pct => (
+              <button
+                key={pct}
+                onClick={() => setShareAmount(String(position.position.shares * pct / 100))}
+                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/10 rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
+                data-testid={`button-sell-pct-${pct}`}
+              >
+                {pct}%
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={handleSubmit}
+            disabled={!shareAmount || parseFloat(shareAmount) <= 0}
+            className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
+            data-testid="button-confirm-unlock"
+          >
+            Sell {shareAmount || "0"} Shares
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BuilderCard({ entry, rank, onLock }: { entry: LeaderboardEntry; rank: number; onLock: (e: LeaderboardEntry) => void }) {
+  return (
+    <div className={`${CHART_BG} p-4 hover:bg-foreground/[0.04] transition-colors`} data-testid={`card-builder-market-${entry.builder.id}`}>
+      <div className="flex items-start justify-between">
+        <div className="flex items-center gap-3">
+          <span className="font-mono text-xs text-muted-foreground/40 w-6">#{rank}</span>
+          {entry.builder.imageUrl ? (
+            <img src={entry.builder.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover border border-foreground/10" />
+          ) : (
+            <div className="h-10 w-10 rounded-full bg-emerald-500/20 flex items-center justify-center font-mono text-sm font-bold text-emerald-500">
+              {entry.builder.displayName.charAt(0)}
+            </div>
+          )}
+          <div>
+            <p className="font-mono text-sm font-medium" data-testid={`text-builder-name-${entry.builder.id}`}>{entry.builder.displayName}</p>
+            <div className="flex items-center gap-2 mt-0.5">
+              {entry.builder.twitterHandle && (
+                <span className="font-mono text-[11px] text-muted-foreground/50">@{entry.builder.twitterHandle}</span>
+              )}
+              {entry.builder.mainRole && (
+                <span className="font-mono text-[10px] px-1.5 py-0.5 bg-foreground/5 rounded text-muted-foreground/50">{entry.builder.mainRole}</span>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="text-right">
+          <div className="flex items-center gap-1">
+            <span className="font-mono text-lg font-bold text-emerald-500" data-testid={`text-market-score-${entry.builder.id}`}>
+              {entry.stats.normalizedScore.toFixed(1)}
+            </span>
+          </div>
+          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Market Score</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-4 gap-3 mt-3 pt-3 border-t border-foreground/5">
+        <div>
+          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Share Price</p>
+          <p className="font-mono text-sm font-medium">{entry.stats.sharePrice.toFixed(4)}</p>
+        </div>
+        <div>
+          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">SCOUT Locked</p>
+          <p className="font-mono text-sm font-medium">{formatNum(entry.stats.totalScoutLocked)}</p>
+        </div>
+        <div>
+          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Backers</p>
+          <p className="font-mono text-sm font-medium">{entry.stats.backersCount}</p>
+        </div>
+        <div className="flex items-end justify-end">
+          {entry.builder.score != null && (
+            <div className="text-right">
+              <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">BQI</p>
+              <p className="font-mono text-sm font-medium text-blue-400">{entry.builder.score}</p>
+            </div>
+          )}
+        </div>
+      </div>
+      <button
+        onClick={() => onLock(entry)}
+        className="w-full mt-3 py-2 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-500 font-mono text-xs rounded transition-colors flex items-center justify-center gap-1.5"
+        data-testid={`button-lock-${entry.builder.id}`}
+      >
+        <Lock className="h-3 w-3" />
+        Lock SCOUT
+      </button>
+    </div>
+  );
+}
+
+function HeatMapGrid({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
+  if (!leaderboard.length) return <p className="text-muted-foreground/50 font-mono text-xs text-center py-8">No market data yet</p>;
+  const maxScore = Math.max(...leaderboard.map(e => e.stats.normalizedScore), 1);
+  return (
+    <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-1">
+      {leaderboard.map(entry => {
+        const intensity = entry.stats.normalizedScore / maxScore;
+        const size = 40 + intensity * 40;
+        return (
+          <div
+            key={entry.builder.id}
+            className="relative flex items-center justify-center rounded cursor-pointer group"
+            style={{
+              backgroundColor: `rgba(16, 185, 129, ${0.1 + intensity * 0.5})`,
+              height: `${size}px`,
+            }}
+            title={`${entry.builder.displayName}: ${entry.stats.normalizedScore.toFixed(1)}`}
+            data-testid={`heatmap-cell-${entry.builder.id}`}
+          >
+            <span className="font-mono text-[9px] text-white/80 truncate px-1">
+              {entry.builder.displayName.slice(0, 8)}
+            </span>
+            <div className="absolute -top-8 left-1/2 -translate-x-1/2 hidden group-hover:block bg-background border border-foreground/10 px-2 py-1 rounded text-xs font-mono whitespace-nowrap z-10">
+              {entry.builder.displayName}: {entry.stats.normalizedScore.toFixed(1)}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ScoutFlowView({ overview }: { overview: MarketOverview | undefined }) {
+  if (!overview) return null;
+  return (
+    <div className="grid grid-cols-2 gap-4">
+      <div className={`${CHART_BG} p-4`}>
+        <div className="flex items-center gap-2 mb-3">
+          <ArrowUpRight className="h-4 w-4 text-green-500" />
+          <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground/60">Top Gainers</p>
+        </div>
+        <div className="space-y-2">
+          {overview.topGainers.map((g, i) => (
+            <div key={g.builderId} className="flex items-center justify-between" data-testid={`text-gainer-${g.builderId}`}>
+              <span className="font-mono text-xs">{g.displayName}</span>
+              <span className="font-mono text-xs font-medium text-green-500">{g.normalizedScore.toFixed(1)}</span>
+            </div>
+          ))}
+          {overview.topGainers.length === 0 && <p className="font-mono text-xs text-muted-foreground/40">No data</p>}
+        </div>
+      </div>
+      <div className={`${CHART_BG} p-4`}>
+        <div className="flex items-center gap-2 mb-3">
+          <ArrowDownRight className="h-4 w-4 text-red-500" />
+          <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground/60">Lowest Ranked</p>
+        </div>
+        <div className="space-y-2">
+          {overview.topLosers.map((g, i) => (
+            <div key={g.builderId} className="flex items-center justify-between" data-testid={`text-loser-${g.builderId}`}>
+              <span className="font-mono text-xs">{g.displayName}</span>
+              <span className="font-mono text-xs font-medium text-red-500">{g.normalizedScore.toFixed(1)}</span>
+            </div>
+          ))}
+          {overview.topLosers.length === 0 && <p className="font-mono text-xs text-muted-foreground/40">No data</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DivergenceTable({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
+  const divergent = useMemo(() => {
+    return leaderboard
+      .filter(e => e.builder.score != null && e.stats.normalizedScore > 0)
+      .map(e => ({
+        ...e,
+        divergence: e.stats.normalizedScore - (e.builder.score! / 100 * e.stats.normalizedScore),
+        marketVsBqi: e.stats.normalizedScore - (e.builder.score! * 0.5),
+      }))
+      .sort((a, b) => Math.abs(b.marketVsBqi) - Math.abs(a.marketVsBqi))
+      .slice(0, 10);
+  }, [leaderboard]);
+
+  if (!divergent.length) return null;
+
+  return (
+    <div className={`${CHART_BG} p-4`}>
+      <div className="flex items-center gap-2 mb-3">
+        <Target className="h-4 w-4 text-purple-500" />
+        <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground/60">Market vs Machine Divergence</p>
+      </div>
+      <div className="space-y-2">
+        <div className="grid grid-cols-4 gap-2 font-mono text-[10px] text-muted-foreground/50 uppercase pb-1 border-b border-foreground/5">
+          <span>Builder</span>
+          <span className="text-right">Market</span>
+          <span className="text-right">BQI</span>
+          <span className="text-right">Signal</span>
+        </div>
+        {divergent.map(e => (
+          <div key={e.builder.id} className="grid grid-cols-4 gap-2 items-center" data-testid={`row-divergence-${e.builder.id}`}>
+            <span className="font-mono text-xs truncate">{e.builder.displayName}</span>
+            <span className="font-mono text-xs text-right text-emerald-400">{e.stats.normalizedScore.toFixed(1)}</span>
+            <span className="font-mono text-xs text-right text-blue-400">{e.builder.score}</span>
+            <span className={`font-mono text-xs text-right font-medium ${e.marketVsBqi > 0 ? "text-green-500" : "text-red-500"}`}>
+              {e.marketVsBqi > 0 ? "Overvalued" : "Undervalued"}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const CustomTooltip = ({ active, payload, label }: any) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
+      <p className="text-muted-foreground mb-1.5">{label}</p>
+      {payload.map((entry: any, i: number) => (
+        <div key={i} className="flex items-center gap-2 py-0.5">
+          <div className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
+          <span className="text-muted-foreground/80">{entry.name}:</span>
+          <span className="font-medium">{typeof entry.value === "number" ? entry.value.toFixed(2) : entry.value}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+export default function TalentMarketPage() {
+  const { user, isAuthenticated } = useAuth();
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<"market" | "positions" | "scouts" | "ecosystem">("market");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [lockTarget, setLockTarget] = useState<LeaderboardEntry | null>(null);
+  const [unlockTarget, setUnlockTarget] = useState<PositionEntry | null>(null);
+  const [selectedBuilder, setSelectedBuilder] = useState<number | null>(null);
+
+  const { data: balance } = useQuery<ScoutBalance>({
+    queryKey: ["/api/market/balance"],
+    enabled: isAuthenticated,
+  });
+
+  const { data: leaderboard = [] } = useQuery<LeaderboardEntry[]>({
+    queryKey: ["/api/market/leaderboard"],
+    refetchInterval: 30000,
+  });
+
+  const { data: positions = [] } = useQuery<PositionEntry[]>({
+    queryKey: ["/api/market/positions"],
+    enabled: isAuthenticated,
+    refetchInterval: 30000,
+  });
+
+  const { data: overview } = useQuery<MarketOverview>({
+    queryKey: ["/api/market/overview"],
+    refetchInterval: 30000,
+  });
+
+  const { data: topScouts = [] } = useQuery<TopScout[]>({
+    queryKey: ["/api/market/top-scouts"],
+    refetchInterval: 60000,
+  });
+
+  const { data: scoreHistory = [] } = useQuery<ScoreHistoryEntry[]>({
+    queryKey: ["/api/market/history", selectedBuilder],
+    queryFn: async () => {
+      if (!selectedBuilder) return [];
+      const res = await fetch(`/api/market/history/${selectedBuilder}?days=30`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!selectedBuilder,
+    refetchInterval: 60000,
+  });
+
+  const { data: searchResults = [] } = useQuery<BuilderForSearch[]>({
+    queryKey: ["/api/builders", searchQuery],
+    queryFn: async () => {
+      if (!searchQuery || searchQuery.length < 2) return [];
+      const res = await fetch(`/api/builders?search=${encodeURIComponent(searchQuery)}&limit=20`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: searchQuery.length >= 2,
+  });
+
+  const claimMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/market/claim"),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
+    },
+  });
+
+  const lockMutation = useMutation({
+    mutationFn: (data: { builderId: number; amount: number }) =>
+      apiRequest("POST", "/api/market/lock", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/leaderboard"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/overview"] });
+      setLockTarget(null);
+    },
+  });
+
+  const unlockMutation = useMutation({
+    mutationFn: (data: { builderId: number; shares: number }) =>
+      apiRequest("POST", "/api/market/unlock", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/leaderboard"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/overview"] });
+      setUnlockTarget(null);
+    },
+  });
+
+  const filteredLeaderboard = useMemo(() => {
+    if (!searchQuery) return leaderboard;
+    const q = searchQuery.toLowerCase();
+    return leaderboard.filter(e =>
+      e.builder.displayName.toLowerCase().includes(q) ||
+      e.builder.twitterHandle?.toLowerCase().includes(q)
+    );
+  }, [leaderboard, searchQuery]);
+
+  const totalPortfolioValue = positions.reduce((s, p) => s + p.currentValue, 0);
+  const totalPnl = positions.reduce((s, p) => s + p.pnl, 0);
+
+  const radarData = useMemo(() => {
+    if (!selectedBuilder) return [];
+    const entry = leaderboard.find(e => e.builder.id === selectedBuilder);
+    if (!entry) return [];
+    return [
+      { axis: "Market Score", market: entry.stats.normalizedScore, bqi: (entry.builder.score || 0) / 100 * entry.stats.normalizedScore },
+      { axis: "Backing", market: Math.min(entry.stats.backersCount * 10, 100), bqi: (entry.builder.score || 0) * 0.5 },
+      { axis: "SCOUT Locked", market: Math.min(entry.stats.totalScoutLocked / 10, 100), bqi: (entry.builder.score || 0) * 0.3 },
+      { axis: "Share Price", market: Math.min(entry.stats.sharePrice * 50, 100), bqi: 50 },
+    ];
+  }, [selectedBuilder, leaderboard]);
+
+  const scoreChartData = useMemo(() => {
+    return scoreHistory.map(h => ({
+      time: formatDate(h.recordedAt),
+      score: h.normalizedScore,
+      price: h.sharePrice,
+      locked: h.totalScoutLocked,
+    }));
+  }, [scoreHistory]);
+
+  const tabs = [
+    { id: "market" as const, label: "Market", icon: BarChart3 },
+    { id: "positions" as const, label: "My Positions", icon: Wallet },
+    { id: "scouts" as const, label: "Top Scouts", icon: Trophy },
+    { id: "ecosystem" as const, label: "Ecosystem", icon: Zap },
+  ];
+
+  return (
+    <div className="min-h-screen bg-background relative z-10">
+      <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-sm border-b border-foreground/5">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <a href="/" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-back-home">
+              <ArrowLeft className="h-4 w-4" />
+            </a>
+            <div className="flex items-center gap-2">
+              <Flame className="h-5 w-5 text-emerald-500" />
+              <h1 className="font-mono text-sm uppercase tracking-[0.2em] font-semibold">Talent Market</h1>
+            </div>
+          </div>
+          {isAuthenticated && balance && (
+            <div className="flex items-center gap-4">
+              <div className="font-mono text-sm">
+                <span className="text-muted-foreground/60">Balance:</span>{" "}
+                <span className="font-semibold text-emerald-500" data-testid="text-scout-balance">{formatNum(balance.balance)} SCOUT</span>
+              </div>
+              {!balance.lastClaimedAt && (
+                <button
+                  onClick={() => claimMutation.mutate()}
+                  disabled={claimMutation.isPending}
+                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs rounded transition-colors"
+                  data-testid="button-claim-scout"
+                >
+                  {claimMutation.isPending ? "Claiming..." : "Claim 1,000 SCOUT"}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </header>
+
+      <div className="max-w-7xl mx-auto px-4 py-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+          <StatCard label="Total SCOUT Locked" value={formatNum(overview?.totalScoutLocked || 0)} icon={Lock} />
+          <StatCard label="Active Builders" value={String(overview?.totalBuilders || 0)} icon={Users} />
+          <StatCard label="Total Positions" value={String(overview?.totalPositions || 0)} icon={Target} />
+          <StatCard
+            label="Your Portfolio"
+            value={isAuthenticated ? `${formatNum(totalPortfolioValue)} SCOUT` : "--"}
+            icon={Wallet}
+            trend={totalPortfolioValue > 0 ? (totalPnl / totalPortfolioValue) * 100 : null}
+          />
+        </div>
+
+        <div className="flex items-center gap-1 mb-6 border-b border-foreground/5 overflow-x-auto">
+          {tabs.map(tab => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-1.5 px-4 py-2.5 font-mono text-xs uppercase tracking-wide transition-colors border-b-2 whitespace-nowrap ${
+                activeTab === tab.id
+                  ? "border-emerald-500 text-emerald-500"
+                  : "border-transparent text-muted-foreground/60 hover:text-muted-foreground"
+              }`}
+              data-testid={`tab-${tab.id}`}
+            >
+              <tab.icon className="h-3.5 w-3.5" />
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {activeTab === "market" && (
+          <div className="space-y-6">
+            <div className="flex items-center gap-3">
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/40" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search builders..."
+                  className="w-full pl-9 pr-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-emerald-500"
+                  data-testid="input-search-builders"
+                />
+              </div>
+            </div>
+
+            {searchQuery.length >= 2 && searchResults.length > 0 && (
+              <div className={`${CHART_BG} p-4`}>
+                <p className="font-mono text-xs text-muted-foreground/60 mb-3">Search results — lock SCOUT to add builders to the market:</p>
+                <div className="space-y-2">
+                  {searchResults.map(b => {
+                    const inMarket = leaderboard.find(e => e.builder.id === b.id);
+                    return (
+                      <div key={b.id} className="flex items-center justify-between py-2 border-b border-foreground/5 last:border-0">
+                        <div className="flex items-center gap-2">
+                          {b.imageUrl ? (
+                            <img src={b.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
+                          ) : (
+                            <div className="h-8 w-8 rounded-full bg-emerald-500/20 flex items-center justify-center font-mono text-xs font-bold text-emerald-500">{b.displayName.charAt(0)}</div>
+                          )}
+                          <div>
+                            <p className="font-mono text-sm">{b.displayName}</p>
+                            {b.twitterHandle && <p className="font-mono text-[10px] text-muted-foreground/50">@{b.twitterHandle}</p>}
+                          </div>
+                        </div>
+                        {!inMarket && isAuthenticated && (
+                          <button
+                            onClick={() => setLockTarget({
+                              stats: { id: 0, builderId: b.id, totalScoutLocked: 0, totalShares: 0, sharePrice: 1, normalizedScore: 0, backersCount: 0 },
+                              builder: { ...b, mainRole: b.mainRole },
+                            })}
+                            className="px-3 py-1 bg-emerald-600/10 text-emerald-500 font-mono text-xs rounded hover:bg-emerald-600/20 transition-colors"
+                            data-testid={`button-lock-search-${b.id}`}
+                          >
+                            <Lock className="h-3 w-3 inline mr-1" />Lock
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {filteredLeaderboard.map((entry, i) => (
+                <BuilderCard key={entry.builder.id} entry={entry} rank={i + 1} onLock={setLockTarget} />
+              ))}
+            </div>
+
+            {filteredLeaderboard.length === 0 && (
+              <div className="text-center py-16">
+                <BarChart3 className="h-12 w-12 mx-auto text-muted-foreground/20 mb-4" />
+                <p className="font-mono text-sm text-muted-foreground/60">No builders in the market yet</p>
+                <p className="font-mono text-xs text-muted-foreground/40 mt-1">Search for a builder and lock SCOUT to get started</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === "positions" && (
+          <div className="space-y-6">
+            {!isAuthenticated ? (
+              <div className="text-center py-16">
+                <Wallet className="h-12 w-12 mx-auto text-muted-foreground/20 mb-4" />
+                <p className="font-mono text-sm text-muted-foreground/60">Connect your wallet to view positions</p>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-3 gap-3">
+                  <StatCard label="Total Value" value={`${formatNum(totalPortfolioValue)} SCOUT`} icon={Wallet} />
+                  <StatCard
+                    label="Total P&L"
+                    value={`${totalPnl >= 0 ? "+" : ""}${formatNum(totalPnl)} SCOUT`}
+                    icon={totalPnl >= 0 ? TrendingUp : TrendingDown}
+                  />
+                  <StatCard label="Positions" value={String(positions.length)} icon={Target} />
+                </div>
+
+                <div className="space-y-3">
+                  {positions.map(pos => (
+                    <div key={pos.position.id} className={`${CHART_BG} p-4`} data-testid={`card-position-${pos.position.id}`}>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          {pos.builder.imageUrl ? (
+                            <img src={pos.builder.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover border border-foreground/10" />
+                          ) : (
+                            <div className="h-10 w-10 rounded-full bg-emerald-500/20 flex items-center justify-center font-mono text-sm font-bold text-emerald-500">{pos.builder.displayName.charAt(0)}</div>
+                          )}
+                          <div>
+                            <p className="font-mono text-sm font-medium">{pos.builder.displayName}</p>
+                            <p className="font-mono text-[10px] text-muted-foreground/50">{pos.position.shares.toFixed(2)} shares</p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-mono text-sm font-semibold">{pos.currentValue.toFixed(2)} SCOUT</p>
+                          <p className={`font-mono text-xs font-medium ${pos.pnl >= 0 ? "text-green-500" : "text-red-500"}`}>
+                            {pos.pnl >= 0 ? "+" : ""}{pos.pnl.toFixed(2)} ({pos.pnlPercent.toFixed(1)}%)
+                          </p>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-3 gap-3 mt-3 pt-3 border-t border-foreground/5">
+                        <div>
+                          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Entry Price</p>
+                          <p className="font-mono text-xs">{pos.position.avgEntryPrice.toFixed(4)}</p>
+                        </div>
+                        <div>
+                          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Current Price</p>
+                          <p className="font-mono text-xs">{pos.currentPrice.toFixed(4)}</p>
+                        </div>
+                        <div>
+                          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Invested</p>
+                          <p className="font-mono text-xs">{pos.position.totalScoutLocked.toFixed(2)} SCOUT</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => setUnlockTarget(pos)}
+                        className="w-full mt-3 py-2 bg-amber-600/10 hover:bg-amber-600/20 text-amber-500 font-mono text-xs rounded transition-colors flex items-center justify-center gap-1.5"
+                        data-testid={`button-unlock-${pos.position.id}`}
+                      >
+                        <Unlock className="h-3 w-3" />
+                        Sell Position
+                      </button>
+                    </div>
+                  ))}
+
+                  {positions.length === 0 && (
+                    <div className="text-center py-16">
+                      <Target className="h-12 w-12 mx-auto text-muted-foreground/20 mb-4" />
+                      <p className="font-mono text-sm text-muted-foreground/60">No positions yet</p>
+                      <p className="font-mono text-xs text-muted-foreground/40 mt-1">Go to the Market tab to lock SCOUT on builders</p>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {activeTab === "scouts" && (
+          <div className="space-y-6">
+            <div className={`${CHART_BG} p-4`}>
+              <div className="flex items-center gap-2 mb-4">
+                <Trophy className="h-4 w-4 text-amber-500" />
+                <p className="font-mono text-xs uppercase tracking-wide font-medium">Top Scouts by P&L</p>
+              </div>
+              {topScouts.length > 0 ? (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-4 gap-2 font-mono text-[10px] text-muted-foreground/50 uppercase pb-2 border-b border-foreground/5">
+                    <span>Rank</span>
+                    <span className="text-right">Total P&L</span>
+                    <span className="text-right">Portfolio</span>
+                    <span className="text-right">Positions</span>
+                  </div>
+                  {topScouts.map((scout, i) => (
+                    <div key={scout.userId} className="grid grid-cols-4 gap-2 items-center py-1.5" data-testid={`row-top-scout-${i}`}>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs text-muted-foreground/40">#{i + 1}</span>
+                        <span className="font-mono text-xs truncate">{scout.userId.slice(0, 8)}...</span>
+                      </div>
+                      <span className={`font-mono text-xs text-right font-medium ${scout.totalPnl >= 0 ? "text-green-500" : "text-red-500"}`}>
+                        {scout.totalPnl >= 0 ? "+" : ""}{scout.totalPnl.toFixed(2)}
+                      </span>
+                      <span className="font-mono text-xs text-right">{formatNum(scout.totalValue)}</span>
+                      <span className="font-mono text-xs text-right">{scout.totalPositions}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="font-mono text-xs text-muted-foreground/40 text-center py-8">No scout activity yet</p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === "ecosystem" && (
+          <div className="space-y-6">
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <Flame className="h-4 w-4 text-emerald-500" />
+                <p className="font-mono text-xs uppercase tracking-wide font-medium">Talent Heat Map</p>
+              </div>
+              <div className={`${CHART_BG} p-4`}>
+                <HeatMapGrid leaderboard={leaderboard} />
+              </div>
+            </div>
+
+            <ScoutFlowView overview={overview} />
+            <DivergenceTable leaderboard={leaderboard} />
+
+            {leaderboard.length > 0 && (
+              <div className={`${CHART_BG} p-4`}>
+                <div className="flex items-center gap-2 mb-3">
+                  <BarChart3 className="h-4 w-4 text-blue-500" />
+                  <p className="font-mono text-xs uppercase tracking-wide font-medium">SCOUT Distribution</p>
+                </div>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={leaderboard.slice(0, 15).map(e => ({
+                      name: e.builder.displayName.slice(0, 12),
+                      locked: e.stats.totalScoutLocked,
+                      score: e.stats.normalizedScore,
+                    }))}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                      <XAxis dataKey="name" tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <YAxis tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Bar dataKey="locked" fill="#10b981" name="SCOUT Locked" radius={[2, 2, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+
+            {selectedBuilder && scoreChartData.length > 0 && (
+              <div className={`${CHART_BG} p-4`}>
+                <div className="flex items-center justify-between mb-3">
+                  <p className="font-mono text-xs uppercase tracking-wide font-medium">Score History</p>
+                  <button onClick={() => setSelectedBuilder(null)} className="font-mono text-xs text-muted-foreground hover:text-foreground">Close</button>
+                </div>
+                <div className="h-48">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={scoreChartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                      <XAxis dataKey="time" tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <YAxis tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Area type="monotone" dataKey="score" stroke="#10b981" fill="#10b981" fillOpacity={0.1} name="Market Score" />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+
+            {selectedBuilder && radarData.length > 0 && (
+              <div className={`${CHART_BG} p-4`}>
+                <p className="font-mono text-xs uppercase tracking-wide font-medium mb-3">Market vs Machine</p>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <RadarChart data={radarData}>
+                      <PolarGrid stroke="rgba(255,255,255,0.1)" />
+                      <PolarAngleAxis dataKey="axis" tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <PolarRadiusAxis tick={{ fontSize: 9, fontFamily: "monospace" }} />
+                      <Radar name="Market" dataKey="market" stroke="#10b981" fill="#10b981" fillOpacity={0.2} />
+                      <Radar name="BQI" dataKey="bqi" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.1} />
+                      <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
+                    </RadarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+
+            {leaderboard.length > 0 && !selectedBuilder && (
+              <div className={`${CHART_BG} p-4`}>
+                <p className="font-mono text-xs text-muted-foreground/50 mb-3">Select a builder to view detailed charts:</p>
+                <div className="flex flex-wrap gap-2">
+                  {leaderboard.slice(0, 10).map(e => (
+                    <button
+                      key={e.builder.id}
+                      onClick={() => setSelectedBuilder(e.builder.id)}
+                      className="px-3 py-1.5 bg-foreground/5 border border-foreground/10 rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
+                      data-testid={`button-select-builder-${e.builder.id}`}
+                    >
+                      {e.builder.displayName}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <LockDialog builder={lockTarget} onClose={() => setLockTarget(null)} onLock={(id, amt) => lockMutation.mutate({ builderId: id, amount: amt })} />
+      <UnlockDialog position={unlockTarget} onClose={() => setUnlockTarget(null)} onUnlock={(id, shares) => unlockMutation.mutate({ builderId: id, shares })} />
+    </div>
+  );
+}
