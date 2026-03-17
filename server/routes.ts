@@ -2260,6 +2260,122 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/public/analytics-intelligence", async (_req, res) => {
+    try {
+      const allBuilders = await storage.getBuilders({ limit: 500 });
+      const allScouts = await storage.getScouts();
+      const allWinners = await storage.getWinners();
+
+      const scoreDistribution = allBuilders
+        .filter(b => b.score != null)
+        .map(b => ({
+          name: b.displayName,
+          score: b.score!,
+          hasToken: allWinners.some(w => w.author === b.twitterHandle),
+          twitterHandle: b.twitterHandle,
+          humanVerified: b.humanCheckmark,
+          tags: b.tags || [],
+          mainRole: b.mainRole || null,
+        }));
+
+      const credentialMap: Record<string, number> = {};
+      for (const b of allBuilders) {
+        const creds = b.credentials as Record<string, unknown> | null;
+        if (creds) {
+          const methods = (creds as Record<string, unknown>).humanVerificationMethods;
+          if (Array.isArray(methods)) {
+            for (const m of methods) {
+              credentialMap[String(m)] = (credentialMap[String(m)] || 0) + 1;
+            }
+          }
+          if ((creds as Record<string, unknown>).talentScore) credentialMap["talent_score"] = (credentialMap["talent_score"] || 0) + 1;
+        }
+        if (b.twitterHandle) credentialMap["twitter"] = (credentialMap["twitter"] || 0) + 1;
+        if (b.githubHandle) credentialMap["github"] = (credentialMap["github"] || 0) + 1;
+        if (b.humanCheckmark) credentialMap["human_verified"] = (credentialMap["human_verified"] || 0) + 1;
+      }
+      const credentialBreakdown = Object.entries(credentialMap)
+        .map(([credential, count]) => ({ credential, count, percent: allBuilders.length > 0 ? (count / allBuilders.length) * 100 : 0 }))
+        .sort((a, b) => b.count - a.count);
+
+      const hiddenPotential = allBuilders
+        .filter(b => {
+          const hasToken = allWinners.some(w => w.author === b.twitterHandle);
+          const inPipeline = allScouts.some(s => s.author === b.twitterHandle);
+          return !hasToken && !inPipeline && (b.score || 0) >= 50;
+        })
+        .map(b => ({
+          name: b.displayName,
+          score: b.score || 0,
+          twitterHandle: b.twitterHandle,
+          githubHandle: b.githubHandle,
+          humanVerified: b.humanCheckmark,
+          mainRole: b.mainRole,
+          tags: b.tags || [],
+        }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 50);
+
+      const highEngagementBelowThreshold = allScouts
+        .filter(s => s.score >= 40 && s.score < 70 && s.status === "Evaluating")
+        .map(s => ({
+          project: s.project,
+          author: s.author,
+          score: s.score,
+          status: s.status,
+        }))
+        .slice(0, 30);
+
+      const highCredentialMissing = allBuilders
+        .filter(b => {
+          const inPipeline = allScouts.some(s => s.author === b.twitterHandle);
+          return !inPipeline && b.humanCheckmark && (b.score || 0) >= 40;
+        })
+        .map(b => ({
+          name: b.displayName,
+          score: b.score || 0,
+          twitterHandle: b.twitterHandle,
+          humanVerified: b.humanCheckmark,
+          mainRole: b.mainRole,
+        }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 30);
+
+      const scoutStatusCounts: Record<string, number> = {};
+      for (const s of allScouts) {
+        scoutStatusCounts[s.status] = (scoutStatusCounts[s.status] || 0) + 1;
+      }
+      const scoreHistogram = [
+        { range: "0-20", min: 0, max: 20, count: 0 },
+        { range: "21-40", min: 21, max: 40, count: 0 },
+        { range: "41-60", min: 41, max: 60, count: 0 },
+        { range: "61-80", min: 61, max: 80, count: 0 },
+        { range: "81-100", min: 81, max: 100, count: 0 },
+      ];
+      for (const s of allScouts) {
+        const bucket = scoreHistogram.find(h => s.score >= h.min && s.score <= h.max);
+        if (bucket) bucket.count++;
+      }
+
+      res.json({
+        totalBuilders: allBuilders.length,
+        totalScouts: allScouts.length,
+        totalWinners: allWinners.length,
+        scoreDistribution,
+        credentialBreakdown,
+        hiddenPotential,
+        highEngagementBelowThreshold,
+        highCredentialMissing,
+        scoutStatusCounts,
+        scoreHistogram: scoreHistogram.map(h => ({ range: h.range, count: h.count })),
+        conversionRate: allScouts.length > 0 ? (allWinners.length / allScouts.length) * 100 : 0,
+        avgScore: allScouts.length > 0 ? allScouts.reduce((s, sc) => s + sc.score, 0) / allScouts.length : 0,
+      });
+    } catch (err: unknown) {
+      res.status(500).json({ error: "Failed to compute analytics intelligence" });
+    }
+  });
+
   return httpServer;
 }
 

@@ -212,6 +212,48 @@ interface Scout {
   createdAt: string;
 }
 
+interface IntelligenceData {
+  totalBuilders: number;
+  totalScouts: number;
+  totalWinners: number;
+  scoreDistribution: Array<{
+    name: string;
+    score: number;
+    hasToken: boolean;
+    twitterHandle: string | null;
+    humanVerified: boolean;
+    tags: string[];
+    mainRole: string | null;
+  }>;
+  credentialBreakdown: Array<{ credential: string; count: number; percent: number }>;
+  hiddenPotential: Array<{
+    name: string;
+    score: number;
+    twitterHandle: string | null;
+    githubHandle: string | null;
+    humanVerified: boolean;
+    mainRole: string | null;
+    tags: string[];
+  }>;
+  highEngagementBelowThreshold: Array<{
+    project: string;
+    author: string;
+    score: number;
+    status: string;
+  }>;
+  highCredentialMissing: Array<{
+    name: string;
+    score: number;
+    twitterHandle: string | null;
+    humanVerified: boolean;
+    mainRole: string | null;
+  }>;
+  scoutStatusCounts: Record<string, number>;
+  scoreHistogram: Array<{ range: string; count: number }>;
+  conversionRate: number;
+  avgScore: number;
+}
+
 const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?: Array<{ name: string; value: number; color: string }>; label?: string }) => {
   if (!active || !payload?.length) return null;
   return (
@@ -274,6 +316,11 @@ export default function AnalyticsPage() {
 
   const { data: scouts = [] } = useQuery<Scout[]>({
     queryKey: ["/api/scouts"],
+    refetchInterval: 300000,
+  });
+
+  const { data: intelligence } = useQuery<IntelligenceData>({
+    queryKey: ["/api/public/analytics-intelligence"],
     refetchInterval: 300000,
   });
 
@@ -404,25 +451,56 @@ export default function AnalyticsPage() {
   }, [historical]);
 
   const pipelineFunnel = useMemo(() => {
-    const totalScouts = scouts.length;
-    const evaluating = scouts.filter(s => s.status === "Evaluating").length;
-    const approved = scouts.filter(s => s.status === "Approved" || s.status === "Winner").length;
-    const graduated = portfolio.length;
+    const totalScouts = intelligence?.totalScouts ?? scouts.length;
+    const evaluating = intelligence?.scoutStatusCounts?.["Evaluating"] ?? scouts.filter(s => s.status === "Evaluating").length;
+    const approved = (intelligence?.scoutStatusCounts?.["Approved"] ?? 0) + (intelligence?.scoutStatusCounts?.["Winner"] ?? 0);
+    const graduated = intelligence?.totalWinners ?? portfolio.length;
     return [
       { stage: "Scouted", count: totalScouts },
       { stage: "Evaluating", count: evaluating },
       { stage: "Approved", count: approved },
       { stage: "Graduated", count: graduated },
     ];
-  }, [scouts, portfolio]);
+  }, [scouts, portfolio, intelligence]);
+
+  const builderScoreScatter = useMemo(() => {
+    if (!intelligence?.scoreDistribution) return [];
+    return intelligence.scoreDistribution.map(b => ({
+      name: b.name,
+      score: b.score,
+      hasToken: b.hasToken ? 1 : 0,
+      fill: b.hasToken ? "#10b981" : b.humanVerified ? "#3b82f6" : "#94a3b8",
+      role: b.mainRole || "unknown",
+    }));
+  }, [intelligence]);
+
+  const credentialHeatData = useMemo(() => {
+    if (!intelligence?.credentialBreakdown) return [];
+    const labels: Record<string, string> = {
+      twitter: "Twitter",
+      github: "GitHub",
+      human_verified: "Human Verified",
+      talent_score: "Talent Score",
+      coinbase_verified_account: "Coinbase Verified",
+      self_verification: "Self Verified",
+      world_id_human: "World ID",
+    };
+    return intelligence.credentialBreakdown.map(c => ({
+      credential: labels[c.credential] || c.credential,
+      count: c.count,
+      percent: c.percent,
+    }));
+  }, [intelligence]);
 
   const sections = [
     { id: "market", label: "Market", icon: TrendingUp },
     { id: "technical", label: "Technical", icon: Activity },
+    { id: "builders", label: "Builders", icon: Users },
     { id: "scouting", label: "Scouting", icon: Zap },
     { id: "liquidity", label: "Liquidity", icon: Droplets },
     { id: "portfolio", label: "Portfolio", icon: BarChart3 },
-    { id: "revenue", label: "Revenue", icon: Users },
+    { id: "revenue", label: "Revenue", icon: BarChart3 },
+    { id: "hidden", label: "Hidden Potential", icon: Filter },
   ];
 
   return (
@@ -446,9 +524,7 @@ export default function AnalyticsPage() {
             >
               <option value={1}>24h</option>
               <option value={7}>7d</option>
-              <option value={14}>14d</option>
               <option value={30}>30d</option>
-              <option value={90}>90d</option>
             </select>
           </div>
         </div>
@@ -1025,6 +1101,200 @@ export default function AnalyticsPage() {
                           <td className="py-2 text-right text-green-500">{formatUsd(b.dailyRevenue)}</td>
                           <td className="py-2 text-right">{formatUsd(b.annualizedRevenue)}</td>
                           <td className="py-2 text-right">{formatUsd(b.liquidityUsd)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </ChartCard>
+            )}
+          </div>
+        )}
+
+        {activeSection === "builders" && (
+          <div className="space-y-6" data-testid="section-builders">
+            <SectionTitle icon={Users} title="Builder Intelligence" description="Score distribution, credential coverage, and builder-token correlation analysis." />
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <StatCard label="Total Builders" value={String(intelligence?.totalBuilders ?? 0)} testId="stat-total-builders" />
+              <StatCard label="With Tokens" value={String(intelligence?.totalWinners ?? 0)} testId="stat-with-tokens" />
+              <StatCard label="Conversion" value={intelligence ? `${intelligence.conversionRate.toFixed(1)}%` : "—"} testId="stat-builder-conversion" />
+              <StatCard label="Avg Score" value={intelligence ? intelligence.avgScore.toFixed(0) : "—"} testId="stat-builder-avg" />
+            </div>
+
+            {builderScoreScatter.length > 0 && (
+              <ChartCard>
+                <ChartLabel text="Builder Score vs Token Launch (green = has token, blue = verified, gray = other)" />
+                <div className="h-64" data-testid="chart-builder-scatter">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ScatterChart>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
+                      <XAxis type="number" dataKey="score" name="Score" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} domain={[0, 100]} />
+                      <YAxis type="number" dataKey="hasToken" name="Token" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} domain={[-0.5, 1.5]} ticks={[0, 1]} tickFormatter={v => v === 1 ? "Yes" : "No"} />
+                      <Tooltip content={({ active, payload }) => {
+                        if (!active || !payload?.length) return null;
+                        const d = payload[0]?.payload as typeof builderScoreScatter[0];
+                        return (
+                          <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
+                            <p className="font-medium">{d?.name}</p>
+                            <p className="text-muted-foreground">Score: {d?.score}</p>
+                            <p className="text-muted-foreground">Token: {d?.hasToken ? "Yes" : "No"}</p>
+                            <p className="text-muted-foreground">Role: {d?.role}</p>
+                          </div>
+                        );
+                      }} />
+                      <Scatter data={builderScoreScatter} name="Builders">
+                        {builderScoreScatter.map((entry, i) => (
+                          <Cell key={i} fill={entry.fill} />
+                        ))}
+                      </Scatter>
+                    </ScatterChart>
+                  </ResponsiveContainer>
+                </div>
+              </ChartCard>
+            )}
+
+            {credentialHeatData.length > 0 && (
+              <ChartCard>
+                <ChartLabel text="Credential Coverage Breakdown" />
+                <div className="h-64" data-testid="chart-credential-heatmap">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={credentialHeatData} layout="vertical">
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
+                      <XAxis type="number" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={v => `${v}%`} />
+                      <YAxis type="category" dataKey="credential" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} width={110} />
+                      <Tooltip content={({ active, payload }) => {
+                        if (!active || !payload?.length) return null;
+                        const d = payload[0]?.payload as typeof credentialHeatData[0];
+                        return (
+                          <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
+                            <p className="font-medium">{d?.credential}</p>
+                            <p className="text-muted-foreground">{d?.count} builders ({d?.percent.toFixed(1)}%)</p>
+                          </div>
+                        );
+                      }} />
+                      <Bar dataKey="percent" name="Coverage %">
+                        {credentialHeatData.map((_, i) => (
+                          <Cell key={i} fill={COLORS[i % COLORS.length]} opacity={0.8} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </ChartCard>
+            )}
+
+            {intelligence?.scoreHistogram && intelligence.scoreHistogram.length > 0 && (
+              <ChartCard>
+                <ChartLabel text="Builder Score Distribution (from scouted projects)" />
+                <div className="h-48" data-testid="chart-builder-score-hist">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={intelligence.scoreHistogram}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
+                      <XAxis dataKey="range" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                      <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Bar dataKey="count" name="Projects" fill="#8b5cf6" opacity={0.8} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </ChartCard>
+            )}
+          </div>
+        )}
+
+        {activeSection === "hidden" && (
+          <div className="space-y-6" data-testid="section-hidden">
+            <SectionTitle icon={Filter} title="Hidden Potential Finder" description="High-scoring builders without tokens, high-engagement projects below threshold, and verified builders missing from pipeline." />
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <StatCard label="High-Score No Token" value={String(intelligence?.hiddenPotential?.length ?? 0)} sub="Score ≥ 50, no token or scout" testId="stat-hidden-count" />
+              <StatCard label="Below Threshold" value={String(intelligence?.highEngagementBelowThreshold?.length ?? 0)} sub="Score 40-69, still evaluating" testId="stat-below-threshold" />
+              <StatCard label="Verified Not Scouted" value={String(intelligence?.highCredentialMissing?.length ?? 0)} sub="Human verified, not in pipeline" testId="stat-verified-missing" />
+            </div>
+
+            {intelligence?.hiddenPotential && intelligence.hiddenPotential.length > 0 && (
+              <ChartCard>
+                <ChartLabel text="High-Score Builders Without Tokens" />
+                <div className="overflow-x-auto" data-testid="table-hidden-potential">
+                  <table className="w-full font-mono text-xs">
+                    <thead>
+                      <tr className="border-b border-foreground/10">
+                        <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Builder</th>
+                        <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Score</th>
+                        <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Role</th>
+                        <th className="text-center py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Verified</th>
+                        <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Twitter</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {intelligence.hiddenPotential.map((b, i) => (
+                        <tr key={i} className="border-b border-foreground/5 hover:bg-foreground/[0.02]" data-testid={`row-hidden-${i}`}>
+                          <td className="py-2 font-medium">{b.name}</td>
+                          <td className="py-2 text-right">
+                            <span className={`font-medium ${b.score >= 80 ? "text-green-500" : b.score >= 60 ? "text-amber-500" : "text-muted-foreground"}`}>
+                              {b.score}
+                            </span>
+                          </td>
+                          <td className="py-2 text-muted-foreground">{b.mainRole || "—"}</td>
+                          <td className="py-2 text-center">{b.humanVerified ? "✓" : "—"}</td>
+                          <td className="py-2 text-muted-foreground">{b.twitterHandle ? `@${b.twitterHandle}` : "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </ChartCard>
+            )}
+
+            {intelligence?.highEngagementBelowThreshold && intelligence.highEngagementBelowThreshold.length > 0 && (
+              <ChartCard>
+                <ChartLabel text="High-Engagement Projects Below Threshold" />
+                <div className="overflow-x-auto" data-testid="table-below-threshold">
+                  <table className="w-full font-mono text-xs">
+                    <thead>
+                      <tr className="border-b border-foreground/10">
+                        <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Project</th>
+                        <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Author</th>
+                        <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Score</th>
+                        <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {intelligence.highEngagementBelowThreshold.map((s, i) => (
+                        <tr key={i} className="border-b border-foreground/5 hover:bg-foreground/[0.02]" data-testid={`row-below-${i}`}>
+                          <td className="py-2 font-medium">{s.project}</td>
+                          <td className="py-2 text-muted-foreground">@{s.author}</td>
+                          <td className="py-2 text-right text-amber-500 font-medium">{s.score}</td>
+                          <td className="py-2 text-muted-foreground">{s.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </ChartCard>
+            )}
+
+            {intelligence?.highCredentialMissing && intelligence.highCredentialMissing.length > 0 && (
+              <ChartCard>
+                <ChartLabel text="Verified Builders Missing from Pipeline" />
+                <div className="overflow-x-auto" data-testid="table-verified-missing">
+                  <table className="w-full font-mono text-xs">
+                    <thead>
+                      <tr className="border-b border-foreground/10">
+                        <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Builder</th>
+                        <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Score</th>
+                        <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Role</th>
+                        <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Twitter</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {intelligence.highCredentialMissing.map((b, i) => (
+                        <tr key={i} className="border-b border-foreground/5 hover:bg-foreground/[0.02]" data-testid={`row-missing-${i}`}>
+                          <td className="py-2 font-medium">{b.name}</td>
+                          <td className="py-2 text-right font-medium">{b.score}</td>
+                          <td className="py-2 text-muted-foreground">{b.mainRole || "—"}</td>
+                          <td className="py-2 text-muted-foreground">{b.twitterHandle ? `@${b.twitterHandle}` : "—"}</td>
                         </tr>
                       ))}
                     </tbody>
