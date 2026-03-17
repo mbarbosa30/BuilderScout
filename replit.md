@@ -39,6 +39,7 @@ The project is a full-stack TypeScript application.
 - **Bankr Agent API Integration**: Connects to Bankr Agent API for wallet info, token balances, and natural language interaction, with builder-specific context.
 - **Bankr Partner API Integration**: Enables programmatic token launches and updates scout entries.
 - **Bankr Signals Integration**: Publishes token launches as transaction-verified trading signals. Auto-publishes after each successful deploy (fire-and-forget). Admin can register as signal provider and check status from Settings > Signals. Service: `server/services/bankr-signals.ts`.
+- **OnchainKit Swap Widget**: "Buy $SCOUT" button on `/scout` analytics page opens an OnchainKit-powered swap dialog. Pre-fills ETH→SCOUT on Base. Uses existing wagmi wallet connection. `OnchainKitProvider` wraps app in `App.tsx`. CSS: `@coinbase/onchainkit/styles.css` imported in `main.tsx` with dark theme overrides in `index.css`.
 - **Project Token Data**: Displays inline market data for linked tokens from DexScreener.
 - **Platform Pools Monitoring**: Tracks Uniswap v4 LP positions held by the pool wallet (`0x3fE8...95D2`). Admin configures position token IDs via Settings (Pools section). Backend service (`server/services/pool-positions.ts`) fetches onchain position data from POSM contract, parses tokenURI metadata for pair names and token addresses, enriches with DexScreener market data, and computes estimated daily fees. Public API endpoint `GET /api/public/pool-positions` with 5-min cache. Platform Pools section on `/scout` analytics page shows summary cards (total liquidity, volume, fees, pool wallet) and per-pool rows with live market data.
 
@@ -61,6 +62,7 @@ The project is a full-stack TypeScript application.
 - **Tailwind CSS**: CSS framework.
 - **Vite / esbuild**: Bundling.
 - **wagmi**: Web3 integration.
+- **@coinbase/onchainkit**: Coinbase OnchainKit swap widget and token components.
 
 ### External API Integrations
 - **X (Twitter) API**: Tweet searching, posting, user lookups.

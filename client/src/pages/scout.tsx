@@ -1,6 +1,17 @@
 import { useState, useEffect, useCallback, useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { useAccount, useConnect } from "wagmi";
+import { injected } from "wagmi/connectors";
+import {
+  Swap,
+  SwapAmountInput,
+  SwapToggleButton,
+  SwapButton,
+  SwapMessage,
+  SwapToast,
+} from "@coinbase/onchainkit/swap";
+import type { Token } from "@coinbase/onchainkit/token";
 import {
   TrendingUp,
   TrendingDown,
@@ -8,8 +19,29 @@ import {
   Copy,
   ArrowLeft,
   Info,
+  X,
 } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
+
+const ETH_TOKEN: Token = {
+  address: "",
+  chainId: 8453,
+  decimals: 18,
+  name: "Ethereum",
+  symbol: "ETH",
+  image: "https://wallet-api-production.s3.amazonaws.com/uploads/tokens/eth_288.png",
+};
+
+const SCOUT_TOKEN: Token = {
+  address: "0x8fe435d4f6900bbbe6b48431b91833f69beacba3",
+  chainId: 8453,
+  decimals: 18,
+  name: "Scout",
+  symbol: "SCOUT",
+  image: "https://builderscout.ai/builderscout-agent.jpg",
+};
+
+const SWAP_TOKENS: Token[] = [ETH_TOKEN, SCOUT_TOKEN];
 
 interface ScoutTokenData {
   tokenAddress: string;
@@ -166,6 +198,71 @@ function SectionHeader({ title, description }: { title: string; description: str
           {description}
         </PopoverContent>
       </Popover>
+    </div>
+  );
+}
+
+function ScoutSwapDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { isConnected } = useAccount();
+  const { connect } = useConnect();
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="dialog-swap-scout">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-md mx-4 bg-background border border-foreground/10 rounded-lg shadow-xl">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+          <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Buy $SCOUT</h3>
+          <button
+            onClick={onClose}
+            className="text-muted-foreground hover:text-foreground transition-colors"
+            data-testid="button-close-swap"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="p-4">
+          {!isConnected ? (
+            <div className="text-center py-8 space-y-4">
+              <p className="text-sm text-muted-foreground">Connect your wallet to swap tokens on Base.</p>
+              <button
+                onClick={() => connect({ connector: injected() })}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-mono rounded transition-colors"
+                data-testid="button-connect-wallet-swap"
+              >
+                Connect Wallet
+              </button>
+            </div>
+          ) : (
+            <div>
+              <Swap>
+                <SwapAmountInput
+                  label="Sell"
+                  swappableTokens={SWAP_TOKENS}
+                  token={ETH_TOKEN}
+                  type="from"
+                />
+                <SwapToggleButton />
+                <SwapAmountInput
+                  label="Buy"
+                  swappableTokens={SWAP_TOKENS}
+                  token={SCOUT_TOKEN}
+                  type="to"
+                />
+                <SwapButton />
+                <SwapMessage />
+                <SwapToast />
+              </Swap>
+            </div>
+          )}
+        </div>
+        <div className="px-4 py-3 border-t border-foreground/10">
+          <p className="text-[11px] text-muted-foreground/60 font-mono text-center">
+            Powered by Uniswap on Base. Swap fees apply.
+          </p>
+        </div>
+      </div>
     </div>
   );
 }
@@ -424,6 +521,7 @@ export default function ScoutPage() {
   const { toast } = useToast();
   const [historyDays, setHistoryDays] = useState(7);
   const [bbEnabled, setBbEnabled] = useState(false);
+  const [swapOpen, setSwapOpen] = useState(false);
   const feeGradientId = useId();
 
   const { data: scoutData, isLoading, isError: scoutError, dataUpdatedAt } = useQuery<ScoutTokenData>({
@@ -541,17 +639,27 @@ export default function ScoutPage() {
             <span className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground">$SCOUT Analytics</span>
             <DataFreshness dataUpdatedAt={dataUpdatedAt} />
           </div>
-          <a
-            href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
-            data-testid="link-dexscreener"
-          >
-            DexScreener <ExternalLink className="h-3 w-3" />
-          </a>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setSwapOpen(true)}
+              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono uppercase tracking-[0.1em] rounded transition-colors"
+              data-testid="button-buy-scout"
+            >
+              Buy $SCOUT
+            </button>
+            <a
+              href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+              data-testid="link-dexscreener"
+            >
+              DexScreener <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
         </div>
       </header>
+      <ScoutSwapDialog open={swapOpen} onClose={() => setSwapOpen(false)} />
 
       <main className="max-w-4xl mx-auto px-6 py-8">
         {isLoading ? (

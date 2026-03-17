@@ -122,3 +122,29 @@
     background: hsl(var(--foreground) / 0.25);
   }
 }
+
+.dark [data-testid="dialog-swap-scout"] [data-testid^="ock"],
+.dark [data-testid="dialog-swap-scout"] .ock-bg-default {
+  background: transparent;
+}
+
+.dark [data-testid="dialog-swap-scout"] .ock-bg-default-reverse {
+  background: hsl(var(--foreground));
+}
+
+.dark [data-testid="dialog-swap-scout"] .ock-text-inverse {
+  color: hsl(var(--background));
+}
+
+.dark [data-testid="dialog-swap-scout"] input {
+  color: hsl(var(--foreground));
+}
+
+[data-testid="dialog-swap-scout"] button[data-testid="ockSwapButton_Button"] {
+  background: hsl(142.1 76.2% 36.3%);
+  border-radius: 0.375rem;
+  font-family: var(--font-mono), monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 0.75rem;
+}
