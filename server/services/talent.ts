@@ -386,8 +386,29 @@ export async function getDataPoints(id: string, credentialSlug: string): Promise
     });
     if (!res.ok) return [];
     const data = await res.json();
-    return (data.data_points || []).map((dp: any) => ({
+    const allPoints: DataPoint[] = (data.data_points || []).map((dp: any) => ({
       credentialSlug: dp.credential_slug || credentialSlug,
+      readableValue: dp.readable_value || "0",
+      recalculatedAt: dp.recalculated_at || null,
+      accountSource: dp.account_source || null,
+    }));
+    return allPoints.filter((dp) => dp.credentialSlug === credentialSlug);
+  } catch {
+    return [];
+  }
+}
+
+export async function getAllDataPoints(id: string): Promise<DataPoint[]> {
+  try {
+    const apiKey = getApiKey();
+    const params = new URLSearchParams({ id });
+    const res = await talentFetch(`${TALENT_API_BASE}/data_points?${params}`, {
+      headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.data_points || []).map((dp: any) => ({
+      credentialSlug: dp.credential_slug || "",
       readableValue: dp.readable_value || "0",
       recalculatedAt: dp.recalculated_at || null,
       accountSource: dp.account_source || null,
@@ -400,28 +421,72 @@ export async function getDataPoints(id: string, credentialSlug: string): Promise
 export async function getBuilderCredentials(talentId: string): Promise<BuilderCredentials> {
   console.log(`[Talent] Fetching credentials for ${talentId}...`);
 
-  const scorePromise = getScoreDirect(talentId, "builder_score");
+  const [scoreResult, allDataPoints] = await Promise.all([
+    getScoreDirect(talentId, "builder_score"),
+    getAllDataPoints(talentId),
+  ]);
 
-  const credPromises = CREDENTIAL_SLUGS_TO_FETCH.map(async (slug) => {
-    const dps = await getDataPoints(talentId, slug);
-    return { slug, dps };
-  });
-
-  const [scoreResult, ...credResults] = await Promise.all([scorePromise, ...credPromises]);
-
-  const credMap = new Map<string, string>();
-  for (const { slug, dps } of credResults) {
-    if (dps.length > 0) {
-      credMap.set(slug, dps[0].readableValue);
+  const credMap = new Map<string, string[]>();
+  for (const dp of allDataPoints) {
+    const slug = dp.credentialSlug;
+    if (!credMap.has(slug)) {
+      credMap.set(slug, []);
     }
+    credMap.get(slug)!.push(dp.readableValue);
   }
 
   function parseNum(slug: string): number | null {
-    const val = credMap.get(slug);
-    if (!val) return null;
+    const values = credMap.get(slug);
+    if (!values || values.length === 0) return null;
+    const val = values[0];
     const cleaned = val.replace(/[^0-9.\-]/g, "");
     const num = parseFloat(cleaned);
     return isNaN(num) ? null : num;
+  }
+
+  function countItems(slug: string): number | null {
+    const values = credMap.get(slug);
+    if (!values || values.length === 0) return null;
+    let total = 0;
+    for (const val of values) {
+      if (val.includes(",")) {
+        total += val.split(",").filter((s) => s.trim().length > 0).length;
+      } else if (val.startsWith("0x") || val.match(/^[a-fA-F0-9]{40}/)) {
+        total += 1;
+      } else {
+        const cleaned = val.replace(/[^0-9.\-]/g, "");
+        const num = parseFloat(cleaned);
+        if (!isNaN(num) && num < 1e9) {
+          total += num;
+        } else {
+          total += 1;
+        }
+      }
+    }
+    return total;
+  }
+
+  function sumAcrossAccounts(slug: string): number | null {
+    const values = credMap.get(slug);
+    if (!values || values.length === 0) return null;
+    let total = 0;
+    let hasAny = false;
+    for (const val of values) {
+      if (val.startsWith("0x") || val.match(/^[a-fA-F0-9]{40}/)) continue;
+      const cleaned = val.replace(/[^0-9.\-]/g, "");
+      const num = parseFloat(cleaned);
+      if (!isNaN(num) && num < 1e12) {
+        total += num;
+        hasAny = true;
+      }
+    }
+    return hasAny ? total : null;
+  }
+
+  function hasBooleanCred(slug: string): number | null {
+    const values = credMap.get(slug);
+    if (!values || values.length === 0) return null;
+    return 1;
   }
 
   const result: BuilderCredentials = {
@@ -434,25 +499,25 @@ export async function getBuilderCredentials(talentId: string): Promise<BuilderCr
     githubRepositories: parseNum("github_repositories"),
     githubCryptoRepoCommits: parseNum("github_crypto_repositories_commits"),
     githubBaseEcoCommits: parseNum("github_base_eco_repositories_commits"),
-    onchainTotalContractTx: parseNum("onchain_total_contract_transactions"),
-    onchainMainnetContractsDeployed: parseNum("onchain_mainnet_contracts_deployed"),
-    onchainActiveContracts: parseNum("onchain_mainnet_active_contracts"),
-    onchainMonthlyContractTx: parseNum("onchain_monthly_contract_transactions"),
-    baseTotalContractTx: parseNum("base_total_contract_transactions"),
-    baseMainnetContractsDeployed: parseNum("base_mainnet_contracts_deployed"),
-    baseActiveContracts: parseNum("base_mainnet_active_contracts"),
+    onchainTotalContractTx: sumAcrossAccounts("onchain_total_contract_transactions"),
+    onchainMainnetContractsDeployed: countItems("onchain_mainnet_contracts_deployed"),
+    onchainActiveContracts: countItems("onchain_mainnet_active_contracts"),
+    onchainMonthlyContractTx: sumAcrossAccounts("onchain_monthly_contract_transactions"),
+    baseTotalContractTx: sumAcrossAccounts("base_total_contract_transactions"),
+    baseMainnetContractsDeployed: countItems("base_mainnet_contracts_deployed"),
+    baseActiveContracts: countItems("base_mainnet_active_contracts"),
     talentBuilderRewardsUsd: parseNum("talent_builder_rewards_total_usd"),
     farcasterFollowers: parseNum("farcaster_followers"),
     farcasterCasts: parseNum("farcaster_casts"),
-    ensOwnership: parseNum("ens_ownership"),
-    linkedinVerified: parseNum("linkedin_verification"),
-    onchainWalletBalance: parseNum("onchain_wallet_balance"),
-    onchainTotalTransactions: parseNum("onchain_total_transactions"),
+    ensOwnership: hasBooleanCred("ens_ownership"),
+    linkedinVerified: hasBooleanCred("linkedin_verification"),
+    onchainWalletBalance: sumAcrossAccounts("onchain_wallet_balance"),
+    onchainTotalTransactions: sumAcrossAccounts("onchain_total_transactions"),
     builderScore: scoreResult?.points ?? null,
     builderScoreRank: scoreResult?.rankPosition ?? null,
   };
 
-  console.log(`[Talent] Credentials for ${talentId}: ghContribs=${result.githubTotalContributions}, onchainTx=${result.onchainTotalContractTx}, rewards=$${result.talentBuilderRewardsUsd}, score=${result.builderScore}`);
+  console.log(`[Talent] Credentials for ${talentId}: ghContribs=${result.githubTotalContributions}, ghStars=${result.githubStars}, fcFollowers=${result.farcasterFollowers}, onchainTx=${result.onchainTotalContractTx}, contracts=${result.onchainMainnetContractsDeployed}, rewards=$${result.talentBuilderRewardsUsd}, score=${result.builderScore}`);
   return result;
 }
 
