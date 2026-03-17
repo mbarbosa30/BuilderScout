@@ -909,13 +909,11 @@ export async function lookupAndSaveBuilder(twitterHandle: string): Promise<any> 
       console.log(`[Talent] Credential fetch failed for @${cleanHandle}: ${err.message}`);
     }
 
-    if (verificationMethods.length > 0) {
-      const freshBuilder = await storage.getBuilderById(saved.id);
-      const latestCreds = (freshBuilder?.credentials as Record<string, unknown>) || {};
-      await db.update(builders).set({
-        credentials: { ...latestCreds, humanVerificationMethods: verificationMethods },
-      }).where(eq(builders.id, saved.id));
-    }
+    const freshBuilder = await storage.getBuilderById(saved.id);
+    const latestCreds = (freshBuilder?.credentials as Record<string, unknown>) || {};
+    await db.update(builders).set({
+      credentials: { ...latestCreds, humanVerificationMethods: verificationMethods },
+    }).where(eq(builders.id, saved.id));
   }
 
   return saved;
