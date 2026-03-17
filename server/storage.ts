@@ -438,6 +438,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async unlinkTokenFromBuilder(builderId: number, tokenAddress: string): Promise<void> {
+    const removedProjects = await db.select().from(builderProjects)
+      .where(and(
+        eq(builderProjects.builderId, builderId),
+        ilike(builderProjects.tokenAddress, tokenAddress)
+      ));
+
     await db.delete(builderProjects)
       .where(and(
         eq(builderProjects.builderId, builderId),
@@ -447,13 +453,18 @@ export class DatabaseStorage implements IStorage {
     const builder = await this.getBuilderById(builderId);
     const handle = (builder?.twitterHandle || builder?.displayName || `builder_${builderId}`).replace(/^@/, "");
 
-    const matchingWinners = await db.select().from(winners)
-      .where(ilike(winners.tokenAddress, tokenAddress));
+    const isAdminLinked = removedProjects.some(p => p.source === "admin_linked");
+    if (isAdminLinked) {
+      const matchingWinners = await db.select().from(winners)
+        .where(ilike(winners.tokenAddress, tokenAddress));
 
-    for (const w of matchingWinners) {
-      const winnerHandle = w.author.replace(/^@/, "").toLowerCase();
-      if (winnerHandle === handle.toLowerCase()) {
-        await db.delete(winners).where(eq(winners.id, w.id));
+      for (const w of matchingWinners) {
+        const winnerHandle = w.author.replace(/^@/, "").toLowerCase();
+        if (winnerHandle === handle.toLowerCase()) {
+          await db.update(winners)
+            .set({ author: "unlinked", builderCode: null })
+            .where(eq(winners.id, w.id));
+        }
       }
     }
   }
