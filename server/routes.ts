@@ -2260,8 +2260,15 @@ export async function registerRoutes(
     }
   });
 
+  let intelligenceCache: { data: Record<string, unknown>; ts: number } | null = null;
+  const INTELLIGENCE_CACHE_TTL = 5 * 60 * 1000;
+
   app.get("/api/public/analytics-intelligence", async (_req, res) => {
     try {
+      if (intelligenceCache && Date.now() - intelligenceCache.ts < INTELLIGENCE_CACHE_TTL) {
+        return res.json(intelligenceCache.data);
+      }
+
       const normalizeHandle = (h: string | null | undefined): string => (h || "").replace(/^@/, "").toLowerCase().trim();
 
       const allBuilders = await storage.getBuilders({ limit: 500 });
@@ -2271,19 +2278,23 @@ export async function registerRoutes(
       const winnerHandleSet = new Set(allWinners.map(w => normalizeHandle(w.author)));
       const scoutHandleSet = new Set(allScouts.map(s => normalizeHandle(s.author)));
       const tokenPerformanceMap = new Map<string, { volume24h: number; liquidity: number; priceChange24h: number | null }>();
-      for (const w of allWinners) {
-        if (!w.tokenAddress) continue;
-        try {
-          const pairs = await dexscreener.getTokenPairs(w.tokenAddress);
+      const winnersWithTokens = allWinners.filter(w => w.tokenAddress);
+      const perfResults = await Promise.allSettled(
+        winnersWithTokens.map(async (w) => {
+          const pairs = await dexscreener.getTokenPairs(w.tokenAddress!);
           const basePair = pairs.find(p => p.chainId === "base") || pairs[0];
-          if (basePair) {
-            tokenPerformanceMap.set(normalizeHandle(w.author), {
-              volume24h: basePair.volume?.h24 || 0,
-              liquidity: basePair.liquidity?.usd || 0,
-              priceChange24h: basePair.priceChange?.h24 ?? null,
-            });
-          }
-        } catch {}
+          return { handle: normalizeHandle(w.author), basePair };
+        })
+      );
+      for (const result of perfResults) {
+        if (result.status === "fulfilled" && result.value.basePair) {
+          const { handle, basePair } = result.value;
+          tokenPerformanceMap.set(handle, {
+            volume24h: basePair.volume?.h24 || 0,
+            liquidity: basePair.liquidity?.usd || 0,
+            priceChange24h: basePair.priceChange?.h24 ?? null,
+          });
+        }
       }
 
       const scoreDistribution = allBuilders
@@ -2433,7 +2444,7 @@ export async function registerRoutes(
         if (bucket) bucket.count++;
       }
 
-      res.json({
+      const responseData = {
         totalBuilders: allBuilders.length,
         totalScouts: allScouts.length,
         totalWinners: allWinners.length,
@@ -2446,7 +2457,10 @@ export async function registerRoutes(
         scoreHistogram: scoreHistogram.map(h => ({ range: h.range, count: h.count })),
         conversionRate: allScouts.length > 0 ? (allWinners.length / allScouts.length) * 100 : 0,
         avgScore: allScouts.length > 0 ? allScouts.reduce((s, sc) => s + sc.score, 0) / allScouts.length : 0,
-      });
+      };
+
+      intelligenceCache = { data: responseData, ts: Date.now() };
+      res.json(responseData);
     } catch (err: unknown) {
       res.status(500).json({ error: "Failed to compute analytics intelligence" });
     }
