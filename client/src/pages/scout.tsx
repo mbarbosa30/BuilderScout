@@ -729,6 +729,15 @@ export default function ScoutPage() {
                         <span className="font-mono text-xs text-muted-foreground">{pair.quoteToken.symbol}</span>
                       </div>
                       <a
+                        href={`https://app.uniswap.org/swap?outputCurrency=${pair.baseToken.address}&chain=base`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mono text-[9px] uppercase tracking-[0.1em] px-1.5 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
+                        data-testid={`link-swap-pool-breakdown-${idx}`}
+                      >
+                        Swap
+                      </a>
+                      <a
                         href={pair.url || `https://dexscreener.com/base/${pair.pairAddress}`}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -820,7 +829,7 @@ export default function ScoutPage() {
                         </div>
                         <span className="font-mono text-[9px] px-1.5 py-0.5 border border-foreground/10 text-muted-foreground/60">v4 {pos.feeTier}</span>
                         <a
-                          href={`https://app.uniswap.org/swap?outputCurrency=${pos.token0.symbol === "WETH" ? pos.token1.address : pos.token0.address}&chain=base`}
+                          href={`https://app.uniswap.org/swap?outputCurrency=${pos.token0.symbol === "WETH" || pos.token0.symbol === "USDC" ? pos.token1.address : pos.token0.address}&chain=base`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="font-mono text-[9px] uppercase tracking-[0.1em] px-1.5 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
