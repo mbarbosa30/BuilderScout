@@ -14,6 +14,7 @@ import Landing from "@/pages/landing";
 
 const Dashboard = React.lazy(() => import("@/pages/dashboard"));
 const ScoutPage = React.lazy(() => import("@/pages/scout"));
+const AnalyticsPage = React.lazy(() => import("@/pages/analytics"));
 import { Loader2 } from "lucide-react";
 
 const BuilderPortal = React.lazy(() => import("@/pages/builder-portal"));
@@ -86,10 +87,17 @@ function Router() {
     </Suspense>
   );
 
+  const LazyAnalytics = () => (
+    <Suspense fallback={<LazyFallback />}>
+      <AnalyticsPage />
+    </Suspense>
+  );
+
   if (isLoading) {
     return (
       <Switch>
         <Route path="/scout" component={LazyScout} />
+        <Route path="/analytics" component={LazyAnalytics} />
         <Route path="/admin">
           <LazyFallback />
         </Route>
@@ -104,6 +112,7 @@ function Router() {
     return (
       <Switch>
         <Route path="/scout" component={LazyScout} />
+        <Route path="/analytics" component={LazyAnalytics} />
         <Route path="/admin" component={LazyDashboard} />
         <Route path="/" component={LazyDashboard} />
         <Route component={NotFound} />
@@ -115,6 +124,7 @@ function Router() {
     return (
       <Switch>
         <Route path="/scout" component={LazyScout} />
+        <Route path="/analytics" component={LazyAnalytics} />
         <Route path="/admin">
           <Redirect to="/" />
         </Route>
@@ -131,6 +141,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/scout" component={LazyScout} />
+      <Route path="/analytics" component={LazyAnalytics} />
       <Route path="/admin" component={Landing} />
       <Route path="/" component={Landing} />
       <Route component={NotFound} />
