@@ -2441,29 +2441,6 @@ export async function registerRoutes(
         builderBqiMap.set(b.id, computeBqi(b));
       }
 
-      const scoreDistribution = allBuilders
-        .filter(b => b.score != null)
-        .map(b => {
-          const handle = normalizeHandle(b.twitterHandle);
-          const hasToken = winnerHandleSet.has(handle);
-          const perf = tokenPerformanceMap.get(handle);
-          const bqiData = builderBqiMap.get(b.id);
-          return {
-            name: b.displayName,
-            score: b.score!,
-            hasToken,
-            tokenVolume24h: perf?.volume24h ?? null,
-            tokenLiquidity: perf?.liquidity ?? null,
-            tokenPriceChange24h: perf?.priceChange24h ?? null,
-            twitterHandle: b.twitterHandle,
-            humanVerified: b.humanCheckmark,
-            tags: b.tags || [],
-            mainRole: b.mainRole || null,
-            builderQualityIndex: bqiData?.bqi ?? 0,
-            archetype: bqiData?.archetype ?? "Emerging",
-          };
-        });
-
       const archetypeCounts: Record<string, number> = {};
       const archetypeDimSums: Record<string, { code: number; social: number; onchain: number; verification: number; count: number }> = {};
       let bqiSum = 0;
@@ -2610,6 +2587,155 @@ export async function registerRoutes(
       }
       credentialSuccessCorrelation.sort((a, b) => (b.liftRatio ?? 0) - (a.liftRatio ?? 0));
 
+      const numericCredDefs: Array<{ key: string; label: string; credField: string }> = [
+        { key: "github_contributions", label: "GH Contributions", credField: "githubTotalContributions" },
+        { key: "github_stars", label: "GH Stars", credField: "githubStars" },
+        { key: "github_repos", label: "GH Repos", credField: "githubRepositories" },
+        { key: "farcaster_followers", label: "FC Followers", credField: "farcasterFollowers" },
+        { key: "contracts_deployed", label: "Contracts Deployed", credField: "onchainMainnetContractsDeployed" },
+        { key: "contract_tx", label: "Contract TXs", credField: "onchainTotalContractTx" },
+        { key: "base_contracts", label: "Base Contracts", credField: "baseMainnetContractsDeployed" },
+        { key: "crypto_commits", label: "Crypto Commits", credField: "githubCryptoRepoCommits" },
+      ];
+
+      const median = (arr: number[]): number => {
+        if (arr.length === 0) return 0;
+        const sorted = [...arr].sort((a, b) => a - b);
+        const mid = Math.floor(sorted.length / 2);
+        return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+      };
+      const percentile75 = (arr: number[]): number => {
+        if (arr.length === 0) return 0;
+        const sorted = [...arr].sort((a, b) => a - b);
+        const idx = Math.floor(sorted.length * 0.75);
+        return sorted[Math.min(idx, sorted.length - 1)];
+      };
+
+      const successBuilders = allBuilders.filter(b => successHandles.has(normalizeHandle(b.twitterHandle)));
+      const nonSuccessBuilders = allBuilders.filter(b => !successHandles.has(normalizeHandle(b.twitterHandle)));
+
+      const credentialDepth = numericCredDefs.map(def => {
+        const successVals = successBuilders.map(b => getCredNum(b, def.credField)).filter(v => v > 0);
+        const nonSuccessVals = nonSuccessBuilders.map(b => getCredNum(b, def.credField)).filter(v => v > 0);
+        return {
+          credential: def.label,
+          key: def.key,
+          successMedian: median(successVals),
+          successP75: percentile75(successVals),
+          nonSuccessMedian: median(nonSuccessVals),
+          nonSuccessP75: percentile75(nonSuccessVals),
+          successCount: successVals.length,
+          nonSuccessCount: nonSuccessVals.length,
+        };
+      });
+
+      const liftMap = new Map<string, number>();
+      for (const c of credentialSuccessCorrelation) {
+        if (c.liftRatio != null && c.liftRatio > 0) {
+          liftMap.set(c.credential, c.liftRatio);
+        }
+      }
+
+      const predictiveCredFields: Array<{ credField: string; credKey: string; allVals: number[] }> = [
+        { credField: "githubTotalContributions", credKey: "github", allVals: allGhContribs },
+        { credField: "githubStars", credKey: "github_stars", allVals: allGhStars },
+        { credField: "githubRepositories", credKey: "github_repos", allVals: allGhRepos },
+        { credField: "farcasterFollowers", credKey: "farcaster", allVals: allFcFollowers },
+        { credField: "onchainMainnetContractsDeployed", credKey: "mainnet_contracts", allVals: allContracts },
+        { credField: "onchainTotalContractTx", credKey: "onchain_transactions", allVals: allContractTx },
+        { credField: "githubCryptoRepoCommits", credKey: "github_crypto_commits", allVals: allGhCrypto },
+      ];
+
+      const computePredictiveScore = (b: typeof allBuilders[0]): number => {
+        let weightedSum = 0;
+        let totalWeight = 0;
+        for (const pcf of predictiveCredFields) {
+          const lift = liftMap.get(pcf.credKey) ?? 1;
+          const val = getCredNum(b, pcf.credField);
+          const pctile = percentileRank(pcf.allVals, val);
+          weightedSum += pctile * lift;
+          totalWeight += lift;
+        }
+        const hasHuman = b.humanCheckmark ? 1 : 0;
+        const humanLift = liftMap.get("human_verified") ?? 1;
+        weightedSum += hasHuman * humanLift;
+        totalWeight += humanLift;
+
+        if (totalWeight === 0) return 0;
+        return Math.min(Math.round((weightedSum / totalWeight) * 100), 100);
+      };
+
+      const builderPredictiveMap = new Map<number, number>();
+      for (const b of allBuilders) {
+        builderPredictiveMap.set(b.id, computePredictiveScore(b));
+      }
+
+      const scoreDistribution = allBuilders
+        .filter(b => b.score != null)
+        .map(b => {
+          const handle = normalizeHandle(b.twitterHandle);
+          const hasToken = winnerHandleSet.has(handle);
+          const perf = tokenPerformanceMap.get(handle);
+          const bqiData = builderBqiMap.get(b.id);
+          return {
+            name: b.displayName,
+            score: b.score!,
+            hasToken,
+            tokenVolume24h: perf?.volume24h ?? null,
+            tokenLiquidity: perf?.liquidity ?? null,
+            tokenPriceChange24h: perf?.priceChange24h ?? null,
+            twitterHandle: b.twitterHandle,
+            humanVerified: b.humanCheckmark,
+            tags: b.tags || [],
+            mainRole: b.mainRole || null,
+            builderQualityIndex: bqiData?.bqi ?? 0,
+            archetype: bqiData?.archetype ?? "Emerging",
+            predictiveScore: builderPredictiveMap.get(b.id) ?? 0,
+          };
+        });
+
+      const corrCredDefs: Array<{ label: string; credField: string }> = [
+        { label: "GH Contribs", credField: "githubTotalContributions" },
+        { label: "GH Stars", credField: "githubStars" },
+        { label: "FC Followers", credField: "farcasterFollowers" },
+        { label: "Contracts", credField: "onchainMainnetContractsDeployed" },
+        { label: "Contract TX", credField: "onchainTotalContractTx" },
+        { label: "GH Repos", credField: "githubRepositories" },
+        { label: "Crypto Commits", credField: "githubCryptoRepoCommits" },
+        { label: "Base Contracts", credField: "baseMainnetContractsDeployed" },
+      ];
+
+      const corrVectors: number[][] = corrCredDefs.map(def =>
+        allBuilders.map(b => getCredNum(b, def.credField))
+      );
+
+      const pearson = (x: number[], y: number[]): number => {
+        const n = x.length;
+        if (n < 3) return 0;
+        let sx = 0, sy = 0, sxy = 0, sx2 = 0, sy2 = 0;
+        for (let i = 0; i < n; i++) {
+          sx += x[i]; sy += y[i];
+          sxy += x[i] * y[i];
+          sx2 += x[i] * x[i];
+          sy2 += y[i] * y[i];
+        }
+        const denom = Math.sqrt((n * sx2 - sx * sx) * (n * sy2 - sy * sy));
+        if (denom === 0) return 0;
+        return (n * sxy - sx * sy) / denom;
+      };
+
+      const correlationMatrix: Array<{ row: string; col: string; value: number }> = [];
+      for (let i = 0; i < corrCredDefs.length; i++) {
+        for (let j = 0; j < corrCredDefs.length; j++) {
+          correlationMatrix.push({
+            row: corrCredDefs[i].label,
+            col: corrCredDefs[j].label,
+            value: i === j ? 1 : Math.round(pearson(corrVectors[i], corrVectors[j]) * 100) / 100,
+          });
+        }
+      }
+      const correlationLabels = corrCredDefs.map(d => d.label);
+
       const hiddenPotential = allBuilders
         .filter(b => {
           const handle = normalizeHandle(b.twitterHandle);
@@ -2622,6 +2748,7 @@ export async function registerRoutes(
             return typeof v === "number" ? v : null;
           };
           const bqiData = builderBqiMap.get(b.id);
+          const predScore = builderPredictiveMap.get(b.id) ?? 0;
           return {
             name: b.displayName,
             score: b.score || 0,
@@ -2636,9 +2763,10 @@ export async function registerRoutes(
             contractsDeployed: numVal("onchainMainnetContractsDeployed"),
             builderQualityIndex: bqiData?.bqi ?? 0,
             archetype: bqiData?.archetype ?? "Emerging",
+            predictiveScore: predScore,
           };
         })
-        .sort((a, b) => b.builderQualityIndex - a.builderQualityIndex)
+        .sort((a, b) => b.predictiveScore - a.predictiveScore)
         .slice(0, 50);
 
       const highEngagementBelowThreshold = allScouts
@@ -2682,6 +2810,10 @@ export async function registerRoutes(
         if (bucket) bucket.count++;
       }
 
+      let predSum = 0;
+      for (const [, v] of builderPredictiveMap) predSum += v;
+      const avgPredictiveScore = allBuilders.length > 0 ? Math.round(predSum / allBuilders.length) : 0;
+
       const responseData = {
         totalBuilders: allBuilders.length,
         totalScouts: allScouts.length,
@@ -2698,6 +2830,10 @@ export async function registerRoutes(
         avgBqi,
         archetypeDistribution,
         archetypeRadar,
+        credentialDepth,
+        correlationMatrix,
+        correlationLabels,
+        avgPredictiveScore,
       };
 
       intelligenceCache = { data: responseData, ts: Date.now() };

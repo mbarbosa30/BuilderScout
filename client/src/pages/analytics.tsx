@@ -229,6 +229,7 @@ interface IntelligenceData {
     mainRole: string | null;
     builderQualityIndex: number;
     archetype: string;
+    predictiveScore: number;
   }>;
   credentialSuccessCorrelation: Array<{
     credential: string;
@@ -254,6 +255,7 @@ interface IntelligenceData {
     contractsDeployed: number | null;
     builderQualityIndex: number;
     archetype: string;
+    predictiveScore: number;
   }>;
   highEngagementBelowThreshold: Array<{
     project: string;
@@ -275,6 +277,19 @@ interface IntelligenceData {
   avgBqi: number;
   archetypeDistribution: Array<{ name: string; count: number; percent: number; color: string }>;
   archetypeRadar: Array<{ archetype: string; code: number; social: number; onchain: number; verification: number; color: string }>;
+  credentialDepth: Array<{
+    credential: string;
+    key: string;
+    successMedian: number;
+    successP75: number;
+    nonSuccessMedian: number;
+    nonSuccessP75: number;
+    successCount: number;
+    nonSuccessCount: number;
+  }>;
+  correlationMatrix: Array<{ row: string; col: string; value: number }>;
+  correlationLabels: string[];
+  avgPredictiveScore: number;
 }
 
 const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?: Array<{ name: string; value: number; color: string }>; label?: string }) => {
@@ -296,7 +311,7 @@ const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?:
 export default function AnalyticsPage() {
   const [historyDays, setHistoryDays] = useState(7);
   const [activeSection, setActiveSection] = useState<string>("market");
-  const [hiddenSortField, setHiddenSortField] = useState<"bqi" | "score">("bqi");
+  const [hiddenSortField, setHiddenSortField] = useState<"bqi" | "score" | "predictive">("predictive");
   const [hiddenSortAsc, setHiddenSortAsc] = useState(false);
   const [hiddenMinBqi, setHiddenMinBqi] = useState(0);
   const [hiddenArchetypeFilter, setHiddenArchetypeFilter] = useState<string>("all");
@@ -506,6 +521,7 @@ export default function AnalyticsPage() {
       tokenVolume: b.tokenVolume24h ?? 0,
       hasToken: b.hasToken,
       bqi: b.builderQualityIndex,
+      predictive: b.predictiveScore,
       archetype: b.archetype,
       fill: ARCHETYPE_COLORS[b.archetype] || "#94a3b8",
       role: b.mainRole || "unknown",
@@ -555,9 +571,12 @@ export default function AnalyticsPage() {
       filtered = filtered.filter(b => b.archetype === hiddenArchetypeFilter);
     }
     filtered.sort((a, b) => {
-      const aVal = hiddenSortField === "bqi" ? a.builderQualityIndex : a.score;
-      const bVal = hiddenSortField === "bqi" ? b.builderQualityIndex : b.score;
-      return hiddenSortAsc ? aVal - bVal : bVal - aVal;
+      const getVal = (item: typeof filtered[0]) => {
+        if (hiddenSortField === "bqi") return item.builderQualityIndex;
+        if (hiddenSortField === "predictive") return item.predictiveScore;
+        return item.score;
+      };
+      return hiddenSortAsc ? getVal(a) - getVal(b) : getVal(b) - getVal(a);
     });
     return filtered;
   }, [intelligence, hiddenMinBqi, hiddenArchetypeFilter, hiddenSortField, hiddenSortAsc]);
@@ -1185,12 +1204,13 @@ export default function AnalyticsPage() {
           <div className="space-y-6" data-testid="section-builders">
             <SectionTitle icon={Users} title="Builder Intelligence" description="Score distribution, credential coverage, and builder-token correlation analysis." />
 
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
               <StatCard label="Total Builders" value={String(intelligence?.totalBuilders ?? 0)} testId="stat-total-builders" />
               <StatCard label="With Tokens" value={String(intelligence?.totalWinners ?? 0)} testId="stat-with-tokens" />
               <StatCard label="Conversion" value={intelligence ? `${intelligence.conversionRate.toFixed(1)}%` : "—"} testId="stat-builder-conversion" />
               <StatCard label="Avg Score" value={intelligence ? intelligence.avgScore.toFixed(0) : "—"} testId="stat-builder-avg" />
               <StatCard label="Avg BQI" value={intelligence ? String(intelligence.avgBqi) : "—"} testId="stat-avg-bqi" />
+              <StatCard label="Avg Predictive" value={intelligence ? String(intelligence.avgPredictiveScore) : "—"} testId="stat-avg-predictive" />
             </div>
 
             {builderScoreScatter.length > 0 && (
@@ -1216,7 +1236,7 @@ export default function AnalyticsPage() {
                         return (
                           <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
                             <p className="font-medium">{d?.name}</p>
-                            <p className="text-muted-foreground">Score: {d?.score} | BQI: {d?.bqi}</p>
+                            <p className="text-muted-foreground">Score: {d?.score} | BQI: {d?.bqi} | Pred: {d?.predictive}</p>
                             <p className="text-muted-foreground">Archetype: {d?.archetype}</p>
                             <p className="text-muted-foreground">24h Volume: {d?.tokenVolume > 0 ? `$${d.tokenVolume.toLocaleString()}` : "No token"}</p>
                             <p className="text-muted-foreground">Role: {d?.role}</p>
@@ -1319,6 +1339,75 @@ export default function AnalyticsPage() {
               </ChartCard>
             )}
 
+            {intelligence?.credentialDepth && intelligence.credentialDepth.length > 0 && (
+              <ChartCard>
+                <ChartLabel text="Credential Depth — median values for builders with vs without tokens" />
+                <div className="h-72" data-testid="chart-credential-depth">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={intelligence.credentialDepth} layout="vertical">
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
+                      <XAxis type="number" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                      <YAxis type="category" dataKey="credential" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} width={120} />
+                      <Tooltip content={({ active, payload }) => {
+                        if (!active || !payload?.length) return null;
+                        const d = payload[0]?.payload as typeof intelligence.credentialDepth[0];
+                        return (
+                          <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
+                            <p className="font-medium">{d?.credential}</p>
+                            <p className="text-muted-foreground">Successful median: {d?.successMedian.toLocaleString()} (n={d?.successCount})</p>
+                            <p className="text-muted-foreground">Non-successful median: {d?.nonSuccessMedian.toLocaleString()} (n={d?.nonSuccessCount})</p>
+                            <p className="text-muted-foreground">Successful P75: {d?.successP75.toLocaleString()}</p>
+                            <p className="text-muted-foreground">Non-successful P75: {d?.nonSuccessP75.toLocaleString()}</p>
+                          </div>
+                        );
+                      }} />
+                      <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
+                      <Bar dataKey="successMedian" name="With Token (median)" fill="#10b981" opacity={0.8} />
+                      <Bar dataKey="nonSuccessMedian" name="Without Token (median)" fill="#94a3b8" opacity={0.6} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </ChartCard>
+            )}
+
+            {intelligence?.correlationMatrix && intelligence.correlationLabels && intelligence.correlationLabels.length > 0 && (
+              <ChartCard>
+                <ChartLabel text="Cross-Credential Correlation Matrix (Pearson r)" />
+                <div className="overflow-x-auto" data-testid="chart-correlation-matrix">
+                  <table className="w-full font-mono text-[10px]">
+                    <thead>
+                      <tr>
+                        <th className="py-1.5 px-1 text-left text-muted-foreground/60" />
+                        {intelligence.correlationLabels.map(l => (
+                          <th key={l} className="py-1.5 px-1 text-center text-muted-foreground/60 whitespace-nowrap" style={{ writingMode: "vertical-lr", transform: "rotate(180deg)", maxHeight: 80 }}>{l}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {intelligence.correlationLabels.map(row => (
+                        <tr key={row}>
+                          <td className="py-1 px-1 text-muted-foreground/60 whitespace-nowrap">{row}</td>
+                          {intelligence.correlationLabels.map(col => {
+                            const cell = intelligence.correlationMatrix.find(c => c.row === row && c.col === col);
+                            const v = cell?.value ?? 0;
+                            const abs = Math.abs(v);
+                            const bg = v === 1 ? "rgba(59,130,246,0.3)" :
+                              v > 0 ? `rgba(16,185,129,${abs * 0.6})` :
+                              v < 0 ? `rgba(239,68,68,${abs * 0.6})` : "transparent";
+                            return (
+                              <td key={col} className="py-1 px-1 text-center" style={{ backgroundColor: bg, minWidth: 32 }} title={`${row} vs ${col}: ${v}`}>
+                                {row === col ? "1" : v.toFixed(2)}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </ChartCard>
+            )}
+
             {intelligence?.scoreHistogram && intelligence.scoreHistogram.length > 0 && (
               <ChartCard>
                 <ChartLabel text="Builder Score Distribution (from scouted projects)" />
@@ -1370,6 +1459,7 @@ export default function AnalyticsPage() {
                     <thead>
                       <tr className="border-b border-foreground/10">
                         <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Builder</th>
+                        <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px] cursor-pointer select-none" onClick={() => { if (hiddenSortField === "predictive") setHiddenSortAsc(!hiddenSortAsc); else { setHiddenSortField("predictive"); setHiddenSortAsc(false); } }} data-testid="sort-predictive">Pred {hiddenSortField === "predictive" ? (hiddenSortAsc ? "\u25B2" : "\u25BC") : ""}</th>
                         <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px] cursor-pointer select-none" onClick={() => { if (hiddenSortField === "bqi") setHiddenSortAsc(!hiddenSortAsc); else { setHiddenSortField("bqi"); setHiddenSortAsc(false); } }} data-testid="sort-bqi">BQI {hiddenSortField === "bqi" ? (hiddenSortAsc ? "\u25B2" : "\u25BC") : ""}</th>
                         <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px] cursor-pointer select-none" onClick={() => { if (hiddenSortField === "score") setHiddenSortAsc(!hiddenSortAsc); else { setHiddenSortField("score"); setHiddenSortAsc(false); } }} data-testid="sort-score">Score {hiddenSortField === "score" ? (hiddenSortAsc ? "\u25B2" : "\u25BC") : ""}</th>
                         <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Archetype</th>
@@ -1385,6 +1475,11 @@ export default function AnalyticsPage() {
                       {filteredHiddenPotential.map((b, i) => (
                         <tr key={i} className="border-b border-foreground/5 hover:bg-foreground/[0.02]" data-testid={`row-hidden-${i}`}>
                           <td className="py-2 font-medium">{b.name}</td>
+                          <td className="py-2 text-right">
+                            <span className={`font-medium ${b.predictiveScore >= 60 ? "text-green-500" : b.predictiveScore >= 30 ? "text-amber-500" : "text-muted-foreground"}`}>
+                              {b.predictiveScore}
+                            </span>
+                          </td>
                           <td className="py-2 text-right">
                             <span className={`font-medium ${b.builderQualityIndex >= 60 ? "text-green-500" : b.builderQualityIndex >= 30 ? "text-amber-500" : "text-muted-foreground"}`}>
                               {b.builderQualityIndex}
