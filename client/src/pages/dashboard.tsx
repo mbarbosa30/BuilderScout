@@ -615,7 +615,7 @@ export default function Dashboard() {
     { id: "market", label: "Market", icon: Activity, count: null },
     { id: "intelligence", label: "Intelligence", icon: Compass, count: null },
     { id: "chat", label: "Chat", icon: MessageSquare, count: null },
-    { id: "config", label: "Settings", icon: Settings, count: null },
+    { id: "settings", label: "Settings", icon: Settings, count: null },
   ];
 
   const launchCount = scouts.filter(s => s.type === "launch").length;
@@ -1258,8 +1258,8 @@ export default function Dashboard() {
               </div>
             )}
 
-            {/* ========== SETTINGS (merged: Config + Decision Log) ========== */}
-            {activeTab === "config" && (
+            {/* ========== SETTINGS (merged: Config + Activity Log) ========== */}
+            {activeTab === "settings" && (
               <div className="space-y-6">
                 <ConfigPanel configData={configData} updateConfig={updateConfig} isAdmin={user?.isAdmin} />
 
