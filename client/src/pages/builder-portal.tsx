@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
+import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -52,6 +53,12 @@ import {
   Unlock,
   LineChart,
   ArrowUpDown,
+  ChevronDown,
+  HelpCircle,
+  Edit3,
+  Twitter,
+  Github,
+  Tag,
 } from "lucide-react";
 
 interface BuilderProfile {
@@ -592,7 +599,7 @@ export default function BuilderPortal() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"dashboard" | "projects" | "market" | "community" | "assistant" | "settings" | "earnings" | "scores">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "profile" | "projects" | "market" | "community" | "assistant" | "settings" | "earnings" | "scores">("dashboard");
   const [marketSort, setMarketSort] = useState<{ col: string; dir: "asc" | "desc" }>({ col: "score", dir: "desc" });
   const [portalLockTarget, setPortalLockTarget] = useState<{ builderId: number; name: string; sharePrice: number; normalizedScore: number } | null>(null);
   const [portalLockAmount, setPortalLockAmount] = useState("");
@@ -613,6 +620,7 @@ export default function BuilderPortal() {
   const [simulatingId, setSimulatingId] = useState<number | null>(null);
   const [dismissedWelcome, setDismissedWelcome] = useState(false);
   const [simulationResult, setSimulationResult] = useState<any>(null);
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [aiMessages, setAiMessages] = useState<AiMessage[]>([]);
   const [aiInput, setAiInput] = useState("");
   const aiScrollRef = useRef<HTMLDivElement>(null);
@@ -1391,12 +1399,13 @@ export default function BuilderPortal() {
 
   const unreadCount = notificationsData?.unreadCount || 0;
 
-  const navItems: Array<{ key: "dashboard" | "projects" | "market" | "community" | "assistant" | "settings" | "earnings" | "scores"; label: string; icon: typeof User; badge?: number }> = [
+  const navItems: Array<{ key: "dashboard" | "profile" | "projects" | "market" | "community" | "assistant" | "settings" | "earnings" | "scores"; label: string; icon: typeof User; badge?: number }> = [
     { key: "dashboard", label: "Dashboard", icon: User },
+    { key: "profile", label: "Profile", icon: Edit3 },
     { key: "scores", label: "Scores", icon: Activity },
     { key: "earnings", label: "Earnings", icon: DollarSign },
     { key: "projects", label: "Projects", icon: FolderOpen },
-    { key: "market", label: "Market", icon: LineChart },
+    { key: "market", label: "Exposure", icon: LineChart },
     { key: "community", label: "Community", icon: Users, badge: unreadCount },
     { key: "assistant", label: "AI Assistant", icon: Sparkles },
     { key: "settings", label: "Settings", icon: Settings },
@@ -1508,6 +1517,18 @@ export default function BuilderPortal() {
             </span>
           </div>
           <div className="flex items-center gap-2">
+            <a href="/market" className="hidden sm:flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors" data-testid="header-link-market">
+              <LineChart className="h-3 w-3" /> Market
+            </a>
+            <span className="hidden sm:block text-foreground/10 font-mono text-[10px]">|</span>
+            <button onClick={() => { setActiveTab("settings"); setTimeout(() => document.querySelector('[data-testid="section-how-it-works"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 100); }} className="hidden sm:flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors" data-testid="header-link-how-it-works">
+              <BookOpen className="h-3 w-3" /> How It Works
+            </button>
+            <span className="hidden sm:block text-foreground/10 font-mono text-[10px]">|</span>
+            <button onClick={() => { setActiveTab("settings"); setTimeout(() => document.querySelector('[data-testid="section-faq"]')?.scrollIntoView({ behavior: "smooth", block: "start" }), 100); }} className="hidden sm:flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors" data-testid="header-link-faq">
+              <HelpCircle className="h-3 w-3" /> FAQ
+            </button>
+            <span className="hidden sm:block text-foreground/10 font-mono text-[10px]">|</span>
             <a href="/scout" className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors lg:hidden" data-testid="link-scout-header">$SCOUT</a>
             <button
               onClick={() => {
@@ -1862,6 +1883,174 @@ export default function BuilderPortal() {
                   )}
 
                 </>
+              )}
+
+              {activeTab === "profile" && (
+                <div className="space-y-6">
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-profile-edit">
+                    <div className="flex items-center justify-between mb-4">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                        <Edit3 className="h-4 w-4" /> Builder Profile
+                      </h2>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => refreshMutation.mutate()}
+                        disabled={refreshMutation.isPending}
+                        className="font-mono text-[10px] uppercase tracking-[0.1em]"
+                        data-testid="button-refresh-profile-tab"
+                      >
+                        {refreshMutation.isPending ? (
+                          <><Loader2 className="h-3 w-3 animate-spin mr-1" /> Syncing...</>
+                        ) : (
+                          <><RefreshCw className="h-3 w-3 mr-1" /> Sync from Talent Protocol</>
+                        )}
+                      </Button>
+                    </div>
+
+                    <div className="flex items-center gap-4 mb-6 pb-4 border-b border-foreground/10">
+                      {profile.imageUrl ? (
+                        <img src={profile.imageUrl} alt="" className="h-16 w-16 object-cover bg-muted shrink-0" data-testid="img-profile-avatar" />
+                      ) : (
+                        <div className="h-16 w-16 bg-muted flex items-center justify-center shrink-0">
+                          <User className="h-8 w-8 text-muted-foreground" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <h3 className="text-lg font-medium truncate" data-testid="text-profile-display-name">{profile.displayName}</h3>
+                        {profile.name && profile.name !== profile.displayName && (
+                          <p className="text-sm text-muted-foreground" data-testid="text-profile-name">{profile.name}</p>
+                        )}
+                        {profile.mainRole && (
+                          <span className="font-mono text-[10px] text-muted-foreground uppercase tracking-[0.1em]" data-testid="text-profile-role">{profile.mainRole}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div data-testid="field-bio">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5">Bio</p>
+                        <div className="border border-border p-3 text-sm text-foreground min-h-[60px]">
+                          {profile.bio || <span className="text-muted-foreground italic">No bio set — sync from Talent Protocol to update.</span>}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div data-testid="field-twitter">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1"><Twitter className="h-3 w-3" /> X / Twitter</p>
+                          <div className="border border-border p-3 text-sm font-mono">
+                            {profile.twitterHandle ? (
+                              <a href={`https://x.com/${profile.twitterHandle}`} target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">@{profile.twitterHandle}</a>
+                            ) : (
+                              <span className="text-muted-foreground italic text-xs">Not linked</span>
+                            )}
+                          </div>
+                        </div>
+                        <div data-testid="field-github">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1"><Github className="h-3 w-3" /> GitHub</p>
+                          <div className="border border-border p-3 text-sm font-mono">
+                            {profile.githubHandle ? (
+                              <a href={`https://github.com/${profile.githubHandle}`} target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">@{profile.githubHandle}</a>
+                            ) : (
+                              <span className="text-muted-foreground italic text-xs">Not linked</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div data-testid="field-wallet">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1"><Wallet className="h-3 w-3" /> Wallet</p>
+                        <div className="border border-border p-3 text-sm font-mono flex items-center justify-between">
+                          <span data-testid="text-profile-wallet">{profile.mainWallet ? truncateAddress(profile.mainWallet) : "Not connected"}</span>
+                          {profile.mainWallet && (
+                            <button onClick={() => copyText(profile.mainWallet!, "wallet")} className="text-muted-foreground hover:text-foreground transition-colors" data-testid="button-copy-wallet">
+                              {copiedField === "wallet" ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {profile.builderCode && (
+                        <div data-testid="field-builder-code">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1"><Code className="h-3 w-3" /> Builder Code</p>
+                          <div className="border border-border p-3 text-sm font-mono flex items-center justify-between">
+                            <code data-testid="text-profile-builder-code">{profile.builderCode}</code>
+                            <button onClick={() => copyText(profile.builderCode!, "code")} className="text-muted-foreground hover:text-foreground transition-colors" data-testid="button-copy-code-profile">
+                              {copiedField === "code" ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {profile.tags && profile.tags.length > 0 && (
+                        <div data-testid="field-tags">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1"><Tag className="h-3 w-3" /> Tags</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {profile.tags.map((tag) => (
+                              <span key={tag} className="font-mono text-[10px] px-2 py-0.5 border border-foreground/10 text-muted-foreground" data-testid={`tag-${tag}`}>{tag}</span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-foreground/10">
+                        <div className="border border-border p-3" data-testid="stat-profile-score">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Talent Score</p>
+                          <p className="font-mono text-lg font-bold">{profile.score ?? "—"}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-profile-rank">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Rank</p>
+                          <p className="font-mono text-lg font-bold">{profile.rankPosition ? `#${profile.rankPosition}` : "—"}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-profile-verified">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Human Verified</p>
+                          <p className="font-mono text-lg font-bold flex items-center gap-1">{profile.humanCheckmark ? <><Shield className="h-4 w-4 text-green-500" /> Yes</> : "No"}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-profile-wallet-verified">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Wallet Verified</p>
+                          <p className="font-mono text-lg font-bold flex items-center gap-1">{profile.walletVerified ? <><Wallet className="h-4 w-4 text-blue-500" /> Yes</> : "No"}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 pt-4 border-t border-foreground/10">
+                      <p className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Info className="h-3 w-3" /> Profile data is synced from Talent Protocol. Update your profile at{" "}
+                        <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">talent.app</a>
+                        {" "}then click "Sync from Talent Protocol" above.
+                      </p>
+                      <p className="font-mono text-[10px] text-muted-foreground/50 mt-2">Last updated: {new Date(profile.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
+                    </div>
+                  </section>
+
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-profile-links">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                      <Globe className="h-4 w-4" /> Quick Links
+                    </h2>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <a href={`/builder/${profile.id}`} target="_blank" rel="noopener noreferrer" className="border border-border p-3 hover:border-foreground/30 transition-colors group" data-testid="link-public-profile">
+                        <p className="text-xs font-medium group-hover:text-green-500 transition-colors flex items-center gap-1"><ExternalLink className="h-3 w-3" /> Public Profile</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">View your public page</p>
+                      </a>
+                      <a href="/market" className="border border-border p-3 hover:border-foreground/30 transition-colors group" data-testid="link-market-from-profile">
+                        <p className="text-xs font-medium group-hover:text-green-500 transition-colors flex items-center gap-1"><LineChart className="h-3 w-3" /> Conviction Market</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">See the full market</p>
+                      </a>
+                      {profile.twitterHandle && (
+                        <a href={`https://x.com/${profile.twitterHandle}`} target="_blank" rel="noopener noreferrer" className="border border-border p-3 hover:border-foreground/30 transition-colors group" data-testid="link-twitter-profile">
+                          <p className="text-xs font-medium group-hover:text-green-500 transition-colors flex items-center gap-1"><Twitter className="h-3 w-3" /> X Profile</p>
+                          <p className="text-[10px] text-muted-foreground mt-0.5">@{profile.twitterHandle}</p>
+                        </a>
+                      )}
+                      {profile.githubHandle && (
+                        <a href={`https://github.com/${profile.githubHandle}`} target="_blank" rel="noopener noreferrer" className="border border-border p-3 hover:border-foreground/30 transition-colors group" data-testid="link-github-profile">
+                          <p className="text-xs font-medium group-hover:text-green-500 transition-colors flex items-center gap-1"><Github className="h-3 w-3" /> GitHub</p>
+                          <p className="text-[10px] text-muted-foreground mt-0.5">@{profile.githubHandle}</p>
+                        </a>
+                      )}
+                    </div>
+                  </section>
+                </div>
               )}
 
               {activeTab === "projects" && (
@@ -3225,6 +3414,42 @@ export default function BuilderPortal() {
                           </a>
                         ))}
                       </div>
+                    </div>
+                  </section>
+
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-faq">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                      <HelpCircle className="h-4 w-4" /> Frequently Asked Questions
+                    </h2>
+                    <div className="space-y-1">
+                      {[
+                        { q: "What is the conviction market?", a: "The conviction market is a global pool where users lock $SCOUT tokens on builders they believe in. Each builder's conviction price is based on their normalized score — as their score improves, early backers profit. It's a zero-sum system: improving builders gain value, declining builders lose." },
+                        { q: "How does the scoring work?", a: "Your composite score is 55% conviction share (how much SCOUT is locked on you relative to others) and 45% intelligence score (a blend of BQI, Talent Radar prediction, Talent Protocol score, and snapshot growth). You can also earn bonus points: up to +10 from lock activity and up to +5 from SCOUT holdings." },
+                        { q: "What fees do I earn as a builder?", a: "Every time someone locks SCOUT on you, a 1% builder fee goes directly to you. When someone unlocks, 1% is burned — making $SCOUT deflationary. The more conviction you attract, the more you earn." },
+                        { q: "What is the SCOUT Backing Campaign?", a: "Every user with a Talent Protocol profile receives 100,000 non-withdrawable $SCOUT as a backing budget. These tokens can only be locked on builders — they cannot be transferred or withdrawn. This bootstraps the ecosystem so every verified user has a stake." },
+                        { q: "How are Builder Quality Index archetypes determined?", a: "The BQI model classifies builders into five archetypes: Full Stack, Code-First, Social Builder, Onchain Native, and Emerging. Your archetype is based on your credential distribution across GitHub, onchain activity, social presence, and verification status. Each archetype has different scoring weights." },
+                        { q: "How do I improve my score?", a: "Build in public — push to GitHub, ship onchain, grow your social presence. Get your Talent Protocol profile verified with credentials. Attract backers who lock SCOUT on you. Request an AI Deep Review in the Scores tab for personalized feedback." },
+                        { q: "What is a builder code?", a: "Your builder code (ERC-8021) is a unique identifier embedded in swap transactions for your tokens. It enables onchain attribution so the protocol knows which builder benefits from each trade." },
+                        { q: "Can I withdraw campaign SCOUT?", a: "No. Campaign balance is non-withdrawable — it can only be used to lock on builders. Your withdrawable balance is your total balance minus the campaign amount." },
+                      ].map((item, idx) => (
+                        <div key={idx} className="border border-border" data-testid={`faq-item-${idx}`}>
+                          <button
+                            onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
+                            className="w-full flex items-center justify-between p-3 text-left hover:bg-foreground/[0.02] transition-colors"
+                            aria-expanded={openFaq === idx}
+                            aria-controls={`faq-panel-${idx}`}
+                            data-testid={`faq-toggle-${idx}`}
+                          >
+                            <span className="text-sm font-medium pr-4">{item.q}</span>
+                            <ChevronDown className={`h-4 w-4 text-muted-foreground shrink-0 transition-transform ${openFaq === idx ? "rotate-180" : ""}`} />
+                          </button>
+                          {openFaq === idx && (
+                            <div id={`faq-panel-${idx}`} role="region" className="px-3 pb-3 border-t border-foreground/5">
+                              <p className="text-xs text-muted-foreground leading-relaxed pt-2">{item.a}</p>
+                            </div>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   </section>
                 </div>
