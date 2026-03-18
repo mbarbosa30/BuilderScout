@@ -29,7 +29,7 @@ function Formula({ tex, display = true, className = "" }: { tex: string; display
       katex.render(tex, ref.current, {
         displayMode: display,
         throwOnError: false,
-        trust: true,
+        trust: false,
       });
     }
   }, [tex, display]);
