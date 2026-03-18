@@ -11,6 +11,23 @@ Preferred communication style: Simple, everyday language.
 ### UI/UX
 The application features a dark-first UI with a light/dark mode toggle, a collapsible sidebar, and single-page dashboard with tab-based navigation. UI components are built using shadcn/ui on Radix UI primitives, styled with Tailwind CSS v4, and custom fonts.
 
+### Dashboard Component Architecture
+The admin dashboard (`client/src/pages/dashboard.tsx`, ~1061 lines) is a thin orchestrator that imports extracted components from `client/src/components/dashboard/`:
+- **shared.tsx**: Small reusable UI components (SkeletonRow, PriceChange, VestingStatusBadge, etc.)
+- **wallet-button.tsx**: WalletButton (wagmi wallet connect/disconnect)
+- **trade-dialog.tsx**: TradeDialog (builder code swap UI)
+- **launch-token-dialog.tsx**: LaunchTokenDialog (Bankr token launch flow)
+- **edit-scout-form.tsx**: EditScoutForm (inline scout editing)
+- **add-project-form.tsx**: AddProjectForm (manual project creation)
+- **graduated-card.tsx**: GraduatedCard, AddWinnerCard (graduated project management)
+- **config-panel.tsx**: ConfigPanel, OnchainSection, BankrSignalsSection, UserManagement
+- **token-dashboard.tsx**: TokenDashboard, MiniChart, RadarChart, DonutChart + data interfaces
+- **intelligence-panel.tsx**: DiscoverBuildersPanel, BuilderReviewDialog, BuilderTractionDialog, BuilderCodeRegistrySection, BuilderCodeManageDialog, BuilderTokenManagement, BuilderActivityDialog
+- **analytics-panel.tsx**: AnalyticsIntelligencePanel, HiddenPotentialRow + analytics interfaces
+- **bankr-panel.tsx**: BankrAgentPanel (Bankr agent chat)
+- **how-it-works.tsx**: HowItWorksPanel (onboarding/explainer)
+- **Utilities**: `client/src/lib/dashboard-utils.ts` (timeAgo, formatTimestamp, useDebounce, formatUsd, etc.)
+
 ### Technical Implementations
 The project is a full-stack TypeScript application.
 - **Frontend**: React 18, Vite, Wouter for routing, TanStack React Query for server state management.
