@@ -633,11 +633,11 @@ export default function ScoutPage() {
   const hasHealthData = analytics && (analytics.liquidityDepth != null || analytics.volumeLiquidityRatio != null || analytics.buyPressure.h24 != null);
 
   return (
-    <div className="min-h-screen bg-background relative z-10 pt-14 overflow-x-hidden">
+    <div className="min-h-screen bg-background relative z-10 flex flex-col pt-14 overflow-x-hidden">
       <PublicNav currentPage="$SCOUT" />
       <ScoutSwapDialog open={swapOpen} onClose={() => setSwapOpen(false)} />
 
-      <div className="max-w-5xl mx-auto px-4 py-6 border-2 border-red-500">
+      <div className="w-full max-w-5xl mx-auto px-4 py-6 border-2 border-red-500">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Flame className="h-4 w-4 text-primary shrink-0" />
