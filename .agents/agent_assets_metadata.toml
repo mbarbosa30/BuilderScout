@@ -48,3 +48,39 @@ id = "_pBdzplX-ReXMTvtXn9IB"
 uri = "file://attached_assets/logo-v2d-gold.png"
 type = "image"
 title = "D — Gold/Amber"
+
+[[outputs]]
+id = "jpnUMzdQh6OFtR9BsbBCf"
+uri = "file://attached_assets/logo-v2e-teal.png"
+type = "image"
+title = "E — Teal"
+
+[[outputs]]
+id = "8b8ITU-kOg4QS6Y5ka7-_"
+uri = "file://attached_assets/logo-v2f-violet.png"
+type = "image"
+title = "F — Violet"
+
+[[outputs]]
+id = "CO1Iprh0SrlQLV2zMAWnS"
+uri = "file://attached_assets/logo-v2g-coral.png"
+type = "image"
+title = "G — Coral"
+
+[[outputs]]
+id = "JX0ZkbuWjtbzNcT4uS_Wy"
+uri = "file://attached_assets/logo-v2h-lime.png"
+type = "image"
+title = "H — Lime"
+
+[[outputs]]
+id = "T3YDxyHwun3-ldu7TSidL"
+uri = "file://attached_assets/logo-v2i-gradient.png"
+type = "image"
+title = "I — Green-to-Blue Gradient"
+
+[[outputs]]
+id = "6dBVTPPRsVZmHoqYS8XVg"
+uri = "file://attached_assets/logo-v2j-silver.png"
+type = "image"
+title = "J — Silver"
