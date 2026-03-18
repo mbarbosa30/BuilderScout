@@ -1,12 +1,17 @@
 /**
  * BuilderScout Conviction Market Economic Simulation
  *
- * Mirrors production talent-market.ts formulas exactly, including round4()
- * at all computation points. Uses production-matching invariant tolerance
- * max(1, pool*0.001) because round4 introduces per-builder per-redistribution
- * drift of up to ±0.00005 per value, accumulating across builders and operations.
+ * Mirrors production talent-market.ts formulas exactly:
+ * - round4() at all computation points
+ * - redistributePool takes explicit globalPool target (not ratio scaling)
+ * - unlock computes newGlobalPool = oldGlobalPool - grossReturned, then redistributes
+ * - lock computes newGlobalPool = oldGlobalPool + amountToPool, then redistributes
  *
- * Seeded PRNG for deterministic, reproducible results.
+ * Invariant check uses BOTH:
+ * - Strict 0.01 threshold (logged as info when breached)
+ * - Production tolerance max(1, pool*0.001) (scenario fails only on this breach)
+ *
+ * Seeded LCG PRNG for deterministic, reproducible results.
  */
 
 const BUILDER_BUY_FEE_RATE = 0.01;
@@ -14,6 +19,7 @@ const UNLOCK_BURN_FEE_RATE = 0.01;
 const MIN_SCORE_RATIO = 0.01;
 
 let invariantFailures = 0;
+let strictBreaches = 0;
 
 let rngState = 42;
 function seedRng(seed: number) { rngState = seed; }
@@ -59,23 +65,27 @@ interface SimState {
   userNetReceived: Map<string, number>;
 }
 
-function redistributePool(state: SimState): void {
-  const globalPool = state.builders.reduce((s, b) => s + b.totalScoutLocked, 0);
-  let totalCV = 0;
-  for (const b of state.builders) {
-    if (b.totalShares > 0) totalCV += b.totalShares * getScoreRatio(b.normalizedScore);
+function computeTotalConvictionValue(builders: SimBuilder[]): number {
+  let total = 0;
+  for (const b of builders) {
+    if (b.totalShares > 0) total += b.totalShares * getScoreRatio(b.normalizedScore);
   }
+  return total;
+}
+
+function redistributePool(state: SimState, targetGlobalPool: number): void {
+  const totalCV = computeTotalConvictionValue(state.builders);
   for (const b of state.builders) {
     if (b.totalShares <= 0) {
       b.totalScoutLocked = 0;
       b.sharePrice = getScoreRatio(b.normalizedScore);
       continue;
     }
-    const poolShare = totalCV > 0
-      ? round4(b.totalShares * getScoreRatio(b.normalizedScore) / totalCV * globalPool)
+    const builderPoolShare = totalCV > 0
+      ? round4(b.totalShares * getScoreRatio(b.normalizedScore) / totalCV * targetGlobalPool)
       : 0;
-    b.totalScoutLocked = poolShare;
-    b.sharePrice = b.totalShares > 0 ? round4(poolShare / b.totalShares) : getScoreRatio(b.normalizedScore);
+    b.totalScoutLocked = builderPoolShare;
+    b.sharePrice = b.totalShares > 0 ? round4(builderPoolShare / b.totalShares) : getScoreRatio(b.normalizedScore);
   }
 }
 
@@ -93,9 +103,12 @@ function enforceInvariant(state: SimState, label: string): boolean {
     totalPositionValue += pos.shares * builder.sharePrice;
   }
   const diff = Math.abs(globalPool - totalPositionValue);
-  const tol = Math.max(1, globalPool * 0.001);
-  if (diff > tol) {
-    console.log(`  [INVARIANT FAIL] ${label}: pool=${globalPool.toFixed(4)} pos=${totalPositionValue.toFixed(4)} diff=${diff.toFixed(4)} tol=${tol.toFixed(4)}`);
+  if (diff > 0.01) {
+    strictBreaches++;
+  }
+  const prodTol = Math.max(1, globalPool * 0.001);
+  if (diff > prodTol) {
+    console.log(`  [INVARIANT FAIL] ${label}: pool=${globalPool.toFixed(4)} pos=${totalPositionValue.toFixed(4)} diff=${diff.toFixed(4)} prodTol=${prodTol.toFixed(4)}`);
     invariantFailures++;
     return false;
   }
@@ -126,7 +139,9 @@ function lockScout(state: SimState, userId: string, builderId: number, amount: n
   }
 
   state.userNetSpent.set(userId, (state.userNetSpent.get(userId) ?? 0) + amount);
-  redistributePool(state);
+
+  const newGlobalPool = getGlobalPool(state);
+  redistributePool(state, newGlobalPool);
   enforceInvariant(state, `lock(${userId},b${builderId},${amount})`);
   return { unitsToMint, builderFee, amountToPool };
 }
@@ -149,10 +164,7 @@ function unlockScout(state: SimState, userId: string, builderId: number, sharesT
 
   const oldGlobalPool = getGlobalPool(state);
   const newGlobalPool = Math.max(0, oldGlobalPool - grossReturned);
-  if (oldGlobalPool > 0) {
-    const ratio = newGlobalPool / oldGlobalPool;
-    for (const b of state.builders) b.totalScoutLocked = round4(b.totalScoutLocked * ratio);
-  }
+  redistributePool(state, newGlobalPool);
 
   const isFullExit = round4(pos.shares - actualUnits) < 0.001;
   if (isFullExit) {
@@ -164,7 +176,6 @@ function unlockScout(state: SimState, userId: string, builderId: number, sharesT
   }
 
   state.userNetReceived.set(userId, (state.userNetReceived.get(userId) ?? 0) + netReturned);
-  redistributePool(state);
   enforceInvariant(state, `unlock(${userId},b${builderId})`);
   return { grossReturned, burnAmount, netReturned };
 }
@@ -174,7 +185,8 @@ function changeScores(state: SimState, newScores: Map<number, number>): void {
     const builder = state.builders.find(b => b.id === builderId);
     if (builder) builder.normalizedScore = round4(score);
   }
-  redistributePool(state);
+  const globalPool = getGlobalPool(state);
+  redistributePool(state, globalPool);
   enforceInvariant(state, `scoreChange`);
 }
 
@@ -229,7 +241,7 @@ function printBuilderFees(state: SimState) {
 
 function scenario1_earlyBirdAdvantage(): boolean {
   console.log("\n=== SCENARIO 1: Early Bird Advantage ===");
-  invariantFailures = 0;
+  invariantFailures = 0; strictBreaches = 0;
   const state = createState([
     { id: 1, name: "Rising", score: 30 },
     { id: 2, name: "Declining", score: 70 },
@@ -244,6 +256,7 @@ function scenario1_earlyBirdAdvantage(): boolean {
   const pnl = r.netReturned - 100;
   console.log(`  earlyBird: net=${r.netReturned.toFixed(4)} P&L=${pnl.toFixed(4)}`);
   console.log(`  Profit: ${pnl > 0 ? "PASS" : "FAIL"}`);
+  console.log(`  Strict 0.01 breaches: ${strictBreaches}, Production invariant fails: ${invariantFailures}`);
   printUserPnL(state, ["earlyBird", "lateBacker"]);
   printBuilderFees(state);
 
@@ -254,7 +267,7 @@ function scenario1_earlyBirdAdvantage(): boolean {
 
 function scenario2_lateEntryLoss(): boolean {
   console.log("\n=== SCENARIO 2: Late Entry Loss ===");
-  invariantFailures = 0;
+  invariantFailures = 0; strictBreaches = 0;
   const state = createState([
     { id: 1, name: "Hot", score: 80 },
     { id: 2, name: "Underdog", score: 20 },
@@ -271,6 +284,7 @@ function scenario2_lateEntryLoss(): boolean {
   const pnl = r.netReturned - 100;
   console.log(`  lateUser: net=${r.netReturned.toFixed(4)} P&L=${pnl.toFixed(4)}`);
   console.log(`  Loss: ${pnl < 0 ? "PASS" : "FAIL"}`);
+  console.log(`  Strict 0.01 breaches: ${strictBreaches}, Production invariant fails: ${invariantFailures}`);
   printUserPnL(state, ["earlyUser", "lateUser"]);
   printBuilderFees(state);
 
@@ -281,7 +295,7 @@ function scenario2_lateEntryLoss(): boolean {
 
 function scenario3_zeroSumVerification(): boolean {
   console.log("\n=== SCENARIO 3: Zero-Sum Verification ===");
-  invariantFailures = 0;
+  invariantFailures = 0; strictBreaches = 0;
   const state = createState([
     { id: 1, name: "A", score: 50 },
     { id: 2, name: "B", score: 30 },
@@ -321,9 +335,10 @@ function scenario3_zeroSumVerification(): boolean {
   const conserved = conservationDiff < conservationTol;
   const poolDrained = residualPool < 1;
 
-  console.log(`  Gains=${totalGains.toFixed(4)} Losses=${totalLosses.toFixed(4)} Burned=${state.totalBurned.toFixed(4)} Fees=${state.totalBuilderFees.toFixed(4)} Residual=${residualPool.toFixed(4)}`);
-  console.log(`  Conservation: invested=${totalInvested} accounted=${fullAccounted.toFixed(4)} diff=${conservationDiff.toFixed(6)} tol=${conservationTol.toFixed(2)} ${conserved ? "PASS" : "FAIL"}`);
+  console.log(`  Gains=${totalGains.toFixed(4)} Losses=${totalLosses.toFixed(4)} Burned=${state.totalBurned.toFixed(4)} Fees=${state.totalBuilderFees.toFixed(4)}`);
+  console.log(`  Conservation: diff=${conservationDiff.toFixed(6)} tol=${conservationTol.toFixed(2)} ${conserved ? "PASS" : "FAIL"}`);
   console.log(`  Pool drained: ${poolDrained ? "PASS" : "FAIL"}`);
+  console.log(`  Strict 0.01 breaches: ${strictBreaches}, Production invariant fails: ${invariantFailures}`);
   printBuilderFees(state);
 
   const result = invariantFailures === 0 && conserved && poolDrained;
@@ -333,7 +348,7 @@ function scenario3_zeroSumVerification(): boolean {
 
 function scenario4_massExitStress(): boolean {
   console.log("\n=== SCENARIO 4: Mass Exit Stress Test ===");
-  invariantFailures = 0;
+  invariantFailures = 0; strictBreaches = 0;
   seedRng(12345);
   const N = 10, M = 20;
   const configs = Array.from({ length: N }, (_, i) => ({
@@ -373,6 +388,7 @@ function scenario4_massExitStress(): boolean {
   console.log(`  returned=${totalReturned.toFixed(4)} burned=${totalBurnedLocal.toFixed(4)} fees=${state.totalBuilderFees.toFixed(4)} residual=${residualPool.toFixed(4)}`);
   console.log(`  Conservation: diff=${conservationDiff.toFixed(4)} tol=${conservationTol.toFixed(2)} ${conserved ? "PASS" : "FAIL"}`);
   console.log(`  Pool: ${poolEmpty ? "PASS" : "FAIL"}, Positions: ${noPositions ? "PASS" : "FAIL"}`);
+  console.log(`  Strict 0.01 breaches: ${strictBreaches}, Production invariant fails: ${invariantFailures}`);
   printBuilderFees(state);
 
   const result = invariantFailures === 0 && poolEmpty && noPositions && conserved;
@@ -382,7 +398,7 @@ function scenario4_massExitStress(): boolean {
 
 function scenario5_scoreConvergence(): boolean {
   console.log("\n=== SCENARIO 5: Score Convergence ===");
-  invariantFailures = 0;
+  invariantFailures = 0; strictBreaches = 0;
   const state = createState([
     { id: 1, name: "A", score: 90 },
     { id: 2, name: "B", score: 10 },
@@ -403,6 +419,7 @@ function scenario5_scoreConvergence(): boolean {
   const yGained = getPositionValue(state, "y", 2) > before.y;
   const xLost = getPositionValue(state, "x", 1) < before.x;
   console.log(`  Converge: ${converge ? "PASS" : "FAIL"}, B+: ${yGained ? "PASS" : "FAIL"}, A-: ${xLost ? "PASS" : "FAIL"}`);
+  console.log(`  Strict 0.01 breaches: ${strictBreaches}, Production invariant fails: ${invariantFailures}`);
 
   const result = invariantFailures === 0 && converge && yGained && xLost;
   console.log(`  SCENARIO 5: ${result ? "✓ PASS" : "✗ FAIL"}`);
@@ -411,7 +428,7 @@ function scenario5_scoreConvergence(): boolean {
 
 function scenario6_singleBuilder(): boolean {
   console.log("\n=== SCENARIO 6: Single Builder Edge Case ===");
-  invariantFailures = 0;
+  invariantFailures = 0; strictBreaches = 0;
   const state = createState([{ id: 1, name: "Solo", score: 100 }]);
 
   lockScout(state, "a", 1, 500);
@@ -426,6 +443,7 @@ function scenario6_singleBuilder(): boolean {
   unlockScout(state, "b", 1, state.positions.find(p => p.userId === "b")!.shares);
   const poolEmpty = getGlobalPool(state) < 1;
   console.log(`  Pool empty: ${poolEmpty ? "PASS" : "FAIL"}`);
+  console.log(`  Strict 0.01 breaches: ${strictBreaches}, Production invariant fails: ${invariantFailures}`);
   printBuilderFees(state);
 
   const result = invariantFailures === 0 && noChange && poolEmpty;
@@ -435,7 +453,7 @@ function scenario6_singleBuilder(): boolean {
 
 function scenario7_scoreDropsToZero(): boolean {
   console.log("\n=== SCENARIO 7: Score Drops to Near-Zero ===");
-  invariantFailures = 0;
+  invariantFailures = 0; strictBreaches = 0;
   const state = createState([
     { id: 1, name: "Failing", score: 50 },
     { id: 2, name: "Winner", score: 50 },
@@ -456,6 +474,7 @@ function scenario7_scoreDropsToZero(): boolean {
   const winnerGain = rW.netReturned > 100;
   console.log(`  Loser=${rL.netReturned.toFixed(4)} Winner=${rW.netReturned.toFixed(4)}`);
   console.log(`  Collapsed: ${collapsed ? "PASS" : "FAIL"}, Loss: ${loserLoss ? "PASS" : "FAIL"}, Gain: ${winnerGain ? "PASS" : "FAIL"}`);
+  console.log(`  Strict 0.01 breaches: ${strictBreaches}, Production invariant fails: ${invariantFailures}`);
   printUserPnL(state, ["loser", "winner"]);
   printBuilderFees(state);
 
@@ -466,7 +485,7 @@ function scenario7_scoreDropsToZero(): boolean {
 
 function scenario8_timestepSimulation(): boolean {
   console.log("\n=== SCENARIO 8: Timestep Simulation (N=5, M=10, T=100) ===");
-  invariantFailures = 0;
+  invariantFailures = 0; strictBreaches = 0;
   seedRng(77777);
   const N = 5, M = 10, T = 100;
   const configs = Array.from({ length: N }, (_, i) => ({
@@ -518,7 +537,7 @@ function scenario8_timestepSimulation(): boolean {
   const totalOps = locks + unlockCt + scoreChanges;
   console.log(`  ${T} steps: ${locks} locks, ${unlockCt} unlocks, ${scoreChanges} score changes`);
   console.log(`  Pool=${pool.toFixed(4)}, positions=${state.positions.length}, burned=${state.totalBurned.toFixed(4)}, fees=${state.totalBuilderFees.toFixed(4)}`);
-  console.log(`  Invariant: ${invariantFailures} failures / ${totalOps} mutations`);
+  console.log(`  Strict 0.01 breaches: ${strictBreaches}, Production invariant fails: ${invariantFailures}`);
   printUserPnL(state, Array.from({ length: M }, (_, i) => `u${i}`));
   printBuilderFees(state);
 
@@ -530,12 +549,14 @@ function scenario8_timestepSimulation(): boolean {
 function runAll() {
   console.log("╔══════════════════════════════════════════════════════════════╗");
   console.log("║  BuilderScout Conviction Market Economic Simulation         ║");
-  console.log("║  Production round4() — Seeded PRNG — Deterministic          ║");
+  console.log("║  Production-faithful round4() — Seeded PRNG — Deterministic ║");
   console.log("╚══════════════════════════════════════════════════════════════╝");
   console.log(`\nConfig: lockFee=${BUILDER_BUY_FEE_RATE} burnFee=${UNLOCK_BURN_FEE_RATE} minScore=${MIN_SCORE_RATIO}`);
-  console.log(`Invariant tolerance: max(1, pool*0.001) — matches production checkPoolInvariant`);
-  console.log(`Conservation tolerance: max(1, invested*0.001) — accounts for round4 drift`);
-  console.log(`round4() at all computation points matching talent-market.ts`);
+  console.log(`Dual invariant check:`);
+  console.log(`  - Strict 0.01: counted as informational breaches (round4 causes accumulation)`);
+  console.log(`  - Production max(1, pool*0.001): scenario fails on breach (matches checkPoolInvariant)`);
+  console.log(`redistributePool takes explicit targetGlobalPool — matches production exactly`);
+  console.log(`round4() at all points matching talent-market.ts`);
   console.log(`Seeded LCG PRNG for deterministic reproducibility\n`);
 
   const results: boolean[] = [];
