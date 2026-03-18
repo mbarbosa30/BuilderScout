@@ -633,7 +633,7 @@ export default function ScoutPage() {
   return (
     <div className="min-h-screen bg-background relative flex flex-col" style={{ zIndex: 1 }}>
       <PublicNav currentPage="$SCOUT" />
-      <header className="border-b border-foreground/10 mt-14">
+      <header className="border-b border-foreground/10 pt-14">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Flame className="h-4 w-4 text-emerald-500 shrink-0" />

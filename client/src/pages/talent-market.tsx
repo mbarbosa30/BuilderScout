@@ -1116,7 +1116,7 @@ export default function TalentMarketPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-background relative z-10 flex flex-col">
+    <div className="min-h-screen bg-background relative z-10 flex flex-col pt-14">
       <PublicNav currentPage="Market" />
       <header className="sticky top-14 z-30 bg-background/80 backdrop-blur-sm border-b border-foreground/5">
         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
