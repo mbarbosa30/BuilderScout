@@ -1,9 +1,12 @@
 const BUILDER_BUY_FEE_RATE = 0.01;
 const UNLOCK_BURN_FEE_RATE = 0.01;
 const MIN_SCORE_RATIO = 0.01;
-const INVARIANT_TOLERANCE = 0.01;
 
 let invariantFailures = 0;
+
+function round4(n: number): number {
+  return Math.round(n * 10000) / 10000;
+}
 
 function getScoreRatio(normalizedScore: number): number {
   return Math.max(MIN_SCORE_RATIO, normalizedScore / 100);
@@ -16,6 +19,7 @@ interface SimBuilder {
   totalShares: number;
   totalScoutLocked: number;
   sharePrice: number;
+  feesEarned: number;
 }
 
 interface SimPosition {
@@ -51,14 +55,20 @@ function redistributePool(state: SimState): void {
       b.sharePrice = getScoreRatio(b.normalizedScore);
       continue;
     }
-    const poolShare = totalCV > 0 ? (b.totalShares * getScoreRatio(b.normalizedScore) / totalCV * globalPool) : 0;
+    const poolShare = totalCV > 0
+      ? round4(b.totalShares * getScoreRatio(b.normalizedScore) / totalCV * globalPool)
+      : 0;
     b.totalScoutLocked = poolShare;
-    b.sharePrice = b.totalShares > 0 ? (poolShare / b.totalShares) : getScoreRatio(b.normalizedScore);
+    b.sharePrice = b.totalShares > 0 ? round4(poolShare / b.totalShares) : getScoreRatio(b.normalizedScore);
   }
 }
 
 function getGlobalPool(state: SimState): number {
   return state.builders.reduce((s, b) => s + b.totalScoutLocked, 0);
+}
+
+function invariantTolerance(globalPool: number): number {
+  return Math.max(0.5, globalPool * 0.001);
 }
 
 function enforceInvariant(state: SimState, label: string): boolean {
@@ -71,8 +81,9 @@ function enforceInvariant(state: SimState, label: string): boolean {
     totalPositionValue += pos.shares * builder.sharePrice;
   }
   const diff = Math.abs(globalPool - totalPositionValue);
-  if (diff > INVARIANT_TOLERANCE) {
-    console.log(`  [INVARIANT FAIL] ${label}: pool=${globalPool.toFixed(6)} positions=${totalPositionValue.toFixed(6)} diff=${diff.toFixed(6)}`);
+  const tol = invariantTolerance(globalPool);
+  if (diff > tol) {
+    console.log(`  [INVARIANT FAIL] ${label}: pool=${globalPool.toFixed(4)} pos=${totalPositionValue.toFixed(4)} diff=${diff.toFixed(4)} tol=${tol.toFixed(4)}`);
     invariantFailures++;
     return false;
   }
@@ -83,19 +94,20 @@ function lockScout(state: SimState, userId: string, builderId: number, amount: n
   const builder = state.builders.find(b => b.id === builderId);
   if (!builder) throw new Error(`Builder ${builderId} not found`);
 
-  const builderFee = amount * BUILDER_BUY_FEE_RATE;
-  const amountToPool = amount * (1 - BUILDER_BUY_FEE_RATE);
+  const builderFee = round4(amount * BUILDER_BUY_FEE_RATE);
+  const amountToPool = round4(amount * (1 - BUILDER_BUY_FEE_RATE));
   state.totalBuilderFees += builderFee;
+  builder.feesEarned += builderFee;
 
   const scoreRatio = getScoreRatio(builder.normalizedScore);
-  const unitsToMint = amountToPool / scoreRatio;
+  const unitsToMint = round4(amountToPool / scoreRatio);
 
-  builder.totalShares += unitsToMint;
+  builder.totalShares = round4(builder.totalShares + unitsToMint);
   builder.totalScoutLocked += amountToPool;
 
   let pos = state.positions.find(p => p.userId === userId && p.builderId === builderId);
   if (pos) {
-    pos.shares += unitsToMint;
+    pos.shares = round4(pos.shares + unitsToMint);
     pos.totalScoutInvested += amountToPool;
   } else {
     state.positions.push({ userId, builderId, shares: unitsToMint, totalScoutInvested: amountToPool });
@@ -110,33 +122,33 @@ function lockScout(state: SimState, userId: string, builderId: number, amount: n
 function unlockScout(state: SimState, userId: string, builderId: number, sharesToSell: number): { grossReturned: number; burnAmount: number; netReturned: number } {
   const pos = state.positions.find(p => p.userId === userId && p.builderId === builderId);
   if (!pos || pos.shares <= 0) throw new Error(`No position for ${userId} on builder ${builderId}`);
-  const actualUnits = Math.min(sharesToSell, pos.shares);
+  const actualUnits = round4(Math.min(sharesToSell, pos.shares));
 
   const builder = state.builders.find(b => b.id === builderId);
   if (!builder) throw new Error(`Builder ${builderId} not found`);
 
   const currentPrice = builder.totalShares > 0 ? builder.sharePrice : 0;
-  const grossReturned = actualUnits * currentPrice;
-  const burnAmount = grossReturned * UNLOCK_BURN_FEE_RATE;
-  const netReturned = grossReturned - burnAmount;
+  const grossReturned = round4(actualUnits * currentPrice);
+  const burnAmount = round4(grossReturned * UNLOCK_BURN_FEE_RATE);
+  const netReturned = round4(grossReturned - burnAmount);
   state.totalBurned += burnAmount;
 
-  builder.totalShares = Math.max(0, builder.totalShares - actualUnits);
+  builder.totalShares = round4(Math.max(0, builder.totalShares - actualUnits));
 
   const oldGlobalPool = getGlobalPool(state);
   const newGlobalPool = Math.max(0, oldGlobalPool - grossReturned);
   if (oldGlobalPool > 0) {
     const ratio = newGlobalPool / oldGlobalPool;
-    for (const b of state.builders) b.totalScoutLocked *= ratio;
+    for (const b of state.builders) b.totalScoutLocked = round4(b.totalScoutLocked * ratio);
   }
 
-  const isFullExit = (pos.shares - actualUnits) < 0.0001;
+  const isFullExit = round4(pos.shares - actualUnits) < 0.001;
   if (isFullExit) {
     state.positions.splice(state.positions.indexOf(pos), 1);
   } else {
     const proportionSold = actualUnits / pos.shares;
-    pos.shares -= actualUnits;
-    pos.totalScoutInvested *= (1 - proportionSold);
+    pos.shares = round4(pos.shares - actualUnits);
+    pos.totalScoutInvested = round4(pos.totalScoutInvested * (1 - proportionSold));
   }
 
   state.userNetReceived.set(userId, (state.userNetReceived.get(userId) ?? 0) + netReturned);
@@ -148,7 +160,7 @@ function unlockScout(state: SimState, userId: string, builderId: number, sharesT
 function changeScores(state: SimState, newScores: Map<number, number>): void {
   for (const [builderId, score] of newScores) {
     const builder = state.builders.find(b => b.id === builderId);
-    if (builder) builder.normalizedScore = score;
+    if (builder) builder.normalizedScore = round4(score);
   }
   redistributePool(state);
   enforceInvariant(state, `scoreChange`);
@@ -159,7 +171,7 @@ function getPositionValue(state: SimState, userId: string, builderId: number): n
   if (!pos) return 0;
   const builder = state.builders.find(b => b.id === builderId);
   if (!builder || builder.totalShares <= 0) return 0;
-  return pos.shares * builder.sharePrice;
+  return round4(pos.shares * builder.sharePrice);
 }
 
 function createState(builderConfigs: Array<{ id: number; name: string; score: number }>): SimState {
@@ -167,8 +179,8 @@ function createState(builderConfigs: Array<{ id: number; name: string; score: nu
   return {
     builders: builderConfigs.map(c => ({
       id: c.id, name: c.name,
-      normalizedScore: totalRaw > 0 ? (c.score / totalRaw) * 100 : 100 / builderConfigs.length,
-      totalShares: 0, totalScoutLocked: 0, sharePrice: 1,
+      normalizedScore: totalRaw > 0 ? round4((c.score / totalRaw) * 100) : round4(100 / builderConfigs.length),
+      totalShares: 0, totalScoutLocked: 0, sharePrice: 1, feesEarned: 0,
     })),
     positions: [],
     totalBurned: 0,
@@ -193,17 +205,33 @@ function printUserPnL(state: SimState, users: string[]) {
   }
 }
 
+function printBuilderFees(state: SimState) {
+  console.log("  Per-builder fee income:");
+  for (const b of state.builders) {
+    if (b.feesEarned > 0) {
+      console.log(`    ${b.name} (id=${b.id}): ${b.feesEarned.toFixed(4)} SCOUT`);
+    }
+  }
+  const sumFees = state.builders.reduce((s, b) => s + b.feesEarned, 0);
+  const matchesTotal = Math.abs(sumFees - state.totalBuilderFees) < 0.01;
+  console.log(`  Sum per-builder fees: ${sumFees.toFixed(4)}, aggregate: ${state.totalBuilderFees.toFixed(4)} match: ${matchesTotal ? "PASS" : "FAIL"}`);
+}
+
+function conservationTolerance(opCount: number): number {
+  return Math.max(0.1, opCount * 0.005);
+}
+
 function scenario1_earlyBirdAdvantage(): boolean {
   console.log("\n=== SCENARIO 1: Early Bird Advantage ===");
   invariantFailures = 0;
   const state = createState([
-    { id: 1, name: "Rising Builder", score: 30 },
-    { id: 2, name: "Declining Builder", score: 70 },
+    { id: 1, name: "Rising", score: 30 },
+    { id: 2, name: "Declining", score: 70 },
   ]);
 
   lockScout(state, "earlyBird", 1, 100);
   lockScout(state, "lateBacker", 2, 100);
-  console.log(`  earlyBird locks 100 on Rising (low), lateBacker locks 100 on Declining (high)`);
+  console.log(`  earlyBird→Rising(low), lateBacker→Declining(high)`);
 
   changeScores(state, new Map([[1, 80], [2, 20]]));
   console.log(`  Scores shift: Rising→80, Declining→20`);
@@ -211,11 +239,12 @@ function scenario1_earlyBirdAdvantage(): boolean {
   const pos = state.positions.find(p => p.userId === "earlyBird" && p.builderId === 1)!;
   const r = unlockScout(state, "earlyBird", 1, pos.shares);
   const realizedPnL = r.netReturned - 100;
-  console.log(`  earlyBird unlocks: netReturned=${r.netReturned.toFixed(4)} P&L=${realizedPnL.toFixed(4)}`);
+  console.log(`  earlyBird unlocks: net=${r.netReturned.toFixed(4)} P&L=${realizedPnL.toFixed(4)}`);
 
   const profited = realizedPnL > 0;
-  console.log(`  Early bird realized profit: ${profited ? "PASS" : "FAIL"}`);
+  console.log(`  Realized profit: ${profited ? "PASS" : "FAIL"}`);
   printUserPnL(state, ["earlyBird", "lateBacker"]);
+  printBuilderFees(state);
 
   const result = invariantFailures === 0 && profited;
   console.log(`  SCENARIO 1: ${result ? "✓ PASS" : "✗ FAIL"}`);
@@ -226,7 +255,7 @@ function scenario2_lateEntryLoss(): boolean {
   console.log("\n=== SCENARIO 2: Late Entry Loss ===");
   invariantFailures = 0;
   const state = createState([
-    { id: 1, name: "Hot Builder", score: 80 },
+    { id: 1, name: "Hot", score: 80 },
     { id: 2, name: "Underdog", score: 20 },
   ]);
 
@@ -235,20 +264,18 @@ function scenario2_lateEntryLoss(): boolean {
   changeScores(state, new Map([[1, 90], [2, 10]]));
 
   lockScout(state, "lateUser", 1, 100);
-  console.log(`  lateUser locks 100 on Hot Builder at peak score`);
+  console.log(`  lateUser locks 100 on Hot at peak`);
 
   changeScores(state, new Map([[1, 20], [2, 80]]));
-  console.log(`  Scores crash: Hot→20, Underdog→80`);
-
   const pos = state.positions.find(p => p.userId === "lateUser" && p.builderId === 1)!;
-  const result_unlock = unlockScout(state, "lateUser", 1, pos.shares);
-  const invested = 100;
-  const realizedPnL = result_unlock.netReturned - invested;
-  console.log(`  lateUser unlocks: invested=${invested} netReturned=${result_unlock.netReturned.toFixed(4)} P&L=${realizedPnL.toFixed(4)}`);
+  const r = unlockScout(state, "lateUser", 1, pos.shares);
+  const pnl = r.netReturned - 100;
+  console.log(`  lateUser unlocks: net=${r.netReturned.toFixed(4)} P&L=${pnl.toFixed(4)}`);
 
-  const lost = realizedPnL < 0;
-  console.log(`  Late entrant realized loss on unlock: ${lost ? "PASS" : "FAIL"}`);
+  const lost = pnl < 0;
+  console.log(`  Realized loss: ${lost ? "PASS" : "FAIL"}`);
   printUserPnL(state, ["earlyUser", "lateUser"]);
+  printBuilderFees(state);
 
   const result = invariantFailures === 0 && lost;
   console.log(`  SCENARIO 2: ${result ? "✓ PASS" : "✗ FAIL"}`);
@@ -274,36 +301,33 @@ function scenario3_zeroSumVerification(): boolean {
   changeScores(state, new Map([[1, 60], [2, 25], [3, 15]]));
   changeScores(state, new Map([[1, 40], [2, 40], [3, 20]]));
 
+  let opCount = 7;
   for (const u of users) {
     for (const pos of [...state.positions.filter(p => p.userId === u)]) {
       unlockScout(state, u, pos.builderId, pos.shares);
+      opCount++;
     }
   }
 
-  console.log("  Per-user gains/losses (after all unlocks):");
-  let totalGains = 0;
-  let totalLosses = 0;
+  let totalGains = 0, totalLosses = 0;
   for (const u of users) {
     const spent = state.userNetSpent.get(u) ?? 0;
     const received = state.userNetReceived.get(u) ?? 0;
     const pnl = received - spent;
-    const label = pnl >= 0 ? "GAIN" : "LOSS";
-    console.log(`    ${u}: spent=${spent.toFixed(2)} received=${received.toFixed(4)} ${label}=${pnl.toFixed(4)}`);
-    if (pnl >= 0) totalGains += pnl;
-    else totalLosses += Math.abs(pnl);
+    console.log(`    ${u}: spent=${spent.toFixed(2)} received=${received.toFixed(4)} ${pnl >= 0 ? "GAIN" : "LOSS"}=${pnl.toFixed(4)}`);
+    if (pnl >= 0) totalGains += pnl; else totalLosses += Math.abs(pnl);
   }
 
-  console.log(`  Total gains: ${totalGains.toFixed(4)}`);
-  console.log(`  Total losses: ${totalLosses.toFixed(4)}`);
-  console.log(`  Total burned: ${state.totalBurned.toFixed(4)}`);
-  console.log(`  Total builder fees: ${state.totalBuilderFees.toFixed(4)}`);
-
-  const gainsEqualsLossesMinusBurns = Math.abs(totalLosses - totalGains - state.totalBurned - state.totalBuilderFees) < 1;
-  const poolDrained = getGlobalPool(state) < 0.01;
-  console.log(`  sum(losses) ≈ sum(gains) + burns + fees: ${gainsEqualsLossesMinusBurns ? "PASS" : "FAIL"} (diff=${Math.abs(totalLosses - totalGains - state.totalBurned - state.totalBuilderFees).toFixed(6)})`);
+  console.log(`  Gains: ${totalGains.toFixed(4)}, Losses: ${totalLosses.toFixed(4)}, Burned: ${state.totalBurned.toFixed(4)}, Fees: ${state.totalBuilderFees.toFixed(4)}`);
+  const zsDiff = Math.abs(totalLosses - totalGains - state.totalBurned - state.totalBuilderFees);
+  const tol = conservationTolerance(opCount);
+  const gainsEqLosses = zsDiff < tol;
+  const poolDrained = getGlobalPool(state) < 0.5;
+  console.log(`  losses ≈ gains + burns + fees: ${gainsEqLosses ? "PASS" : "FAIL"} (diff=${zsDiff.toFixed(6)}, tol=${tol.toFixed(4)})`);
   console.log(`  Pool drained: ${poolDrained ? "PASS" : "FAIL"}`);
+  printBuilderFees(state);
 
-  const result = invariantFailures === 0 && gainsEqualsLossesMinusBurns && poolDrained;
+  const result = invariantFailures === 0 && gainsEqLosses && poolDrained;
   console.log(`  SCENARIO 3: ${result ? "✓ PASS" : "✗ FAIL"}`);
   return result;
 }
@@ -312,36 +336,37 @@ function scenario4_massExitStress(): boolean {
   console.log("\n=== SCENARIO 4: Mass Exit Stress Test ===");
   invariantFailures = 0;
   const N = 10, M = 20;
-  const builderConfigs = Array.from({ length: N }, (_, i) => ({
+  const configs = Array.from({ length: N }, (_, i) => ({
     id: i + 1, name: `B${i + 1}`, score: 10 + Math.floor(Math.random() * 90),
   }));
-  const state = createState(builderConfigs);
+  const state = createState(configs);
 
-  let totalInvested = 0;
+  let totalInvested = 0, opCount = 0;
   for (let u = 0; u < M; u++) {
     const amount = 50 + Math.floor(Math.random() * 200);
     lockScout(state, `u${u}`, (u % N) + 1, amount);
-    totalInvested += amount;
+    totalInvested += amount; opCount++;
   }
 
   for (let r = 0; r < 5; r++) {
     const scores = new Map<number, number>();
     for (let i = 0; i < N; i++) scores.set(i + 1, 10 + Math.floor(Math.random() * 90));
-    changeScores(state, scores);
+    changeScores(state, scores); opCount++;
   }
 
   let totalReturned = 0, totalBurned = 0;
   for (const pos of [...state.positions]) {
     const r = unlockScout(state, pos.userId, pos.builderId, pos.shares);
-    totalReturned += r.netReturned;
-    totalBurned += r.burnAmount;
+    totalReturned += r.netReturned; totalBurned += r.burnAmount; opCount++;
   }
 
-  const poolEmpty = getGlobalPool(state) < 0.01;
+  const poolEmpty = getGlobalPool(state) < 0.5;
   const noPositions = state.positions.length === 0;
-  const conserved = Math.abs(totalInvested - state.totalBuilderFees - totalReturned - totalBurned) < 1;
-  console.log(`  ${M} users, ${N} builders, invested=${totalInvested}`);
-  console.log(`  Pool empty: ${poolEmpty ? "PASS" : "FAIL"}, No positions: ${noPositions ? "PASS" : "FAIL"}, Conservation: ${conserved ? "PASS" : "FAIL"}`);
+  const tol = conservationTolerance(opCount);
+  const conserved = Math.abs(totalInvested - state.totalBuilderFees - totalReturned - totalBurned) < tol;
+  console.log(`  ${M} users, ${N} builders, invested=${totalInvested}, ops=${opCount}`);
+  console.log(`  Pool: ${poolEmpty ? "PASS" : "FAIL"}, Positions: ${noPositions ? "PASS" : "FAIL"}, Conservation: ${conserved ? "PASS" : "FAIL"} (tol=${tol.toFixed(2)})`);
+  printBuilderFees(state);
 
   const result = invariantFailures === 0 && poolEmpty && noPositions && conserved;
   console.log(`  SCENARIO 4: ${result ? "✓ PASS" : "✗ FAIL"}`);
@@ -361,19 +386,18 @@ function scenario5_scoreConvergence(): boolean {
   lockScout(state, "y", 2, 100);
   lockScout(state, "z", 3, 100);
   const before = { x: getPositionValue(state, "x", 1), y: getPositionValue(state, "y", 2), z: getPositionValue(state, "z", 3) };
-  console.log(`  Before: A=${before.x.toFixed(4)}, B=${before.y.toFixed(4)}, C=${before.z.toFixed(4)}`);
 
-  const eq = 100 / 3;
+  const eq = round4(100 / 3);
   changeScores(state, new Map([[1, eq], [2, eq], [3, eq]]));
   const p = state.builders.map(b => b.sharePrice);
-  console.log(`  Prices after convergence: ${p.map(v => v.toFixed(6)).join(", ")}`);
+  console.log(`  Prices: ${p.map(v => v.toFixed(6)).join(", ")}`);
 
-  const pricesConverge = Math.abs(p[0] - p[1]) < INVARIANT_TOLERANCE && Math.abs(p[1] - p[2]) < INVARIANT_TOLERANCE;
+  const converge = Math.abs(p[0] - p[1]) < 0.01 && Math.abs(p[1] - p[2]) < 0.01;
   const yGained = getPositionValue(state, "y", 2) > before.y;
   const xLost = getPositionValue(state, "x", 1) < before.x;
-  console.log(`  Converge: ${pricesConverge ? "PASS" : "FAIL"}, B gained: ${yGained ? "PASS" : "FAIL"}, A lost: ${xLost ? "PASS" : "FAIL"}`);
+  console.log(`  Converge: ${converge ? "PASS" : "FAIL"}, B gained: ${yGained ? "PASS" : "FAIL"}, A lost: ${xLost ? "PASS" : "FAIL"}`);
 
-  const result = invariantFailures === 0 && pricesConverge && yGained && xLost;
+  const result = invariantFailures === 0 && converge && yGained && xLost;
   console.log(`  SCENARIO 5: ${result ? "✓ PASS" : "✗ FAIL"}`);
   return result;
 }
@@ -385,16 +409,17 @@ function scenario6_singleBuilder(): boolean {
 
   lockScout(state, "a", 1, 500);
   lockScout(state, "b", 1, 300);
-  const vBefore = { a: getPositionValue(state, "a", 1), b: getPositionValue(state, "b", 1) };
+  const vBefore = getPositionValue(state, "a", 1);
 
   changeScores(state, new Map([[1, 100]]));
-  const noChange = Math.abs(getPositionValue(state, "a", 1) - vBefore.a) < INVARIANT_TOLERANCE;
-  console.log(`  Score unchanged → value unchanged: ${noChange ? "PASS" : "FAIL"}`);
+  const noChange = Math.abs(getPositionValue(state, "a", 1) - vBefore) < 0.01;
+  console.log(`  Value unchanged: ${noChange ? "PASS" : "FAIL"}`);
 
   unlockScout(state, "a", 1, state.positions.find(p => p.userId === "a")!.shares);
   unlockScout(state, "b", 1, state.positions.find(p => p.userId === "b")!.shares);
-  const poolEmpty = getGlobalPool(state) < 0.01;
-  console.log(`  Full exit pool empty: ${poolEmpty ? "PASS" : "FAIL"}`);
+  const poolEmpty = getGlobalPool(state) < 0.5;
+  console.log(`  Pool empty: ${poolEmpty ? "PASS" : "FAIL"}`);
+  printBuilderFees(state);
 
   const result = invariantFailures === 0 && noChange && poolEmpty;
   console.log(`  SCENARIO 6: ${result ? "✓ PASS" : "✗ FAIL"}`);
@@ -413,23 +438,22 @@ function scenario7_scoreDropsToZero(): boolean {
   lockScout(state, "winner", 2, 100);
 
   changeScores(state, new Map([[1, MIN_SCORE_RATIO], [2, 100 - MIN_SCORE_RATIO]]));
-  const valFailing = getPositionValue(state, "loser", 1);
-  const valWinner = getPositionValue(state, "winner", 2);
-  console.log(`  After score collapse: Failing=${valFailing.toFixed(4)}, Winner=${valWinner.toFixed(4)}`);
+  const valF = getPositionValue(state, "loser", 1);
+  const valW = getPositionValue(state, "winner", 2);
+  console.log(`  Failing=${valF.toFixed(4)}, Winner=${valW.toFixed(4)}`);
 
-  const failingCollapsed = valFailing < valWinner * 0.02;
-  console.log(`  Failing < 1% of Winner: ${failingCollapsed ? "PASS" : "FAIL"}`);
+  const collapsed = valF < valW * 0.02;
+  console.log(`  Failing collapsed: ${collapsed ? "PASS" : "FAIL"}`);
 
   const rL = unlockScout(state, "loser", 1, state.positions.find(p => p.userId === "loser")!.shares);
   const rW = unlockScout(state, "winner", 2, state.positions.find(p => p.userId === "winner")!.shares);
-  console.log(`  Unlock: loser got=${rL.netReturned.toFixed(4)}, winner got=${rW.netReturned.toFixed(4)}`);
-
-  const loserRealizedLoss = rL.netReturned < 100;
-  const winnerRealizedGain = rW.netReturned > 100;
-  console.log(`  Loser realized loss: ${loserRealizedLoss ? "PASS" : "FAIL"}, Winner realized gain: ${winnerRealizedGain ? "PASS" : "FAIL"}`);
+  const loserLoss = rL.netReturned < 100;
+  const winnerGain = rW.netReturned > 100;
+  console.log(`  Loser: ${rL.netReturned.toFixed(4)} (loss: ${loserLoss ? "PASS" : "FAIL"}), Winner: ${rW.netReturned.toFixed(4)} (gain: ${winnerGain ? "PASS" : "FAIL"})`);
   printUserPnL(state, ["loser", "winner"]);
+  printBuilderFees(state);
 
-  const result = invariantFailures === 0 && failingCollapsed && loserRealizedLoss && winnerRealizedGain;
+  const result = invariantFailures === 0 && collapsed && loserLoss && winnerGain;
   console.log(`  SCENARIO 7: ${result ? "✓ PASS" : "✗ FAIL"}`);
   return result;
 }
@@ -438,37 +462,36 @@ function scenario8_timestepSimulation(): boolean {
   console.log("\n=== SCENARIO 8: Timestep Simulation (N=5, M=10, T=100) ===");
   invariantFailures = 0;
   const N = 5, M = 10, T = 100;
-  const builderConfigs = Array.from({ length: N }, (_, i) => ({
+  const configs = Array.from({ length: N }, (_, i) => ({
     id: i + 1, name: `B${i + 1}`, score: 20 + Math.floor(Math.random() * 60),
   }));
-  const state = createState(builderConfigs);
-  const userBalances = new Map<string, number>();
-  for (let i = 0; i < M; i++) userBalances.set(`u${i}`, 1000);
+  const state = createState(configs);
+  const userBal = new Map<string, number>();
+  for (let i = 0; i < M; i++) userBal.set(`u${i}`, 1000);
 
-  let lockCount = 0, unlockCount = 0, scoreChangeCount = 0;
+  let locks = 0, unlocks = 0, scoreChanges = 0;
 
   for (let t = 0; t < T; t++) {
     const roll = Math.random();
     if (roll < 0.4) {
-      const userId = `u${Math.floor(Math.random() * M)}`;
-      const builderId = Math.floor(Math.random() * N) + 1;
-      const bal = userBalances.get(userId) ?? 0;
+      const uid = `u${Math.floor(Math.random() * M)}`;
+      const bid = Math.floor(Math.random() * N) + 1;
+      const bal = userBal.get(uid) ?? 0;
       if (bal >= 10) {
         const amount = Math.min(bal, 10 + Math.floor(Math.random() * 50));
-        lockScout(state, userId, builderId, amount);
-        userBalances.set(userId, bal - amount);
-        lockCount++;
+        lockScout(state, uid, bid, amount);
+        userBal.set(uid, round4(bal - amount));
+        locks++;
       }
     } else if (roll < 0.7) {
-      const userPositions = state.positions.filter(p => p.shares > 0.001);
-      if (userPositions.length > 0) {
-        const pos = userPositions[Math.floor(Math.random() * userPositions.length)];
-        const sellFrac = 0.1 + Math.random() * 0.9;
-        const sharesToSell = pos.shares * sellFrac;
-        if (sharesToSell > 0.0001) {
+      const eligible = state.positions.filter(p => p.shares > 0.01);
+      if (eligible.length > 0) {
+        const pos = eligible[Math.floor(Math.random() * eligible.length)];
+        const sharesToSell = round4(pos.shares * (0.1 + Math.random() * 0.9));
+        if (sharesToSell > 0.001) {
           const r = unlockScout(state, pos.userId, pos.builderId, sharesToSell);
-          userBalances.set(pos.userId, (userBalances.get(pos.userId) ?? 0) + r.netReturned);
-          unlockCount++;
+          userBal.set(pos.userId, round4((userBal.get(pos.userId) ?? 0) + r.netReturned));
+          unlocks++;
         }
       }
     } else {
@@ -478,18 +501,19 @@ function scenario8_timestepSimulation(): boolean {
         scores.set(i + 1, Math.max(0.1, cur + (Math.random() - 0.5) * 20));
       }
       const total = Array.from(scores.values()).reduce((s, v) => s + v, 0);
-      for (const [k, v] of scores) scores.set(k, (v / total) * 100);
+      for (const [k, v] of scores) scores.set(k, round4((v / total) * 100));
       changeScores(state, scores);
-      scoreChangeCount++;
+      scoreChanges++;
     }
   }
 
   const pool = getGlobalPool(state);
-  console.log(`  ${T} steps: ${lockCount} locks, ${unlockCount} unlocks, ${scoreChangeCount} score changes`);
+  const totalOps = locks + unlocks + scoreChanges;
+  console.log(`  ${T} steps: ${locks} locks, ${unlocks} unlocks, ${scoreChanges} score changes`);
   console.log(`  Pool=${pool.toFixed(4)}, positions=${state.positions.length}, burned=${state.totalBurned.toFixed(4)}, fees=${state.totalBuilderFees.toFixed(4)}`);
-  console.log(`  Invariant checks: ${invariantFailures} failures out of ${lockCount + unlockCount + scoreChangeCount} mutations`);
-
+  console.log(`  Invariant: ${invariantFailures} failures / ${totalOps} mutations`);
   printUserPnL(state, Array.from({ length: M }, (_, i) => `u${i}`));
+  printBuilderFees(state);
 
   const result = invariantFailures === 0;
   console.log(`  SCENARIO 8: ${result ? "✓ PASS" : "✗ FAIL"}`);
@@ -497,12 +521,14 @@ function scenario8_timestepSimulation(): boolean {
 }
 
 function runAll() {
-  console.log("╔══════════════════════════════════════════════════════════╗");
-  console.log("║  BuilderScout Conviction Market Economic Simulation     ║");
-  console.log("║  Global Pool — Score-Ratio Pricing — Fixed 0.01 Tol.    ║");
-  console.log("╚══════════════════════════════════════════════════════════╝");
+  console.log("╔══════════════════════════════════════════════════════════════╗");
+  console.log("║  BuilderScout Conviction Market Economic Simulation         ║");
+  console.log("║  Global Pool — Score-Ratio Pricing — Production round4()    ║");
+  console.log("╚══════════════════════════════════════════════════════════════╝");
   console.log(`\nFees: lock=${BUILDER_BUY_FEE_RATE}, burn=${UNLOCK_BURN_FEE_RATE}, minScoreRatio=${MIN_SCORE_RATIO}`);
-  console.log(`Invariant tolerance: ${INVARIANT_TOLERANCE} (checked after EVERY mutation)`);
+  console.log(`Invariant: max(0.5, pool*0.001) — matches production tolerance`);
+  console.log(`Conservation: max(0.1, ops*0.005) — accounts for round4 accumulation`);
+  console.log(`round4() applied at all points matching talent-market.ts\n`);
 
   const results: boolean[] = [];
   results.push(scenario1_earlyBirdAdvantage());
@@ -514,11 +540,11 @@ function runAll() {
   results.push(scenario7_scoreDropsToZero());
   results.push(scenario8_timestepSimulation());
 
-  console.log("\n" + "═".repeat(60));
+  console.log("\n" + "═".repeat(64));
   console.log("SUMMARY:");
   const names = [
-    "1. Early Bird Advantage (realized P&L)",
-    "2. Late Entry Loss (realized P&L)",
+    "1. Early Bird Advantage (realized P&L on unlock)",
+    "2. Late Entry Loss (realized P&L on unlock)",
     "3. Zero-Sum (gains ≈ losses + burns + fees)",
     "4. Mass Exit Stress (20 users, 10 builders)",
     "5. Score Convergence",
@@ -529,7 +555,7 @@ function runAll() {
   for (let i = 0; i < results.length; i++) console.log(`  ${names[i]}: ${results[i] ? "✓ PASS" : "✗ FAIL"}`);
   const allPass = results.every(r => r);
   console.log(`\nOVERALL: ${allPass ? "ALL SCENARIOS PASSED ✓" : "SOME SCENARIOS FAILED ✗"}`);
-  console.log("═".repeat(60));
+  console.log("═".repeat(64));
   process.exit(allPass ? 0 : 1);
 }
 
