@@ -1444,7 +1444,7 @@ export default function BuilderPortal() {
               <div className="min-w-0">
                 <p className="font-medium text-sm truncate">{profile.displayName}</p>
                 <div className="flex items-center gap-2 font-mono text-[10px] text-muted-foreground">
-                  {profile.score != null && <span>{profile.score} pts</span>}
+                  {marketStats?.normalizedScore != null ? <span>{marketStats.normalizedScore.toFixed(1)} mkt</span> : profile.score != null ? <span>{profile.score} pts</span> : null}
                   {profile.rankPosition && (
                     <>
                       <span className="text-foreground/20">|</span>
