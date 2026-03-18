@@ -681,20 +681,21 @@ export default function BuilderProfilePage() {
                     }
                     setShowLock(true);
                   }}
-                  className="px-3 py-1.5 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-500 font-mono text-xs rounded transition-colors flex items-center gap-1 cursor-pointer"
+                  className="flex-1 sm:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold rounded transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-w-[80px]"
                   data-testid="button-profile-lock"
                 >
-                  <Lock className="h-3 w-3" /> Lock SCOUT
+                  <Lock className="h-3 w-3" /> Buy
                 </button>
-                {myPosition && myPosition.position.shares > 0 && (
-                  <button
-                    onClick={() => setShowUnlock(true)}
-                    className="px-3 py-1.5 bg-amber-600/10 hover:bg-amber-600/20 text-amber-500 font-mono text-xs rounded transition-colors flex items-center gap-1"
-                    data-testid="button-profile-unlock"
-                  >
-                    <Unlock className="h-3 w-3" /> Unlock
-                  </button>
-                )}
+                <button
+                  onClick={() => {
+                    if (myPosition && myPosition.position.shares > 0) setShowUnlock(true);
+                  }}
+                  disabled={!myPosition || myPosition.position.shares <= 0}
+                  className="flex-1 sm:flex-none px-4 py-2 bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-mono text-xs font-bold rounded transition-colors flex items-center justify-center gap-1.5 min-w-[80px]"
+                  data-testid="button-profile-unlock"
+                >
+                  <Unlock className="h-3 w-3" /> Sell
+                </button>
               </div>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1097,7 +1098,7 @@ export default function BuilderProfilePage() {
                   if (num > 0) lockMutation.mutate({ builderId: builder.id, amount: num });
                 }}
                 disabled={!lockAmount || parseFloat(lockAmount) <= 0 || lockMutation.isPending}
-                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
+                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-mono text-sm font-bold rounded transition-colors"
                 data-testid="button-confirm-profile-lock"
               >
                 {lockMutation.isPending ? "Locking..." : `Lock ${lockAmount || "0"} SCOUT`}
@@ -1113,7 +1114,7 @@ export default function BuilderProfilePage() {
           <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0">
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2 min-w-0">
-                <Unlock className="h-4 w-4 text-amber-500 shrink-0" />
+                <Unlock className="h-4 w-4 text-red-500 shrink-0" />
                 <span className="truncate">Unlock from {builder.displayName}</span>
               </h3>
               <button onClick={() => { setShowUnlock(false); unlockMutation.reset(); }} className="text-muted-foreground hover:text-foreground cursor-pointer" data-testid="button-close-profile-unlock">×</button>
@@ -1142,7 +1143,7 @@ export default function BuilderProfilePage() {
                   value={unlockShares}
                   onChange={(e) => setUnlockShares(e.target.value)}
                   placeholder={myPosition.position.shares.toFixed(2)}
-                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-amber-500"
+                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-red-500"
                   data-testid="input-profile-unlock-shares"
                   min="0"
                   max={myPosition.position.shares}
@@ -1158,7 +1159,7 @@ export default function BuilderProfilePage() {
                         <span>Gross value</span>
                         <span>{gross.toFixed(2)} SCOUT</span>
                       </div>
-                      <div className="flex justify-between font-mono text-xs text-amber-500/70">
+                      <div className="flex justify-between font-mono text-xs text-red-500/70">
                         <span className="flex items-center gap-1"><Flame className="h-3 w-3" /> Burn (1%)</span>
                         <span>-{burn.toFixed(2)} SCOUT</span>
                       </div>
@@ -1191,7 +1192,7 @@ export default function BuilderProfilePage() {
                   if (num > 0) unlockMutation.mutate({ builderId: builder.id, shares: num });
                 }}
                 disabled={!unlockShares || parseFloat(unlockShares) <= 0 || unlockMutation.isPending}
-                className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
+                className="w-full py-2.5 bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white font-mono text-sm font-bold rounded transition-colors"
                 data-testid="button-confirm-profile-unlock"
               >
                 {unlockMutation.isPending ? "Unlocking..." : `Sell ${unlockShares || "0"} Units`}
