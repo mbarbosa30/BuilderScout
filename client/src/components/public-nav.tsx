@@ -1,0 +1,104 @@
+import { useState } from "react";
+import { Sun, Moon, Menu, X } from "lucide-react";
+
+const NAV_LINKS = [
+  { href: "/market", label: "Market" },
+  { href: "/how-it-works", label: "How It Works" },
+  { href: "/faq", label: "FAQ" },
+  { href: "/whitepaper", label: "Whitepaper" },
+  { href: "/scout", label: "$SCOUT" },
+];
+
+const LINK_CLASS = "font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors";
+
+export function PublicNav({ currentPage }: { currentPage?: string }) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  return (
+    <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10" data-testid="nav-public">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <a href="/" className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="link-nav-home">BuilderScout</a>
+          {currentPage && (
+            <>
+              <span className="text-foreground/20 hidden sm:inline">|</span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hidden sm:inline">{currentPage}</span>
+            </>
+          )}
+        </div>
+        <div className="flex items-center gap-2 sm:gap-4">
+          {NAV_LINKS.filter(l => l.label !== currentPage).map(link => (
+            <a
+              key={link.href}
+              href={link.href}
+              className={`${LINK_CLASS} hidden sm:block`}
+              data-testid={`link-nav-${link.href.replace("/", "")}`}
+            >
+              {link.label}
+            </a>
+          ))}
+          <button
+            onClick={() => {
+              const isDark = document.documentElement.classList.toggle("dark");
+              try { localStorage.setItem("theme", isDark ? "dark" : "light"); } catch {}
+            }}
+            className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+            aria-label="Toggle theme"
+            data-testid="button-toggle-theme"
+          >
+            <Sun className="h-4 w-4 hidden dark:block" />
+            <Moon className="h-4 w-4 block dark:hidden" />
+          </button>
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors sm:hidden"
+            aria-label="Toggle menu"
+            data-testid="button-mobile-menu"
+          >
+            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+        </div>
+      </div>
+      {mobileMenuOpen && (
+        <div className="sm:hidden border-t border-foreground/10 bg-background px-4 py-3 space-y-3" data-testid="nav-mobile-menu">
+          <a href="/" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`}>Home</a>
+          {NAV_LINKS.filter(l => l.label !== currentPage).map(link => (
+            <a
+              key={link.href}
+              href={link.href}
+              onClick={() => setMobileMenuOpen(false)}
+              className={`block ${LINK_CLASS} py-2`}
+              data-testid={`link-mobile-${link.href.replace("/", "")}`}
+            >
+              {link.label}
+            </a>
+          ))}
+        </div>
+      )}
+    </nav>
+  );
+}
+
+export function PublicFooter() {
+  return (
+    <footer className="border-t border-foreground/10 py-6" data-testid="footer-public">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+        <span>
+          BuilderScout by{" "}
+          <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-zeno">Zeno</a>
+          {" "}&times;{" "}
+          <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-talent">Talent</a>
+          {" "}&mdash; {new Date().getFullYear()}
+        </span>
+        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+          <a href="/how-it-works" className="hover:text-foreground transition-colors" data-testid="link-footer-how-it-works">How It Works</a>
+          <a href="/faq" className="hover:text-foreground transition-colors" data-testid="link-footer-faq">FAQ</a>
+          <a href="/whitepaper" className="hover:text-foreground transition-colors" data-testid="link-footer-whitepaper">Whitepaper</a>
+          <a href="https://x.com/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-x">X</a>
+          <a href="https://t.me/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-telegram">Telegram</a>
+          <a href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-dexscreener">DexScreener</a>
+        </div>
+      </div>
+    </footer>
+  );
+}
