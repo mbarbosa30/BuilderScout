@@ -15,6 +15,13 @@
       "when": 1773803860118,
       "tag": "0001_conscious_queen_noir",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1773848782174,
+      "tag": "0002_many_ego",
+      "breakpoints": true
     }
   ]
 }

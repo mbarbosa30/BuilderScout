@@ -194,6 +194,12 @@ export const builderProjects = pgTable("builder_projects", {
   source: text("source").notNull().default("manual"),
   websiteUrl: text("website_url"),
   githubUrl: text("github_url"),
+  fetchedTitle: text("fetched_title"),
+  fetchedDescription: text("fetched_description"),
+  fetchedTechStack: text("fetched_tech_stack").array(),
+  fetchedStars: integer("fetched_stars"),
+  ogImage: text("og_image"),
+  lastFetchedAt: timestamp("last_fetched_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => [

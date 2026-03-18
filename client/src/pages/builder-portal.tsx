@@ -131,6 +131,12 @@ interface BuilderProject {
   status: string;
   websiteUrl: string | null;
   githubUrl: string | null;
+  fetchedTitle: string | null;
+  fetchedDescription: string | null;
+  fetchedTechStack: string[] | null;
+  fetchedStars: number | null;
+  ogImage: string | null;
+  lastFetchedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -629,7 +635,7 @@ export default function BuilderPortal() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"dashboard" | "profile" | "projects" | "market" | "community" | "assistant" | "settings" | "earnings" | "status">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "profile" | "projects" | "market" | "community" | "assistant" | "settings" | "status">("dashboard");
   const [marketSort, setMarketSort] = useState<{ col: string; dir: "asc" | "desc" }>({ col: "score", dir: "desc" });
   const [portalLockTarget, setPortalLockTarget] = useState<{ builderId: number; name: string; sharePrice: number; normalizedScore: number } | null>(null);
   const [portalLockAmount, setPortalLockAmount] = useState("");
@@ -978,7 +984,7 @@ export default function BuilderPortal() {
       }));
       return results;
     },
-    enabled: projectTokenAddresses.length > 0 && (activeTab === "projects" || activeTab === "dashboard" || activeTab === "earnings"),
+    enabled: projectTokenAddresses.length > 0 && (activeTab === "projects" || activeTab === "dashboard"),
     refetchInterval: 60000,
   });
 
@@ -1118,6 +1124,22 @@ export default function BuilderPortal() {
       toast({ title: "Token linked" });
     },
     onError: () => toast({ title: "Failed to link token", variant: "destructive" }),
+  });
+
+  const refreshMetadataMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/builder/projects/${id}/refresh-metadata`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/projects"] });
+      toast({ title: "Metadata refreshed" });
+    },
+    onError: () => toast({ title: "Failed to refresh metadata", variant: "destructive" }),
   });
 
   const simulateMutation = useMutation({
@@ -1468,11 +1490,10 @@ export default function BuilderPortal() {
 
   const unreadCount = notificationsData?.unreadCount || 0;
 
-  const navItems: Array<{ key: "dashboard" | "profile" | "projects" | "market" | "community" | "assistant" | "settings" | "earnings" | "status"; label: string; icon: typeof User; badge?: number }> = [
+  const navItems: Array<{ key: "dashboard" | "profile" | "projects" | "market" | "community" | "assistant" | "settings" | "status"; label: string; icon: typeof User; badge?: number }> = [
     { key: "dashboard", label: "Dashboard", icon: User },
     { key: "profile", label: "Profile", icon: Edit3 },
     { key: "status", label: "Status", icon: Activity },
-    { key: "earnings", label: "Earnings", icon: DollarSign },
     { key: "projects", label: "Projects", icon: FolderOpen },
     { key: "market", label: "Exposure", icon: LineChart },
     { key: "community", label: "Community", icon: Users, badge: unreadCount },
@@ -1945,7 +1966,7 @@ export default function BuilderPortal() {
                         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                           <DollarSign className="h-4 w-4" /> Fee Earnings
                         </h2>
-                        <button onClick={() => setActiveTab("earnings")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-500 hover:text-emerald-400 flex items-center gap-1 transition-colors" data-testid="link-earnings-detail">
+                        <button onClick={() => setActiveTab("projects")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-500 hover:text-emerald-400 flex items-center gap-1 transition-colors" data-testid="link-earnings-detail">
                           View Details <ArrowRight className="h-3 w-3" />
                         </button>
                       </div>
@@ -2245,245 +2266,301 @@ export default function BuilderPortal() {
               )}
 
               {activeTab === "projects" && (
-                <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-projects">
-                  <div className="flex items-center justify-between mb-4">
-                    <div>
-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-                        <FolderOpen className="h-4 w-4" /> My Projects
+                <>
+                  {(feeEarnings && (feeEarnings.dailyFees > 0 || feeEarnings.tokens.length > 0)) || (feeHistory && feeHistory.daily.length > 0) ? (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-earnings-summary">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
+                        <DollarSign className="h-4 w-4" /> Fee Earnings
                       </h2>
-                      <p className="text-xs text-muted-foreground mt-1">Manage your projects and launch tokens.</p>
-                    </div>
-                    <Button variant="outline" size="sm" onClick={() => setShowProjectForm(!showProjectForm)} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-add-project">
-                      {showProjectForm ? <X className="h-3.5 w-3.5 mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
-                      {showProjectForm ? "Cancel" : "Add Project"}
-                    </Button>
-                  </div>
+                      <p className="text-xs text-muted-foreground mb-4">Swap fee revenue from your tokens' trading volume.</p>
 
-                  {showProjectForm && (
-                    <div className="border border-border p-4 mb-4 space-y-3" data-testid="form-new-project">
-                      <input value={projectForm.name} onChange={(e) => setProjectForm({ ...projectForm, name: e.target.value })} placeholder="Project name *" className="w-full h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-name" />
-                      <textarea value={projectForm.description} onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })} placeholder="Description" rows={2} className="w-full px-3 py-2 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30 resize-none" data-testid="input-project-description" />
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <input value={projectForm.websiteUrl} onChange={(e) => setProjectForm({ ...projectForm, websiteUrl: e.target.value })} placeholder="Website URL" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-website" />
-                        <input value={projectForm.githubUrl} onChange={(e) => setProjectForm({ ...projectForm, githubUrl: e.target.value })} placeholder="GitHub URL" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-github" />
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                        <div className="border border-border p-3" data-testid="stat-daily-fees">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Daily Fees</p>
+                          <p className="font-mono text-lg font-bold">{formatUsd(feeEarnings?.dailyFees)}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-7d-fees">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">7-Day Total</p>
+                          <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total7d)}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-30d-fees">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30-Day Total</p>
+                          <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total30d)}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-projected-fees">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30d Projection</p>
+                          <div className="flex items-center gap-1">
+                            <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.projected30d)}</p>
+                            {feeHistory && feeHistory.summary.projected30d > feeHistory.summary.total30d && (
+                              <TrendingUp className="h-3 w-3 text-green-500" />
+                            )}
+                            {feeHistory && feeHistory.summary.projected30d < feeHistory.summary.total30d && (
+                              <TrendingDown className="h-3 w-3 text-red-500" />
+                            )}
+                          </div>
+                        </div>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <input value={projectForm.tokenAddress} onChange={(e) => setProjectForm({ ...projectForm, tokenAddress: e.target.value })} placeholder="Token Address (0x...)" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-token-address" />
-                        <input value={projectForm.tokenSymbol} onChange={(e) => setProjectForm({ ...projectForm, tokenSymbol: e.target.value })} placeholder="Token Symbol" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-token-symbol" />
+
+                      {feeHistory && feeHistory.daily.length > 1 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+                          <div>
+                            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Fee Revenue (30d)</p>
+                            <div className="border border-border p-3">
+                              <FeeAreaChart data={feeHistory.daily} dataKey="estimatedFees" color="rgb(34,197,94)" label="Fees" />
+                            </div>
+                          </div>
+                          <div>
+                            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Trading Volume (30d)</p>
+                            <div className="border border-border p-3">
+                              <FeeAreaChart data={feeHistory.daily} dataKey="totalVolume" color="rgb(59,130,246)" label="Volume" />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </section>
+                  ) : null}
+
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-projects">
+                    <div className="flex items-center justify-between mb-4">
+                      <div>
+                        <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                          <FolderOpen className="h-4 w-4" /> My Projects
+                        </h2>
+                        <p className="text-xs text-muted-foreground mt-1">Manage your projects and launch tokens.</p>
                       </div>
-                      <Button size="sm" onClick={() => projectForm.name.trim() && createProjectMutation.mutate(projectForm)} disabled={!projectForm.name.trim() || createProjectMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-create-project">
-                        {createProjectMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
-                        Create Project
+                      <Button variant="outline" size="sm" onClick={() => setShowProjectForm(!showProjectForm)} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-add-project">
+                        {showProjectForm ? <X className="h-3.5 w-3.5 mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
+                        {showProjectForm ? "Cancel" : "Add Project"}
                       </Button>
                     </div>
-                  )}
 
-                  {projectsLoading ? (
-                    <div className="h-20 bg-muted/30 animate-pulse" />
-                  ) : projects.length === 0 ? (
-                    <div className="py-6 px-4 text-center space-y-3" data-testid="empty-projects">
-                      <Rocket className="h-8 w-8 text-muted-foreground/30 mx-auto" />
-                      <div>
-                        <p className="text-sm font-medium">No projects yet</p>
-                        <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-                          Projects are how you launch tokens on Base. Create a project, add your details, then launch via Bankr.
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-2 max-w-sm mx-auto">
-                          Tip: Set up your account at{" "}
-                          <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">bankr.bot</a>
-                          {" "}first — use the same X account linked to your Talent profile for proper attribution.
-                        </p>
+                    {showProjectForm && (
+                      <div className="border border-border p-4 mb-4 space-y-3" data-testid="form-new-project">
+                        <input value={projectForm.name} onChange={(e) => setProjectForm({ ...projectForm, name: e.target.value })} placeholder="Project name *" className="w-full h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-name" />
+                        <textarea value={projectForm.description} onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })} placeholder="Description (auto-filled from URL if left empty)" rows={2} className="w-full px-3 py-2 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30 resize-none" data-testid="input-project-description" />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <input value={projectForm.websiteUrl} onChange={(e) => setProjectForm({ ...projectForm, websiteUrl: e.target.value })} placeholder="Website URL" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-website" />
+                          <input value={projectForm.githubUrl} onChange={(e) => setProjectForm({ ...projectForm, githubUrl: e.target.value })} placeholder="GitHub URL" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-github" />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <input value={projectForm.tokenAddress} onChange={(e) => setProjectForm({ ...projectForm, tokenAddress: e.target.value })} placeholder="Token Address (0x...)" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-token-address" />
+                          <input value={projectForm.tokenSymbol} onChange={(e) => setProjectForm({ ...projectForm, tokenSymbol: e.target.value })} placeholder="Token Symbol" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-token-symbol" />
+                        </div>
+                        <Button size="sm" onClick={() => projectForm.name.trim() && createProjectMutation.mutate(projectForm)} disabled={!projectForm.name.trim() || createProjectMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-create-project">
+                          {createProjectMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
+                          Create Project
+                        </Button>
                       </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {projects.map((project) => (
-                        <div key={project.id} className="border border-border p-4" data-testid={`project-card-${project.id}`}>
-                          <div className="flex items-start justify-between mb-2">
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <h3 className="font-medium text-sm" data-testid={`text-project-name-${project.id}`}>{project.name}</h3>
-                                <span className={`font-mono text-[10px] px-1.5 py-0.5 ${
-                                  project.status === "launched" ? "bg-green-500/10 text-green-500" :
-                                  project.status === "live" ? "bg-blue-500/10 text-blue-500" :
-                                  "bg-muted text-muted-foreground"
-                                }`} data-testid={`badge-status-${project.id}`}>{project.status}</span>
-                              </div>
-                              {project.description && <p className="text-xs text-muted-foreground mt-1">{project.description}</p>}
-                            </div>
-                            <button onClick={() => deleteProjectMutation.mutate(project.id)} className="text-muted-foreground hover:text-red-500 transition-colors" data-testid={`button-delete-project-${project.id}`}>
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                          <div className="flex flex-wrap gap-3 text-[10px] font-mono text-muted-foreground mt-2">
-                            {project.websiteUrl && (
-                              <a href={project.websiteUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground transition-colors">
-                                <Globe className="h-3 w-3" /> Website <ExternalLink className="h-2.5 w-2.5" />
-                              </a>
-                            )}
-                            {project.githubUrl && (
-                              <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground transition-colors">
-                                GitHub <ExternalLink className="h-2.5 w-2.5" />
-                              </a>
-                            )}
-                            {project.tokenAddress && (
-                              <span className="flex items-center gap-1">Token: {truncateAddress(project.tokenAddress)} {project.tokenSymbol && `($${project.tokenSymbol})`}</span>
-                            )}
-                          </div>
-                          {project.tokenAddress && (() => {
-                            const td = projectTokenData?.[project.tokenAddress!.toLowerCase()];
-                            return (
-                              <div className="mt-3 border-t border-foreground/5 pt-3 space-y-3" data-testid={`token-data-${project.id}`}>
-                                {td && (
-                                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                    <div>
-                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Price</p>
-                                      <p className="font-mono text-xs font-medium">{formatPrice(td.priceUsd)}</p>
-                                    </div>
-                                    <div>
-                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">24h Volume</p>
-                                      <p className="font-mono text-xs font-medium">{formatUsd(td.volume24h)}</p>
-                                    </div>
-                                    <div>
-                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Liquidity</p>
-                                      <p className="font-mono text-xs font-medium">{formatUsd(td.liquidity)}</p>
-                                    </div>
-                                    <div>
-                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">24h Change</p>
-                                      <p className={`font-mono text-xs font-medium ${(td.priceChange24h ?? 0) >= 0 ? "text-green-500" : "text-red-500"}`}>
-                                        {td.priceChange24h != null ? `${td.priceChange24h >= 0 ? "+" : ""}${td.priceChange24h.toFixed(2)}%` : "—"}
-                                      </p>
-                                    </div>
-                                  </div>
+                    )}
+
+                    {projectsLoading ? (
+                      <div className="h-20 bg-muted/30 animate-pulse" />
+                    ) : projects.length === 0 ? (
+                      <div className="py-6 px-4 text-center space-y-3" data-testid="empty-projects">
+                        <Rocket className="h-8 w-8 text-muted-foreground/30 mx-auto" />
+                        <div>
+                          <p className="text-sm font-medium">No projects yet</p>
+                          <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
+                            Projects are how you launch tokens on Base. Create a project, add your details, then launch via Bankr.
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-2 max-w-sm mx-auto">
+                            Tip: Set up your account at{" "}
+                            <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">bankr.bot</a>
+                            {" "}first — use the same X account linked to your Talent profile for proper attribution.
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {projects.map((project) => {
+                          const tokenFeeData = project.tokenAddress ? feeEarnings?.tokens.find(t => t.address.toLowerCase() === project.tokenAddress!.toLowerCase()) : null;
+                          const tokenHist = project.tokenAddress ? feeHistory?.perToken.find(pt => pt.address.toLowerCase() === project.tokenAddress!.toLowerCase()) : null;
+                          const token30d = tokenHist ? tokenHist.daily.reduce((sum, d) => sum + d.fees, 0) : 0;
+                          return (
+                          <div key={project.id} className="border border-border p-4" data-testid={`project-card-${project.id}`}>
+                            <div className="flex items-start justify-between mb-2">
+                              <div className="flex items-start gap-3">
+                                {project.ogImage && (
+                                  <img src={project.ogImage} alt="" className="h-10 w-10 object-cover bg-muted shrink-0 mt-0.5" data-testid={`img-project-og-${project.id}`} />
                                 )}
-                                <div className="flex items-center gap-3">
-                                  <a
-                                    href={`https://app.uniswap.org/swap?outputCurrency=${project.tokenAddress}&chain=base`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 font-mono text-[10px] px-2 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
-                                    data-testid={`link-swap-project-${project.id}`}
-                                  >
-                                    Swap on Uniswap <ExternalLink className="h-2.5 w-2.5" />
-                                  </a>
-                                  {td?.url && (
-                                    <a href={td.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[10px] text-green-500 hover:text-green-400 transition-colors" data-testid={`link-dex-${project.id}`}>
-                                      DexScreener <ExternalLink className="h-2.5 w-2.5" />
-                                    </a>
+                                <div>
+                                  <div className="flex items-center gap-2">
+                                    <h3 className="font-medium text-sm" data-testid={`text-project-name-${project.id}`}>{project.name}</h3>
+                                    <span className={`font-mono text-[10px] px-1.5 py-0.5 ${
+                                      project.status === "launched" ? "bg-green-500/10 text-green-500" :
+                                      project.status === "live" ? "bg-blue-500/10 text-blue-500" :
+                                      "bg-muted text-muted-foreground"
+                                    }`} data-testid={`badge-status-${project.id}`}>{project.status}</span>
+                                    {project.fetchedStars != null && project.fetchedStars > 0 && (
+                                      <span className="flex items-center gap-0.5 font-mono text-[10px] text-yellow-500" data-testid={`text-stars-${project.id}`}>
+                                        <Star className="h-3 w-3 fill-current" /> {project.fetchedStars.toLocaleString()}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {(project.description || project.fetchedDescription) && (
+                                    <p className="text-xs text-muted-foreground mt-1 line-clamp-2" data-testid={`text-project-desc-${project.id}`}>
+                                      {project.description || project.fetchedDescription}
+                                    </p>
+                                  )}
+                                  {project.fetchedTechStack && project.fetchedTechStack.length > 0 && (
+                                    <div className="flex flex-wrap gap-1 mt-1.5" data-testid={`tags-tech-stack-${project.id}`}>
+                                      {project.fetchedTechStack.map((tech) => (
+                                        <span key={tech} className="font-mono text-[9px] px-1.5 py-0.5 bg-muted text-muted-foreground">{tech}</span>
+                                      ))}
+                                    </div>
                                   )}
                                 </div>
                               </div>
-                            );
-                          })()}
-                          {!project.tokenAddress && (
-                            <div className="flex flex-wrap items-center gap-2 mt-3 border-t border-foreground/5 pt-3">
-                              {linkingTokenId === project.id ? (
-                                <div className="flex items-center gap-2 flex-1 min-w-0">
-                                  <input value={linkTokenAddress} onChange={(e) => setLinkTokenAddress(e.target.value)} placeholder="0x... token address" className="flex-1 min-w-0 h-8 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid={`input-link-token-${project.id}`} />
-                                  <Button variant="outline" size="sm" onClick={() => linkTokenAddress.trim() && linkTokenMutation.mutate({ id: project.id, tokenAddress: linkTokenAddress.trim() })} disabled={!linkTokenAddress.trim() || linkTokenMutation.isPending} className="font-mono text-[10px]" data-testid={`button-confirm-link-${project.id}`}>Save</Button>
-                                  <button onClick={() => { setLinkingTokenId(null); setLinkTokenAddress(""); }} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
-                                </div>
-                              ) : (
-                                <>
-                                  <Button variant="outline" size="sm" onClick={() => setLinkingTokenId(project.id)} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-link-token-${project.id}`}>
-                                    <Link className="h-3 w-3 mr-1.5" /> Link Token
-                                  </Button>
-                                  <Button variant="outline" size="sm" onClick={() => simulateMutation.mutate({ id: project.id })} disabled={simulateMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-simulate-${project.id}`}>
-                                    {simulateMutation.isPending && simulatingId === null ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Rocket className="h-3 w-3 mr-1.5" />}
-                                    Launch Token
-                                  </Button>
-                                </>
-                              )}
-                            </div>
-                          )}
-                          {project.tokenAddress && (project.status === "launched" || project.status === "live") && (
-                            <div className="mt-3 border border-green-500/20 bg-green-500/[0.03] p-3 space-y-2" data-testid={`post-launch-guide-${project.id}`}>
-                              <p className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium flex items-center gap-1.5">
-                                <Info className="h-3 w-3 text-green-500" /> Post-Launch Checklist
-                              </p>
-                              <ol className="space-y-1.5 text-[11px] text-muted-foreground list-none">
-                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">1.</span> Update token info on <a href="https://dexscreener.com" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">DexScreener</a> (logo, socials, description)</li>
-                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">2.</span> Create a project X account — add CA <code className="text-[10px] bg-muted px-1">{project.tokenAddress.slice(0, 6)}...{project.tokenAddress.slice(-4)}</code> in bio</li>
-                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">3.</span> Set up Telegram group + free mod bot from <a href="https://teli.gent" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">teli.gent</a> — add CA in group description</li>
-                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">4.</span> Submit to <a href="https://www.coingecko.com/en/coins/new" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">CoinGecko</a> for listing</li>
-                              </ol>
-                            </div>
-                          )}
-                          {simulatingId === project.id && simulationResult && (
-                            <div className="mt-3 border border-border p-3 bg-muted/30 space-y-2" data-testid={`simulation-result-${project.id}`}>
-                              <p className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium">Launch Preview</p>
-                              <pre className="font-mono text-xs text-muted-foreground whitespace-pre-wrap overflow-x-auto">{JSON.stringify(simulationResult, null, 2)}</pre>
-                              <div className="flex items-center gap-2 pt-2">
-                                <Button size="sm" onClick={() => launchMutation.mutate({ id: project.id })} disabled={launchMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-confirm-launch-${project.id}`}>
-                                  {launchMutation.isPending ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Rocket className="h-3 w-3 mr-1.5" />} Confirm Launch
-                                </Button>
-                                <button onClick={() => { setSimulatingId(null); setSimulationResult(null); }} className="font-mono text-[10px] text-muted-foreground hover:text-foreground">Cancel</button>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {(project.websiteUrl || project.githubUrl) && (
+                                  <button
+                                    onClick={() => refreshMetadataMutation.mutate(project.id)}
+                                    disabled={refreshMetadataMutation.isPending}
+                                    className="text-muted-foreground hover:text-foreground transition-colors"
+                                    title="Refresh metadata"
+                                    data-testid={`button-refresh-metadata-${project.id}`}
+                                  >
+                                    <RefreshCw className={`h-3.5 w-3.5 ${refreshMetadataMutation.isPending ? "animate-spin" : ""}`} />
+                                  </button>
+                                )}
+                                <button onClick={() => deleteProjectMutation.mutate(project.id)} className="text-muted-foreground hover:text-red-500 transition-colors" data-testid={`button-delete-project-${project.id}`}>
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
                               </div>
                             </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              )}
-
-              {activeTab === "earnings" && (
-                <>
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-earnings-summary">
-                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
-                      <DollarSign className="h-4 w-4" /> Fee Earnings
-                    </h2>
-                    <p className="text-xs text-muted-foreground mb-4">Swap fee revenue from your tokens' trading volume. Fees = Volume × 1.2% Bankr swap fee × 50% builder share.</p>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-                      <div className="border border-border p-3" data-testid="stat-daily-fees">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Daily Fees</p>
-                        <p className="font-mono text-lg font-bold">{formatUsd(feeEarnings?.dailyFees)}</p>
-                      </div>
-                      <div className="border border-border p-3" data-testid="stat-7d-fees">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">7-Day Total</p>
-                        <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total7d)}</p>
-                      </div>
-                      <div className="border border-border p-3" data-testid="stat-30d-fees">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30-Day Total</p>
-                        <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total30d)}</p>
-                      </div>
-                      <div className="border border-border p-3" data-testid="stat-projected-fees">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30d Projection</p>
-                        <div className="flex items-center gap-1">
-                          <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.projected30d)}</p>
-                          {feeHistory && feeHistory.summary.projected30d > feeHistory.summary.total30d && (
-                            <TrendingUp className="h-3 w-3 text-green-500" />
-                          )}
-                          {feeHistory && feeHistory.summary.projected30d < feeHistory.summary.total30d && (
-                            <TrendingDown className="h-3 w-3 text-red-500" />
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {feeHistory && feeHistory.daily.length > 1 && (
-                      <div className="mb-5">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Fee Revenue (30d)</p>
-                        <div className="border border-border p-3">
-                          <FeeAreaChart data={feeHistory.daily} dataKey="estimatedFees" color="rgb(34,197,94)" label="Fees" />
-                        </div>
-                      </div>
-                    )}
-
-                    {feeHistory && feeHistory.daily.length > 1 && (
-                      <div className="mb-5">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Trading Volume (30d)</p>
-                        <div className="border border-border p-3">
-                          <FeeAreaChart data={feeHistory.daily} dataKey="totalVolume" color="rgb(59,130,246)" label="Volume" />
-                        </div>
-                      </div>
-                    )}
-
-                    {(!feeEarnings || feeEarnings.tokens.length === 0) && (!feeHistory || feeHistory.daily.length === 0) && (
-                      <div className="text-center py-6 text-xs text-muted-foreground font-mono">
-                        No fee data yet. Launch a token and trading volume will generate fees here.
+                            <div className="flex flex-wrap gap-3 text-[10px] font-mono text-muted-foreground mt-2">
+                              {project.websiteUrl && (
+                                <a href={project.websiteUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground transition-colors">
+                                  <Globe className="h-3 w-3" /> Website <ExternalLink className="h-2.5 w-2.5" />
+                                </a>
+                              )}
+                              {project.githubUrl && (
+                                <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground transition-colors">
+                                  <Github className="h-3 w-3" /> GitHub <ExternalLink className="h-2.5 w-2.5" />
+                                </a>
+                              )}
+                              {project.tokenAddress && (
+                                <span className="flex items-center gap-1">Token: {truncateAddress(project.tokenAddress)} {project.tokenSymbol && `($${project.tokenSymbol})`}</span>
+                              )}
+                              {project.lastFetchedAt && (
+                                <span className="text-muted-foreground/50">Fetched {timeAgo(project.lastFetchedAt)}</span>
+                              )}
+                            </div>
+                            {project.tokenAddress && (() => {
+                              const td = projectTokenData?.[project.tokenAddress!.toLowerCase()];
+                              return (
+                                <div className="mt-3 border-t border-foreground/5 pt-3 space-y-3" data-testid={`token-data-${project.id}`}>
+                                  {td && (
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                      <div>
+                                        <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Price</p>
+                                        <p className="font-mono text-xs font-medium">{formatPrice(td.priceUsd)}</p>
+                                      </div>
+                                      <div>
+                                        <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">24h Volume</p>
+                                        <p className="font-mono text-xs font-medium">{formatUsd(td.volume24h)}</p>
+                                      </div>
+                                      <div>
+                                        <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Liquidity</p>
+                                        <p className="font-mono text-xs font-medium">{formatUsd(td.liquidity)}</p>
+                                      </div>
+                                      <div>
+                                        <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">24h Change</p>
+                                        <p className={`font-mono text-xs font-medium ${(td.priceChange24h ?? 0) >= 0 ? "text-green-500" : "text-red-500"}`}>
+                                          {td.priceChange24h != null ? `${td.priceChange24h >= 0 ? "+" : ""}${td.priceChange24h.toFixed(2)}%` : "—"}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  )}
+                                  {tokenFeeData && (
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 border-t border-foreground/5 pt-2" data-testid={`inline-fees-${project.id}`}>
+                                      <div>
+                                        <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Daily Fees</p>
+                                        <p className="font-mono text-xs font-medium text-green-500">{formatUsd(tokenFeeData.estimatedFees)}</p>
+                                      </div>
+                                      <div>
+                                        <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">7d Fees</p>
+                                        <p className="font-mono text-xs font-medium text-green-500">{formatUsd(tokenHist ? tokenHist.daily.slice(-7).reduce((s, d) => s + d.fees, 0) : 0)}</p>
+                                      </div>
+                                      <div>
+                                        <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">30d Fees</p>
+                                        <p className="font-mono text-xs font-medium text-green-500">{formatUsd(token30d)}</p>
+                                      </div>
+                                    </div>
+                                  )}
+                                  {tokenHist && tokenHist.daily.length >= 2 && (
+                                    <div className="h-[40px]">
+                                      <MiniSparkline data={tokenHist.daily.map(d => d.fees)} color="rgb(34,197,94)" />
+                                    </div>
+                                  )}
+                                  <div className="flex items-center gap-3">
+                                    <a
+                                      href={`https://app.uniswap.org/swap?outputCurrency=${project.tokenAddress}&chain=base`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 font-mono text-[10px] px-2 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
+                                      data-testid={`link-swap-project-${project.id}`}
+                                    >
+                                      Swap on Uniswap <ExternalLink className="h-2.5 w-2.5" />
+                                    </a>
+                                    {td?.url && (
+                                      <a href={td.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[10px] text-green-500 hover:text-green-400 transition-colors" data-testid={`link-dex-${project.id}`}>
+                                        DexScreener <ExternalLink className="h-2.5 w-2.5" />
+                                      </a>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })()}
+                            {!project.tokenAddress && (
+                              <div className="flex flex-wrap items-center gap-2 mt-3 border-t border-foreground/5 pt-3">
+                                {linkingTokenId === project.id ? (
+                                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                                    <input value={linkTokenAddress} onChange={(e) => setLinkTokenAddress(e.target.value)} placeholder="0x... token address" className="flex-1 min-w-0 h-8 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid={`input-link-token-${project.id}`} />
+                                    <Button variant="outline" size="sm" onClick={() => linkTokenAddress.trim() && linkTokenMutation.mutate({ id: project.id, tokenAddress: linkTokenAddress.trim() })} disabled={!linkTokenAddress.trim() || linkTokenMutation.isPending} className="font-mono text-[10px]" data-testid={`button-confirm-link-${project.id}`}>Save</Button>
+                                    <button onClick={() => { setLinkingTokenId(null); setLinkTokenAddress(""); }} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+                                  </div>
+                                ) : (
+                                  <>
+                                    <Button variant="outline" size="sm" onClick={() => setLinkingTokenId(project.id)} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-link-token-${project.id}`}>
+                                      <Link className="h-3 w-3 mr-1.5" /> Link Token
+                                    </Button>
+                                    <Button variant="outline" size="sm" onClick={() => simulateMutation.mutate({ id: project.id })} disabled={simulateMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-simulate-${project.id}`}>
+                                      {simulateMutation.isPending && simulatingId === null ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Rocket className="h-3 w-3 mr-1.5" />}
+                                      Launch Token
+                                    </Button>
+                                  </>
+                                )}
+                              </div>
+                            )}
+                            {project.tokenAddress && (project.status === "launched" || project.status === "live") && (
+                              <div className="mt-3 border border-green-500/20 bg-green-500/[0.03] p-3 space-y-2" data-testid={`post-launch-guide-${project.id}`}>
+                                <p className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium flex items-center gap-1.5">
+                                  <Info className="h-3 w-3 text-green-500" /> Post-Launch Checklist
+                                </p>
+                                <ol className="space-y-1.5 text-[11px] text-muted-foreground list-none">
+                                  <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">1.</span> Update token info on <a href="https://dexscreener.com" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">DexScreener</a> (logo, socials, description)</li>
+                                  <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">2.</span> Create a project X account — add CA <code className="text-[10px] bg-muted px-1">{project.tokenAddress.slice(0, 6)}...{project.tokenAddress.slice(-4)}</code> in bio</li>
+                                  <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">3.</span> Set up Telegram group + free mod bot from <a href="https://teli.gent" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">teli.gent</a> — add CA in group description</li>
+                                  <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">4.</span> Submit to <a href="https://www.coingecko.com/en/coins/new" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">CoinGecko</a> for listing</li>
+                                </ol>
+                              </div>
+                            )}
+                            {simulatingId === project.id && simulationResult && (
+                              <div className="mt-3 border border-border p-3 bg-muted/30 space-y-2" data-testid={`simulation-result-${project.id}`}>
+                                <p className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium">Launch Preview</p>
+                                <pre className="font-mono text-xs text-muted-foreground whitespace-pre-wrap overflow-x-auto">{JSON.stringify(simulationResult, null, 2)}</pre>
+                                <div className="flex items-center gap-2 pt-2">
+                                  <Button size="sm" onClick={() => launchMutation.mutate({ id: project.id })} disabled={launchMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-confirm-launch-${project.id}`}>
+                                    {launchMutation.isPending ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Rocket className="h-3 w-3 mr-1.5" />} Confirm Launch
+                                  </Button>
+                                  <button onClick={() => { setSimulatingId(null); setSimulationResult(null); }} className="font-mono text-[10px] text-muted-foreground hover:text-foreground">Cancel</button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                          );
+                        })}
                       </div>
                     )}
                   </section>
@@ -2491,7 +2568,7 @@ export default function BuilderPortal() {
                   {feeEarnings && feeEarnings.tokens.length > 0 && (
                     <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-token-breakdown">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
-                        <BarChart3 className="h-4 w-4" /> Per-Token Breakdown
+                        <BarChart3 className="h-4 w-4" /> Per-Token Fee Breakdown
                       </h2>
                       <div className="space-y-3">
                         {feeEarnings.tokens.map((t) => {

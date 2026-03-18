@@ -13,6 +13,7 @@ import { z } from "zod";
 import * as bankr from "./services/bankr";
 import * as review from "./services/review";
 import * as poolPositions from "./services/pool-positions";
+import { fetchProjectMetadata } from "./services/url-metadata";
 import {
   computeBqi, buildPopulationArrays, buildPredictivePopulation,
   computePredictiveScore, computeLiftMap, percentileRank,
@@ -1281,19 +1282,43 @@ function registerBuilderRoutes(app: Express) {
         return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
       }
       const { name, description, websiteUrl, githubUrl, tokenAddress, tokenSymbol } = parsed.data;
+      const wsUrl = (websiteUrl && websiteUrl.trim()) || null;
+      const ghUrl = (githubUrl && githubUrl.trim()) || null;
       const [project] = await db
         .insert(builderProjects)
         .values({
           builderId: user.builderId,
           name: name.trim(),
           description: description?.trim() || null,
-          websiteUrl: (websiteUrl && websiteUrl.trim()) || null,
-          githubUrl: (githubUrl && githubUrl.trim()) || null,
+          websiteUrl: wsUrl,
+          githubUrl: ghUrl,
           tokenAddress: tokenAddress?.trim() || null,
           tokenSymbol: tokenSymbol?.trim() || null,
         })
         .returning();
       res.status(201).json(project);
+
+      if (wsUrl || ghUrl) {
+        fetchProjectMetadata(wsUrl, ghUrl).then(async (meta) => {
+          try {
+            const metaUpdates: Record<string, any> = {
+              lastFetchedAt: new Date(),
+              updatedAt: new Date(),
+              fetchedTitle: meta.fetchedTitle,
+              fetchedDescription: meta.fetchedDescription,
+              fetchedTechStack: meta.fetchedTechStack,
+              fetchedStars: meta.fetchedStars,
+              ogImage: meta.ogImage,
+            };
+            if (!project.description && meta.fetchedDescription) {
+              metaUpdates.description = meta.fetchedDescription;
+            }
+            await db.update(builderProjects).set(metaUpdates).where(eq(builderProjects.id, project.id));
+          } catch (e) {
+            console.error("[url-metadata] Background save error:", e);
+          }
+        }).catch(e => console.error("[url-metadata] Background fetch error:", e));
+      }
     } catch (error) {
       console.error("Create project error:", error);
       res.status(500).json({ message: "Failed to create project" });
@@ -1329,8 +1354,34 @@ function registerBuilderRoutes(app: Express) {
       if (d.websiteUrl !== undefined) updates.websiteUrl = (d.websiteUrl && d.websiteUrl.trim()) || null;
       if (d.githubUrl !== undefined) updates.githubUrl = (d.githubUrl && d.githubUrl.trim()) || null;
 
+      const urlChanged = (d.websiteUrl !== undefined && d.websiteUrl !== existing.websiteUrl) ||
+                         (d.githubUrl !== undefined && d.githubUrl !== existing.githubUrl);
+
       const [updated] = await db.update(builderProjects).set(updates).where(eq(builderProjects.id, projectId)).returning();
       res.json(updated);
+
+      if (urlChanged) {
+        const wsUrl = updated.websiteUrl || null;
+        const ghUrl = updated.githubUrl || null;
+        if (wsUrl || ghUrl) {
+          fetchProjectMetadata(wsUrl, ghUrl).then(async (meta) => {
+            try {
+              const metaUpdates: Record<string, any> = {
+                lastFetchedAt: new Date(),
+                updatedAt: new Date(),
+                fetchedTitle: meta.fetchedTitle,
+                fetchedDescription: meta.fetchedDescription,
+                fetchedTechStack: meta.fetchedTechStack,
+                fetchedStars: meta.fetchedStars,
+                ogImage: meta.ogImage,
+              };
+              await db.update(builderProjects).set(metaUpdates).where(eq(builderProjects.id, projectId));
+            } catch (e) {
+              console.error("[url-metadata] Background save error:", e);
+            }
+          }).catch(e => console.error("[url-metadata] Background fetch error:", e));
+        }
+      }
     } catch (error) {
       console.error("Update project error:", error);
       res.status(500).json({ message: "Failed to update project" });
@@ -1356,6 +1407,42 @@ function registerBuilderRoutes(app: Express) {
     } catch (error) {
       console.error("Delete project error:", error);
       res.status(500).json({ message: "Failed to delete project" });
+    }
+  });
+
+  app.post("/api/builder/projects/:id/refresh-metadata", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+      const projectId = parseInt(req.params.id);
+      if (isNaN(projectId)) return res.status(400).json({ message: "Invalid project ID" });
+
+      const [existing] = await db.select().from(builderProjects).where(eq(builderProjects.id, projectId));
+      if (!existing || existing.builderId !== user.builderId) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+
+      const wsUrl = existing.websiteUrl || null;
+      const ghUrl = existing.githubUrl || null;
+      if (!wsUrl && !ghUrl) {
+        return res.status(400).json({ message: "No URL to fetch metadata from" });
+      }
+
+      const meta = await fetchProjectMetadata(wsUrl, ghUrl);
+      const updates: Record<string, any> = { lastFetchedAt: new Date(), updatedAt: new Date() };
+      updates.fetchedTitle = meta.fetchedTitle;
+      updates.fetchedDescription = meta.fetchedDescription;
+      updates.fetchedTechStack = meta.fetchedTechStack;
+      updates.fetchedStars = meta.fetchedStars;
+      updates.ogImage = meta.ogImage;
+
+      const [updated] = await db.update(builderProjects).set(updates).where(eq(builderProjects.id, projectId)).returning();
+      res.json(updated);
+    } catch (error) {
+      console.error("Refresh metadata error:", error);
+      res.status(500).json({ message: "Failed to refresh metadata" });
     }
   });
 
