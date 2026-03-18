@@ -61,7 +61,7 @@ export default function OnboardingPage() {
 
       await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
       toast({ title: "Profile updated", description: "Welcome to BuilderScout!" });
-      setLocation("/");
+      setLocation("/portal");
     } catch (err) {
       toast({
         title: "Error",

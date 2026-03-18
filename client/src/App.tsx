@@ -191,15 +191,16 @@ function Router() {
         <Route path="/analytics"><Redirect to="/market" /></Route>
         <Route path="/market" component={LazyTalentMarket} />
         <Route path="/builder/:id" component={LazyBuilderProfile} />
-        <Route path="/onboarding"><Redirect to="/" /></Route>
+        <Route path="/onboarding"><Redirect to="/portal" /></Route>
         <Route path="/admin">
-          <Redirect to="/" />
+          <Redirect to="/portal" />
         </Route>
-        <Route path="/">
+        <Route path="/portal">
           <Suspense fallback={<LazyFallback />}>
             <BuilderPortal />
           </Suspense>
         </Route>
+        <Route path="/" component={Landing} />
         <Route component={NotFound} />
       </Switch>
     );

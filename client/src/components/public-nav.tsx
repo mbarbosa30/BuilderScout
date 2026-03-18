@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Sun, Moon, Menu, X, Wallet } from "lucide-react";
+import { Sun, Moon, Menu, X, Wallet, User } from "lucide-react";
 import { useAccount, useDisconnect } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
+import { useAuth } from "@/hooks/use-auth";
 
 const NAV_LINKS = [
   { href: "/market", label: "Market" },
@@ -18,6 +19,8 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
   const { address, isConnected } = useAccount();
   const { open: openAppKit } = useAppKit();
   const { disconnect } = useDisconnect();
+  const { user, isAuthenticated } = useAuth();
+  const isBuilder = isAuthenticated && user?.role === "builder";
 
   return (
     <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10" data-testid="nav-public">
@@ -32,6 +35,16 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
           )}
         </div>
         <div className="flex items-center gap-2 sm:gap-4">
+          {isBuilder && currentPage !== "Portal" && (
+            <a
+              href="/portal"
+              className={`${LINK_CLASS} hidden sm:inline-flex items-center gap-1`}
+              data-testid="link-nav-portal"
+            >
+              <User className="h-3 w-3" />
+              Portal
+            </a>
+          )}
           {NAV_LINKS.filter(l => l.label !== currentPage).map(link => (
             <a
               key={link.href}
@@ -81,6 +94,11 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
       {mobileMenuOpen && (
         <div className="sm:hidden border-t border-foreground/10 bg-background px-4 py-3 space-y-3" data-testid="nav-mobile-menu">
           <a href="/" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-home">Home</a>
+          {isBuilder && currentPage !== "Portal" && (
+            <a href="/portal" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-portal">
+              My Portal
+            </a>
+          )}
           {NAV_LINKS.filter(l => l.label !== currentPage).map(link => (
             <a
               key={link.href}

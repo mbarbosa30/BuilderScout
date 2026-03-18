@@ -9,7 +9,7 @@ Preferred communication style: Simple, everyday language.
 ## System Architecture
 
 ### UI/UX
-The application features a dark-first UI with a light/dark mode toggle, a collapsible sidebar, and single-page dashboard with tab-based navigation. UI components are built using shadcn/ui on Radix UI primitives, styled with Tailwind CSS v4, and custom fonts.
+The application features a dark-first UI with a light/dark mode toggle, and a unified `PublicNav` top navigation bar across all public and builder pages. UI components are built using shadcn/ui on Radix UI primitives, styled with Tailwind CSS v4, and custom fonts. The builder portal lives at `/portal` (not `/`) and uses PublicNav + horizontal tab bar instead of a sidebar. The landing page (`/`) is accessible to all users including authenticated builders.
 
 ### Dashboard Component Architecture
 The admin dashboard (`client/src/pages/dashboard.tsx`, ~1061 lines) is a thin orchestrator that imports extracted components from `client/src/components/dashboard/`:

@@ -246,8 +246,9 @@ export default function Landing() {
   const justConnectedRef = useRef(false);
   const prevConnectedRef = useRef(false);
 
-  const { login, register, isLoggingIn, isRegistering } = useAuth();
+  const { login, register, isLoggingIn, isRegistering, user, isAuthenticated } = useAuth();
   const isSubmitting = isLoggingIn || isRegistering;
+  const isAuthenticatedBuilder = isAuthenticated && user?.role === "builder";
 
   const queryClient = useQueryClient();
   const { address, isConnected } = useAccount();
@@ -800,7 +801,35 @@ export default function Landing() {
                   </div>
                 )}
 
-                {!isConnected ? (
+                {isAuthenticatedBuilder ? (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between p-3 border border-primary/30 bg-primary/5">
+                      <div className="flex items-center gap-2">
+                        <Wallet className="h-4 w-4 text-primary" />
+                        <span className="font-mono text-xs text-foreground" data-testid="text-wallet-address-authed">
+                          {user?.walletAddress?.slice(0, 6)}...{user?.walletAddress?.slice(-4)}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary" data-testid="text-authenticated-badge">Connected</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <a
+                        href="/portal"
+                        className="h-12 font-mono text-xs uppercase tracking-[0.1em] bg-primary text-primary-foreground hover:bg-primary/90 rounded-md inline-flex items-center justify-center gap-2 transition-colors"
+                        data-testid="link-go-to-portal"
+                      >
+                        My Portal
+                      </a>
+                      <a
+                        href="/market"
+                        className="h-12 font-mono text-xs uppercase tracking-[0.1em] border border-border text-foreground hover:bg-muted rounded-md inline-flex items-center justify-center gap-2 transition-colors"
+                        data-testid="link-go-to-market"
+                      >
+                        Market
+                      </a>
+                    </div>
+                  </div>
+                ) : !isConnected ? (
                   <div className="space-y-3">
                     <Button
                       onClick={() => openAppKit()}
