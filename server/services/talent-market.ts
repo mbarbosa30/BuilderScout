@@ -1053,12 +1053,12 @@ export async function adminReseedAll(totalSystemScout = 500_000): Promise<{
     }
 
     let positionsCreated = 0;
-    if (userIds.length > 0 && statsEntries.length > 0) {
-      const builderRemainingUnits = new Map<number, number>();
-      for (const entry of statsEntries) {
-        builderRemainingUnits.set(entry.builderId, entry.convictionUnits * 0.95);
-      }
+    const builderRemainingUnits = new Map<number, number>();
+    for (const entry of statsEntries) {
+      builderRemainingUnits.set(entry.builderId, entry.convictionUnits);
+    }
 
+    if (userIds.length > 0 && statsEntries.length > 0) {
       const shuffled = [...statsEntries].sort(() => Math.random() - 0.5);
       for (const userId of userIds) {
         const count = Math.floor(Math.random() * Math.min(5, statsEntries.length)) + 1;
@@ -1087,9 +1087,29 @@ export async function adminReseedAll(totalSystemScout = 500_000): Promise<{
       }
     }
 
+    const SYSTEM_POOL_USER = "system_pool_reserve";
+    for (const entry of statsEntries) {
+      const remainder = builderRemainingUnits.get(entry.builderId) ?? 0;
+      if (remainder >= 1) {
+        const remainUnits = Math.round(remainder);
+        const scoutAmount = Math.round(remainUnits * entry.sharePrice);
+        await client.query(
+          `INSERT INTO market_positions (user_id, builder_id, shares, total_scout_locked, avg_entry_price, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+           ON CONFLICT (user_id, builder_id) DO UPDATE SET
+             shares = $3,
+             total_scout_locked = $4,
+             updated_at = NOW()`,
+          [SYSTEM_POOL_USER, entry.builderId, remainUnits, scoutAmount, entry.sharePrice]
+        );
+        positionsCreated++;
+      }
+    }
+
     await client.query("COMMIT");
 
     await refreshAllNormalizedScores();
+    await checkPoolInvariant(db, "adminReseedAll");
 
     return {
       buildersSeeded: statsEntries.length,

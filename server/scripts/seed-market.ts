@@ -111,13 +111,13 @@ async function main() {
       }
     }
 
-    if (userIds.length > 0 && statsEntries.length > 0) {
-      let positionsCreated = 0;
-      const builderRemainingUnits = new Map<number, number>();
-      for (const entry of statsEntries) {
-        builderRemainingUnits.set(entry.builderId, entry.convictionUnits * 0.95);
-      }
+    let positionsCreated = 0;
+    const builderRemainingUnits = new Map<number, number>();
+    for (const entry of statsEntries) {
+      builderRemainingUnits.set(entry.builderId, entry.convictionUnits);
+    }
 
+    if (userIds.length > 0 && statsEntries.length > 0) {
       for (const userId of userIds) {
         const backed = pickRandom(statsEntries, Math.floor(Math.random() * Math.min(5, statsEntries.length)) + 1);
         for (const builder of backed) {
@@ -142,8 +142,27 @@ async function main() {
           positionsCreated++;
         }
       }
-      console.log(`Created ${positionsCreated} market positions across ${userIds.length} users.`);
     }
+
+    const SYSTEM_POOL_USER = "system_pool_reserve";
+    for (const entry of statsEntries) {
+      const remainder = builderRemainingUnits.get(entry.builderId) ?? 0;
+      if (remainder >= 1) {
+        const remainUnits = Math.round(remainder);
+        const scoutAmount = Math.round(remainUnits * entry.sharePrice);
+        await client.query(
+          `INSERT INTO market_positions (user_id, builder_id, shares, total_scout_locked, avg_entry_price, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+           ON CONFLICT (user_id, builder_id) DO UPDATE SET
+             shares = $3,
+             total_scout_locked = $4,
+             updated_at = NOW()`,
+          [SYSTEM_POOL_USER, entry.builderId, remainUnits, scoutAmount, entry.sharePrice]
+        );
+        positionsCreated++;
+      }
+    }
+    console.log(`Created ${positionsCreated} market positions (including system reserve).`);
 
     await client.query("COMMIT");
 
