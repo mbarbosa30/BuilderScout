@@ -1285,10 +1285,10 @@ export default function TalentMarketPage() {
                               volume24h: 0,
                               builderFeeEarned: 0,
                             }))}
-                            className="px-3 py-1 bg-primary/10 text-primary font-mono text-xs rounded hover:bg-primary/20 transition-colors cursor-pointer"
+                            className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold rounded transition-colors cursor-pointer"
                             data-testid={`button-lock-search-${b.id}`}
                           >
-                            <Lock className="h-3 w-3 inline mr-1" />Lock
+                            Buy
                           </button>
                         )}
                         {!inMarket && !b.builderCode && (
@@ -1331,10 +1331,10 @@ export default function TalentMarketPage() {
                       <span className="text-muted-foreground/60">{formatNum(entry.stats.totalScoutLocked)} locked</span>
                       <button
                         onClick={() => requireAuth(() => setLockTarget(entry))}
-                        className="px-2 py-0.5 bg-primary/10 text-primary text-[10px] hover:bg-primary/20 transition-colors inline-flex items-center gap-0.5 cursor-pointer"
+                        className="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold transition-colors inline-flex items-center gap-0.5 cursor-pointer rounded"
                         data-testid={`button-lock-mobile-${entry.builder.id}`}
                       >
-                        <Lock className="h-2.5 w-2.5" /> Lock
+                        Buy
                       </button>
                     </div>
                   </div>
@@ -1405,22 +1405,21 @@ export default function TalentMarketPage() {
                           </span>
                         </td>
                         <td className="py-2.5 px-2 text-right text-xs hidden sm:table-cell" data-testid={`text-market-locked-${entry.builder.id}`}>{formatNum(entry.stats.totalScoutLocked)}</td>
-                        <td className="py-2.5 px-2 text-right text-xs hidden md:table-cell" data-testid={`text-mcap-${entry.builder.id}`}>{formatNum(entry.marketCap)}</td>
+                        <td className="py-2.5 px-2 text-right text-xs hidden md:table-cell" data-testid={`text-mcap-${entry.builder.id}`}>{scoutTokenData?.price ? `$${(entry.marketCap * parseFloat(scoutTokenData.price)).toFixed(2)}` : formatNum(entry.marketCap)}</td>
                         <td className="py-2.5 px-2 text-right text-xs hidden md:table-cell" data-testid={`text-vol24-${entry.builder.id}`}>{formatNum(entry.volume24h)}</td>
                         <td className="py-2.5 px-2 text-right text-xs hidden lg:table-cell" data-testid={`text-market-backers-${entry.builder.id}`}>{entry.stats.backersCount}</td>
                         <td className="py-2.5 px-2 text-right hidden lg:table-cell">
                           {entry.sparkline7d && entry.sparkline7d.length > 1 && (
-                            <MiniSparkline data={entry.sparkline7d} color={pc >= 0 ? PRIMARY_HEX : "#ef4444"} />
+                            <MiniSparkline data={entry.sparkline7d} color={pc >= 0 ? "#22c55e" : "#ef4444"} />
                           )}
                         </td>
                         <td className="py-2.5 pl-2 text-right">
                           <button
                             onClick={() => requireAuth(() => setLockTarget(entry))}
-                            className="px-2.5 py-1 bg-primary/10 hover:bg-primary/20 text-primary text-xs rounded transition-colors inline-flex items-center gap-1 opacity-70 group-hover:opacity-100 cursor-pointer"
+                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded transition-colors inline-flex items-center gap-1 opacity-70 group-hover:opacity-100 cursor-pointer"
                             data-testid={`button-lock-${entry.builder.id}`}
                           >
-                            <Lock className="h-3 w-3" />
-                            Lock
+                            Buy
                           </button>
                         </td>
                       </tr>
