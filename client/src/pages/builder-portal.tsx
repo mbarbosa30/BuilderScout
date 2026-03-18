@@ -209,7 +209,7 @@ interface BuilderSnapshot {
 
 interface BuilderStatusData {
   percentiles: Record<string, number>;
-  bqiDimensions: { code: number; social: number; onchain: number; verification: number };
+  bqiDimensions: { code: number; social: number; onchain: number; verification: number; ecosystem: number };
   bqiScore: number;
   archetype: string;
   predictiveScore: number;
@@ -2764,10 +2764,11 @@ export default function BuilderPortal() {
                       </h2>
                       <div className="space-y-3">
                         {[
-                          { label: "Code", value: statusData.bqiDimensions.code, weight: "35%", color: "bg-blue-500" },
+                          { label: "Code", value: statusData.bqiDimensions.code, weight: "30%", color: "bg-blue-500" },
                           { label: "Social", value: statusData.bqiDimensions.social, weight: "25%", color: "bg-amber-500" },
                           { label: "Onchain", value: statusData.bqiDimensions.onchain, weight: "30%", color: "bg-purple-500" },
-                          { label: "Verification", value: statusData.bqiDimensions.verification, weight: "10%", color: "bg-emerald-500" },
+                          { label: "Verification", value: statusData.bqiDimensions.verification, weight: "5%", color: "bg-emerald-500" },
+                          { label: "Ecosystem", value: statusData.bqiDimensions.ecosystem, weight: "10%", color: "bg-teal-500" },
                         ].map((dim) => (
                           <div key={dim.label} data-testid={`bqi-dim-${dim.label.toLowerCase()}`}>
                             <div className="flex items-center justify-between mb-1">

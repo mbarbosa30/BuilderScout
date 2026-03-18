@@ -842,6 +842,7 @@ function registerBuilderRoutes(app: Express) {
           social: Math.round(bqiResult.dimensions.social * 100),
           onchain: Math.round(bqiResult.dimensions.onchain * 100),
           verification: Math.round(bqiResult.dimensions.verification * 100),
+          ecosystem: Math.round(bqiResult.dimensions.ecosystem * 100),
         },
         bqiScore: bqiResult.bqi,
         archetype: bqiResult.archetype,

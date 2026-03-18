@@ -565,7 +565,7 @@ export default function WhitepaperPage() {
                   <div className="border border-foreground/10 p-5" data-testid="card-wp-talent-radar">
                     <h4 className="font-mono text-sm font-medium text-foreground mb-3">Talent Radar</h4>
                     <p className="text-sm text-muted-foreground mb-3">
-                      AI-powered predictive scoring that measures code output, onchain deployments, social growth, and consistency across multiple platforms. Identifies high-potential builders by analyzing trajectory patterns — not just current metrics but rate of change and momentum. The Talent Radar score (0–100) is computed from four weighted components:
+                      AI-powered predictive scoring that measures code output, onchain deployments, social growth, and consistency across multiple platforms. Identifies high-potential builders by analyzing trajectory patterns — not just current metrics but rate of change and momentum. Momentum is computed purely from observed growth (no free baseline). The Talent Radar score (0–100) is computed from four weighted components:
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
                       <div className="border border-foreground/5 p-3" data-testid="card-wp-radar-strength">
@@ -589,7 +589,7 @@ export default function WhitepaperPage() {
                       <div className="border border-foreground/5 p-3" data-testid="card-wp-radar-consistency">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-violet-500 mb-1">Consistency Score (15%)</p>
                         <p className="text-xs text-muted-foreground">
-                          Measures breadth of activity across dimensions. A builder active on GitHub, onchain, and socially scores higher than one excelling in only one area. Rewards builders who maintain presence across multiple platforms rather than concentrating effort in a single channel.
+                          Measures whether builders show metric changes across snapshots rather than sporadic jumps. A builder with steady growth across multiple snapshots scores higher than one with long inactive gaps. Default for new builders with fewer than 2 snapshots is 0.25 (low confidence).
                         </p>
                       </div>
                     </div>
@@ -601,7 +601,7 @@ export default function WhitepaperPage() {
                   <div className="border border-foreground/10 p-5" data-testid="card-wp-bqi">
                     <h4 className="font-mono text-sm font-medium text-foreground mb-3">Builder Quality Index (BQI)</h4>
                     <p className="text-sm text-muted-foreground mb-3">
-                      Multi-dimensional scoring (0–100) that classifies builders into archetypes based on their strongest dimensions. Each archetype reflects a different builder profile, helping backers understand what kind of builder they're supporting:
+                      Multi-dimensional scoring (0–100) across five dimensions — Code (30%), Social (25%), Onchain (30%), Verification (5%), and Ecosystem Participation (10%). Includes Base ecosystem activity, recency signals (7-day contributions, monthly contract TX), and richer social metrics (Farcaster casts, GitHub followers). Classifies builders into archetypes based on their strongest dimensions with deterministic tie-breaking (Code &gt; Onchain &gt; Social):
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 font-mono text-xs">
                       <div className="border border-foreground/5 p-2.5 flex items-start gap-2" data-testid="card-wp-archetype-fullstack">
@@ -615,21 +615,21 @@ export default function WhitepaperPage() {
                         <span className="text-blue-500 shrink-0">02</span>
                         <div>
                           <p className="text-foreground font-medium">Code-First</p>
-                          <p className="text-muted-foreground/70">Highest dimension is code output — GitHub contributions, repos, stars, crypto commits. Builders who ship consistently and prioritize development.</p>
+                          <p className="text-muted-foreground/70">Highest dimension is code output — GitHub contributions, repos, stars, crypto commits, Base ecosystem commits, and 7-day activity. Builders who ship consistently and prioritize development.</p>
                         </div>
                       </div>
                       <div className="border border-foreground/5 p-2.5 flex items-start gap-2" data-testid="card-wp-archetype-social">
                         <span className="text-amber-500 shrink-0">03</span>
                         <div>
                           <p className="text-foreground font-medium">Social Builder</p>
-                          <p className="text-muted-foreground/70">Strongest in social metrics — Farcaster engagement, audience growth, community presence. Often founders, educators, or advocates.</p>
+                          <p className="text-muted-foreground/70">Strongest in social metrics — Farcaster followers and casts, GitHub followers, Twitter presence. Often founders, educators, or advocates.</p>
                         </div>
                       </div>
                       <div className="border border-foreground/5 p-2.5 flex items-start gap-2" data-testid="card-wp-archetype-onchain">
                         <span className="text-violet-500 shrink-0">04</span>
                         <div>
                           <p className="text-foreground font-medium">Onchain Native</p>
-                          <p className="text-muted-foreground/70">Leading dimension is onchain activity — contract deployments, transaction volume, active contracts. Builders who live and deploy onchain.</p>
+                          <p className="text-muted-foreground/70">Leading dimension is onchain activity — contract deployments, transaction volume, active contracts on mainnet and Base, plus monthly contract transaction recency. Builders who live and deploy onchain.</p>
                         </div>
                       </div>
                       <div className="border border-foreground/5 p-2.5 flex items-start gap-2" data-testid="card-wp-archetype-emerging">
@@ -641,7 +641,7 @@ export default function WhitepaperPage() {
                       </div>
                     </div>
                     <p className="text-xs text-muted-foreground mt-3">
-                      BQI scoring uses statistical normalization against the full builder population — each metric is compared to population percentiles, ensuring fair comparison regardless of ecosystem size.
+                      BQI scoring uses statistical normalization against the full builder population — each metric is compared to population percentiles, ensuring fair comparison regardless of ecosystem size. The Ecosystem Participation dimension (10%) rewards ENS ownership, LinkedIn verification, builder rewards earned, and wallet balance as signals of real ecosystem commitment.
                     </p>
                   </div>
 

@@ -101,43 +101,52 @@ function BqiSection() {
     <AccordionSection title="Builder Quality Index (BQI)" icon={Code} color="#3b82f6" testId="methodology-bqi">
       <div className="pt-3 space-y-4">
         <p className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed">
-          The BQI is a composite score (0–100) that measures builder quality across four dimensions, using percentile ranking against the full builder population.
+          The BQI is a composite score (0–100) that measures builder quality across five dimensions, using percentile ranking against the full builder population. Includes Base ecosystem activity, recency signals, and ecosystem participation.
         </p>
 
-        <FormulaBlock formula="BQI = Code × 35 + Social × 25 + Onchain × 30 + Verification × 10" testId="formula-bqi" />
+        <FormulaBlock formula="BQI = Code × 30 + Social × 25 + Onchain × 30 + Verification × 5 + Ecosystem × 10" testId="formula-bqi" />
 
         <WeightBar segments={[
-          { label: "Code", weight: 0.35, color: "#3b82f6" },
+          { label: "Code", weight: 0.30, color: "#3b82f6" },
           { label: "Social", weight: 0.25, color: "#f59e0b" },
           { label: "Onchain", weight: 0.30, color: "#8b5cf6" },
-          { label: "Verification", weight: 0.10, color: "#10b981" },
+          { label: "Verification", weight: 0.05, color: "#10b981" },
+          { label: "Ecosystem", weight: 0.10, color: "#14b8a6" },
         ]} />
 
         <div className="space-y-3">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-blue-400/80 font-medium mb-1.5">Code Dimension</p>
             <MetricTable testId="table-bqi-code" rows={[
-              { metric: "GitHub Contributions", weight: "40%", description: "Total contributions across repositories" },
-              { metric: "GitHub Stars", weight: "25%", description: "Stars received on repositories" },
-              { metric: "GitHub Repos", weight: "20%", description: "Number of public repositories" },
+              { metric: "GitHub Contributions", weight: "30%", description: "Total contributions across repositories" },
+              { metric: "GitHub Stars", weight: "15%", description: "Stars received on repositories" },
+              { metric: "GitHub Repos", weight: "10%", description: "Number of public repositories" },
               { metric: "Crypto Commits", weight: "15%", description: "Commits to crypto/web3 repositories" },
+              { metric: "Base Eco Commits", weight: "15%", description: "Commits to Base ecosystem repositories" },
+              { metric: "7-Day Contributions", weight: "15%", description: "Recent activity (last 7 days)" },
             ]} />
           </div>
 
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-amber-400/80 font-medium mb-1.5">Social Dimension</p>
             <MetricTable testId="table-bqi-social" rows={[
-              { metric: "Farcaster Followers", weight: "70%", description: "Percentile rank of follower count" },
-              { metric: "Twitter Presence", weight: "30%", description: "Binary: has Twitter handle linked" },
+              { metric: "Farcaster Followers", weight: "40%", description: "Percentile rank of follower count" },
+              { metric: "Farcaster Casts", weight: "25%", description: "Engagement via cast count" },
+              { metric: "GitHub Followers", weight: "20%", description: "Cross-platform social signal" },
+              { metric: "Twitter Presence", weight: "15%", description: "Binary: has Twitter handle linked" },
             ]} />
           </div>
 
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-violet-400/80 font-medium mb-1.5">Onchain Dimension</p>
             <MetricTable testId="table-bqi-onchain" rows={[
-              { metric: "Mainnet Contracts", weight: "50%", description: "Contracts deployed on mainnet" },
-              { metric: "Contract Transactions", weight: "35%", description: "Total transactions on deployed contracts" },
-              { metric: "Active Contracts", weight: "15%", description: "Contracts with recent activity" },
+              { metric: "Mainnet Contracts", weight: "25%", description: "Contracts deployed on mainnet" },
+              { metric: "Contract Transactions", weight: "15%", description: "Total transactions on deployed contracts" },
+              { metric: "Active Contracts", weight: "10%", description: "Contracts with recent activity" },
+              { metric: "Monthly Contract TX", weight: "10%", description: "Recency: contract transactions this month" },
+              { metric: "Base Contracts", weight: "15%", description: "Contracts deployed on Base" },
+              { metric: "Base Contract TX", weight: "15%", description: "Transaction volume on Base contracts" },
+              { metric: "Base Active Contracts", weight: "10%", description: "Active contracts on Base" },
             ]} />
           </div>
 
@@ -149,16 +158,26 @@ function BqiSection() {
               { metric: "World ID", weight: "30%", description: "World ID human verification" },
             ]} />
           </div>
+
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-teal-400/80 font-medium mb-1.5">Ecosystem Participation Dimension</p>
+            <MetricTable testId="table-bqi-ecosystem" rows={[
+              { metric: "Builder Rewards", weight: "35%", description: "Talent Protocol builder rewards earned (USD)" },
+              { metric: "ENS Ownership", weight: "25%", description: "Owns an ENS name" },
+              { metric: "Wallet Balance", weight: "25%", description: "Onchain wallet balance" },
+              { metric: "LinkedIn Verified", weight: "15%", description: "LinkedIn profile verification" },
+            ]} />
+          </div>
         </div>
 
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">Archetype Classification</p>
           <div className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed space-y-1">
             <p><span className="text-emerald-400">Full Stack</span> — All three dimensions (Code, Social, Onchain) ≥ 0.4</p>
-            <p><span className="text-blue-400">Code-First</span> — Code is the highest dimension (≥ 0.15)</p>
-            <p><span className="text-amber-400">Social Builder</span> — Social is the highest dimension (≥ 0.15)</p>
-            <p><span className="text-violet-400">Onchain Native</span> — Onchain is the highest dimension (≥ 0.15)</p>
-            <p><span className="text-slate-400">Emerging</span> — No dimension reaches the threshold</p>
+            <p><span className="text-blue-400">Code-First</span> — Code is the highest dimension (≥ 0.25 or 2+ dims &gt; 0.15)</p>
+            <p><span className="text-amber-400">Social Builder</span> — Social is the highest dimension (≥ 0.25 or 2+ dims &gt; 0.15)</p>
+            <p><span className="text-violet-400">Onchain Native</span> — Onchain is the highest dimension (≥ 0.25 or 2+ dims &gt; 0.15)</p>
+            <p><span className="text-slate-400">Emerging</span> — No dimension meets the threshold; ties broken by priority: Code &gt; Onchain &gt; Social</p>
           </div>
         </div>
       </div>
@@ -171,7 +190,7 @@ function TalentRadarSection() {
     <AccordionSection title="Talent Radar Score" icon={Target} color="#10b981" testId="methodology-radar">
       <div className="pt-3 space-y-4">
         <p className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed">
-          The Talent Radar identifies high-potential builders by combining current strength with growth trajectory over time. It uses builder snapshots to detect momentum and early signals of success.
+          The Talent Radar identifies high-potential builders by combining current strength with growth trajectory over time. It uses builder snapshots to detect momentum and early signals of success. Momentum is based purely on observed growth — no free baseline is added.
         </p>
 
         <FormulaBlock formula="Radar = Current Strength × 30 + Trajectory Momentum × 30 + Early Signal × 25 + Consistency × 15" testId="formula-radar" />
@@ -196,6 +215,14 @@ function TalentRadarSection() {
               { metric: "Active Contracts", weight: "10%", description: "Contracts with recent usage" },
               { metric: "GitHub Repositories", weight: "8%", description: "Public repositories" },
             ]} />
+          </div>
+
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">Component Details</p>
+            <div className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed space-y-1">
+              <p><span className="text-foreground/80 font-medium">Trajectory Momentum:</span> Computed from velocity and acceleration of metrics. Zero snapshots = 0 momentum (no free baseline). Reflects only observed growth.</p>
+              <p><span className="text-foreground/80 font-medium">Consistency:</span> Measures the fraction of snapshot intervals where metrics actually changed. Builders with steady growth across snapshots score higher than those with sporadic jumps. Default for &lt;2 snapshots: 0.25 (low confidence).</p>
+            </div>
           </div>
 
           <div>
@@ -459,7 +486,7 @@ function CompositeScoreSection() {
           <FormulaBlock formula="BIS = Talent Protocol × 15% + BQI × 25% + Snapshot BQI × 15% + Radar × 30% + Growth × 15%" testId="formula-bis" />
           <MetricTable testId="table-bis-components" rows={[
             { metric: "Talent Protocol Score", weight: "15%", description: "External reputation score from Talent Protocol" },
-            { metric: "BQI", weight: "25%", description: "Builder Quality Index (code + social + onchain + verification)" },
+            { metric: "BQI", weight: "25%", description: "Builder Quality Index (code + social + onchain + verification + ecosystem)" },
             { metric: "Snapshot BQI", weight: "15%", description: "Latest BQI from builder snapshot history" },
             { metric: "Talent Radar", weight: "30%", description: "Predictive score based on growth trajectory" },
             { metric: "Growth Trend", weight: "15%", description: "BQI improvement over last 3 snapshots" },

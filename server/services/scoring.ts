@@ -5,6 +5,7 @@ export interface BqiDimensions {
   social: number;
   onchain: number;
   verification: number;
+  ecosystem: number;
 }
 
 export interface BqiResult {
@@ -18,10 +19,20 @@ export interface PopulationArrays {
   ghStars: number[];
   ghRepos: number[];
   ghCrypto: number[];
+  gh7dContribs: number[];
+  ghBaseEco: number[];
+  ghFollowers: number[];
   fcFollowers: number[];
+  fcCasts: number[];
   contracts: number[];
   contractTx: number[];
   activeContracts: number[];
+  monthlyContractTx: number[];
+  baseContracts: number[];
+  baseContractTx: number[];
+  baseActiveContracts: number[];
+  walletBalance: number[];
+  builderRewards: number[];
 }
 
 export function getCredNumZero(builder: Builder, key: string): number {
@@ -44,30 +55,54 @@ export function buildPopulationArrays(allBuilders: Builder[]): PopulationArrays 
     ghStars: allBuilders.map(b => getCredNumZero(b, "githubStars")),
     ghRepos: allBuilders.map(b => getCredNumZero(b, "githubRepositories")),
     ghCrypto: allBuilders.map(b => getCredNumZero(b, "githubCryptoRepoCommits")),
+    gh7dContribs: allBuilders.map(b => getCredNumZero(b, "github7dContributions")),
+    ghBaseEco: allBuilders.map(b => getCredNumZero(b, "githubBaseEcoCommits")),
+    ghFollowers: allBuilders.map(b => getCredNumZero(b, "githubFollowers")),
     fcFollowers: allBuilders.map(b => getCredNumZero(b, "farcasterFollowers")),
+    fcCasts: allBuilders.map(b => getCredNumZero(b, "farcasterCasts")),
     contracts: allBuilders.map(b => getCredNumZero(b, "onchainMainnetContractsDeployed")),
     contractTx: allBuilders.map(b => getCredNumZero(b, "onchainTotalContractTx")),
     activeContracts: allBuilders.map(b => getCredNumZero(b, "onchainActiveContracts")),
+    monthlyContractTx: allBuilders.map(b => getCredNumZero(b, "onchainMonthlyContractTx")),
+    baseContracts: allBuilders.map(b => getCredNumZero(b, "baseMainnetContractsDeployed")),
+    baseContractTx: allBuilders.map(b => getCredNumZero(b, "baseTotalContractTx")),
+    baseActiveContracts: allBuilders.map(b => getCredNumZero(b, "baseActiveContracts")),
+    walletBalance: allBuilders.map(b => getCredNumZero(b, "onchainWalletBalance")),
+    builderRewards: allBuilders.map(b => getCredNumZero(b, "talentBuilderRewardsUsd")),
   };
 }
 
+const ARCHETYPE_PRIORITY: Array<{ key: "code" | "social" | "onchain"; label: string }> = [
+  { key: "code", label: "Code-First" },
+  { key: "onchain", label: "Onchain Native" },
+  { key: "social", label: "Social Builder" },
+];
+
 export function computeBqi(builder: Builder, pop: PopulationArrays): BqiResult {
   const codeScore = (
-    percentileRank(pop.ghContribs, getCredNumZero(builder, "githubTotalContributions")) * 0.4 +
-    percentileRank(pop.ghStars, getCredNumZero(builder, "githubStars")) * 0.25 +
-    percentileRank(pop.ghRepos, getCredNumZero(builder, "githubRepositories")) * 0.2 +
-    percentileRank(pop.ghCrypto, getCredNumZero(builder, "githubCryptoRepoCommits")) * 0.15
+    percentileRank(pop.ghContribs, getCredNumZero(builder, "githubTotalContributions")) * 0.30 +
+    percentileRank(pop.ghStars, getCredNumZero(builder, "githubStars")) * 0.15 +
+    percentileRank(pop.ghRepos, getCredNumZero(builder, "githubRepositories")) * 0.10 +
+    percentileRank(pop.ghCrypto, getCredNumZero(builder, "githubCryptoRepoCommits")) * 0.15 +
+    percentileRank(pop.ghBaseEco, getCredNumZero(builder, "githubBaseEcoCommits")) * 0.15 +
+    percentileRank(pop.gh7dContribs, getCredNumZero(builder, "github7dContributions")) * 0.15
   );
 
   const socialScore = (
-    percentileRank(pop.fcFollowers, getCredNumZero(builder, "farcasterFollowers")) * 0.7 +
-    (builder.twitterHandle ? 0.3 : 0)
+    percentileRank(pop.fcFollowers, getCredNumZero(builder, "farcasterFollowers")) * 0.40 +
+    percentileRank(pop.fcCasts, getCredNumZero(builder, "farcasterCasts")) * 0.25 +
+    percentileRank(pop.ghFollowers, getCredNumZero(builder, "githubFollowers")) * 0.20 +
+    (builder.twitterHandle ? 0.15 : 0)
   );
 
   const onchainScore = (
-    percentileRank(pop.contracts, getCredNumZero(builder, "onchainMainnetContractsDeployed")) * 0.5 +
-    percentileRank(pop.contractTx, getCredNumZero(builder, "onchainTotalContractTx")) * 0.35 +
-    percentileRank(pop.activeContracts, getCredNumZero(builder, "onchainActiveContracts")) * 0.15
+    percentileRank(pop.contracts, getCredNumZero(builder, "onchainMainnetContractsDeployed")) * 0.25 +
+    percentileRank(pop.contractTx, getCredNumZero(builder, "onchainTotalContractTx")) * 0.15 +
+    percentileRank(pop.activeContracts, getCredNumZero(builder, "onchainActiveContracts")) * 0.10 +
+    percentileRank(pop.monthlyContractTx, getCredNumZero(builder, "onchainMonthlyContractTx")) * 0.10 +
+    percentileRank(pop.baseContracts, getCredNumZero(builder, "baseMainnetContractsDeployed")) * 0.15 +
+    percentileRank(pop.baseContractTx, getCredNumZero(builder, "baseTotalContractTx")) * 0.15 +
+    percentileRank(pop.baseActiveContracts, getCredNumZero(builder, "baseActiveContracts")) * 0.10
   );
 
   const creds = builder.credentials as Record<string, unknown> | null;
@@ -78,21 +113,44 @@ export function computeBqi(builder: Builder, pop: PopulationArrays): BqiResult {
     (methods.includes("world_id_human") ? 0.3 : 0)
   );
 
+  const ensOwned = getCredNumZero(builder, "ensOwnership") > 0 ? 1 : 0;
+  const linkedinOk = getCredNumZero(builder, "linkedinVerified") > 0 ? 1 : 0;
+  const rewardsRank = percentileRank(pop.builderRewards, getCredNumZero(builder, "talentBuilderRewardsUsd"));
+  const balanceRank = percentileRank(pop.walletBalance, getCredNumZero(builder, "onchainWalletBalance"));
+  const ecosystemScore = (
+    ensOwned * 0.25 +
+    linkedinOk * 0.15 +
+    rewardsRank * 0.35 +
+    balanceRank * 0.25
+  );
+
   const bqi = Math.min(Math.round(
-    codeScore * 35 + socialScore * 25 + onchainScore * 30 + verifyScore * 10
+    codeScore * 30 + socialScore * 25 + onchainScore * 30 + verifyScore * 5 + ecosystemScore * 10
   ), 100);
 
-  const dimensions: BqiDimensions = { code: codeScore, social: socialScore, onchain: onchainScore, verification: verifyScore };
+  const dimensions: BqiDimensions = {
+    code: codeScore,
+    social: socialScore,
+    onchain: onchainScore,
+    verification: verifyScore,
+    ecosystem: ecosystemScore,
+  };
 
+  const dimScores: Record<string, number> = { code: codeScore, social: socialScore, onchain: onchainScore };
   const maxDim = Math.max(codeScore, socialScore, onchainScore);
   const aboveThreshold = [codeScore, socialScore, onchainScore].filter(d => d >= 0.4).length;
+  const aboveMinimal = [codeScore, socialScore, onchainScore].filter(d => d > 0.15).length;
 
   let archetype = "Emerging";
-  if (aboveThreshold >= 3) archetype = "Full Stack";
-  else if (maxDim >= 0.15) {
-    if (maxDim === codeScore) archetype = "Code-First";
-    else if (maxDim === socialScore) archetype = "Social Builder";
-    else archetype = "Onchain Native";
+  if (aboveThreshold >= 3) {
+    archetype = "Full Stack";
+  } else if (maxDim >= 0.25 || aboveMinimal >= 2) {
+    for (const entry of ARCHETYPE_PRIORITY) {
+      if (dimScores[entry.key] === maxDim) {
+        archetype = entry.label;
+        break;
+      }
+    }
   }
 
   return { bqi, archetype, dimensions };

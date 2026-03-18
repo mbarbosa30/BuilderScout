@@ -2450,19 +2450,20 @@ export async function registerRoutes(
       }
 
       const archetypeCounts: Record<string, number> = {};
-      const archetypeDimSums: Record<string, { code: number; social: number; onchain: number; verification: number; count: number }> = {};
+      const archetypeDimSums: Record<string, { code: number; social: number; onchain: number; verification: number; ecosystem: number; count: number }> = {};
       let bqiSum = 0;
       for (const [, v] of builderBqiMap) {
         bqiSum += v.bqi;
         archetypeCounts[v.archetype] = (archetypeCounts[v.archetype] || 0) + 1;
         if (!archetypeDimSums[v.archetype]) {
-          archetypeDimSums[v.archetype] = { code: 0, social: 0, onchain: 0, verification: 0, count: 0 };
+          archetypeDimSums[v.archetype] = { code: 0, social: 0, onchain: 0, verification: 0, ecosystem: 0, count: 0 };
         }
         const s = archetypeDimSums[v.archetype];
         s.code += v.dimensions.code;
         s.social += v.dimensions.social;
         s.onchain += v.dimensions.onchain;
         s.verification += v.dimensions.verification;
+        s.ecosystem += v.dimensions.ecosystem;
         s.count++;
       }
 
@@ -2479,6 +2480,7 @@ export async function registerRoutes(
         social: s.count > 0 ? Math.round(s.social / s.count * 100) : 0,
         onchain: s.count > 0 ? Math.round(s.onchain / s.count * 100) : 0,
         verification: s.count > 0 ? Math.round(s.verification / s.count * 100) : 0,
+        ecosystem: s.count > 0 ? Math.round(s.ecosystem / s.count * 100) : 0,
         color: ARCHETYPE_COLORS[name] || "#94a3b8",
       }));
 

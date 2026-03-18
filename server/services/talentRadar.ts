@@ -205,10 +205,10 @@ export function computeTalentRadar(
     }
 
     trajectoryMomentum = Math.max(0, Math.min(1,
-      weightedVelocity * 0.7 + weightedAccel * 0.3 + 0.3
+      weightedVelocity * 0.7 + weightedAccel * 0.3
     ));
   } else {
-    trajectoryMomentum = 0.3;
+    trajectoryMomentum = 0;
   }
 
   let earlySignalScore = 0;
@@ -233,17 +233,36 @@ export function computeTalentRadar(
   }
   earlySignalScore = totalSignals > 0 ? metSignals / totalSignals : 0;
 
-  let consistencyScore = 0.5;
+  let consistencyScore = 0.25;
   if (snapshotCount >= 2) {
     const sortedSnapshots = [...snapshots].sort(
       (a, b) => new Date(a.snapshotAt).getTime() - new Date(b.snapshotAt).getTime()
     );
-    let maxGapDays = 0;
+
+    let intervalsWithChange = 0;
+    let totalIntervals = 0;
+
     for (let i = 1; i < sortedSnapshots.length; i++) {
-      const gap = (new Date(sortedSnapshots[i].snapshotAt).getTime() - new Date(sortedSnapshots[i - 1].snapshotAt).getTime()) / (1000 * 60 * 60 * 24);
-      maxGapDays = Math.max(maxGapDays, gap);
+      totalIntervals++;
+      const prev = sortedSnapshots[i - 1];
+      const curr = sortedSnapshots[i];
+      const hasChange = METRIC_KEYS.some(key => {
+        const prevVal = getSnapshotMetric(prev, key);
+        const currVal = getSnapshotMetric(curr, key);
+        return currVal !== prevVal;
+      });
+      if (hasChange) intervalsWithChange++;
     }
-    consistencyScore = maxGapDays <= 3 ? 1.0 : maxGapDays <= 7 ? 0.8 : maxGapDays <= 14 ? 0.5 : 0.2;
+
+    const currentVsPrev = METRIC_KEYS.some(key => {
+      const lastSnapVal = getSnapshotMetric(sortedSnapshots[sortedSnapshots.length - 1], key);
+      const currentVal = getCredNum(creds, key);
+      return currentVal !== lastSnapVal;
+    });
+    totalIntervals++;
+    if (currentVsPrev) intervalsWithChange++;
+
+    consistencyScore = totalIntervals > 0 ? intervalsWithChange / totalIntervals : 0.25;
 
     const hasGrowth = METRIC_KEYS.some(key => {
       const first = getSnapshotMetric(sortedSnapshots[0], key);
@@ -251,11 +270,9 @@ export function computeTalentRadar(
       return last > first;
     });
     if (hasGrowth) {
-      consistencyScore = Math.min(1, consistencyScore + 0.15);
+      consistencyScore = Math.min(1, consistencyScore + 0.1);
       factorContributions.push({ factor: "Consistent activity growth", contribution: 0.1 });
     }
-  } else {
-    consistencyScore = 0.4;
   }
 
   const radarScore = Math.min(100, Math.max(0, Math.round(

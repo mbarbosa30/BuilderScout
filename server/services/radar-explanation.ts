@@ -19,7 +19,7 @@ interface RadarInput {
   bqi: number;
   archetype: string;
   predictiveScore: number;
-  dimensions: { code: number; social: number; onchain: number; verification: number };
+  dimensions: { code: number; social: number; onchain: number; verification: number; ecosystem: number };
   baselineStats: {
     avgScore: number;
     avgBqi: number;
@@ -68,7 +68,8 @@ function buildExplanationPrompt(input: RadarInput): string {
   - Code: ${Math.round(input.dimensions.code * 100)}%
   - Social: ${Math.round(input.dimensions.social * 100)}%
   - Onchain: ${Math.round(input.dimensions.onchain * 100)}%
-  - Verification: ${Math.round(input.dimensions.verification * 100)}%`);
+  - Verification: ${Math.round(input.dimensions.verification * 100)}%
+  - Ecosystem: ${Math.round(input.dimensions.ecosystem * 100)}%`);
 
   if (snap) {
     sections.push(`## Credential Trajectory (Latest Snapshot)

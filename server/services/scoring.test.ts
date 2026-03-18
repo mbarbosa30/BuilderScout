@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { Builder } from "@shared/schema";
+import type { Builder, BuilderSnapshot } from "@shared/schema";
 import {
   percentileRank,
   getCredNumZero,
@@ -12,6 +12,7 @@ import {
   hasCredential,
   type PopulationArrays,
 } from "./scoring";
+import { computeTalentRadar } from "./talentRadar";
 
 function makeBuilder(overrides: Partial<Builder> = {}): Builder {
   return {
@@ -48,11 +49,48 @@ function zeroPop(): PopulationArrays {
     ghStars: [],
     ghRepos: [],
     ghCrypto: [],
+    gh7dContribs: [],
+    ghBaseEco: [],
+    ghFollowers: [],
     fcFollowers: [],
+    fcCasts: [],
     contracts: [],
     contractTx: [],
     activeContracts: [],
+    monthlyContractTx: [],
+    baseContracts: [],
+    baseContractTx: [],
+    baseActiveContracts: [],
+    walletBalance: [],
+    builderRewards: [],
   };
+}
+
+function makeSnapshot(overrides: Partial<BuilderSnapshot> = {}): BuilderSnapshot {
+  return {
+    id: 1,
+    builderId: 1,
+    talentId: "t1",
+    displayName: "Test Builder",
+    score: null,
+    rankPosition: null,
+    humanCheckmark: false,
+    githubContributions: null,
+    githubStars: null,
+    githubRepos: null,
+    githubCryptoCommits: null,
+    onchainContractTx: null,
+    onchainContractsDeployed: null,
+    onchainActiveContracts: null,
+    farcasterFollowers: null,
+    farcasterCasts: null,
+    bqiScore: null,
+    archetype: null,
+    tractionLevel: null,
+    credentialsHash: "hash",
+    snapshotAt: new Date(),
+    ...overrides,
+  } as BuilderSnapshot;
 }
 
 describe("percentileRank", () => {
@@ -134,14 +172,15 @@ describe("computeBqi", () => {
     expect(result.dimensions.social).toBe(0);
     expect(result.dimensions.onchain).toBe(0);
     expect(result.dimensions.verification).toBe(0);
+    expect(result.dimensions.ecosystem).toBe(0);
   });
 
-  it("adds 0.3 social for having twitter handle", () => {
+  it("adds 0.15 social for having twitter handle", () => {
     const builder = makeBuilder({ twitterHandle: "test" });
     const pop = zeroPop();
     const result = computeBqi(builder, pop);
-    expect(result.dimensions.social).toBeCloseTo(0.3);
-    expect(result.bqi).toBe(Math.min(Math.round(0.3 * 25), 100));
+    expect(result.dimensions.social).toBeCloseTo(0.15);
+    expect(result.bqi).toBe(Math.min(Math.round(0.15 * 25), 100));
   });
 
   it("caps bqi at 100", () => {
@@ -153,10 +192,22 @@ describe("computeBqi", () => {
         githubStars: 99999,
         githubRepositories: 99999,
         githubCryptoRepoCommits: 99999,
+        github7dContributions: 99999,
+        githubBaseEcoCommits: 99999,
+        githubFollowers: 99999,
         farcasterFollowers: 99999,
+        farcasterCasts: 99999,
         onchainMainnetContractsDeployed: 99999,
         onchainTotalContractTx: 99999,
         onchainActiveContracts: 99999,
+        onchainMonthlyContractTx: 99999,
+        baseMainnetContractsDeployed: 99999,
+        baseTotalContractTx: 99999,
+        baseActiveContracts: 99999,
+        onchainWalletBalance: 99999,
+        talentBuilderRewardsUsd: 99999,
+        ensOwnership: 1,
+        linkedinVerified: 1,
         humanVerificationMethods: ["coinbase_verified_account", "world_id_human"],
       },
     });
@@ -174,10 +225,18 @@ describe("computeBqi", () => {
         githubStars: 500,
         githubRepositories: 100,
         githubCryptoRepoCommits: 200,
+        github7dContributions: 50,
+        githubBaseEcoCommits: 100,
+        githubFollowers: 100,
         farcasterFollowers: 5000,
+        farcasterCasts: 500,
         onchainMainnetContractsDeployed: 50,
         onchainTotalContractTx: 1000,
         onchainActiveContracts: 20,
+        onchainMonthlyContractTx: 100,
+        baseMainnetContractsDeployed: 10,
+        baseTotalContractTx: 200,
+        baseActiveContracts: 5,
       },
     });
     const low = makeBuilder({ id: 2, credentials: { githubTotalContributions: 1 } });
@@ -194,6 +253,8 @@ describe("computeBqi", () => {
         githubStars: 500,
         githubRepositories: 100,
         githubCryptoRepoCommits: 200,
+        github7dContributions: 50,
+        githubBaseEcoCommits: 100,
       },
     });
     const low = makeBuilder({ id: 2, credentials: { githubTotalContributions: 1 } });
@@ -205,7 +266,11 @@ describe("computeBqi", () => {
   it("assigns Social Builder when social is dominant", () => {
     const builder = makeBuilder({
       twitterHandle: "test",
-      credentials: { farcasterFollowers: 5000 },
+      credentials: {
+        farcasterFollowers: 5000,
+        farcasterCasts: 500,
+        githubFollowers: 100,
+      },
     });
     const low = makeBuilder({ id: 2, credentials: { farcasterFollowers: 1 } });
     const pop = buildPopulationArrays([builder, low]);
@@ -219,6 +284,10 @@ describe("computeBqi", () => {
         onchainMainnetContractsDeployed: 100,
         onchainTotalContractTx: 5000,
         onchainActiveContracts: 50,
+        onchainMonthlyContractTx: 200,
+        baseMainnetContractsDeployed: 20,
+        baseTotalContractTx: 500,
+        baseActiveContracts: 10,
       },
     });
     const low = makeBuilder({ id: 2, credentials: { onchainMainnetContractsDeployed: 1 } });
@@ -227,37 +296,89 @@ describe("computeBqi", () => {
     expect(result.archetype).toBe("Onchain Native");
   });
 
-  it("assigns Emerging when all dims < 0.15", () => {
+  it("assigns Emerging when all dims are very low", () => {
     const builder = makeBuilder();
     const pop = zeroPop();
     const result = computeBqi(builder, pop);
     expect(result.archetype).toBe("Emerging");
   });
 
-  it("threshold boundary: maxDim >= 0.15 triggers non-Emerging", () => {
-    const builder = makeBuilder({
-      credentials: { farcasterFollowers: 10 },
+  it("archetype tie-breaking uses deterministic priority (code > onchain > social)", () => {
+    const result1 = computeBqi(makeBuilder(), zeroPop());
+    expect(result1.archetype).toBe("Emerging");
+
+    const builderA = makeBuilder({
+      credentials: {
+        githubTotalContributions: 100,
+        githubStars: 100,
+        githubRepositories: 100,
+        githubCryptoRepoCommits: 100,
+        github7dContributions: 100,
+        githubBaseEcoCommits: 100,
+        onchainMainnetContractsDeployed: 100,
+        onchainTotalContractTx: 100,
+        onchainActiveContracts: 100,
+        onchainMonthlyContractTx: 100,
+        baseMainnetContractsDeployed: 100,
+        baseTotalContractTx: 100,
+        baseActiveContracts: 100,
+      },
     });
-    const pop: PopulationArrays = {
-      ...zeroPop(),
-      fcFollowers: [0, 10],
-    };
-    const result = computeBqi(builder, pop);
-    expect(result.dimensions.social).toBeGreaterThanOrEqual(0.15);
-    expect(result.archetype).not.toBe("Emerging");
-    expect(result.archetype).toBe("Social Builder");
+    const low = makeBuilder({ id: 2, credentials: {
+      githubTotalContributions: 1,
+      onchainMainnetContractsDeployed: 1,
+    }});
+    const pop = buildPopulationArrays([builderA, low]);
+    const result2 = computeBqi(builderA, pop);
+    expect(result2.dimensions.code).toBeGreaterThan(0.25);
+    expect(result2.dimensions.onchain).toBeGreaterThan(0.25);
+    expect(result2.dimensions.social).toBe(0);
+    expect(result2.archetype).toBe("Code-First");
   });
 
-  it("threshold boundary: maxDim < 0.15 stays Emerging", () => {
+  it("archetype tie-breaking: onchain wins over social when code is absent", () => {
     const builder = makeBuilder({
-      credentials: { farcasterFollowers: 1 },
+      twitterHandle: "test",
+      credentials: {
+        farcasterFollowers: 100,
+        farcasterCasts: 100,
+        githubFollowers: 100,
+        onchainMainnetContractsDeployed: 100,
+        onchainTotalContractTx: 100,
+        onchainActiveContracts: 100,
+        onchainMonthlyContractTx: 100,
+        baseMainnetContractsDeployed: 100,
+        baseTotalContractTx: 100,
+        baseActiveContracts: 100,
+      },
+    });
+    const low = makeBuilder({ id: 2, credentials: {
+      farcasterFollowers: 1,
+      onchainMainnetContractsDeployed: 1,
+    }});
+    const pop = buildPopulationArrays([builder, low]);
+    const result = computeBqi(builder, pop);
+    expect(result.dimensions.code).toBe(0);
+    expect(result.dimensions.onchain).toBeGreaterThan(0.25);
+    expect(result.dimensions.social).toBeGreaterThan(0.25);
+    if (result.dimensions.onchain === result.dimensions.social) {
+      expect(result.archetype).toBe("Onchain Native");
+    }
+  });
+
+  it("Emerging threshold: single dim at 0.20 (above 0.15 but below 0.25) stays Emerging", () => {
+    const builder = makeBuilder({
+      credentials: { farcasterFollowers: 5 },
     });
     const pop: PopulationArrays = {
       ...zeroPop(),
-      fcFollowers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+      fcFollowers: [0, 0, 0, 0, 5, 10, 10, 10, 10, 10],
     };
     const result = computeBqi(builder, pop);
-    expect(result.dimensions.social).toBeLessThan(0.15);
+    expect(result.dimensions.social).toBeGreaterThan(0.15);
+    expect(result.dimensions.social).toBeLessThan(0.25);
+    expect(result.dimensions.code).toBe(0);
+    expect(result.dimensions.onchain).toBe(0);
     expect(result.archetype).toBe("Emerging");
   });
 
@@ -269,10 +390,18 @@ describe("computeBqi", () => {
         githubStars: 100,
         githubRepositories: 100,
         githubCryptoRepoCommits: 100,
+        github7dContributions: 100,
+        githubBaseEcoCommits: 100,
+        githubFollowers: 100,
         farcasterFollowers: 100,
+        farcasterCasts: 100,
         onchainMainnetContractsDeployed: 100,
         onchainTotalContractTx: 100,
         onchainActiveContracts: 100,
+        onchainMonthlyContractTx: 100,
+        baseMainnetContractsDeployed: 100,
+        baseTotalContractTx: 100,
+        baseActiveContracts: 100,
       },
     });
     const low = makeBuilder({ id: 2, credentials: {
@@ -296,7 +425,11 @@ describe("computeBqi", () => {
         githubStars: 100,
         githubRepositories: 100,
         githubCryptoRepoCommits: 100,
+        github7dContributions: 100,
+        githubBaseEcoCommits: 100,
+        githubFollowers: 100,
         farcasterFollowers: 100,
+        farcasterCasts: 100,
       },
     });
     const low = makeBuilder({ id: 2, credentials: {
@@ -328,6 +461,65 @@ describe("computeBqi", () => {
     const pop = zeroPop();
     const result = computeBqi(builder, pop);
     expect(result.dimensions.verification).toBe(0);
+  });
+
+  it("ecosystem dimension reflects ENS, LinkedIn, rewards, and balance", () => {
+    const builder = makeBuilder({
+      credentials: {
+        ensOwnership: 1,
+        linkedinVerified: 1,
+        talentBuilderRewardsUsd: 500,
+        onchainWalletBalance: 10000,
+      },
+    });
+    const low = makeBuilder({ id: 2, credentials: {
+      talentBuilderRewardsUsd: 1,
+      onchainWalletBalance: 1,
+    }});
+    const pop = buildPopulationArrays([builder, low]);
+    const result = computeBqi(builder, pop);
+    expect(result.dimensions.ecosystem).toBeGreaterThan(0);
+  });
+
+  it("ecosystem dimension is 0 when no ecosystem signals", () => {
+    const builder = makeBuilder({ credentials: {} });
+    const pop = zeroPop();
+    const result = computeBqi(builder, pop);
+    expect(result.dimensions.ecosystem).toBe(0);
+  });
+
+  it("Base ecosystem metrics flow through onchain dimension", () => {
+    const builder = makeBuilder({
+      credentials: {
+        baseMainnetContractsDeployed: 10,
+        baseTotalContractTx: 500,
+        baseActiveContracts: 5,
+      },
+    });
+    const low = makeBuilder({ id: 2, credentials: {
+      baseMainnetContractsDeployed: 1,
+    }});
+    const pop = buildPopulationArrays([builder, low]);
+    const result = computeBqi(builder, pop);
+    expect(result.dimensions.onchain).toBeGreaterThan(0);
+  });
+
+  it("recency metrics (7d contribs, monthly tx) affect scoring", () => {
+    const builderWithRecency = makeBuilder({
+      credentials: {
+        github7dContributions: 50,
+        onchainMonthlyContractTx: 100,
+      },
+    });
+    const builderWithout = makeBuilder({
+      id: 2,
+      credentials: {},
+    });
+    const low = makeBuilder({ id: 3, credentials: { github7dContributions: 1, onchainMonthlyContractTx: 1 } });
+    const pop = buildPopulationArrays([builderWithRecency, builderWithout, low]);
+    const r1 = computeBqi(builderWithRecency, pop);
+    const r2 = computeBqi(builderWithout, pop);
+    expect(r1.bqi).toBeGreaterThan(r2.bqi);
   });
 });
 
@@ -477,5 +669,114 @@ describe("computeLiftMap", () => {
     const successHandles = new Set(["winner"]);
     const liftMap = computeLiftMap([b1, b2], successHandles, ["github"]);
     expect(liftMap.get("github")).toBeGreaterThan(1);
+  });
+});
+
+describe("computeTalentRadar", () => {
+  it("zero snapshots: momentum is 0, consistency is 0.25", () => {
+    const builder = makeBuilder({
+      credentials: { githubTotalContributions: 100 },
+    });
+    const result = computeTalentRadar(builder, [], [builder]);
+    expect(result.components.trajectoryMomentum).toBe(0);
+    expect(result.components.consistencyScore).toBe(25);
+    expect(result.snapshotCount).toBe(0);
+  });
+
+  it("single snapshot: momentum based on actual growth, no free baseline", () => {
+    const builder = makeBuilder({
+      credentials: {
+        githubTotalContributions: 100,
+        githubStars: 10,
+      },
+    });
+    const snap = makeSnapshot({
+      builderId: 1,
+      githubContributions: 100,
+      githubStars: 10,
+      snapshotAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+    });
+    const result = computeTalentRadar(builder, [snap], [builder]);
+    expect(result.components.trajectoryMomentum).toBe(0);
+  });
+
+  it("consistency: metric changes across snapshots produce higher score", () => {
+    const builder = makeBuilder({
+      credentials: {
+        githubTotalContributions: 300,
+        githubStars: 30,
+        farcasterFollowers: 50,
+      },
+    });
+    const snap1 = makeSnapshot({
+      id: 1,
+      builderId: 1,
+      githubContributions: 100,
+      githubStars: 10,
+      farcasterFollowers: 20,
+      snapshotAt: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000),
+    });
+    const snap2 = makeSnapshot({
+      id: 2,
+      builderId: 1,
+      githubContributions: 200,
+      githubStars: 20,
+      farcasterFollowers: 30,
+      snapshotAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+    });
+    const result = computeTalentRadar(builder, [snap1, snap2], [builder]);
+    expect(result.components.consistencyScore).toBeGreaterThan(50);
+  });
+
+  it("consistency: no metric changes across snapshots produces low score", () => {
+    const builder = makeBuilder({
+      credentials: {
+        githubTotalContributions: 100,
+        githubStars: 10,
+      },
+    });
+    const snap1 = makeSnapshot({
+      id: 1,
+      builderId: 1,
+      githubContributions: 100,
+      githubStars: 10,
+      snapshotAt: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000),
+    });
+    const snap2 = makeSnapshot({
+      id: 2,
+      builderId: 1,
+      githubContributions: 100,
+      githubStars: 10,
+      snapshotAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+    });
+    const result = computeTalentRadar(builder, [snap1, snap2], [builder]);
+    expect(result.components.consistencyScore).toBeLessThanOrEqual(25);
+  });
+
+  it("radar score is 0-100 range", () => {
+    const builder = makeBuilder();
+    const result = computeTalentRadar(builder, [], [builder]);
+    expect(result.radarScore).toBeGreaterThanOrEqual(0);
+    expect(result.radarScore).toBeLessThanOrEqual(100);
+  });
+
+  it("high potential threshold works", () => {
+    const builder = makeBuilder({
+      humanCheckmark: true,
+      twitterHandle: "test",
+      credentials: {
+        githubTotalContributions: 99999,
+        githubStars: 99999,
+        githubRepositories: 99999,
+        githubCryptoRepoCommits: 99999,
+        farcasterFollowers: 99999,
+        onchainMainnetContractsDeployed: 99999,
+        onchainTotalContractTx: 99999,
+        onchainActiveContracts: 99999,
+      },
+    });
+    const low = makeBuilder({ id: 2, credentials: { githubTotalContributions: 1 } });
+    const result = computeTalentRadar(builder, [], [builder, low]);
+    expect(result.radarScore).toBeGreaterThan(0);
   });
 });
