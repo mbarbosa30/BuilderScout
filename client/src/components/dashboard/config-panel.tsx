@@ -81,6 +81,7 @@ export function ConfigPanel({ configData, updateConfig, isAdmin }: ConfigPanelPr
   };
 
   const AI_MODELS = [
+    { value: "grok-4-20-beta", label: "Grok 4.20 Beta", desc: "Latest multi-agent reasoning, 2M context" },
     { value: "grok-4-1-fast", label: "Grok 4.1 Fast", desc: "Latest frontier model, 2M context" },
     { value: "grok-4", label: "Grok 4", desc: "Flagship, most intelligent" },
     { value: "grok-3", label: "Grok 3", desc: "Superior reasoning" },
