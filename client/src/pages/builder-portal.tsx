@@ -644,7 +644,21 @@ export default function BuilderPortal() {
   });
 
   const profileId = profile?.id;
-  const { data: radarData } = useQuery<TalentRadarData>({
+
+  const { data: marketStats } = useQuery<{ normalizedScore: number } | null>({
+    queryKey: ["/api/public/builders", profileId, "profile", "marketStats"],
+    queryFn: async () => {
+      if (!profileId) throw new Error("No profile ID");
+      const res = await fetch(`/api/public/builders/${profileId}/profile`);
+      if (!res.ok) throw new Error("Failed to fetch public profile");
+      const json = await res.json() as { marketStats?: { normalizedScore: number } | null };
+      return json.marketStats ?? null;
+    },
+    enabled: !!profileId,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: radarData, isLoading: radarLoading } = useQuery<TalentRadarData>({
     queryKey: ["/api/talent-radar", profileId],
     queryFn: async () => {
       if (!profileId) throw new Error("No profile ID");
@@ -656,7 +670,7 @@ export default function BuilderPortal() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: snapshots } = useQuery<BuilderSnapshot[]>({
+  const { data: snapshots, isLoading: snapshotsLoading } = useQuery<BuilderSnapshot[]>({
     queryKey: ["/api/builders", profileId, "snapshots"],
     queryFn: async () => {
       if (!profileId) throw new Error("No profile ID");
@@ -1636,7 +1650,11 @@ export default function BuilderPortal() {
                           <BarChart3 className="h-3.5 w-3.5 text-emerald-500/70" />
                           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">BQI Score</p>
                         </div>
-                        <p className="font-mono text-lg font-semibold" data-testid="text-bqi-score">{latestSnapshot?.bqiScore ?? "—"}</p>
+                        {snapshotsLoading ? (
+                          <div className="h-7 w-12 bg-muted animate-pulse mt-1" />
+                        ) : (
+                          <p className="font-mono text-lg font-semibold" data-testid="text-bqi-score">{latestSnapshot?.bqiScore ?? "—"}</p>
+                        )}
                         <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">{latestSnapshot?.archetype ?? "Builder Quality Index"}</p>
                       </div>
                       <div className="border border-border bg-background/50 p-3" data-testid="score-card-radar">
@@ -1644,11 +1662,17 @@ export default function BuilderPortal() {
                           <Target className="h-3.5 w-3.5 text-emerald-500/70" />
                           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Radar Score</p>
                         </div>
-                        <p className="font-mono text-lg font-semibold" data-testid="text-radar-score">{radarData?.radarScore ?? "—"}</p>
-                        {radarData && (
-                          <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
-                            {radarData.confidence} · {radarData.highPotential ? "High Potential" : "Standard"}
-                          </p>
+                        {radarLoading ? (
+                          <div className="h-7 w-12 bg-muted animate-pulse mt-1" />
+                        ) : (
+                          <>
+                            <p className="font-mono text-lg font-semibold" data-testid="text-radar-score">{radarData?.radarScore ?? "—"}</p>
+                            {radarData && (
+                              <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
+                                {radarData.confidence} · {radarData.highPotential ? "High Potential" : "Standard"}
+                              </p>
+                            )}
+                          </>
                         )}
                       </div>
                       <div className="border border-border bg-background/50 p-3" data-testid="score-card-market">
@@ -1657,14 +1681,9 @@ export default function BuilderPortal() {
                           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Market Score</p>
                         </div>
                         <p className="font-mono text-lg font-semibold" data-testid="text-market-score">
-                          {tokenData?.priceUsd ? `$${parseFloat(tokenData.priceUsd).toFixed(4)}` : "—"}
+                          {marketStats?.normalizedScore != null ? marketStats.normalizedScore.toFixed(1) : "—"}
                         </p>
-                        {tokenData?.priceChange24h != null && (
-                          <p className={`font-mono text-[10px] mt-0.5 flex items-center gap-0.5 ${tokenData.priceChange24h >= 0 ? "text-green-500" : "text-red-500"}`}>
-                            {tokenData.priceChange24h >= 0 ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}
-                            {tokenData.priceChange24h.toFixed(1)}% 24h
-                          </p>
-                        )}
+                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Conviction Market</p>
                       </div>
                     </div>
                   </section>
@@ -1675,94 +1694,109 @@ export default function BuilderPortal() {
                         <Star className="h-4 w-4" /> Builder Credentials
                       </h2>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                        {githubCredentials && (
-                          <>
-                            <div className="border border-border bg-background/50 p-3" data-testid="credential-github-contributions">
-                              <div className="flex items-center gap-2 mb-1">
-                                <Code className="h-3.5 w-3.5 text-emerald-500/70" />
-                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Contributions</p>
-                              </div>
-                              <p className="font-mono text-lg font-semibold">{githubCredentials.contributions?.toLocaleString() ?? "—"}</p>
-                              <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">GitHub total</p>
+                        {githubCredentials?.contributions != null && (
+                          <div className="border border-border bg-background/50 p-3" data-testid="credential-github-contributions">
+                            <div className="flex items-center gap-2 mb-1">
+                              <Code className="h-3.5 w-3.5 text-emerald-500/70" />
+                              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Contributions</p>
                             </div>
-                            <div className="border border-border bg-background/50 p-3" data-testid="credential-github-stars">
-                              <div className="flex items-center gap-2 mb-1">
-                                <Star className="h-3.5 w-3.5 text-emerald-500/70" />
-                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Stars</p>
-                              </div>
-                              <p className="font-mono text-lg font-semibold">{githubCredentials.stars?.toLocaleString() ?? "—"}</p>
-                              <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">GitHub repos</p>
-                            </div>
-                            <div className="border border-border bg-background/50 p-3" data-testid="credential-github-repos">
-                              <div className="flex items-center gap-2 mb-1">
-                                <FolderOpen className="h-3.5 w-3.5 text-emerald-500/70" />
-                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Public Repos</p>
-                              </div>
-                              <p className="font-mono text-lg font-semibold">{githubCredentials.repos?.toLocaleString() ?? "—"}</p>
-                            </div>
-                            {githubCredentials.cryptoCommits != null && (
-                              <div className="border border-border bg-background/50 p-3" data-testid="credential-crypto-commits">
-                                <div className="flex items-center gap-2 mb-1">
-                                  <Globe className="h-3.5 w-3.5 text-emerald-500/70" />
-                                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Crypto Commits</p>
-                                </div>
-                                <p className="font-mono text-lg font-semibold">{githubCredentials.cryptoCommits.toLocaleString()}</p>
-                                <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Web3 repos</p>
-                              </div>
-                            )}
-                          </>
+                            <p className="font-mono text-lg font-semibold">{githubCredentials.contributions.toLocaleString()}</p>
+                            <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">GitHub total</p>
+                          </div>
                         )}
-                        {onchainCredentials && (
-                          <>
-                            <div className="border border-border bg-background/50 p-3" data-testid="credential-onchain-tx">
-                              <div className="flex items-center gap-2 mb-1">
-                                <Activity className="h-3.5 w-3.5 text-emerald-500/70" />
-                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Contract Tx</p>
-                              </div>
-                              <p className="font-mono text-lg font-semibold">{onchainCredentials.transactions?.toLocaleString() ?? "—"}</p>
-                              <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Onchain total</p>
+                        {githubCredentials?.stars != null && (
+                          <div className="border border-border bg-background/50 p-3" data-testid="credential-github-stars">
+                            <div className="flex items-center gap-2 mb-1">
+                              <Star className="h-3.5 w-3.5 text-emerald-500/70" />
+                              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Stars</p>
                             </div>
-                            {onchainCredentials.contractsDeployed != null && (
-                              <div className="border border-border bg-background/50 p-3" data-testid="credential-contracts-deployed">
-                                <div className="flex items-center gap-2 mb-1">
-                                  <Rocket className="h-3.5 w-3.5 text-emerald-500/70" />
-                                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Deployed</p>
-                                </div>
-                                <p className="font-mono text-lg font-semibold">{onchainCredentials.contractsDeployed.toLocaleString()}</p>
-                                <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Mainnet contracts</p>
-                              </div>
-                            )}
-                          </>
+                            <p className="font-mono text-lg font-semibold">{githubCredentials.stars.toLocaleString()}</p>
+                            <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">GitHub repos</p>
+                          </div>
                         )}
-                        {socialCredentials && (
-                          <>
-                            {socialCredentials.followers != null && (
-                              <div className="border border-border bg-background/50 p-3" data-testid="credential-farcaster-followers">
-                                <div className="flex items-center gap-2 mb-1">
-                                  <Users className="h-3.5 w-3.5 text-emerald-500/70" />
-                                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">FC Followers</p>
-                                </div>
-                                <p className="font-mono text-lg font-semibold">{socialCredentials.followers.toLocaleString()}</p>
-                                <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Farcaster</p>
-                              </div>
-                            )}
-                            {socialCredentials.casts != null && (
-                              <div className="border border-border bg-background/50 p-3" data-testid="credential-farcaster-casts">
-                                <div className="flex items-center gap-2 mb-1">
-                                  <MessageCircle className="h-3.5 w-3.5 text-emerald-500/70" />
-                                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Casts</p>
-                                </div>
-                                <p className="font-mono text-lg font-semibold">{socialCredentials.casts.toLocaleString()}</p>
-                                <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Farcaster</p>
-                              </div>
-                            )}
-                          </>
+                        {githubCredentials?.repos != null && (
+                          <div className="border border-border bg-background/50 p-3" data-testid="credential-github-repos">
+                            <div className="flex items-center gap-2 mb-1">
+                              <FolderOpen className="h-3.5 w-3.5 text-emerald-500/70" />
+                              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Public Repos</p>
+                            </div>
+                            <p className="font-mono text-lg font-semibold">{githubCredentials.repos.toLocaleString()}</p>
+                          </div>
+                        )}
+                        {githubCredentials?.cryptoCommits != null && (
+                          <div className="border border-border bg-background/50 p-3" data-testid="credential-crypto-commits">
+                            <div className="flex items-center gap-2 mb-1">
+                              <Globe className="h-3.5 w-3.5 text-emerald-500/70" />
+                              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Crypto Commits</p>
+                            </div>
+                            <p className="font-mono text-lg font-semibold">{githubCredentials.cryptoCommits.toLocaleString()}</p>
+                            <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Web3 repos</p>
+                          </div>
+                        )}
+                        {onchainCredentials?.transactions != null && (
+                          <div className="border border-border bg-background/50 p-3" data-testid="credential-onchain-tx">
+                            <div className="flex items-center gap-2 mb-1">
+                              <Activity className="h-3.5 w-3.5 text-emerald-500/70" />
+                              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Contract Tx</p>
+                            </div>
+                            <p className="font-mono text-lg font-semibold">{onchainCredentials.transactions.toLocaleString()}</p>
+                            <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Onchain total</p>
+                          </div>
+                        )}
+                        {onchainCredentials?.contractsDeployed != null && (
+                          <div className="border border-border bg-background/50 p-3" data-testid="credential-contracts-deployed">
+                            <div className="flex items-center gap-2 mb-1">
+                              <Rocket className="h-3.5 w-3.5 text-emerald-500/70" />
+                              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Deployed</p>
+                            </div>
+                            <p className="font-mono text-lg font-semibold">{onchainCredentials.contractsDeployed.toLocaleString()}</p>
+                            <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Mainnet contracts</p>
+                          </div>
+                        )}
+                        {socialCredentials?.followers != null && (
+                          <div className="border border-border bg-background/50 p-3" data-testid="credential-farcaster-followers">
+                            <div className="flex items-center gap-2 mb-1">
+                              <Users className="h-3.5 w-3.5 text-emerald-500/70" />
+                              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">FC Followers</p>
+                            </div>
+                            <p className="font-mono text-lg font-semibold">{socialCredentials.followers.toLocaleString()}</p>
+                            <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Farcaster</p>
+                          </div>
+                        )}
+                        {socialCredentials?.casts != null && (
+                          <div className="border border-border bg-background/50 p-3" data-testid="credential-farcaster-casts">
+                            <div className="flex items-center gap-2 mb-1">
+                              <MessageCircle className="h-3.5 w-3.5 text-emerald-500/70" />
+                              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Casts</p>
+                            </div>
+                            <p className="font-mono text-lg font-semibold">{socialCredentials.casts.toLocaleString()}</p>
+                            <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Farcaster</p>
+                          </div>
                         )}
                       </div>
                     </section>
                   )}
 
-                  {radarData && radarData.components && (
+                  {radarLoading && profileId && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-talent-radar-loading">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
+                        <Target className="h-4 w-4" /> Talent Radar
+                      </h2>
+                      <div className="space-y-3">
+                        {[1, 2, 3, 4].map((i) => (
+                          <div key={i}>
+                            <div className="flex items-center justify-between mb-1">
+                              <div className="h-3 w-24 bg-muted animate-pulse" />
+                              <div className="h-3 w-8 bg-muted animate-pulse" />
+                            </div>
+                            <div className="h-1.5 bg-muted animate-pulse" />
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {!radarLoading && radarData && radarData.components && (
                     <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-talent-radar">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-1 flex items-center gap-2">
                         <Target className="h-4 w-4" /> Talent Radar
