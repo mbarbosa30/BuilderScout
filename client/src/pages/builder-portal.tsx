@@ -692,6 +692,7 @@ export default function BuilderPortal() {
   interface MarketLeaderboardEntry {
     stats: { id: number; builderId: number; totalScoutLocked: number; totalShares: number; sharePrice: number; normalizedScore: number; backersCount: number; updatedAt: string };
     builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null };
+    priceChange24h: number;
   }
 
   interface MarketOverview {
