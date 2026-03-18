@@ -385,7 +385,48 @@ export default function Landing() {
                   <p className="font-mono text-sm text-red-400/60">Failed to load builders</p>
                 </div>
               )}
-              <div className="overflow-x-auto">
+              {/* Mobile card layout */}
+              <div className="sm:hidden space-y-3" data-testid="cards-top-builders-mobile">
+                {topBuilders.map((entry, i) => {
+                  const pc = entry.priceChange24h ?? 0;
+                  return (
+                    <a
+                      key={entry.builder.id}
+                      href={`/builder/${entry.builder.id}`}
+                      className="block border border-foreground/10 p-3 hover:bg-foreground/[0.02] transition-colors"
+                      data-testid={`card-top-builder-mobile-${entry.builder.id}`}
+                    >
+                      <div className="flex items-center gap-3 mb-2">
+                        <span className="font-mono text-xs text-muted-foreground/40 w-5 shrink-0">{i + 1}</span>
+                        {entry.builder.imageUrl ? (
+                          <img src={entry.builder.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover border border-foreground/10 shrink-0" />
+                        ) : (
+                          <div className="h-8 w-8 rounded-full bg-emerald-500/20 flex items-center justify-center text-xs font-bold text-emerald-500 shrink-0">
+                            {entry.builder.displayName.charAt(0)}
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="font-mono text-sm font-medium truncate">{entry.builder.displayName}</p>
+                          {entry.builder.twitterHandle && (
+                            <p className="font-mono text-[10px] text-muted-foreground/40 truncate">@{entry.builder.twitterHandle}</p>
+                          )}
+                        </div>
+                        <span className="text-emerald-500 font-mono font-semibold text-sm" data-testid={`text-top-score-mobile-${entry.builder.id}`}>{entry.stats.normalizedScore.toFixed(1)}</span>
+                      </div>
+                      <div className="flex items-center justify-between pl-8 font-mono text-[11px]">
+                        <span className="text-muted-foreground/60">Price: <span className="text-foreground" data-testid={`text-top-price-mobile-${entry.builder.id}`}>{entry.stats.sharePrice.toFixed(4)}</span></span>
+                        <span className={`font-medium ${pc >= 0 ? "text-green-500" : "text-red-500"}`} data-testid={`text-top-change-mobile-${entry.builder.id}`}>
+                          {pc >= 0 ? "+" : ""}{pc.toFixed(1)}%
+                        </span>
+                        <span className="text-muted-foreground/60">{formatScoutAmount(entry.stats.totalScoutLocked)} locked</span>
+                      </div>
+                    </a>
+                  );
+                })}
+              </div>
+
+              {/* Desktop table layout */}
+              <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full font-mono text-sm" data-testid="table-top-builders">
                   <thead>
                     <tr className="border-b border-foreground/10">
@@ -393,7 +434,7 @@ export default function Landing() {
                       <th className="text-left py-2 pr-4 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Builder</th>
                       <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Score</th>
                       <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Price</th>
-                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden sm:table-cell">24h</th>
+                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">24h</th>
                       <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden md:table-cell">Locked</th>
                       <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden md:table-cell">Backers</th>
                       <th className="text-right py-2 pl-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden lg:table-cell">7d</th>
@@ -430,7 +471,7 @@ export default function Landing() {
                             <span className="text-emerald-500 font-semibold" data-testid={`text-top-score-${entry.builder.id}`}>{entry.stats.normalizedScore.toFixed(1)}</span>
                           </td>
                           <td className="py-2.5 px-3 text-right text-xs" data-testid={`text-top-price-${entry.builder.id}`}>{entry.stats.sharePrice.toFixed(4)}</td>
-                          <td className="py-2.5 px-3 text-right hidden sm:table-cell">
+                          <td className="py-2.5 px-3 text-right">
                             <span className={`text-xs font-medium ${pc >= 0 ? "text-green-500" : "text-red-500"}`} data-testid={`text-top-change-${entry.builder.id}`}>
                               {pc >= 0 ? "+" : ""}{pc.toFixed(1)}%
                             </span>
