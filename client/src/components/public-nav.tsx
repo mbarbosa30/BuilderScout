@@ -22,15 +22,6 @@ interface ScoutSummary {
   marketCap: number | null;
 }
 
-interface ScoutBalance {
-  id: number;
-  userId: string;
-  balance: number;
-  totalDeposited: number;
-  totalWithdrawn: number;
-  lastClaimedAt: string | null;
-}
-
 function formatScoutPrice(price: string | null): string {
   if (!price) return "—";
   const num = parseFloat(price);
@@ -41,12 +32,6 @@ function formatScoutPrice(price: string | null): string {
   return `$${num.toFixed(2)}`;
 }
 
-function formatScoutBalance(balance: number): string {
-  if (balance === 0) return "0 SCOUT";
-  if (balance >= 1_000_000) return `${(balance / 1_000_000).toFixed(1)}M SCOUT`;
-  if (balance >= 1_000) return `${balance.toLocaleString()} SCOUT`;
-  return `${balance} SCOUT`;
-}
 
 function ScoutPricePill({ price, priceChange24h }: { price: string | null; priceChange24h: number | null }) {
   const isPositive = priceChange24h !== null && priceChange24h > 0;
@@ -88,12 +73,7 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
     retry: 1,
   });
 
-  const { data: scoutBalance, isLoading: balanceLoading } = useQuery<ScoutBalance>({
-    queryKey: ["/api/market/balance"],
-    enabled: isAuthenticated && isConnected,
-    staleTime: 30_000,
-    retry: 1,
-  });
+
 
   return (
     <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10" data-testid="nav-public">
@@ -118,6 +98,7 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
               {link.label}
             </a>
           ))}
+          <span className="text-foreground/20">|</span>
           <ScoutPricePill
             price={scoutSummary?.price ?? null}
             priceChange24h={scoutSummary?.priceChange24h ?? null}
@@ -133,14 +114,6 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
               <User className="h-3 w-3" />
               Portal
             </a>
-          )}
-          {isAuthenticated && isConnected && (
-            <span
-              className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground"
-              data-testid="nav-scout-balance"
-            >
-              {balanceLoading ? "— SCOUT" : scoutBalance ? formatScoutBalance(scoutBalance.balance) : "0 SCOUT"}
-            </span>
           )}
           {isWrongChain && (
             <button
@@ -220,14 +193,6 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
                 priceChange24h={scoutSummary?.priceChange24h ?? null}
               />
             </div>
-            {isAuthenticated && isConnected && (
-              <div className="flex items-center justify-between py-1" data-testid="nav-mobile-scout-balance">
-                <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">Balance</span>
-                <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-foreground/70">
-                  {balanceLoading ? "— SCOUT" : scoutBalance ? formatScoutBalance(scoutBalance.balance) : "0 SCOUT"}
-                </span>
-              </div>
-            )}
           </div>
         </div>
       )}
