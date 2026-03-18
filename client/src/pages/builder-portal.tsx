@@ -1443,17 +1443,20 @@ export default function BuilderPortal() {
               )}
               <div className="min-w-0">
                 <p className="font-medium text-sm truncate">{profile.displayName}</p>
-                <div className="flex items-center gap-2 font-mono text-[10px] text-muted-foreground" data-testid="sidebar-score-primary">
-                  {marketStats?.normalizedScore != null && <span className="text-foreground font-medium">{marketStats.normalizedScore.toFixed(1)} mkt</span>}
-                  {profile.score != null && <span className="text-muted-foreground/60">{profile.score} tp</span>}
+                <div className="flex items-center gap-2 font-mono text-[10px] text-foreground font-medium" data-testid="sidebar-score-primary">
+                  <span>{marketStats?.normalizedScore != null ? marketStats.normalizedScore.toFixed(1) : "—"}</span>
+                  <span className="text-muted-foreground/40 font-normal">Market Score</span>
                   {profile.rankPosition && (
                     <>
                       <span className="text-foreground/20">|</span>
-                      <span>#{profile.rankPosition}</span>
+                      <span className="text-muted-foreground font-normal">#{profile.rankPosition}</span>
                     </>
                   )}
                   {profile.humanCheckmark && <Shield className="h-3 w-3 text-green-500" />}
                 </div>
+                {profile.score != null && (
+                  <p className="font-mono text-[9px] text-muted-foreground/50" data-testid="sidebar-score-secondary">Talent Protocol: {profile.score}</p>
+                )}
               </div>
             </div>
           </div>
@@ -1838,7 +1841,7 @@ export default function BuilderPortal() {
                         )}
                       </div>
                       <div className="border border-border bg-background/50 p-2" data-testid="score-summary-talent">
-                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Talent</p>
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Talent Protocol</p>
                         <p className="font-mono text-lg font-semibold">{profile.score ?? "—"}</p>
                       </div>
                     </div>
