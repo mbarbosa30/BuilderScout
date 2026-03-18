@@ -605,6 +605,8 @@ export default function BuilderPortal() {
   const [portalLockAmount, setPortalLockAmount] = useState("");
   const [portalUnlockTarget, setPortalUnlockTarget] = useState<{ builderId: number; name: string; shares: number; currentValue: number; currentPrice: number; pnl: number } | null>(null);
   const [portalUnlockShares, setPortalUnlockShares] = useState("");
+  const [profileEditing, setProfileEditing] = useState(false);
+  const [editFields, setEditFields] = useState({ displayName: "", bio: "", twitterHandle: "", githubHandle: "" });
   const [assistantMode, setAssistantMode] = useState<"advisor" | "bankr">("advisor");
   const [communityView, setCommunityView] = useState<"feed" | "leaderboard" | "notifications">("feed");
   const [showAllBuilders, setShowAllBuilders] = useState(false);
@@ -828,6 +830,27 @@ export default function BuilderPortal() {
     },
     onError: () => {
       toast({ title: "Refresh failed", description: "Could not reach Talent Protocol.", variant: "destructive" });
+    },
+  });
+
+  const saveProfileMutation = useMutation({
+    mutationFn: async (fields: { displayName?: string; bio?: string; twitterHandle?: string; githubHandle?: string }) => {
+      const res = await fetch("/api/builder/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(fields),
+      });
+      if (!res.ok) throw new Error("Failed to save profile");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/builder/profile"] });
+      setProfileEditing(false);
+      toast({ title: "Profile saved", description: "Your changes have been saved." });
+    },
+    onError: () => {
+      toast({ title: "Save failed", description: "Could not save profile changes.", variant: "destructive" });
     },
   });
 
@@ -1454,9 +1477,6 @@ export default function BuilderPortal() {
                   )}
                   {profile.humanCheckmark && <Shield className="h-3 w-3 text-green-500" />}
                 </div>
-                {profile.score != null && (
-                  <p className="font-mono text-[9px] text-muted-foreground/50" data-testid="sidebar-score-secondary">Talent Protocol: {profile.score}</p>
-                )}
               </div>
             </div>
           </div>
@@ -1664,7 +1684,6 @@ export default function BuilderPortal() {
                       <div data-testid="stat-score">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Score</p>
                         <p className="text-2xl font-bold font-mono">{marketStats?.normalizedScore != null ? marketStats.normalizedScore.toFixed(1) : "—"}</p>
-                        <p className="font-mono text-[9px] text-muted-foreground/50 mt-0.5">Talent: {profile.score ?? "—"}</p>
                       </div>
                       <div data-testid="stat-rank">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Rank</p>
@@ -1897,20 +1916,69 @@ export default function BuilderPortal() {
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                         <Edit3 className="h-4 w-4" /> Builder Profile
                       </h2>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => refreshMutation.mutate()}
-                        disabled={refreshMutation.isPending}
-                        className="font-mono text-[10px] uppercase tracking-[0.1em]"
-                        data-testid="button-refresh-profile-tab"
-                      >
-                        {refreshMutation.isPending ? (
-                          <><Loader2 className="h-3 w-3 animate-spin mr-1" /> Syncing...</>
+                      <div className="flex items-center gap-2">
+                        {profileEditing ? (
+                          <>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setProfileEditing(false)}
+                              className="font-mono text-[10px] uppercase tracking-[0.1em]"
+                              data-testid="button-cancel-edit"
+                            >
+                              <X className="h-3 w-3 mr-1" /> Cancel
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => saveProfileMutation.mutate({
+                                displayName: editFields.displayName || undefined,
+                                bio: editFields.bio,
+                                twitterHandle: editFields.twitterHandle,
+                                githubHandle: editFields.githubHandle,
+                              })}
+                              disabled={saveProfileMutation.isPending || !editFields.displayName.trim()}
+                              className="font-mono text-[10px] uppercase tracking-[0.1em] bg-green-600 hover:bg-green-700 text-white"
+                              data-testid="button-save-profile"
+                            >
+                              {saveProfileMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Check className="h-3 w-3 mr-1" />} Save
+                            </Button>
+                          </>
                         ) : (
-                          <><RefreshCw className="h-3 w-3 mr-1" /> Sync from Talent Protocol</>
+                          <>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setEditFields({
+                                  displayName: profile.displayName || "",
+                                  bio: profile.bio || "",
+                                  twitterHandle: profile.twitterHandle || "",
+                                  githubHandle: profile.githubHandle || "",
+                                });
+                                setProfileEditing(true);
+                              }}
+                              className="font-mono text-[10px] uppercase tracking-[0.1em]"
+                              data-testid="button-edit-profile"
+                            >
+                              <Edit3 className="h-3 w-3 mr-1" /> Edit
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => refreshMutation.mutate()}
+                              disabled={refreshMutation.isPending}
+                              className="font-mono text-[10px] uppercase tracking-[0.1em]"
+                              data-testid="button-refresh-profile-tab"
+                            >
+                              {refreshMutation.isPending ? (
+                                <><Loader2 className="h-3 w-3 animate-spin mr-1" /> Syncing...</>
+                              ) : (
+                                <><RefreshCw className="h-3 w-3 mr-1" /> Sync</>
+                              )}
+                            </Button>
+                          </>
                         )}
-                      </Button>
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-4 mb-6 pb-4 border-b border-foreground/10">
@@ -1921,10 +1989,25 @@ export default function BuilderPortal() {
                           <User className="h-8 w-8 text-muted-foreground" />
                         </div>
                       )}
-                      <div className="min-w-0">
-                        <h3 className="text-lg font-medium truncate" data-testid="text-profile-display-name">{profile.displayName}</h3>
-                        {profile.name && profile.name !== profile.displayName && (
-                          <p className="text-sm text-muted-foreground" data-testid="text-profile-name">{profile.name}</p>
+                      <div className="min-w-0 flex-1">
+                        {profileEditing ? (
+                          <div data-testid="edit-display-name">
+                            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Display Name</p>
+                            <input
+                              type="text"
+                              value={editFields.displayName}
+                              onChange={(e) => setEditFields(f => ({ ...f, displayName: e.target.value }))}
+                              className="w-full bg-background border border-border px-3 py-1.5 text-lg font-medium focus:outline-none focus:ring-1 focus:ring-green-500/50 focus:border-green-500/50"
+                              data-testid="input-display-name"
+                            />
+                          </div>
+                        ) : (
+                          <>
+                            <h3 className="text-lg font-medium truncate" data-testid="text-profile-display-name">{profile.displayName}</h3>
+                            {profile.name && profile.name !== profile.displayName && (
+                              <p className="text-sm text-muted-foreground" data-testid="text-profile-name">{profile.name}</p>
+                            )}
+                          </>
                         )}
                         {profile.mainRole && (
                           <span className="font-mono text-[10px] text-muted-foreground uppercase tracking-[0.1em]" data-testid="text-profile-role">{profile.mainRole}</span>
@@ -1935,31 +2018,71 @@ export default function BuilderPortal() {
                     <div className="space-y-4">
                       <div data-testid="field-bio">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5">Bio</p>
-                        <div className="border border-border p-3 text-sm text-foreground min-h-[60px]">
-                          {profile.bio || <span className="text-muted-foreground italic">No bio set — sync from Talent Protocol to update.</span>}
-                        </div>
+                        {profileEditing ? (
+                          <textarea
+                            value={editFields.bio}
+                            onChange={(e) => setEditFields(f => ({ ...f, bio: e.target.value }))}
+                            rows={3}
+                            maxLength={500}
+                            className="w-full bg-background border border-border p-3 text-sm text-foreground min-h-[60px] resize-y focus:outline-none focus:ring-1 focus:ring-green-500/50 focus:border-green-500/50"
+                            placeholder="Tell people about yourself..."
+                            data-testid="input-bio"
+                          />
+                        ) : (
+                          <div className="border border-border p-3 text-sm text-foreground min-h-[60px]">
+                            {profile.bio || <span className="text-muted-foreground italic">No bio set — click Edit to add one.</span>}
+                          </div>
+                        )}
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div data-testid="field-twitter">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1"><Twitter className="h-3 w-3" /> X / Twitter</p>
-                          <div className="border border-border p-3 text-sm font-mono">
-                            {profile.twitterHandle ? (
-                              <a href={`https://x.com/${profile.twitterHandle}`} target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">@{profile.twitterHandle}</a>
-                            ) : (
-                              <span className="text-muted-foreground italic text-xs">Not linked</span>
-                            )}
-                          </div>
+                          {profileEditing ? (
+                            <div className="flex items-center border border-border focus-within:ring-1 focus-within:ring-green-500/50 focus-within:border-green-500/50">
+                              <span className="pl-3 text-sm text-muted-foreground font-mono">@</span>
+                              <input
+                                type="text"
+                                value={editFields.twitterHandle}
+                                onChange={(e) => setEditFields(f => ({ ...f, twitterHandle: e.target.value.replace(/^@/, "") }))}
+                                className="flex-1 bg-background px-1 py-2.5 text-sm font-mono focus:outline-none"
+                                placeholder="handle"
+                                data-testid="input-twitter"
+                              />
+                            </div>
+                          ) : (
+                            <div className="border border-border p-3 text-sm font-mono">
+                              {profile.twitterHandle ? (
+                                <a href={`https://x.com/${profile.twitterHandle}`} target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">@{profile.twitterHandle}</a>
+                              ) : (
+                                <span className="text-muted-foreground italic text-xs">Not linked — click Edit to add</span>
+                              )}
+                            </div>
+                          )}
                         </div>
                         <div data-testid="field-github">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1"><Github className="h-3 w-3" /> GitHub</p>
-                          <div className="border border-border p-3 text-sm font-mono">
-                            {profile.githubHandle ? (
-                              <a href={`https://github.com/${profile.githubHandle}`} target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">@{profile.githubHandle}</a>
-                            ) : (
-                              <span className="text-muted-foreground italic text-xs">Not linked</span>
-                            )}
-                          </div>
+                          {profileEditing ? (
+                            <div className="flex items-center border border-border focus-within:ring-1 focus-within:ring-green-500/50 focus-within:border-green-500/50">
+                              <span className="pl-3 text-sm text-muted-foreground font-mono">@</span>
+                              <input
+                                type="text"
+                                value={editFields.githubHandle}
+                                onChange={(e) => setEditFields(f => ({ ...f, githubHandle: e.target.value.replace(/^@/, "") }))}
+                                className="flex-1 bg-background px-1 py-2.5 text-sm font-mono focus:outline-none"
+                                placeholder="username"
+                                data-testid="input-github"
+                              />
+                            </div>
+                          ) : (
+                            <div className="border border-border p-3 text-sm font-mono">
+                              {profile.githubHandle ? (
+                                <a href={`https://github.com/${profile.githubHandle}`} target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">@{profile.githubHandle}</a>
+                              ) : (
+                                <span className="text-muted-foreground italic text-xs">Not linked — click Edit to add</span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -1998,10 +2121,10 @@ export default function BuilderPortal() {
                         </div>
                       )}
 
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-foreground/10">
-                        <div className="border border-border p-3" data-testid="stat-profile-score">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Talent Score</p>
-                          <p className="font-mono text-lg font-bold">{profile.score ?? "—"}</p>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-4 border-t border-foreground/10">
+                        <div className="border border-border p-3" data-testid="stat-profile-market-score">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Score</p>
+                          <p className="font-mono text-lg font-bold">{marketStats?.normalizedScore != null ? marketStats.normalizedScore.toFixed(1) : "—"}</p>
                         </div>
                         <div className="border border-border p-3" data-testid="stat-profile-rank">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Rank</p>
@@ -2011,18 +2134,13 @@ export default function BuilderPortal() {
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Human Verified</p>
                           <p className="font-mono text-lg font-bold flex items-center gap-1">{profile.humanCheckmark ? <><Shield className="h-4 w-4 text-green-500" /> Yes</> : "No"}</p>
                         </div>
-                        <div className="border border-border p-3" data-testid="stat-profile-wallet-verified">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Wallet Verified</p>
-                          <p className="font-mono text-lg font-bold flex items-center gap-1">{profile.walletVerified ? <><Wallet className="h-4 w-4 text-blue-500" /> Yes</> : "No"}</p>
-                        </div>
                       </div>
                     </div>
 
                     <div className="mt-4 pt-4 border-t border-foreground/10">
                       <p className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Info className="h-3 w-3" /> Profile data is synced from Talent Protocol. Update your profile at{" "}
-                        <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">talent.app</a>
-                        {" "}then click "Sync from Talent Protocol" above.
+                        <Info className="h-3 w-3" /> Edit your profile above, or sync external data from{" "}
+                        <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">talent.app</a>.
                       </p>
                       <p className="font-mono text-[10px] text-muted-foreground/50 mt-2">Last updated: {new Date(profile.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
                     </div>

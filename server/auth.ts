@@ -980,6 +980,43 @@ function registerBuilderRoutes(app: Express) {
     }
   });
 
+  const profileUpdateSchema = z.object({
+    displayName: z.string().min(1).max(100).optional(),
+    bio: z.string().max(500).optional(),
+    twitterHandle: z.string().max(50).optional(),
+    githubHandle: z.string().max(50).optional(),
+  }).refine(data => Object.values(data).some(v => v !== undefined), {
+    message: "At least one field must be provided",
+  });
+
+  app.patch("/api/builder/profile", isAuthenticated, isBuilder, async (req, res) => {
+    try {
+      const parsed = profileUpdateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: parsed.error.errors[0]?.message || "Invalid input" });
+      }
+
+      const userId = req.session.userId!;
+      const [user] = await db.select().from(users).where(eq(users.id, userId));
+      if (!user?.builderId) {
+        return res.status(404).json({ error: "Builder profile not found" });
+      }
+
+      const updates: Record<string, string> = {};
+      if (parsed.data.displayName !== undefined) updates.displayName = parsed.data.displayName;
+      if (parsed.data.bio !== undefined) updates.bio = parsed.data.bio;
+      if (parsed.data.twitterHandle !== undefined) updates.twitterHandle = parsed.data.twitterHandle;
+      if (parsed.data.githubHandle !== undefined) updates.githubHandle = parsed.data.githubHandle;
+
+      await db.update(builders).set(updates).where(eq(builders.id, user.builderId));
+      const [updated] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      res.json(updated);
+    } catch (err: unknown) {
+      console.error("Profile update error:", err);
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to update profile") });
+    }
+  });
+
   app.post("/api/builder/refresh-profile", isAuthenticated, async (req, res) => {
     try {
       const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
