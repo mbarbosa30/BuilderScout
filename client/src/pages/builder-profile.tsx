@@ -5,7 +5,7 @@ import { usePageMeta } from "@/hooks/use-page-meta";
 import {
   ArrowLeft, ExternalLink, Shield, Code, Globe, TrendingUp,
   TrendingDown, Users, Lock, Unlock, BarChart3, Zap, Award, Star,
-  Github, ChevronRight, Activity, Flame,
+  Github, ChevronRight, Activity, Flame, Heart,
 } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, ResponsiveContainer,
@@ -136,6 +136,67 @@ function timeAgo(date: string): string {
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
   return `${Math.floor(seconds / 86400)}d ago`;
+}
+
+function computeTokenHealth(token: BuilderProfileData["tokens"][0], snapshots: BuilderProfileData["tokenSnapshots"][string]): { score: number; label: string; color: string } {
+  let volumeScore = 0;
+  let liquidityScore = 0;
+  let stabilityScore = 0;
+
+  if (token.volume24h != null && token.volume24h > 0) {
+    if (token.volume24h >= 50000) volumeScore = 100;
+    else if (token.volume24h >= 10000) volumeScore = 75;
+    else if (token.volume24h >= 1000) volumeScore = 50;
+    else volumeScore = 25;
+  }
+
+  if (token.liquidity != null && token.marketCap != null && token.marketCap > 0) {
+    const liqRatio = token.liquidity / token.marketCap;
+    if (liqRatio >= 0.1) liquidityScore = 100;
+    else if (liqRatio >= 0.05) liquidityScore = 75;
+    else if (liqRatio >= 0.02) liquidityScore = 50;
+    else liquidityScore = 25;
+  } else if (token.liquidity != null && token.liquidity > 0) {
+    liquidityScore = 40;
+  }
+
+  if (snapshots.length >= 2) {
+    const prices = snapshots.map((s) => (s.priceUsd != null ? parseFloat(s.priceUsd) : null)).filter((p): p is number => p != null && p > 0);
+    if (prices.length >= 2) {
+      const mean = prices.reduce((a, b) => a + b, 0) / prices.length;
+      const variance = prices.reduce((a, p) => a + (p - mean) ** 2, 0) / prices.length;
+      const cv = mean > 0 ? Math.sqrt(variance) / mean : 1;
+      if (cv < 0.05) stabilityScore = 100;
+      else if (cv < 0.15) stabilityScore = 75;
+      else if (cv < 0.3) stabilityScore = 50;
+      else stabilityScore = 25;
+    }
+  }
+
+  const score = Math.round(volumeScore * 0.35 + liquidityScore * 0.35 + stabilityScore * 0.3);
+
+  if (score >= 75) return { score, label: "Strong", color: "#10b981" };
+  if (score >= 50) return { score, label: "Moderate", color: "#f59e0b" };
+  if (score >= 25) return { score, label: "Weak", color: "#ef4444" };
+  return { score, label: "Low Data", color: "#6b7280" };
+}
+
+function aggregateDailyVolumes(snapshots: BuilderProfileData["tokenSnapshots"][string]): Array<{ date: string; volume: number }> {
+  const dayMap = new Map<string, number[]>();
+  for (const s of snapshots) {
+    const day = new Date(s.snapshotAt).toISOString().slice(0, 10);
+    if (s.volume24h != null) {
+      const arr = dayMap.get(day) || [];
+      arr.push(s.volume24h);
+      dayMap.set(day, arr);
+    }
+  }
+  return Array.from(dayMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([day, vols]) => ({
+      date: `${parseInt(day.slice(5, 7))}/${parseInt(day.slice(8, 10))}`,
+      volume: vols[vols.length - 1],
+    }));
 }
 
 const ARCHETYPE_COLORS: Record<string, string> = {
@@ -647,7 +708,7 @@ export default function BuilderProfilePage() {
               <Flame className="h-4 w-4 text-primary" />
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Token Performance Vitals ({tokens.length})</h3>
             </div>
-            <div className="space-y-4">
+            <div className={`grid gap-4 ${tokens.length > 1 ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"}`}>
               {tokens.map((token) => {
                 const snapshots = data.tokenSnapshots?.[token.tokenAddress.toLowerCase()] || [];
                 const chartData = snapshots.map((s) => ({
@@ -668,6 +729,9 @@ export default function BuilderProfilePage() {
 
                 const peakPrice = chartData.length > 0 ? Math.max(...chartData.map((d) => d.price ?? 0)) : null;
                 const lowPrice = chartData.length > 0 ? Math.min(...chartData.filter(d => (d.price ?? 0) > 0).map((d) => d.price ?? 0)) : null;
+
+                const health = computeTokenHealth(token, snapshots);
+                const dailyVolumes = aggregateDailyVolumes(snapshots);
 
                 return (
                   <div key={token.tokenAddress} className={`${CHART_BG} p-4`} data-testid={`card-token-${token.tokenAddress}`}>
@@ -714,33 +778,48 @@ export default function BuilderProfilePage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-3">
-                      <div className="bg-foreground/[0.03] p-2.5 border border-foreground/5">
-                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">Market Cap</p>
-                        <p className="font-mono text-sm font-semibold" data-testid={`text-token-mcap-${token.tokenAddress}`}>{formatUsd(token.marketCap)}</p>
+                    <div className="flex items-center gap-3 mb-3" data-testid={`token-health-${token.tokenAddress}`}>
+                      <Heart className="h-3.5 w-3.5" style={{ color: health.color }} />
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50">Token Health</span>
+                          <span className="font-mono text-[10px] font-semibold" style={{ color: health.color }} data-testid={`text-token-health-label-${token.tokenAddress}`}>
+                            {health.label} ({health.score})
+                          </span>
+                        </div>
+                        <div className="h-1.5 bg-foreground/5 rounded-full overflow-hidden">
+                          <div className="h-full rounded-full transition-all" style={{ width: `${health.score}%`, backgroundColor: health.color }} data-testid={`bar-token-health-${token.tokenAddress}`} />
+                        </div>
                       </div>
-                      <div className="bg-foreground/[0.03] p-2.5 border border-foreground/5">
-                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">Volume 24h</p>
-                        <p className="font-mono text-sm font-semibold" data-testid={`text-token-vol-${token.tokenAddress}`}>{formatUsd(token.volume24h)}</p>
+                    </div>
+
+                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-3">
+                      <div className="bg-foreground/[0.03] p-2 border border-foreground/5">
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">MCap</p>
+                        <p className="font-mono text-xs font-semibold" data-testid={`text-token-mcap-${token.tokenAddress}`}>{formatUsd(token.marketCap)}</p>
                       </div>
-                      <div className="bg-foreground/[0.03] p-2.5 border border-foreground/5">
-                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">Liquidity</p>
-                        <p className="font-mono text-sm font-semibold" data-testid={`text-token-liq-${token.tokenAddress}`}>{formatUsd(token.liquidity)}</p>
+                      <div className="bg-foreground/[0.03] p-2 border border-foreground/5">
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">Vol 24h</p>
+                        <p className="font-mono text-xs font-semibold" data-testid={`text-token-vol-${token.tokenAddress}`}>{formatUsd(token.volume24h)}</p>
                       </div>
-                      <div className="bg-foreground/[0.03] p-2.5 border border-foreground/5">
-                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">7d High</p>
-                        <p className="font-mono text-sm font-semibold text-green-500/80">{peakPrice != null ? formatPrice(peakPrice) : "—"}</p>
+                      <div className="bg-foreground/[0.03] p-2 border border-foreground/5">
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">Liq</p>
+                        <p className="font-mono text-xs font-semibold" data-testid={`text-token-liq-${token.tokenAddress}`}>{formatUsd(token.liquidity)}</p>
                       </div>
-                      <div className="bg-foreground/[0.03] p-2.5 border border-foreground/5">
-                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">7d Low</p>
-                        <p className="font-mono text-sm font-semibold text-red-500/80">{lowPrice != null ? formatPrice(lowPrice) : "—"}</p>
+                      <div className="bg-foreground/[0.03] p-2 border border-foreground/5">
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">7d Hi</p>
+                        <p className="font-mono text-xs font-semibold text-green-500/80">{peakPrice != null ? formatPrice(peakPrice) : "—"}</p>
+                      </div>
+                      <div className="bg-foreground/[0.03] p-2 border border-foreground/5">
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">7d Lo</p>
+                        <p className="font-mono text-xs font-semibold text-red-500/80">{lowPrice != null ? formatPrice(lowPrice) : "—"}</p>
                       </div>
                     </div>
 
                     {chartData.length >= 2 && (
                       <div data-testid={`chart-token-price-${token.tokenAddress}`}>
-                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/50 mb-2">7-Day Price History</p>
-                        <ResponsiveContainer width="100%" height={140}>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/50 mb-2">7-Day Price</p>
+                        <ResponsiveContainer width="100%" height={120}>
                           <AreaChart data={chartData}>
                             <defs>
                               <linearGradient id={`priceGrad-${token.tokenAddress.slice(-6)}`} x1="0" y1="0" x2="0" y2="1">
@@ -760,6 +839,25 @@ export default function BuilderProfilePage() {
                               fill={`url(#priceGrad-${token.tokenAddress.slice(-6)})`}
                               name="Price (USD)"
                             />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
+
+                    {dailyVolumes.length >= 2 && (
+                      <div className="mt-2" data-testid={`chart-token-volume-${token.tokenAddress}`}>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/50 mb-2">7-Day Volume Trend</p>
+                        <ResponsiveContainer width="100%" height={60}>
+                          <AreaChart data={dailyVolumes}>
+                            <defs>
+                              <linearGradient id={`volGrad-${token.tokenAddress.slice(-6)}`} x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
+                                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                              </linearGradient>
+                            </defs>
+                            <XAxis dataKey="date" tick={{ fontSize: 8, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" }} />
+                            <Tooltip content={<CustomTooltip />} />
+                            <Area type="monotone" dataKey="volume" stroke="#3b82f6" strokeWidth={1} fill={`url(#volGrad-${token.tokenAddress.slice(-6)})`} name="Volume (USD)" />
                           </AreaChart>
                         </ResponsiveContainer>
                       </div>
