@@ -403,7 +403,7 @@ function HeatMapGrid({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
   if (!leaderboard.length) return <p className="text-muted-foreground/50 font-mono text-xs text-center py-8">No market data yet</p>;
   const maxScore = Math.max(...leaderboard.map(e => e.stats.normalizedScore), 1);
   return (
-    <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-1">
+    <div className="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-8 gap-1">
       {leaderboard.map(entry => {
         const intensity = entry.stats.normalizedScore / maxScore;
         const size = 40 + intensity * 40;
