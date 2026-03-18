@@ -3164,6 +3164,14 @@ export default function BuilderPortal() {
                         </div>
                       </div>
 
+                      <div className="border border-border p-4 flex items-start gap-3" data-testid="concept-graduation">
+                        <Rocket className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-sm font-medium">Graduation</p>
+                          <p className="text-xs text-muted-foreground mt-1">When a builder's token reaches sustained volume and conviction thresholds, it "graduates" — getting paired with $SCOUT in a Uniswap v4 LP. Graduation signals market-validated builder quality and connects your project to the broader $SCOUT ecosystem.</p>
+                        </div>
+                      </div>
+
                       <div className="border border-border p-4 flex items-start gap-3" data-testid="concept-talent-protocol">
                         <Shield className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
