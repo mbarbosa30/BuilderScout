@@ -887,7 +887,7 @@ export default function TalentMarketPage() {
     enabled: isAuthenticated,
   });
 
-  const { data: leaderboard = [], isError: leaderboardError } = useQuery<LeaderboardEntry[]>({
+  const { data: leaderboard = [], isError: leaderboardError, isLoading: leaderboardLoading } = useQuery<LeaderboardEntry[]>({
     queryKey: ["/api/market/leaderboard"],
     refetchInterval: 30000,
   });
@@ -945,7 +945,7 @@ export default function TalentMarketPage() {
     enabled: isAuthenticated,
   });
 
-  const { data: ecosystemSnapshots = [] } = useQuery<Array<{ date: string; avgScore: number; totalLocked: number; activeBuilders: number }>>({
+  const { data: ecosystemSnapshots = [], isLoading: ecosystemLoading } = useQuery<Array<{ date: string; avgScore: number; totalLocked: number; activeBuilders: number }>>({
     queryKey: ["/api/market/ecosystem-snapshots"],
     refetchInterval: 60000,
   });
@@ -1613,7 +1613,32 @@ export default function TalentMarketPage() {
 
             <ScoutFlowView overview={overview} />
 
-            {leaderboard.length > 0 && (() => {
+            {leaderboardLoading ? (
+              <div className={`${CHART_BG} p-4`} data-testid="chart-score-distribution-loading">
+                <div className="flex items-center gap-2 mb-3">
+                  <BarChart3 className="h-4 w-4 text-emerald-500" />
+                  <p className="font-mono text-xs uppercase tracking-wide font-medium">Score Distribution</p>
+                </div>
+                <div className="h-48 flex items-center justify-center">
+                  <div className="space-y-2 w-full">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <div key={i} className="h-6 bg-muted/20 animate-pulse rounded" style={{ width: `${40 + Math.random() * 50}%` }} />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : leaderboard.length === 0 ? (
+              <div className={`${CHART_BG} p-4`} data-testid="chart-score-distribution-empty">
+                <div className="flex items-center gap-2 mb-3">
+                  <BarChart3 className="h-4 w-4 text-emerald-500" />
+                  <p className="font-mono text-xs uppercase tracking-wide font-medium">Score Distribution</p>
+                </div>
+                <div className="py-8 text-center">
+                  <BarChart3 className="h-8 w-8 mx-auto text-muted-foreground/20 mb-2" />
+                  <p className="font-mono text-xs text-muted-foreground/40">No builder data available yet</p>
+                </div>
+              </div>
+            ) : (() => {
               const scoreBuckets = [
                 { range: "0-10", min: 0, max: 10 },
                 { range: "10-20", min: 10, max: 20 },
@@ -1653,7 +1678,35 @@ export default function TalentMarketPage() {
               );
             })()}
 
-            {leaderboard.length > 0 && (() => {
+            {leaderboardLoading ? (
+              <div className={`${CHART_BG} p-4`} data-testid="chart-archetype-loading">
+                <div className="flex items-center gap-2 mb-3">
+                  <Users className="h-4 w-4 text-purple-500" />
+                  <p className="font-mono text-xs uppercase tracking-wide font-medium">Archetype Breakdown</p>
+                </div>
+                <div className="flex items-center gap-6">
+                  <div className="h-48 w-48 shrink-0 flex items-center justify-center">
+                    <div className="h-36 w-36 rounded-full bg-muted/20 animate-pulse" />
+                  </div>
+                  <div className="space-y-3 flex-1">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <div key={i} className="h-4 bg-muted/20 animate-pulse rounded" style={{ width: `${60 + i * 10}%` }} />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : leaderboard.length === 0 ? (
+              <div className={`${CHART_BG} p-4`} data-testid="chart-archetype-empty">
+                <div className="flex items-center gap-2 mb-3">
+                  <Users className="h-4 w-4 text-purple-500" />
+                  <p className="font-mono text-xs uppercase tracking-wide font-medium">Archetype Breakdown</p>
+                </div>
+                <div className="py-8 text-center">
+                  <Users className="h-8 w-8 mx-auto text-muted-foreground/20 mb-2" />
+                  <p className="font-mono text-xs text-muted-foreground/40">No builders in the ecosystem yet</p>
+                </div>
+              </div>
+            ) : (() => {
               const roleMap: Record<string, string> = {
                 "founder_ceo": "Full Stack",
                 "developer": "Code-First",
@@ -1736,7 +1789,15 @@ export default function TalentMarketPage() {
                 <p className="font-mono text-xs uppercase tracking-wide font-medium">Growth Trends</p>
               </div>
               <p className="font-mono text-[10px] text-muted-foreground/50 mb-3">Ecosystem metrics over time — SCOUT locked, active builders, avg score</p>
-              {ecosystemSnapshots.length >= 2 ? (
+              {ecosystemLoading ? (
+                <div className="h-56 flex items-center justify-center">
+                  <div className="space-y-2 w-full">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <div key={i} className="h-8 bg-muted/20 animate-pulse rounded" style={{ width: `${70 + Math.random() * 25}%` }} />
+                    ))}
+                  </div>
+                </div>
+              ) : ecosystemSnapshots.length >= 2 ? (
                 <div className="h-56">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={ecosystemSnapshots.map(s => ({ ...s, date: s.date.slice(5) }))}>
@@ -1794,7 +1855,40 @@ export default function TalentMarketPage() {
               )}
             </div>
 
-            {leaderboard.length > 0 && (() => {
+            {leaderboardLoading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" data-testid="section-top-movers-loading">
+                {[0, 1].map(i => (
+                  <div key={i} className={`${CHART_BG} p-4`}>
+                    <div className="flex items-center gap-2 mb-3">
+                      {i === 0 ? <ArrowUpRight className="h-4 w-4 text-green-500" /> : <ArrowDownRight className="h-4 w-4 text-red-500" />}
+                      <p className="font-mono text-xs uppercase tracking-wide font-medium">{i === 0 ? "Top Gainers (7d)" : "Top Decliners (7d)"}</p>
+                    </div>
+                    <div className="space-y-3">
+                      {Array.from({ length: 3 }).map((_, j) => (
+                        <div key={j} className="h-6 bg-muted/20 animate-pulse rounded" />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : leaderboard.length === 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" data-testid="section-top-movers-empty">
+                <div className={`${CHART_BG} p-4`}>
+                  <div className="flex items-center gap-2 mb-3">
+                    <ArrowUpRight className="h-4 w-4 text-green-500" />
+                    <p className="font-mono text-xs uppercase tracking-wide font-medium">Top Gainers (7d)</p>
+                  </div>
+                  <p className="font-mono text-xs text-muted-foreground/40 py-4">No data available yet</p>
+                </div>
+                <div className={`${CHART_BG} p-4`}>
+                  <div className="flex items-center gap-2 mb-3">
+                    <ArrowDownRight className="h-4 w-4 text-red-500" />
+                    <p className="font-mono text-xs uppercase tracking-wide font-medium">Top Decliners (7d)</p>
+                  </div>
+                  <p className="font-mono text-xs text-muted-foreground/40 py-4">No data available yet</p>
+                </div>
+              </div>
+            ) : (() => {
               const withChange = leaderboard
                 .filter(e => e.scoreHistory7d && e.scoreHistory7d.length >= 2)
                 .map(e => {
