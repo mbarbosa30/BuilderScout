@@ -2447,10 +2447,10 @@ export default function BuilderPortal() {
                       <div className="border border-border bg-background/50 p-3" data-testid="score-card-talent">
                         <div className="flex items-center gap-2 mb-1">
                           <Star className="h-3.5 w-3.5 text-emerald-500/70" />
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Talent Score</p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Talent Protocol</p>
                         </div>
                         <p className="font-mono text-lg font-semibold" data-testid="text-talent-score">{profile.score ?? "—"}</p>
-                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Talent Protocol · 15% weight</p>
+                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">15% weight</p>
                       </div>
                     </div>
                   </section>
