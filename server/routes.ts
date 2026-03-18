@@ -2897,6 +2897,16 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/market/admin/reseed-all", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const totalScout = Number(req.body.totalScout) || 500_000;
+      const result = await talentMarket.adminReseedAll(totalScout);
+      res.json({ message: "Market reseeded successfully", ...result });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to reseed market") });
+    }
+  });
+
   app.post("/api/market/admin/adjust-balance", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const { userId, amount, reason } = req.body;

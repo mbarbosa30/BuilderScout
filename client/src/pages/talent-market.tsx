@@ -36,6 +36,12 @@ interface LeaderboardEntry {
     mainRole: string | null;
     builderCode: string | null;
   };
+  priceChange24h: number;
+  sparkline7d: number[];
+  talentScore: number;
+  marketCap: number;
+  volume24h: number;
+  builderFeeEarned: number;
 }
 
 interface PositionEntry {
@@ -73,6 +79,9 @@ interface MarketOverview {
   totalScoutLocked: number;
   totalBuilders: number;
   totalPositions: number;
+  totalBurned: number;
+  totalBuilderFees: number;
+  volume24h: number;
   topGainers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
   topLosers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
 }
@@ -332,7 +341,27 @@ function UnlockDialog({ position, onClose, onUnlock }: {
   );
 }
 
+function MiniSparkline({ data, color = "#10b981" }: { data: number[]; color?: string }) {
+  if (data.length < 2) return null;
+  const min = Math.min(...data);
+  const max = Math.max(...data);
+  const range = max - min || 1;
+  const w = 60;
+  const h = 20;
+  const points = data.map((v, i) => {
+    const x = (i / (data.length - 1)) * w;
+    const y = h - ((v - min) / range) * h;
+    return `${x},${y}`;
+  }).join(" ");
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="inline-block">
+      <polyline points={points} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function BuilderCard({ entry, rank, onLock }: { entry: LeaderboardEntry; rank: number; onLock: (e: LeaderboardEntry) => void }) {
+  const priceChange = entry.priceChange24h ?? 0;
   return (
     <div className={`${CHART_BG} p-4 hover:bg-foreground/[0.04] transition-colors`} data-testid={`card-builder-market-${entry.builder.id}`}>
       <div className="flex items-start justify-between">
@@ -360,6 +389,11 @@ function BuilderCard({ entry, rank, onLock }: { entry: LeaderboardEntry; rank: n
               {entry.builder.mainRole && (
                 <span className="font-mono text-[10px] px-1.5 py-0.5 bg-foreground/5 rounded text-muted-foreground/50">{entry.builder.mainRole}</span>
               )}
+              {entry.talentScore > 0 && (
+                <span className="font-mono text-[10px] px-1.5 py-0.5 bg-blue-500/10 rounded text-blue-400 font-medium" data-testid={`badge-talent-${entry.builder.id}`}>
+                  TP {entry.talentScore}
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -372,28 +406,43 @@ function BuilderCard({ entry, rank, onLock }: { entry: LeaderboardEntry; rank: n
           <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Market Score</p>
         </div>
       </div>
-      <div className="grid grid-cols-4 gap-3 mt-3 pt-3 border-t border-foreground/5">
+      <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 mt-3 pt-3 border-t border-foreground/5">
         <div>
-          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Share Price</p>
+          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Price</p>
           <p className="font-mono text-sm font-medium">{entry.stats.sharePrice.toFixed(4)}</p>
+          {priceChange !== 0 && (
+            <span className={`font-mono text-[10px] font-medium ${priceChange >= 0 ? "text-green-500" : "text-red-500"}`} data-testid={`text-price-change-${entry.builder.id}`}>
+              {priceChange >= 0 ? "+" : ""}{priceChange.toFixed(1)}%
+            </span>
+          )}
         </div>
         <div>
-          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">SCOUT Locked</p>
+          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Locked</p>
           <p className="font-mono text-sm font-medium">{formatNum(entry.stats.totalScoutLocked)}</p>
         </div>
         <div>
+          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Mkt Cap</p>
+          <p className="font-mono text-sm font-medium" data-testid={`text-mcap-${entry.builder.id}`}>{formatNum(entry.marketCap)}</p>
+        </div>
+        <div className="hidden sm:block">
+          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">24h Vol</p>
+          <p className="font-mono text-sm font-medium" data-testid={`text-vol24-${entry.builder.id}`}>{formatNum(entry.volume24h)}</p>
+        </div>
+        <div className="hidden sm:block">
           <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Backers</p>
           <p className="font-mono text-sm font-medium">{entry.stats.backersCount}</p>
         </div>
-        <div className="flex items-end justify-end">
-          {entry.builder.score != null && (
-            <div className="text-right">
-              <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Score</p>
-              <p className="font-mono text-sm font-medium text-blue-400">{entry.builder.score}</p>
-            </div>
+        <div className="hidden sm:flex items-end justify-end">
+          {entry.sparkline7d && entry.sparkline7d.length > 1 && (
+            <MiniSparkline data={entry.sparkline7d} color={priceChange >= 0 ? "#10b981" : "#ef4444"} />
           )}
         </div>
       </div>
+      {entry.builderFeeEarned > 0 && (
+        <div className="mt-2 font-mono text-[10px] text-amber-500/70 flex items-center gap-1" data-testid={`text-fees-earned-${entry.builder.id}`}>
+          <Wallet className="h-3 w-3" /> Fees earned: {formatNum(entry.builderFeeEarned)} SCOUT
+        </div>
+      )}
       <button
         onClick={() => onLock(entry)}
         className="w-full mt-3 py-2 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-500 font-mono text-xs rounded transition-colors flex items-center justify-center gap-1.5"
@@ -705,7 +754,7 @@ export default function TalentMarketPage() {
       </header>
 
       <div className="max-w-7xl mx-auto px-4 py-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
           <StatCard label="Total SCOUT Locked" value={formatNum(overview?.totalScoutLocked || 0)} icon={Lock} />
           <StatCard label="Active Builders" value={String(overview?.totalBuilders || 0)} icon={Users} />
           <StatCard label="Total Positions" value={String(overview?.totalPositions || 0)} icon={Target} />
@@ -715,6 +764,11 @@ export default function TalentMarketPage() {
             icon={Wallet}
             trend={totalPortfolioValue > 0 ? (totalPnl / totalPortfolioValue) * 100 : null}
           />
+        </div>
+        <div className="grid grid-cols-3 gap-3 mb-6">
+          <StatCard label="24h Volume" value={`${formatNum(overview?.volume24h || 0)} SCOUT`} icon={BarChart3} sub="Lock + unlock activity" />
+          <StatCard label="Builder Fees" value={`${formatNum(overview?.totalBuilderFees || 0)} SCOUT`} icon={Wallet} sub="Total earned by builders" />
+          <StatCard label="SCOUT Burned" value={`${formatNum(overview?.totalBurned || 0)} SCOUT`} icon={Flame} sub="Permanently removed" />
         </div>
 
         <div className="flex items-center gap-1 mb-6 border-b border-foreground/5 overflow-x-auto">
@@ -777,6 +831,12 @@ export default function TalentMarketPage() {
                             onClick={() => setLockTarget({
                               stats: { id: 0, builderId: b.id, totalScoutLocked: 0, totalShares: 0, sharePrice: 1, normalizedScore: 0, backersCount: 0 },
                               builder: { ...b, mainRole: b.mainRole, builderCode: b.builderCode },
+                              priceChange24h: 0,
+                              sparkline7d: [],
+                              talentScore: b.score ?? 0,
+                              marketCap: 0,
+                              volume24h: 0,
+                              builderFeeEarned: 0,
                             })}
                             className="px-3 py-1 bg-emerald-600/10 text-emerald-500 font-mono text-xs rounded hover:bg-emerald-600/20 transition-colors"
                             data-testid={`button-lock-search-${b.id}`}

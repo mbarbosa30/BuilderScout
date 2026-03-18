@@ -454,6 +454,10 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
   builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null };
   priceChange24h: number;
   sparkline7d: number[];
+  talentScore: number;
+  marketCap: number;
+  volume24h: number;
+  builderFeeEarned: number;
 }>> {
   const rows = await db
     .select({
@@ -479,6 +483,8 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
   const builderIds = rows.map(r => r.builderId);
   const prevPriceMap = new Map<number, number>();
   const sparklineMap = new Map<number, number[]>();
+  const volume24hMap = new Map<number, number>();
+  const feeEarnedMap = new Map<number, number>();
 
   if (builderIds.length > 0) {
     const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
@@ -504,24 +510,50 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
       sparklineMap.get(hr.builderId)!.push(hr.sharePrice);
     }
 
-    const olderRows = await db
-      .select({
-        builderId: marketScoreHistory.builderId,
-        sharePrice: marketScoreHistory.sharePrice,
-      })
-      .from(marketScoreHistory)
-      .where(
-        and(
-          sql`${marketScoreHistory.builderId} IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})`,
-          sql`${marketScoreHistory.recordedAt} < NOW() - INTERVAL '20 hours'`
-        )
-      )
-      .orderBy(desc(marketScoreHistory.recordedAt));
+    const olderResult = await db.execute(sql`
+      SELECT DISTINCT ON (builder_id) builder_id, share_price
+      FROM market_score_history
+      WHERE builder_id IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})
+        AND recorded_at < NOW() - INTERVAL '20 hours'
+      ORDER BY builder_id, recorded_at DESC
+    `);
+    const olderRows = olderResult.rows as Array<{ builder_id: number; share_price: number }>;
 
     for (const hr of olderRows) {
-      if (!prevPriceMap.has(hr.builderId)) {
-        prevPriceMap.set(hr.builderId, hr.sharePrice);
-      }
+      prevPriceMap.set(hr.builder_id, hr.share_price);
+    }
+
+    const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const volumeRows = await db.select({
+      builderId: marketTransactions.builderId,
+      totalVolume: sql<number>`COALESCE(SUM(${marketTransactions.scoutAmount}), 0)`.as("total_volume"),
+    }).from(marketTransactions)
+      .where(
+        and(
+          sql`${marketTransactions.builderId} IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})`,
+          sql`${marketTransactions.createdAt} >= ${since24h}`
+        )
+      )
+      .groupBy(marketTransactions.builderId);
+
+    for (const vr of volumeRows) {
+      volume24hMap.set(vr.builderId, Number(vr.totalVolume));
+    }
+
+    const feeRows = await db.select({
+      builderId: marketTransactions.builderId,
+      totalFees: sql<number>`COALESCE(SUM(${marketTransactions.builderFee}), 0)`.as("total_fees"),
+    }).from(marketTransactions)
+      .where(
+        and(
+          sql`${marketTransactions.builderId} IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})`,
+          sql`${marketTransactions.builderFee} > 0`
+        )
+      )
+      .groupBy(marketTransactions.builderId);
+
+    for (const fr of feeRows) {
+      feeEarnedMap.set(fr.builderId, Number(fr.totalFees));
     }
   }
 
@@ -548,6 +580,10 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
       },
       priceChange24h,
       sparkline7d: sparkline,
+      talentScore: row.score ?? 0,
+      marketCap: round4(row.stats.sharePrice * row.stats.totalShares),
+      volume24h: volume24hMap.get(row.builderId) ?? 0,
+      builderFeeEarned: feeEarnedMap.get(row.builderId) ?? 0,
     };
   });
 }
@@ -586,6 +622,9 @@ export async function getMarketOverview(): Promise<{
   totalScoutLocked: number;
   totalBuilders: number;
   totalPositions: number;
+  totalBurned: number;
+  totalBuilderFees: number;
+  volume24h: number;
   topGainers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
   topLosers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
 }> {
@@ -594,6 +633,19 @@ export async function getMarketOverview(): Promise<{
   const activeStats = allStats.filter(s => s.totalScoutLocked > 0);
 
   const [posCount] = await db.select({ count: drizzleCount() }).from(marketPositions);
+
+  const [burnRow] = await db.select({
+    totalBurned: sql<number>`COALESCE(SUM(${marketTransactions.burnAmount}), 0)`,
+  }).from(marketTransactions);
+
+  const [feeRow] = await db.select({
+    totalFees: sql<number>`COALESCE(SUM(${marketTransactions.builderFee}), 0)`,
+  }).from(marketTransactions);
+
+  const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const [volRow] = await db.select({
+    volume: sql<number>`COALESCE(SUM(${marketTransactions.scoutAmount}), 0)`,
+  }).from(marketTransactions).where(sql`${marketTransactions.createdAt} >= ${since24h}`);
 
   const withBuilders = [];
   for (const stat of activeStats) {
@@ -614,6 +666,9 @@ export async function getMarketOverview(): Promise<{
     totalScoutLocked,
     totalBuilders: activeStats.length,
     totalPositions: posCount?.count || 0,
+    totalBurned: Number(burnRow?.totalBurned ?? 0),
+    totalBuilderFees: Number(feeRow?.totalFees ?? 0),
+    volume24h: Number(volRow?.volume ?? 0),
     topGainers: withBuilders.slice(0, 5),
     topLosers: withBuilders.slice(-5).reverse(),
   };
@@ -661,10 +716,169 @@ export async function recordScoreSnapshot(): Promise<void> {
   }
 }
 
+const MARKET_SNAPSHOT_INTERVAL_MS = 4 * 60 * 60 * 1000;
+
+export function startMarketSnapshotService(): void {
+  console.log("[market-snapshots] Starting market score snapshot service (4h interval)");
+  setTimeout(async () => {
+    try {
+      await recordScoreSnapshot();
+      console.log("[market-snapshots] Initial snapshot recorded");
+    } catch (err: unknown) {
+      console.error("[market-snapshots] Initial snapshot failed:", err instanceof Error ? err.message : String(err));
+    }
+  }, 10_000);
+  setInterval(async () => {
+    try {
+      await recordScoreSnapshot();
+      console.log("[market-snapshots] Periodic snapshot recorded");
+    } catch (err: unknown) {
+      console.error("[market-snapshots] Periodic snapshot failed:", err instanceof Error ? err.message : String(err));
+    }
+  }, MARKET_SNAPSHOT_INTERVAL_MS);
+}
+
 export async function refreshAllNormalizedScores(): Promise<number> {
   return await db.transaction(async (tx) => {
     await recalculateNormalizedScores(tx);
     const updated = await tx.select().from(builderMarketStats);
     return updated.filter(s => s.totalScoutLocked > 0).length;
   });
+}
+
+function powerLaw(rank: number, total: number): number {
+  return Math.pow(1 - rank / (total + 1), 2.5);
+}
+
+function jitter(base: number, factor: number): number {
+  return base * (1 + (Math.random() - 0.5) * factor);
+}
+
+export async function adminReseedAll(totalSystemScout = 500_000): Promise<{
+  buildersSeeded: number;
+  totalLocked: number;
+  historyEntries: number;
+  positionsCreated: number;
+}> {
+  const pool = new (await import("pg")).default.Pool({
+    connectionString: process.env.DATABASE_URL,
+  });
+
+  const buildersResult = await pool.query(
+    "SELECT id, display_name, score FROM builders WHERE builder_code IS NOT NULL ORDER BY score DESC NULLS LAST"
+  );
+  const builderRows = buildersResult.rows as Array<{ id: number; display_name: string; score: number | null }>;
+  if (builderRows.length === 0) {
+    await pool.end();
+    throw new Error("No builders with builder codes found");
+  }
+
+  const usersResult = await pool.query("SELECT id FROM users LIMIT 20");
+  const userIds: string[] = usersResult.rows.map((r: { id: string }) => r.id);
+
+  const totalBuilders = builderRows.length;
+  const rawWeights = builderRows.map((_: unknown, i: number) =>
+    totalBuilders === 1 ? 1 : powerLaw(i, totalBuilders)
+  );
+  const weightSum = rawWeights.reduce((a: number, b: number) => a + b, 0);
+  const normalizedWeights = rawWeights.map((w: number) => w / weightSum);
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("DELETE FROM market_score_history");
+    await client.query("DELETE FROM market_positions");
+    await client.query("DELETE FROM market_transactions");
+    await client.query("DELETE FROM builder_market_stats");
+
+    let totalLocked = 0;
+    const statsEntries: Array<{
+      builderId: number;
+      scoutLocked: number;
+      shares: number;
+      sharePrice: number;
+      backers: number;
+    }> = [];
+
+    for (let i = 0; i < builderRows.length; i++) {
+      const builder = builderRows[i];
+      const baseScout = totalSystemScout * normalizedWeights[i];
+      const scoutLocked = Math.max(1, Math.round(jitter(baseScout, 0.4)));
+      const baseSharePrice = 1 + 0.01 * Math.sqrt(scoutLocked + 1);
+      const sharePrice = Math.round(jitter(baseSharePrice, 0.15) * 1000) / 1000;
+      const shares = Math.round(scoutLocked / sharePrice);
+      const backers = Math.max(1, Math.round(jitter(Math.sqrt(scoutLocked / 10), 0.5)));
+      totalLocked += scoutLocked;
+      statsEntries.push({ builderId: builder.id, scoutLocked, shares, sharePrice, backers });
+    }
+
+    for (const entry of statsEntries) {
+      const normalizedScore = (entry.scoutLocked / totalLocked) * 100;
+      await client.query(
+        `INSERT INTO builder_market_stats (builder_id, total_scout_locked, total_shares, share_price, normalized_score, backers_count, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, NOW())
+         ON CONFLICT (builder_id) DO UPDATE SET
+           total_scout_locked = $2, total_shares = $3, share_price = $4,
+           normalized_score = $5, backers_count = $6, updated_at = NOW()`,
+        [entry.builderId, entry.scoutLocked, entry.shares, entry.sharePrice, normalizedScore, entry.backers]
+      );
+
+      const days = 7;
+      for (let d = days; d >= 0; d--) {
+        const dayFactor = 1 + (Math.random() - 0.5) * 0.3;
+        const histLocked = Math.round(entry.scoutLocked * dayFactor * (0.6 + 0.4 * (1 - d / days)));
+        const histPrice = Math.round(entry.sharePrice * dayFactor * 1000) / 1000;
+        const histScore = (histLocked / (totalLocked * dayFactor)) * 100;
+        const histBackers = Math.max(1, Math.round(entry.backers * (0.7 + 0.3 * (1 - d / days))));
+        await client.query(
+          `INSERT INTO market_score_history (builder_id, normalized_score, share_price, total_scout_locked, backers_count, recorded_at)
+           VALUES ($1, $2, $3, $4, $5, NOW() - make_interval(days => $6))`,
+          [entry.builderId, histScore, histPrice, histLocked, histBackers, d]
+        );
+      }
+    }
+
+    let positionsCreated = 0;
+    if (userIds.length > 0 && statsEntries.length > 0) {
+      const shuffled = [...statsEntries].sort(() => Math.random() - 0.5);
+      for (const userId of userIds) {
+        const count = Math.floor(Math.random() * Math.min(5, statsEntries.length)) + 1;
+        const backed = shuffled.slice(0, count);
+        for (const builder of backed) {
+          const sharesFraction = 0.02 + Math.random() * 0.15;
+          const posShares = Math.max(1, Math.round(builder.shares * sharesFraction));
+          const scoutAmount = Math.round(posShares * builder.sharePrice);
+          const entryPrice = Math.round(builder.sharePrice * (0.85 + Math.random() * 0.2) * 1000) / 1000;
+          const daysAgo = Math.floor(Math.random() * 7);
+          await client.query(
+            `INSERT INTO market_positions (user_id, builder_id, shares, total_scout_locked, avg_entry_price, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, NOW() - make_interval(days => $6), NOW())
+             ON CONFLICT (user_id, builder_id) DO UPDATE SET
+               shares = market_positions.shares + $3,
+               total_scout_locked = market_positions.total_scout_locked + $4,
+               updated_at = NOW()`,
+            [userId, builder.builderId, posShares, scoutAmount, entryPrice, daysAgo]
+          );
+          positionsCreated++;
+        }
+      }
+    }
+
+    await client.query("COMMIT");
+
+    await refreshAllNormalizedScores();
+
+    return {
+      buildersSeeded: statsEntries.length,
+      totalLocked,
+      historyEntries: statsEntries.length * 8,
+      positionsCreated,
+    };
+  } catch (err: unknown) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+    await pool.end();
+  }
 }
