@@ -176,8 +176,9 @@ export default function Landing() {
           <span className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="text-logo">BuilderScout</span>
           <div className="flex items-center gap-4">
             <a href="/market" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-nav-market">Market</a>
+            <a href="/how-it-works" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-nav-how-it-works">How It Works</a>
+            <a href="/faq" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-nav-faq">FAQ</a>
             <a href="/whitepaper" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-nav-whitepaper">Whitepaper</a>
-            <button onClick={() => scrollTo("how-it-works")} className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-how-it-works">How It Works</button>
             <Button
               size="sm"
               onClick={() => {
@@ -219,14 +220,14 @@ export default function Landing() {
         <section className="relative" data-testid="section-hero">
           <div className="max-w-5xl mx-auto px-6 py-28 md:py-40">
             <div className="max-w-3xl">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-8" data-testid="text-badge">Builders Conviction Market &middot; DeFi Primitive</p>
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-8" data-testid="text-badge">Global Pool Conviction Market &middot; DeFi Primitive</p>
               <h1 className="text-5xl md:text-[4.5rem] font-bold tracking-[-0.03em] leading-[1.05] mb-8" data-testid="text-headline">
-                Back builders.<br />
-                Shape the market.<br />
-                <span className="font-mono text-primary">Earn together.</span>
+                Back builders early.<br />
+                Profit when they grow.<br />
+                <span className="font-mono text-primary">Zero-sum conviction.</span>
               </h1>
               <p className="text-lg text-muted-foreground max-w-3xl mb-12 leading-relaxed" data-testid="text-subheadline">
-                Lock $SCOUT on the builders you believe in. Demand generates fees that fund their work. Supply burns reduce circulation — everyone holding benefits. One token, collective builder success.
+                Lock $SCOUT in a single global pool. Get conviction units priced by builder scores. When builders improve, early backers profit — when they decline, value shifts away. Fees fund builders, burns reduce supply.
               </p>
               <div className="flex items-center gap-4 mb-24">
                 <Button size="lg" onClick={() => scrollTo("auth")} className="h-12 px-8 font-mono text-sm uppercase tracking-[0.1em]" data-testid="button-hero-cta">
@@ -293,10 +294,10 @@ export default function Landing() {
           <div className="max-w-5xl mx-auto px-6 py-20 md:py-28">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-how-it-works">The Loop</p>
             <h2 className="text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-how-title">
-              From conviction to builder success
+              One pool, score-based pricing, zero-sum gains
             </h2>
             <p className="text-muted-foreground max-w-lg mb-16" data-testid="text-how-description">
-              A market where backing builders creates their sustainability — and reduces supply for everyone.
+              A global conviction market where early backers of improving builders profit and late or wrong backers lose proportionally.
             </p>
 
             <div className="space-y-0">
@@ -304,27 +305,27 @@ export default function Landing() {
                 {
                   step: "01",
                   title: "Discover",
-                  description: "BuilderScout surfaces builders on X who are shipping real projects. Reputation verified through Talent Protocol credentials and onchain activity — not follower counts.",
+                  description: "BuilderScout surfaces builders who are shipping real projects. Reputation verified through Talent Protocol credentials, onchain activity, and AI-powered Talent Radar predictions — not follower counts.",
                 },
                 {
                   step: "02",
                   title: "Evaluate",
-                  description: "Predictive analytics score each builder's trajectory. The Talent Radar measures code output, onchain deployments, social growth, and consistency — identifying high-potential builders before the crowd.",
+                  description: "Each builder has a normalized score reflecting code output, onchain deployments, social growth, and consistency. The score ratio (score/100) determines the price of conviction units — higher-scored builders cost more per unit.",
                 },
                 {
                   step: "03",
-                  title: "Lock Conviction",
-                  description: "Lock $SCOUT on the builders you believe in. You receive shares priced by a bonding curve — early conviction is rewarded. A 1% fee on every lock flows directly to the builder as income.",
+                  title: "Lock into the Global Pool",
+                  description: "Lock $SCOUT on a builder. A 1% fee goes to the builder as income. The rest enters the single global pool, and you receive conviction units at the builder's score ratio. Early locking at lower scores means more units per $SCOUT.",
                 },
                 {
                   step: "04",
-                  title: "Earn From Growth",
-                  description: "As more people share your conviction, the builder's share price rises. Trading fees flow continuously to the builder — turning market participation into sustainable income for the people actually building.",
+                  title: "Score Changes = Value Shifts",
+                  description: "When builder scores update, the pool redistributes proportionally. Improving builders gain pool share — your conviction units are worth more. Declining builders lose pool share. It's zero-sum: one builder's gain is another's loss.",
                 },
                 {
                   step: "05",
                   title: "Unlock & Burn",
-                  description: "When you unlock, 1% of the returned $SCOUT is permanently burned — reducing total supply. Every exit makes remaining $SCOUT scarcer. Demand funds builders, supply reduction benefits holders.",
+                  description: "Unlock your conviction units to receive $SCOUT at the current share price. 1% of the returned amount is permanently burned — reducing total supply. Every exit makes remaining $SCOUT scarcer.",
                 },
               ].map((item) => (
                 <div key={item.step} className="border-t border-foreground/10 py-8 flex items-start gap-8 md:gap-12" data-testid={`card-step-${item.step}`}>
@@ -335,6 +336,11 @@ export default function Landing() {
                   </div>
                 </div>
               ))}
+              <div className="border-t border-foreground/10 pt-6">
+                <a href="/how-it-works" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-hiw-full">
+                  Full walkthrough with worked examples →
+                </a>
+              </div>
             </div>
           </div>
         </section>
@@ -344,31 +350,31 @@ export default function Landing() {
           <div className="max-w-5xl mx-auto px-6 py-20 md:py-28">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-flywheel">DeFi Primitive</p>
             <h2 className="text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-flywheel-title">
-              Demand funds builders. Supply burns benefit everyone.
+              Zero-sum pool. Builder income. Deflationary burns.
             </h2>
             <p className="text-muted-foreground max-w-2xl mb-16" data-testid="text-flywheel-description">
-              $SCOUT creates a natural flywheel where the only way to support a builder is to add demand, and the only way to exit reduces supply. No inflation. No emissions. Pure conviction economics.
+              One global pool, score-ratio pricing, and automatic redistribution. Locking funds builders. Unlocking burns supply. Score changes shift value between backers — early and correct conviction is rewarded.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-0">
               <div className="border-t border-foreground/10 py-8 pr-8" data-testid="card-flywheel-demand">
                 <div className="flex items-center gap-2 mb-3">
                   <Lock className="h-4 w-4 text-emerald-500" />
-                  <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500">Demand Side — Lock</span>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500">Lock — Fund Builders</span>
                 </div>
-                <h3 className="text-sm font-semibold mb-2">Backing builders creates their income</h3>
+                <h3 className="text-sm font-semibold mb-2">Locking creates builder income and conviction units</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  When you lock $SCOUT on a builder, you pay a 1% fee that goes directly to the builder as income. The more people lock, the higher the share price — and the stronger the signal that the builder is valued. Builders are incentivized to keep shipping because their income depends on sustained conviction.
+                  Lock $SCOUT on a builder. 1% goes directly to the builder. The rest enters the global pool and you receive conviction units priced by the builder's score ratio. When the builder's score improves, the pool redistributes in your favor — zero-sum value flows from declining builders to improving ones.
                 </p>
               </div>
               <div className="border-t border-foreground/10 py-8 pr-8" data-testid="card-flywheel-supply">
                 <div className="flex items-center gap-2 mb-3">
                   <Flame className="h-4 w-4 text-orange-500" />
-                  <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500">Supply Side — Burn</span>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500">Unlock — Burn Supply</span>
                 </div>
                 <h3 className="text-sm font-semibold mb-2">Every unlock permanently reduces supply</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  When you unlock and sell shares, 1% of the returned $SCOUT is permanently burned. This means every exit makes the remaining supply scarcer. Holders who maintain conviction benefit from reduced circulation. The net effect: only genuine, sustained conviction stays in the system.
+                  When you unlock conviction units, you receive $SCOUT at the current share price (reflecting all score redistributions). 1% of the return is permanently burned. No new $SCOUT is ever minted — supply only decreases. Long-term holders benefit from natural deflation across every unlock in the system.
                 </p>
               </div>
             </div>
@@ -407,8 +413,8 @@ export default function Landing() {
               {[
                 {
                   label: "CONVICTION",
-                  title: "Builder Conviction Market",
-                  description: "Lock $SCOUT on builders you believe in. Share prices reflect collective belief via bonding curves. The market becomes the signal — rewarding early conviction and sustained backing.",
+                  title: "Global Pool Conviction Market",
+                  description: "Lock $SCOUT in a single global pool. Conviction units are priced by builder score ratios. Score changes redistribute value — early backers of improving builders profit, late backers of declining builders lose.",
                 },
                 {
                   label: "ANALYTICS",
@@ -677,6 +683,8 @@ export default function Landing() {
             BuilderScout by <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-zeno">Zeno</a> &times; <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-talent">Talent</a> &mdash; {new Date().getFullYear()}
           </span>
           <div className="flex items-center gap-4">
+            <a href="/how-it-works" className="hover:text-foreground transition-colors" data-testid="link-footer-how-it-works">How It Works</a>
+            <a href="/faq" className="hover:text-foreground transition-colors" data-testid="link-footer-faq">FAQ</a>
             <a href="/whitepaper" className="hover:text-foreground transition-colors" data-testid="link-footer-whitepaper">Whitepaper</a>
             <a href="https://x.com/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-x">X</a>
             <a href="https://t.me/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-telegram">Telegram</a>

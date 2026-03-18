@@ -77,6 +77,8 @@ export default function WhitepaperPage() {
           </div>
           <div className="flex items-center gap-4">
             <a href="/market" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-wp-market">Market</a>
+            <a href="/how-it-works" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-wp-hiw">How It Works</a>
+            <a href="/faq" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-wp-faq">FAQ</a>
             <a href="/scout" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-wp-scout">$SCOUT</a>
             <button
               onClick={() => {
@@ -102,7 +104,7 @@ export default function WhitepaperPage() {
           </a>
 
           <div className="mb-16">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-wp-badge">Whitepaper v1.0</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-wp-badge">Whitepaper v2.0 — Global Pool</p>
             <h1 className="text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-wp-title">
               $SCOUT<br />
               <span className="text-muted-foreground">Builders Conviction Market</span>
@@ -175,41 +177,41 @@ export default function WhitepaperPage() {
                 </p>
               </SectionAnchor>
 
-              <SectionAnchor id="mechanism" icon={<TrendingUp className="h-4 w-4" />} title="The Mechanism: Conviction Market">
+              <SectionAnchor id="mechanism" icon={<TrendingUp className="h-4 w-4" />} title="The Mechanism: Global Pool Conviction Market">
                 <p className="text-foreground font-medium">
-                  Lock $SCOUT on builders you believe in. Receive shares priced by a bonding curve. Share price reflects collective belief.
+                  All locked $SCOUT sits in a single global pool. Conviction units are priced by builder score ratios. Score changes redistribute value — zero-sum.
                 </p>
                 <p>
-                  Each builder in the BuilderScout ecosystem has their own conviction pool. When you lock $SCOUT on a builder, you receive shares in that builder's pool. The share price is determined by a bonding curve — meaning early backers get shares at lower prices, and as more $SCOUT is locked, the price rises.
+                  Unlike per-builder isolated pools, BuilderScout uses a single global pool. When you lock $SCOUT on a builder, you receive conviction units priced by the builder's score ratio (normalizedScore / 100, minimum 0.01). The formula is: <strong>units = amountToPool / scoreRatio</strong>. Builders with higher scores have higher score ratios, so each unit costs more — but represents a proportionally larger claim on the pool.
                 </p>
                 <p>
-                  This creates a genuine market signal: the share price of each builder reflects the collective conviction of everyone backing them. It's not a popularity contest — it's capital-weighted belief in a builder's future output.
+                  When builder scores change, the entire pool is redistributed proportionally. Each builder's share of the pool is recalculated based on their score ratio relative to all other builders. This creates zero-sum dynamics: improving builders gain pool share at the expense of declining builders. Your conviction units don't change in quantity, but their value (share price) shifts with every score update.
                 </p>
-                <div className="border border-foreground/10 p-6 space-y-4 font-mono text-sm" data-testid="diagram-wp-bonding">
-                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-2">Bonding Curve Mechanics</p>
+                <div className="border border-foreground/10 p-6 space-y-4 font-mono text-sm" data-testid="diagram-wp-global-pool">
+                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-2">Global Pool Mechanics</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="space-y-1">
                       <p className="text-emerald-500 font-medium">Lock $SCOUT</p>
-                      <p className="text-muted-foreground text-xs">Deposit SCOUT into builder pool</p>
-                      <p className="text-muted-foreground text-xs">→ Receive shares at current price</p>
-                      <p className="text-muted-foreground text-xs">→ 1% fee goes to builder</p>
+                      <p className="text-muted-foreground text-xs">1% builder fee → builder wallet</p>
+                      <p className="text-muted-foreground text-xs">99% → global pool</p>
+                      <p className="text-muted-foreground text-xs">units = amountToPool / scoreRatio</p>
                     </div>
                     <div className="space-y-1">
-                      <p className="text-foreground font-medium">Share Price</p>
-                      <p className="text-muted-foreground text-xs">buyPrice = base × (1 + 0.01 × √(locked+1))</p>
-                      <p className="text-muted-foreground text-xs">→ More locks = higher premium</p>
-                      <p className="text-muted-foreground text-xs">→ Sqrt curve smooths growth</p>
+                      <p className="text-foreground font-medium">Score Redistribution</p>
+                      <p className="text-muted-foreground text-xs">scoreRatio = normalizedScore / 100</p>
+                      <p className="text-muted-foreground text-xs">builderShare = units × scoreRatio / totalCV × pool</p>
+                      <p className="text-muted-foreground text-xs">Zero-sum: total pool conserved</p>
                     </div>
                     <div className="space-y-1">
-                      <p className="text-orange-500 font-medium">Unlock Shares</p>
-                      <p className="text-muted-foreground text-xs">Sell shares back to pool</p>
-                      <p className="text-muted-foreground text-xs">→ Receive SCOUT at current price</p>
-                      <p className="text-muted-foreground text-xs">→ 1% of returned SCOUT burned</p>
+                      <p className="text-orange-500 font-medium">Unlock Units</p>
+                      <p className="text-muted-foreground text-xs">grossReturn = units × sharePrice</p>
+                      <p className="text-muted-foreground text-xs">sharePrice = builderPoolShare / totalShares</p>
+                      <p className="text-muted-foreground text-xs">1% of return burned permanently</p>
                     </div>
                   </div>
                 </div>
                 <p>
-                  The bonding curve ensures that conviction is priced fairly and transparently. There's no order book manipulation, no market makers — just a mathematical relationship between locked capital and share price. The square root premium curve (0.01 × √locked) creates sublinear price growth that rewards early believers while keeping late entry accessible.
+                  The global pool model means every builder competes in the same market. There's no order book manipulation, no market makers — just a mathematical relationship between builder scores and pool distribution. Early backers of builders whose scores later improve profit from the zero-sum redistribution. Late backers or backers of declining builders lose proportionally.
                 </p>
               </SectionAnchor>
 
@@ -278,35 +280,35 @@ export default function WhitepaperPage() {
 
               <SectionAnchor id="flywheel" icon={<TrendingUp className="h-4 w-4" />} title="Economic Flywheel">
                 <p className="text-foreground font-medium">
-                  A self-reinforcing loop where demand funds builders and supply reduction benefits holders.
+                  A zero-sum conviction market where score changes redistribute value, fees fund builders, and burns reduce supply.
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="border border-foreground/10 p-6" data-testid="card-wp-demand">
                     <div className="flex items-center gap-2 mb-4">
                       <Lock className="h-4 w-4 text-emerald-500" />
-                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500">Demand Side</span>
+                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500">Lock Side</span>
                     </div>
                     <div className="space-y-3 text-sm">
                       <div className="flex items-start gap-2">
                         <span className="text-emerald-500 font-mono mt-0.5">1.</span>
-                        <p className="text-muted-foreground">Users lock $SCOUT on builders they believe in</p>
+                        <p className="text-muted-foreground">User locks $SCOUT on a builder</p>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-emerald-500 font-mono mt-0.5">2.</span>
-                        <p className="text-muted-foreground">1% fee flows directly to the builder as income</p>
+                        <p className="text-muted-foreground">1% builder fee → builder wallet as income</p>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-emerald-500 font-mono mt-0.5">3.</span>
-                        <p className="text-muted-foreground">Builder is incentivized to keep shipping quality work</p>
+                        <p className="text-muted-foreground">99% enters global pool → conviction units minted</p>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-emerald-500 font-mono mt-0.5">4.</span>
-                        <p className="text-muted-foreground">Quality attracts more conviction — share price rises</p>
+                        <p className="text-muted-foreground">Builder scores update → pool redistributes (zero-sum)</p>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-emerald-500 font-mono mt-0.5">5.</span>
-                        <p className="text-muted-foreground">More locking increases builder income — virtuous cycle</p>
+                        <p className="text-muted-foreground">Early backers of improving builders profit</p>
                       </div>
                     </div>
                   </div>
@@ -314,37 +316,37 @@ export default function WhitepaperPage() {
                   <div className="border border-foreground/10 p-6" data-testid="card-wp-supply">
                     <div className="flex items-center gap-2 mb-4">
                       <Flame className="h-4 w-4 text-orange-500" />
-                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500">Supply Side</span>
+                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500">Unlock Side</span>
                     </div>
                     <div className="space-y-3 text-sm">
                       <div className="flex items-start gap-2">
                         <span className="text-orange-500 font-mono mt-0.5">1.</span>
-                        <p className="text-muted-foreground">User unlocks conviction — sells shares back to pool</p>
+                        <p className="text-muted-foreground">User unlocks conviction units</p>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-orange-500 font-mono mt-0.5">2.</span>
-                        <p className="text-muted-foreground">1% of returned $SCOUT is permanently burned</p>
+                        <p className="text-muted-foreground">grossReturn = units × current sharePrice</p>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-orange-500 font-mono mt-0.5">3.</span>
-                        <p className="text-muted-foreground">Total $SCOUT supply decreases — never increases</p>
+                        <p className="text-muted-foreground">1% of returned $SCOUT burned permanently</p>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-orange-500 font-mono mt-0.5">4.</span>
-                        <p className="text-muted-foreground">Remaining holders benefit from reduced circulation</p>
+                        <p className="text-muted-foreground">Total supply decreases — no inflation, no emissions</p>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-orange-500 font-mono mt-0.5">5.</span>
-                        <p className="text-muted-foreground">Only genuine conviction stays — weak hands are naturally filtered</p>
+                        <p className="text-muted-foreground">Long-term holders benefit from natural deflation</p>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 <div className="border border-foreground/10 p-6" data-testid="card-wp-net-effect">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Net Effect</p>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Zero-Sum Dynamics</p>
                   <p className="text-sm text-muted-foreground">
-                    The flywheel creates an environment where the only way to support a builder is to add demand (locking), and the only way to exit reduces supply (burning). There are no emissions, no inflationary rewards, no yield farming. Every economic action either funds a builder or makes the token scarcer. The system converges toward genuine conviction — builders who ship consistently attract sustained backing, and holders who believe in the ecosystem benefit from natural deflation.
+                    The global pool is conserved (minus fees and burns). When scores change, value redistributes — improving builders gain at the expense of declining builders. This is intentional: it rewards skill in identifying quality builders and creates a genuine market signal. There are no emissions, no inflationary rewards, no yield farming. Every lock funds a builder, every unlock burns supply, and every score change shifts value between backers. The system converges toward genuine conviction — early, correct backing is rewarded, while late or wrong backing loses proportionally.
                   </p>
                 </div>
               </SectionAnchor>
@@ -372,8 +374,8 @@ export default function WhitepaperPage() {
                       <p className="text-muted-foreground">57% of the 1% swap fee on your graduated token pair flows to you. Ongoing income from DEX activity.</p>
                     </div>
                     <div className="flex items-start gap-3">
-                      <span className="text-foreground font-medium shrink-0">Share Price</span>
-                      <p className="text-muted-foreground">As your share price rises, your pool's notional value increases — signaling market-recognized builder quality.</p>
+                      <span className="text-foreground font-medium shrink-0">Pool Share</span>
+                      <p className="text-muted-foreground">As your score improves, your share of the global pool grows — your backers' conviction units gain value through zero-sum redistribution.</p>
                     </div>
                   </div>
                 </div>
@@ -477,7 +479,7 @@ export default function WhitepaperPage() {
                   BuilderScout is designed to progressively decentralize. The current implementation establishes the core economic primitives — conviction locking, fee flows, and burn mechanics — with a centralized admin for bootstrapping and parameter tuning.
                 </p>
                 <p>
-                  Future governance mechanisms will enable $SCOUT holders and active backers to participate in protocol decisions: adjusting fee parameters, approving new builder eligibility criteria, modifying the bonding curve shape, and directing ecosystem development funding. The conviction market itself provides a natural governance signal — builders with the most locked conviction have the strongest community mandate.
+                  Future governance mechanisms will enable $SCOUT holders and active backers to participate in protocol decisions: adjusting fee parameters, approving new builder eligibility criteria, modifying score calculation weights, and directing ecosystem development funding. The conviction market itself provides a natural governance signal — builders with the most locked conviction have the strongest community mandate.
                 </p>
 
                 <div className="border border-dashed border-foreground/10 p-6" data-testid="card-wp-roadmap">
@@ -502,6 +504,8 @@ export default function WhitepaperPage() {
             BuilderScout by <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-zeno">Zeno</a> &times; <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-talent">Talent</a> &mdash; {new Date().getFullYear()}
           </span>
           <div className="flex items-center gap-4">
+            <a href="/how-it-works" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-hiw">How It Works</a>
+            <a href="/faq" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-faq">FAQ</a>
             <a href="/market" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-market">Market</a>
             <a href="/scout" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-scout">$SCOUT</a>
             <a href="https://x.com/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-x">X</a>
