@@ -2876,9 +2876,12 @@ export async function registerRoutes(
   app.post("/api/market/admin/seed-pool", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const { builderId, amount } = req.body;
-      if (builderId == null || amount == null) return res.status(400).json({ error: "builderId and amount required" });
-      if (Number(amount) <= 0) return res.status(400).json({ error: "Amount must be positive" });
-      const result = await talentMarket.adminSeedBuilderPool(Number(builderId), Number(amount));
+      const numBuilderId = Number(builderId);
+      const numAmount = Number(amount);
+      if (!Number.isFinite(numBuilderId) || !Number.isFinite(numAmount)) return res.status(400).json({ error: "builderId and amount must be valid numbers" });
+      if (numAmount < 1) return res.status(400).json({ error: "Minimum seed amount is 1 SCOUT" });
+      const adminUserId = req.session.userId!;
+      const result = await talentMarket.adminSeedBuilderPool(numBuilderId, numAmount, adminUserId);
       res.json(result);
     } catch (err: unknown) {
       res.status(400).json({ error: (err instanceof Error ? err.message : "Failed to seed pool") });

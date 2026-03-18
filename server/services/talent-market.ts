@@ -62,12 +62,12 @@ export async function adminAdjustBalance(userId: string, amount: number, reason:
   return updated;
 }
 
-export async function adminSeedBuilderPool(builderId: number, amount: number): Promise<{
+export async function adminSeedBuilderPool(builderId: number, amount: number, adminUserId: string = "system_admin"): Promise<{
   stats: BuilderMarketStats;
   transaction: MarketTransaction;
   sharesMinted: number;
 }> {
-  if (amount <= 0) throw new Error("Amount must be positive");
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error("Amount must be a positive number");
   if (amount < 1) throw new Error("Minimum seed amount is 1 SCOUT");
 
   const [builder] = await db.select().from(builders).where(eq(builders.id, builderId));
@@ -106,7 +106,7 @@ export async function adminSeedBuilderPool(builderId: number, amount: number): P
     }).where(eq(builderMarketStats.id, stats.id));
 
     const [transaction] = await tx.insert(marketTransactions).values({
-      userId: "system_admin",
+      userId: adminUserId,
       builderId,
       type: "admin_seed",
       scoutAmount: amount,

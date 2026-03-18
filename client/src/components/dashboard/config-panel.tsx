@@ -789,6 +789,31 @@ function SeedMarketSection() {
 
   const selectedBuilder = builders.find((b: SeedBuilder) => b.id === selectedBuilderId);
 
+  const { data: builderStats } = useQuery<{ stats: { totalScoutLocked: number; totalShares: number; sharePrice: number } } | null>({
+    queryKey: ["/api/market/leaderboard", selectedBuilderId],
+    queryFn: async () => {
+      if (selectedBuilderId == null) return null;
+      const res = await apiRequest("GET", `/api/market/leaderboard?limit=500`);
+      const all = await res.json();
+      return all.find((e: { stats: { builderId: number } }) => e.stats.builderId === selectedBuilderId) ?? null;
+    },
+    enabled: selectedBuilderId != null,
+  });
+
+  const projectedPrice = useMemo(() => {
+    const amt = parseFloat(seedAmount);
+    if (!Number.isFinite(amt) || amt <= 0) return null;
+    const currentLocked = builderStats?.stats.totalScoutLocked ?? 0;
+    const currentShares = builderStats?.stats.totalShares ?? 0;
+    const buyPrice = currentShares > 0
+      ? (currentLocked / currentShares) * (1 + 0.01 * Math.sqrt(currentLocked + 1))
+      : 1;
+    const sharesMinted = amt / buyPrice;
+    const newLocked = currentLocked + amt;
+    const newShares = currentShares + sharesMinted;
+    return newShares > 0 ? newLocked / newShares : 1;
+  }, [seedAmount, builderStats]);
+
   const seedMutation = useMutation({
     mutationFn: (data: { builderId: number; amount: number }) =>
       apiRequest("POST", "/api/market/admin/seed-pool", data).then(r => r.json()),
@@ -892,6 +917,16 @@ function SeedMarketSection() {
                   <span className="text-muted-foreground">SCOUT Amount</span>
                   <span className="font-medium" data-testid="text-confirm-amount">{parseFloat(seedAmount).toLocaleString()} SCOUT</span>
                 </div>
+                <div className="flex justify-between font-mono text-xs">
+                  <span className="text-muted-foreground">Current Price</span>
+                  <span data-testid="text-current-price">{builderStats?.stats.sharePrice?.toFixed(4) ?? "N/A"}</span>
+                </div>
+                {projectedPrice != null && (
+                  <div className="flex justify-between font-mono text-xs">
+                    <span className="text-muted-foreground">Projected Price</span>
+                    <span className="text-emerald-500 font-medium" data-testid="text-projected-price">{projectedPrice.toFixed(4)}</span>
+                  </div>
+                )}
               </div>
               <p className="font-mono text-[10px] text-muted-foreground/60 border-t border-foreground/5 pt-2">
                 This will add liquidity directly to the builder's conviction pool. The action is logged as "admin_seed" and cannot be undone.
