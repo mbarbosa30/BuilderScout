@@ -3069,18 +3069,18 @@ export default function BuilderPortal() {
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
                       <BookOpen className="h-4 w-4" /> How It Works
                     </h2>
-                    <p className="text-xs text-muted-foreground mb-6">BuilderScout helps builders become self-sustainable through community-driven fair token launches on Base.</p>
+                    <p className="text-xs text-muted-foreground mb-6">BuilderScout is a conviction market where backers lock $SCOUT on builders they believe in. Early backers of improving builders profit as scores rise.</p>
 
                     <div className="space-y-1 mb-6">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">The $SCOUT Flywheel</p>
+                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Conviction Market</p>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         {[
-                          { step: "1", label: "Discover", desc: "AI scouts builders on X and evaluates potential" },
-                          { step: "2", label: "Launch", desc: "Fair token launch via Bankr on Base" },
-                          { step: "3", label: "Support", desc: "Community trades and builds momentum" },
-                          { step: "4", label: "Graduate", desc: "Token pairs with $SCOUT in LP" },
+                          { step: "1", label: "Global Pool", desc: "All $SCOUT is locked in one shared pool — conviction units per builder are priced by their score ratio" },
+                          { step: "2", label: "Score Pricing", desc: "Each builder's conviction price reflects their normalized score — higher score = higher price per unit" },
+                          { step: "3", label: "Zero-Sum", desc: "Score changes redistribute pool value — improving builders gain, declining builders lose" },
+                          { step: "4", label: "Earn Fees", desc: "1% builder fee on every lock goes directly to you — 1% burn on unlock keeps $SCOUT deflationary" },
                         ].map((s) => (
-                          <div key={s.step} className="border border-border p-3" data-testid={`flywheel-step-${s.step}`}>
+                          <div key={s.step} className="border border-border p-3" data-testid={`market-step-${s.step}`}>
                             <p className="font-mono text-lg font-bold text-green-500 mb-1">{s.step}</p>
                             <p className="text-xs font-medium mb-0.5">{s.label}</p>
                             <p className="text-[10px] text-muted-foreground">{s.desc}</p>
@@ -3089,10 +3089,50 @@ export default function BuilderPortal() {
                       </div>
                     </div>
 
+                    <div className="space-y-1 mb-6">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Composite Scoring</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="border border-border p-4" data-testid="scoring-conviction">
+                          <div className="flex items-center justify-between mb-2">
+                            <p className="text-xs font-medium">Conviction Share</p>
+                            <span className="font-mono text-sm font-bold text-green-500">55%</span>
+                          </div>
+                          <p className="text-[10px] text-muted-foreground">Your share of total conviction units locked across all builders in the global pool.</p>
+                        </div>
+                        <div className="border border-border p-4" data-testid="scoring-intelligence">
+                          <div className="flex items-center justify-between mb-2">
+                            <p className="text-xs font-medium">Intelligence Score</p>
+                            <span className="font-mono text-sm font-bold text-green-500">45%</span>
+                          </div>
+                          <p className="text-[10px] text-muted-foreground">Blends BQI (Builder Quality Index), Talent Radar prediction, Talent Protocol score, and snapshot growth metrics.</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1 mb-6">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Score Boosts</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="border border-border p-4" data-testid="boost-lock-activity">
+                          <div className="flex items-center gap-2 mb-1">
+                            <Lock className="h-3.5 w-3.5 text-emerald-500" />
+                            <p className="text-xs font-medium">Lock Activity Boost</p>
+                          </div>
+                          <p className="text-[10px] text-muted-foreground">Up to <span className="text-foreground font-medium">+10 points</span> based on your total $SCOUT locked. More conviction from backers = higher boost.</p>
+                        </div>
+                        <div className="border border-border p-4" data-testid="boost-holdings">
+                          <div className="flex items-center gap-2 mb-1">
+                            <Wallet className="h-3.5 w-3.5 text-emerald-500" />
+                            <p className="text-xs font-medium">Holdings Boost</p>
+                          </div>
+                          <p className="text-[10px] text-muted-foreground">Up to <span className="text-foreground font-medium">+5 points</span> — scales dynamically with the builder's totalScoutLocked (floor 1000).</p>
+                        </div>
+                      </div>
+                    </div>
+
                     <div className="space-y-4">
                       <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Key Concepts</p>
 
-                      <div className="border border-border p-4 flex items-start gap-3">
+                      <div className="border border-border p-4 flex items-start gap-3" data-testid="concept-builder-codes">
                         <Code className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
                           <p className="text-sm font-medium">Builder Codes (ERC-8021)</p>
@@ -3100,50 +3140,62 @@ export default function BuilderPortal() {
                         </div>
                       </div>
 
-                      <div className="border border-border p-4 flex items-start gap-3">
+                      <div className="border border-border p-4 flex items-start gap-3" data-testid="concept-fee-economics">
                         <DollarSign className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
                           <p className="text-sm font-medium">Fee Economics</p>
-                          <p className="text-xs text-muted-foreground mt-1">Every swap on your token's pool charges a 1.2% Bankr fee. 50% of that fee goes directly to you as the builder. The more your community trades, the more you earn.</p>
+                          <p className="text-xs text-muted-foreground mt-1">1% builder fee on every lock goes directly to you. 1% burn on every unlock reduces $SCOUT supply. The conviction market creates a continuous income stream tied to how much the community believes in you.</p>
                         </div>
                       </div>
 
-                      <div className="border border-border p-4 flex items-start gap-3">
+                      <div className="border border-border p-4 flex items-start gap-3" data-testid="concept-scout-campaign">
+                        <Sparkles className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-sm font-medium">SCOUT Backing Campaign</p>
+                          <p className="text-xs text-muted-foreground mt-1">Every user with a Talent Protocol profile receives 100K non-withdrawable $SCOUT as a backing budget. These tokens can only be locked on builders — they cannot be withdrawn. This bootstraps conviction and gives every verified user a stake in the ecosystem.</p>
+                        </div>
+                      </div>
+
+                      <div className="border border-border p-4 flex items-start gap-3" data-testid="concept-bqi">
                         <Award className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
-                          <p className="text-sm font-medium">Graduation</p>
-                          <p className="text-xs text-muted-foreground mt-1">When your token reaches $100K in trading volume, it "graduates" — getting paired with $SCOUT in a liquidity pool. This connects your project to the broader BuilderScout ecosystem.</p>
+                          <p className="text-sm font-medium">Builder Quality Index (BQI)</p>
+                          <p className="text-xs text-muted-foreground mt-1">An archetype-based scoring model that classifies builders into five types: Full Stack, Code-First, Social Builder, Onchain Native, and Emerging. Your archetype determines the scoring weights applied to your credentials.</p>
                         </div>
                       </div>
 
-                      <div className="border border-border p-4 flex items-start gap-3">
+                      <div className="border border-border p-4 flex items-start gap-3" data-testid="concept-talent-protocol">
                         <Shield className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
                           <p className="text-sm font-medium">Talent Protocol</p>
-                          <p className="text-xs text-muted-foreground mt-1">Your builder reputation is powered by Talent Protocol. Your score reflects your onchain credentials, contributions, and community impact. A higher score means better visibility on the leaderboard.</p>
+                          <p className="text-xs text-muted-foreground mt-1">Your builder reputation is powered by Talent Protocol. Your score reflects onchain credentials, contributions, and community impact. It feeds into the Intelligence Score component of your composite ranking.</p>
                         </div>
                       </div>
                     </div>
 
                     <div className="mt-6 pt-4 border-t border-foreground/10">
                       <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">After You Launch</p>
-                      <p className="text-xs text-muted-foreground mb-4">Once your token is live on Base, complete these steps to build presence and grow your community:</p>
+                      <p className="text-xs text-muted-foreground mb-4">Once your builder profile is live, here's how to grow your conviction and earnings:</p>
                       <ol className="space-y-3 text-xs text-muted-foreground list-none">
                         <li className="flex items-start gap-2">
                           <span className="text-green-500 font-mono font-bold shrink-0">1.</span>
-                          <span><strong className="text-foreground">Update DexScreener</strong> — Add your token logo, description, website, and social links at <a href="https://dexscreener.com" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">dexscreener.com</a>. This is the first place traders check.</span>
+                          <span><strong className="text-foreground">Build your Talent Protocol profile</strong> — Connect your GitHub, onchain wallets, and Farcaster to boost your Intelligence Score. The more credentials, the higher your composite ranking.</span>
                         </li>
                         <li className="flex items-start gap-2">
                           <span className="text-green-500 font-mono font-bold shrink-0">2.</span>
-                          <span><strong className="text-foreground">Create a project X account</strong> — Set up a dedicated X (Twitter) account for your project. Add your token's contract address (CA) in the account bio so traders can verify it.</span>
+                          <span><strong className="text-foreground">Share your builder code</strong> — Post your builder code on X and in your community. Every lock with your code earns you 1% directly.</span>
                         </li>
                         <li className="flex items-start gap-2">
                           <span className="text-green-500 font-mono font-bold shrink-0">3.</span>
-                          <span><strong className="text-foreground">Set up Telegram</strong> — Create a Telegram group for your community. Add a free moderator bot from <a href="https://teli.gent" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">teli.gent</a> to manage spam. Include the CA in the group description.</span>
+                          <span><strong className="text-foreground">Update DexScreener</strong> — If you have a token, add your logo, description, and social links at <a href="https://dexscreener.com" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">dexscreener.com</a>.</span>
                         </li>
                         <li className="flex items-start gap-2">
                           <span className="text-green-500 font-mono font-bold shrink-0">4.</span>
-                          <span><strong className="text-foreground">Submit to CoinGecko</strong> — Apply to list your token at <a href="https://www.coingecko.com/en/coins/new" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">coingecko.com/en/coins/new</a>. Follow their instructions — having active socials and community helps approval.</span>
+                          <span><strong className="text-foreground">Engage the community</strong> — Post updates in the BuilderScout feed, reply to other builders, and grow your social presence. Activity fuels your Talent Radar prediction score.</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <span className="text-green-500 font-mono font-bold shrink-0">5.</span>
+                          <span><strong className="text-foreground">Request an AI Deep Review</strong> — Get a comprehensive analysis of your X posts, GitHub repos, and builder profile in the Scores tab. Use the feedback to improve.</span>
                         </li>
                       </ol>
                     </div>
@@ -3153,9 +3205,11 @@ export default function BuilderPortal() {
                       <div className="flex flex-wrap gap-3">
                         {[
                           { name: "Talent Protocol", url: "https://www.talent.app", desc: "Builder reputation" },
-                          { name: "Bankr", url: "https://bankr.bot", desc: "Token launches" },
+                          { name: "Bankr", url: "https://bankr.bot", desc: "Token launches & agent" },
                           { name: "DexScreener", url: "https://dexscreener.com", desc: "Market data" },
                           { name: "Base", url: "https://base.org", desc: "L2 network" },
+                          { name: "SelfClaw", url: "https://selfclaw.ai", desc: "Agent PoC scores" },
+                          { name: "xAI Grok", url: "https://x.ai", desc: "AI analysis" },
                         ].map((p) => (
                           <a key={p.name} href={p.url} target="_blank" rel="noopener noreferrer" className="border border-border px-3 py-2 hover:border-foreground/30 transition-colors group" data-testid={`link-powered-${p.name.toLowerCase().replace(/\s/g, "-")}`}>
                             <p className="text-xs font-medium group-hover:text-green-500 transition-colors">{p.name}</p>
