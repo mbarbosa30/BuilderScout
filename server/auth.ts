@@ -360,6 +360,7 @@ export function registerAuthRoutes(app: Express) {
             console.log(`[auth] Wallet ${normalizedWallet} matched existing builder #${existingByTalent.id} (${existingByTalent.displayName}) via talentId ${talentProfile.id}`);
             const refreshUpdates: Record<string, any> = {};
             if (!existingByTalent.walletVerified) refreshUpdates.walletVerified = true;
+            if (!existingByTalent.mainWallet) refreshUpdates.mainWallet = normalizedWallet;
 
             try {
               const scoreData = await talent.getScore(talentProfile.id, undefined, "builder_score");
@@ -1135,13 +1136,22 @@ function registerBuilderRoutes(app: Express) {
       }
 
       const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
-      if (!builder || !builder.mainWallet) {
+      if (!builder) {
         return res.status(404).json({ message: "Builder not found" });
+      }
+
+      const walletForLookup = builder.mainWallet || user.walletAddress;
+      if (!walletForLookup) {
+        return res.status(400).json({ message: "No wallet address available for lookup" });
+      }
+
+      if (!builder.mainWallet && user.walletAddress) {
+        await db.update(builders).set({ mainWallet: user.walletAddress }).where(eq(builders.id, builder.id));
       }
 
       const warnings: string[] = [];
 
-      const talentProfile = await talent.getProfile(builder.mainWallet, "wallet");
+      const talentProfile = await talent.getProfile(walletForLookup, "wallet");
 
       let score: number | null = builder.score;
       let twitterHandle = builder.twitterHandle;
@@ -1195,7 +1205,7 @@ function registerBuilderRoutes(app: Express) {
       let selfclawAgents = builder.selfclawAgents;
       try {
         const selfclaw = await import("./services/selfclaw");
-        const scData = await selfclaw.lookupByWallet(builder.mainWallet);
+        const scData = await selfclaw.lookupByWallet(walletForLookup);
         if (scData) {
           selfclawAgents = { agentCount: scData.agentCount, agents: scData.agents };
         }
@@ -1203,9 +1213,9 @@ function registerBuilderRoutes(app: Express) {
 
       let builderCode = builder.builderCode;
       let codeWallet = builder.codeWallet;
-      if (!builderCode && builder.mainWallet) {
-        builderCode = await generateBuilderCode(builder.mainWallet);
-        codeWallet = builder.mainWallet;
+      if (!builderCode && walletForLookup) {
+        builderCode = await generateBuilderCode(walletForLookup);
+        codeWallet = walletForLookup;
       }
 
       const finalCredentials = updateFields.credentials

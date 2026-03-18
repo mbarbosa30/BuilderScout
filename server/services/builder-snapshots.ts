@@ -8,13 +8,17 @@ const DEFAULT_INTERVAL_HOURS = 24;
 const SNAPSHOT_INTERVAL_MS = (parseInt(process.env.BUILDER_SNAPSHOT_INTERVAL_HOURS || String(DEFAULT_INTERVAL_HOURS)) || DEFAULT_INTERVAL_HOURS) * 60 * 60 * 1000;
 const PAGE_SIZE = 500;
 
+const PG_INT_MAX = 2147483647;
+
 function getCredNum(builder: Builder, key: string): number | null {
   const creds = builder.credentials as Record<string, unknown> | null;
   if (!creds) return null;
   const val = creds[key];
   if (val == null) return null;
   const num = typeof val === "number" ? val : parseFloat(String(val));
-  return isNaN(num) ? null : Math.round(num);
+  if (isNaN(num) || !isFinite(num)) return null;
+  const rounded = Math.round(num);
+  return Math.min(rounded, PG_INT_MAX);
 }
 
 function computeCredentialsHash(builder: Builder): string {
