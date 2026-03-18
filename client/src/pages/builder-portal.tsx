@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/queryClient";
 import { formatPrice } from "@/lib/utils";
@@ -34,7 +35,7 @@ import {
   Settings,
   FolderOpen,
   Loader2,
-  Link,
+  Link as LinkIcon,
   X,
   Menu,
   PanelLeftClose,
@@ -368,18 +369,20 @@ function PostCard({ post, onLikeToggle }: { post: FeedPost; onLikeToggle: (id: n
   return (
     <div className="px-6 py-5 border-b border-foreground/5 last:border-0" data-testid={`post-${post.id}`}>
       <div className="flex items-start gap-3">
-        {post.authorImage ? (
-          <img src={post.authorImage} alt="" className="h-9 w-9 object-cover bg-muted shrink-0" />
-        ) : (
-          <div className="h-9 w-9 bg-muted flex items-center justify-center shrink-0">
-            <Wallet className="h-4 w-4 text-muted-foreground" />
-          </div>
-        )}
+        <Link href={`/builder/${post.builderId}`} className="shrink-0 cursor-pointer" data-testid={`link-post-avatar-${post.id}`}>
+          {post.authorImage ? (
+            <img src={post.authorImage} alt="" className="h-9 w-9 object-cover bg-muted shrink-0" />
+          ) : (
+            <div className="h-9 w-9 bg-muted flex items-center justify-center shrink-0">
+              <Wallet className="h-4 w-4 text-muted-foreground" />
+            </div>
+          )}
+        </Link>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <span className="font-medium text-sm" data-testid={`text-post-author-${post.id}`}>
+            <Link href={`/builder/${post.builderId}`} className="font-medium text-sm cursor-pointer hover:underline" data-testid={`text-post-author-${post.id}`}>
               {post.authorName || "Builder"}
-            </span>
+            </Link>
             {post.authorHandle && (
               <span className="font-mono text-[10px] text-muted-foreground">@{post.authorHandle}</span>
             )}
@@ -1605,7 +1608,7 @@ export default function BuilderPortal() {
         )}
       </aside>
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 h-[calc(100vh-3.5rem)]">
         <header className="sticky top-14 z-20 bg-background border-b border-foreground/10 h-12 flex items-center px-4 md:px-6 shrink-0">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" className="lg:hidden text-muted-foreground -ml-2" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} data-testid="button-open-menu" aria-label="Open menu">
@@ -2566,7 +2569,7 @@ export default function BuilderPortal() {
                                 ) : (
                                   <>
                                     <Button variant="outline" size="sm" onClick={() => setLinkingTokenId(project.id)} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-link-token-${project.id}`}>
-                                      <Link className="h-3 w-3 mr-1.5" /> Link Token
+                                      <LinkIcon className="h-3 w-3 mr-1.5" /> Link Token
                                     </Button>
                                     <Button variant="outline" size="sm" onClick={() => simulateMutation.mutate({ id: project.id })} disabled={simulateMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-simulate-${project.id}`}>
                                       {simulateMutation.isPending && simulatingId === null ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Rocket className="h-3 w-3 mr-1.5" />}
@@ -4099,7 +4102,7 @@ export default function BuilderPortal() {
                     ) : (
                       <div className="space-y-1">
                         {(showAllBuilders ? leaderboard : leaderboard.slice(0, 10)).map((b, i) => (
-                          <div key={b.id} className="flex items-center gap-3 p-3 border border-border hover:bg-foreground/[0.02] transition-colors" data-testid={`leaderboard-entry-${b.id}`}>
+                          <Link key={b.id} href={`/builder/${b.id}`} className="flex items-center gap-3 p-3 border border-border hover:bg-foreground/[0.02] transition-colors cursor-pointer" data-testid={`leaderboard-entry-${b.id}`}>
                             <span className="font-mono text-lg font-bold text-muted-foreground w-8 text-right shrink-0" data-testid={`text-rank-${b.id}`}>
                               {i + 1}
                             </span>
@@ -4147,7 +4150,7 @@ export default function BuilderPortal() {
                                 <p className="font-mono text-[9px] text-muted-foreground">rank #{b.rankPosition}</p>
                               )}
                             </div>
-                          </div>
+                          </Link>
                         ))}
                         {leaderboard.length > 10 && (
                           <button
