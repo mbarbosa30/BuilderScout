@@ -226,7 +226,7 @@ function printUserPnL(state: SimState, users: string[]) {
   }
 }
 
-function printBuilderFees(state: SimState) {
+function checkBuilderFees(state: SimState): boolean {
   console.log("  Per-builder fees:");
   for (const b of state.builders) {
     if (b.feesEarned > 0) console.log(`    ${b.name}: ${b.feesEarned.toFixed(4)} SCOUT`);
@@ -234,6 +234,7 @@ function printBuilderFees(state: SimState) {
   const sumFees = state.builders.reduce((s, b) => s + b.feesEarned, 0);
   const match = Math.abs(sumFees - state.totalBuilderFees) < 0.0001;
   console.log(`  Sum=${sumFees.toFixed(4)} agg=${state.totalBuilderFees.toFixed(4)} ${match ? "✓" : "✗"}`);
+  return match;
 }
 
 function scenario1_earlyBirdAdvantage(): boolean {
@@ -254,9 +255,9 @@ function scenario1_earlyBirdAdvantage(): boolean {
   console.log(`  earlyBird: net=${r.netReturned.toFixed(4)} P&L=${pnl.toFixed(4)}`);
   console.log(`  Profit: ${pnl > 0 ? "PASS" : "FAIL"}, Invariant fails: ${invariantFailures}`);
   printUserPnL(state, ["earlyBird", "lateBacker"]);
-  printBuilderFees(state);
+  const feesOk = checkBuilderFees(state);
 
-  const result = invariantFailures === 0 && pnl > 0;
+  const result = invariantFailures === 0 && pnl > 0 && feesOk;
   console.log(`  SCENARIO 1: ${result ? "✓ PASS" : "✗ FAIL"}`);
   return result;
 }
@@ -281,9 +282,9 @@ function scenario2_lateEntryLoss(): boolean {
   console.log(`  lateUser: net=${r.netReturned.toFixed(4)} P&L=${pnl.toFixed(4)}`);
   console.log(`  Loss: ${pnl < 0 ? "PASS" : "FAIL"}, Invariant fails: ${invariantFailures}`);
   printUserPnL(state, ["earlyUser", "lateUser"]);
-  printBuilderFees(state);
+  const feesOk = checkBuilderFees(state);
 
-  const result = invariantFailures === 0 && pnl < 0;
+  const result = invariantFailures === 0 && pnl < 0 && feesOk;
   console.log(`  SCENARIO 2: ${result ? "✓ PASS" : "✗ FAIL"}`);
   return result;
 }
@@ -332,9 +333,9 @@ function scenario3_zeroSumVerification(): boolean {
   console.log(`  Gains=${totalGains.toFixed(4)} Losses=${totalLosses.toFixed(4)} Burned=${state.totalBurned.toFixed(4)} Fees=${state.totalBuilderFees.toFixed(4)}`);
   console.log(`  Conservation: diff=${conservationDiff.toFixed(8)} ${conserved ? "PASS" : "FAIL"}`);
   console.log(`  Pool drained: ${poolDrained ? "PASS" : "FAIL"}, Invariant fails: ${invariantFailures}`);
-  printBuilderFees(state);
+  const feesOk = checkBuilderFees(state);
 
-  const result = invariantFailures === 0 && conserved && poolDrained;
+  const result = invariantFailures === 0 && conserved && poolDrained && feesOk;
   console.log(`  SCENARIO 3: ${result ? "✓ PASS" : "✗ FAIL"}`);
   return result;
 }
@@ -380,9 +381,9 @@ function scenario4_massExitStress(): boolean {
   console.log(`  returned=${totalReturned.toFixed(4)} burned=${totalBurnedLocal.toFixed(4)} fees=${state.totalBuilderFees.toFixed(4)} residual=${residualPool.toFixed(8)}`);
   console.log(`  Conservation: diff=${conservationDiff.toFixed(8)} ${conserved ? "PASS" : "FAIL"}`);
   console.log(`  Pool: ${poolEmpty ? "PASS" : "FAIL"}, Positions: ${noPositions ? "PASS" : "FAIL"}, Invariant fails: ${invariantFailures}`);
-  printBuilderFees(state);
+  const feesOk = checkBuilderFees(state);
 
-  const result = invariantFailures === 0 && poolEmpty && noPositions && conserved;
+  const result = invariantFailures === 0 && poolEmpty && noPositions && conserved && feesOk;
   console.log(`  SCENARIO 4: ${result ? "✓ PASS" : "✗ FAIL"}`);
   return result;
 }
@@ -433,9 +434,9 @@ function scenario6_singleBuilder(): boolean {
   unlockScout(state, "b", 1, state.positions.find(p => p.userId === "b")!.shares);
   const poolEmpty = getGlobalPool(state) < INVARIANT_TOLERANCE;
   console.log(`  Pool empty: ${poolEmpty ? "PASS" : "FAIL"}, Invariant fails: ${invariantFailures}`);
-  printBuilderFees(state);
+  const feesOk = checkBuilderFees(state);
 
-  const result = invariantFailures === 0 && noChange && poolEmpty;
+  const result = invariantFailures === 0 && noChange && poolEmpty && feesOk;
   console.log(`  SCENARIO 6: ${result ? "✓ PASS" : "✗ FAIL"}`);
   return result;
 }
@@ -464,9 +465,9 @@ function scenario7_scoreDropsToZero(): boolean {
   console.log(`  Loser=${rL.netReturned.toFixed(4)} Winner=${rW.netReturned.toFixed(4)}`);
   console.log(`  Collapsed: ${collapsed ? "PASS" : "FAIL"}, Loss: ${loserLoss ? "PASS" : "FAIL"}, Gain: ${winnerGain ? "PASS" : "FAIL"}, Invariant fails: ${invariantFailures}`);
   printUserPnL(state, ["loser", "winner"]);
-  printBuilderFees(state);
+  const feesOk = checkBuilderFees(state);
 
-  const result = invariantFailures === 0 && collapsed && loserLoss && winnerGain;
+  const result = invariantFailures === 0 && collapsed && loserLoss && winnerGain && feesOk;
   console.log(`  SCENARIO 7: ${result ? "✓ PASS" : "✗ FAIL"}`);
   return result;
 }
@@ -527,9 +528,9 @@ function scenario8_timestepSimulation(): boolean {
   console.log(`  Pool=${pool.toFixed(4)}, positions=${state.positions.length}, burned=${state.totalBurned.toFixed(4)}, fees=${state.totalBuilderFees.toFixed(4)}`);
   console.log(`  Invariant: ${invariantFailures} failures / ${totalOps} mutations (tolerance=${INVARIANT_TOLERANCE})`);
   printUserPnL(state, Array.from({ length: M }, (_, i) => `u${i}`));
-  printBuilderFees(state);
+  const feesOk = checkBuilderFees(state);
 
-  const result = invariantFailures === 0;
+  const result = invariantFailures === 0 && feesOk;
   console.log(`  SCENARIO 8: ${result ? "✓ PASS" : "✗ FAIL"}`);
   return result;
 }
