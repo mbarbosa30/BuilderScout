@@ -1,5 +1,5 @@
-import { useEffect } from "react";
 import { Sun, Moon, ArrowLeft, Lock, Flame, TrendingUp, TrendingDown, Users, BarChart3, ArrowRight, Coins, Radar, Brain, Camera } from "lucide-react";
+import { usePageMeta } from "@/hooks/use-page-meta";
 
 function StepCard({ step, title, description, children }: { step: string; title: string; description: string; children?: React.ReactNode }) {
   return (
@@ -17,11 +17,12 @@ function StepCard({ step, title, description, children }: { step: string; title:
 }
 
 export default function HowItWorksPage() {
-  useEffect(() => {
-    const prevTitle = document.title;
-    document.title = "How It Works — BuilderScout Conviction Market";
-    return () => { document.title = prevTitle; };
-  }, []);
+  usePageMeta({
+    title: "How It Works — BuilderScout Conviction Market",
+    description: "Step-by-step guide to the BuilderScout conviction market on Base. Discover builders, lock $SCOUT, zero-sum score rebalancing, conviction units, fee flows, and unlock mechanics explained.",
+    ogTitle: "How It Works — BuilderScout Conviction Market on Base",
+    ogDescription: "One global pool, score-based pricing, zero-sum rebalancing. Step-by-step guide to locking SCOUT, earning conviction units, and profiting from builder growth.",
+  });
 
   return (
     <div className="min-h-screen bg-background text-foreground">

@@ -1,50 +1,68 @@
 # BuilderScout
 
-> Scout intelligence infrastructure for builder discovery and community token launches on Base blockchain. A Builders Infrastructure DeFi Primitive.
+> Builders conviction market DeFi primitive on Base. Lock $SCOUT on builders — early backers of improving builders profit.
 
-BuilderScout is a scout intelligence infrastructure — a Builders Infrastructure DeFi Primitive — that identifies talented crypto builders on X (Twitter), evaluates them using Talent Protocol reputation data, and facilitates community-driven fair token launches on the Base blockchain via Bankr. It connects builders with communities through tokenized support, creating ongoing income streams and a collective builder success index.
+BuilderScout is a conviction market on Base (ERC-20) where anyone can express conviction in onchain builders by locking $SCOUT. All locked SCOUT sits in a single global pool. Conviction units are priced by each builder's score ratio (normalizedScore / 100). When scores change, the pool redistributes zero-sum — improving builders gain pool share, declining builders lose it. Early, correct conviction is rewarded. Built by Zeno × Talent Protocol.
 
-## Core Features
+## How It Works
 
-- **Builder Scouting**: Automated discovery and scoring of crypto builders from X posts using Talent Protocol reputation scores and intelligent evaluation.
-- **Fair Token Launches**: Community-driven token launches on Base via Bankr Partner API with ERC-8021 Builder Code attribution.
-- **$SCOUT Builder Index Token**: A unified index token representing all builders and projects launched through the platform.
-- **Builder Portal**: Authenticated dashboard for builders to manage profiles, projects, earnings, and receive personalized guidance.
-- **Platform Analytics**: Real-time token analytics, liquidity pool monitoring (Uniswap v4), and builder leaderboards.
-- **Bankr Agent Integration**: Natural language commands for wallet monitoring, token operations, and builder-specific actions via Bankr.
-- **Community Feed**: Social features including posts, comments, likes, and notification center for builder engagement.
-- **Builder Reputation**: Talent Protocol credential verification, onchain activity analysis, and composite scoring.
+1. **Discover builders**: AI-powered scouting surfaces builders across GitHub, X, and onchain activity. Builders are scored via Builder Quality Index (archetypes: Full Stack, Code-First, Social Builder, Onchain Native, Emerging), Talent Radar predictions, and Talent Protocol reputation.
+2. **Lock $SCOUT**: Choose a builder and lock $SCOUT. A 1% builder fee goes directly to the builder. The remaining 99% enters the global pool. You receive conviction units: `units = amountToPool / scoreRatio`.
+3. **Scores change, value shifts**: Builder scores update periodically. The global pool auto-redistributes based on new score ratios. Zero-sum — improving builders gain at the expense of declining builders.
+4. **Unlock and collect**: Sell conviction units at the current share price. 1% of the returned SCOUT is permanently burned (deflationary). No emissions, no inflation.
 
-## Use Cases
+## Scoring & Composite
 
-- Discover and evaluate promising crypto builders and their projects.
-- Launch fair community tokens with transparent ERC-8021 attribution to builders.
-- Monitor token performance, liquidity pools, and trading volume.
-- Evaluate builder reputation through Talent Protocol scores and onchain activity.
-- Interact with the Bankr agent for wallet and token operations on Base.
+- **Composite score**: 55% conviction unit share + 45% Builder Intelligence Score
+- **Builder Intelligence Score**: Blends BQI, Talent Radar, Talent Protocol score, and snapshot growth
+- **Lock Activity Boost**: Up to +10 points (proportional to builder's % of global pool)
+- **Holdings Boost**: Up to +5 points (logarithmic; `holdingsRef = max(1000, totalScoutLocked)`)
+- **Score Ratio**: `max(0.01, normalizedScore / 100)`
 
-## What BuilderScout Is
+## Fee Structure
 
-BuilderScout is infrastructure, not an autonomous agent. It is a DeFi primitive that provides:
-- Intelligence layer for surfacing and scoring builder talent
-- Token launch pipeline from discovery to community-driven fair launch
-- Analytics and monitoring for builder tokens and Uniswap v4 liquidity pools
-- Builder reputation system backed by Talent Protocol credentials
+- **Lock fee**: 1% builder fee on lock (paid to the builder as income)
+- **Unlock fee**: 1% permanent burn on unlock (deflationary)
+- No emissions, no new tokens minted
 
-## Technical Stack
+## Key Formulas
 
-- Frontend: React, Vite, Tailwind CSS, shadcn/ui
-- Backend: Node.js, Express, PostgreSQL, Drizzle ORM
-- Blockchain: Base (Ethereum L2), Wagmi v2, ERC-8021
-- Evaluation: Grok (xAI) for builder analysis, Talent Protocol for reputation
-- APIs: Talent Protocol, DexScreener, Bankr, GitHub, X (Twitter)
+- `scoreRatio = max(0.01, normalizedScore / 100)`
+- `units = amountToPool / scoreRatio`
+- `totalCV = sum(units_i × scoreRatio_i)`
+- `builderShare_i = (units_i × scoreRatio_i / totalCV) × pool`
+- `sharePrice_i = builderShare_i / totalShares_i`
+- `grossReturn = units × sharePrice`
+- `netReturn = grossReturn × 0.99` (1% burned)
+
+## Platform Features
+
+- **Conviction Market**: Global pool, score-based pricing, zero-sum rebalancing, lock/unlock with fee flows
+- **Builder Discovery**: AI scouting from X posts, Talent Protocol verification, Builder Quality Index archetypes
+- **Talent Radar**: Predictive model (30/30/25/15 weights) identifying high-potential builders before the market
+- **Builder Portal**: SIWE wallet auth, profile management, earnings tracking, AI advisor, activity analytics
+- **Leaderboard**: Sortable builder ranking by score, price, 24h change, locked SCOUT, market cap, volume, backers
+- **Snapshot Infrastructure**: Daily longitudinal data for trajectory analysis and growth trends
+- **SCOUT Backing Campaign**: 100K non-withdrawable SCOUT per user (with Talent Protocol profile) for conviction market participation
+- **Bankr Agent**: Natural language chat for wallet monitoring and token operations
+- **Community Feed**: Posts, comments, likes, notifications
+
+## $SCOUT Token
+
+- Address: `0x8fe435d4F6900BbBe6b48431B91833f69BeaCba3`
+- Chain: Base (ERC-20)
+- Launch: Community-driven fair launch via Bankr with locked liquidity
+- No private rounds, no pre-sales, no team allocations
 
 ## Links
 
 - Website: https://builderscout.ai
+- Whitepaper: https://builderscout.ai/whitepaper
+- Market: https://builderscout.ai/market
+- FAQ: https://builderscout.ai/faq
+- How It Works: https://builderscout.ai/how-it-works
 - X (Twitter): https://x.com/BuilderScout
 - Bankr Agent: https://bankr.bot/agents/builderscout
-- $SCOUT Token: 0x8fe435d4f6900bbbe6b48431b91833f69beacba3
 
 ## Contact
 

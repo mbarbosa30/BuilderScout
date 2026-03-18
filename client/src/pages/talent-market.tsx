@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import { apiRequest } from "@/lib/queryClient";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
@@ -860,6 +861,13 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 };
 
 export default function TalentMarketPage() {
+  usePageMeta({
+    title: "Conviction Market — BuilderScout | Lock $SCOUT on Builders",
+    description: "The BuilderScout conviction market on Base. Browse builder scores, lock $SCOUT on builders you believe in, track your positions, and profit from zero-sum score redistribution. Live leaderboard, analytics, and market overview.",
+    ogTitle: "BuilderScout Conviction Market — Lock $SCOUT on Builders",
+    ogDescription: "Browse builders, lock $SCOUT, and profit from the zero-sum global pool. Score-based pricing, live leaderboard, and real-time market analytics on Base.",
+  });
+
   const { user, isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"market" | "positions" | "scouts" | "ecosystem">("market");

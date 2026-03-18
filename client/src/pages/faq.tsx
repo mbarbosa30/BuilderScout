@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Sun, Moon, ArrowLeft, ChevronDown } from "lucide-react";
+import { usePageMeta } from "@/hooks/use-page-meta";
 
 const FAQ_ITEMS = [
   {
@@ -117,11 +118,12 @@ function FaqItem({ q, a, isOpen, onToggle }: { q: string; a: string; isOpen: boo
 export default function FaqPage() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
-  useEffect(() => {
-    const prevTitle = document.title;
-    document.title = "FAQ — BuilderScout Conviction Market";
-    return () => { document.title = prevTitle; };
-  }, []);
+  usePageMeta({
+    title: "FAQ — BuilderScout Conviction Market",
+    description: "Frequently asked questions about the BuilderScout conviction market on Base. How $SCOUT locking works, conviction units, zero-sum scoring, builder fees, deflationary burn, and how to get started.",
+    ogTitle: "FAQ — BuilderScout Conviction Market on Base",
+    ogDescription: "Everything you need to know about $SCOUT: conviction locking, zero-sum pool mechanics, builder fees, deflationary burn, score ratios, and early-mover advantage.",
+  });
 
   return (
     <div className="min-h-screen bg-background text-foreground">

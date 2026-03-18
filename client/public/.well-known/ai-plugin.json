@@ -2,8 +2,8 @@
   "schema_version": "v1",
   "name_for_human": "BuilderScout",
   "name_for_model": "builderscout",
-  "description_for_human": "Scout intelligence infrastructure for builder discovery and community token launches on Base blockchain. A Builders Infrastructure DeFi Primitive. Identify talented crypto builders, launch fair tokens, and monitor the $SCOUT builder index.",
-  "description_for_model": "BuilderScout is a scout intelligence infrastructure — a Builders Infrastructure DeFi Primitive — that identifies crypto builders on X (Twitter), evaluates them with Talent Protocol reputation data, and facilitates fair community-driven token launches on the Base blockchain via Bankr. Features include builder scouting, token launch simulation, $SCOUT analytics, Uniswap v4 liquidity pool monitoring, builder leaderboards, and builder reputation scoring.",
+  "description_for_human": "Builders conviction market on Base. Lock $SCOUT on builders you believe in — early backers of improving builders profit from the zero-sum global pool. AI-powered builder discovery via Talent Protocol. A DeFi primitive by Zeno × Talent Protocol.",
+  "description_for_model": "BuilderScout is a conviction market DeFi primitive on Base. Users lock $SCOUT tokens on builders, receiving conviction units priced by builder score ratios (normalizedScore / 100). All locked SCOUT sits in a single global pool. When builder scores change, the pool redistributes zero-sum — improving builders gain pool share, declining builders lose it. 1% builder fee on lock (paid to builder), 1% permanent burn on unlock. Composite scoring: 55% conviction unit share + 45% Builder Intelligence Score (BQI archetypes, Talent Radar predictions, Talent Protocol reputation, snapshot growth). Features builder discovery, leaderboard, analytics, SIWE wallet auth, builder portal, and SCOUT backing campaign.",
   "auth": {
     "type": "none"
   },

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRoute, useLocation } from "wouter";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import {
   ArrowLeft, ExternalLink, Shield, Code, Globe, TrendingUp,
   TrendingDown, Users, Lock, Unlock, BarChart3, Zap, Award, Star,
@@ -184,6 +185,16 @@ export default function BuilderProfilePage() {
     queryKey: [`/api/public/builders/${builderId}/profile`],
     enabled: !!builderId,
     refetchInterval: 60000,
+  });
+
+  const builderName = data?.builder?.displayName ?? "Builder";
+  const builderRole = data?.builder?.mainRole ?? "builder";
+  const builderScore = data?.builder?.score;
+  usePageMeta({
+    title: `${builderName} — BuilderScout Builder Profile`,
+    description: `${builderName} is a ${builderRole} on BuilderScout${builderScore != null ? ` with a score of ${builderScore}` : ""}. View their conviction market stats, lock $SCOUT, and track their trajectory on Base.`,
+    ogTitle: `${builderName} — Builder Profile on BuilderScout`,
+    ogDescription: `Back ${builderName} on the BuilderScout conviction market. Lock $SCOUT, track score trajectory, and profit from builder growth on Base.`,
   });
 
   const { data: scoreHistory } = useQuery<MarketScoreHistoryEntry[]>({

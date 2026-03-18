@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Sun, Moon, ArrowLeft, Lock, Flame, TrendingUp, Users, BarChart3, Coins, Shield, GitBranch, Vote, Zap } from "lucide-react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
+import { usePageMeta } from "@/hooks/use-page-meta";
 
 const SECTIONS = [
   { id: "overview", label: "Overview" },
@@ -64,36 +65,12 @@ function SectionAnchor({ id, icon, title, children }: { id: string; icon: React.
 }
 
 export default function WhitepaperPage() {
-  useEffect(() => {
-    const prevTitle = document.title;
-    document.title = "$SCOUT Whitepaper — BuilderScout Conviction Market";
-    const metaDesc = document.querySelector('meta[name="description"]');
-    const ogTitle = document.querySelector('meta[property="og:title"]');
-    const ogDesc = document.querySelector('meta[property="og:description"]');
-    const twTitle = document.querySelector('meta[name="twitter:title"]');
-    const twDesc = document.querySelector('meta[name="twitter:description"]');
-
-    const prevDesc = metaDesc?.getAttribute("content") ?? "";
-    const prevOgTitle = ogTitle?.getAttribute("content") ?? "";
-    const prevOgDesc = ogDesc?.getAttribute("content") ?? "";
-    const prevTwTitle = twTitle?.getAttribute("content") ?? "";
-    const prevTwDesc = twDesc?.getAttribute("content") ?? "";
-
-    metaDesc?.setAttribute("content", "$SCOUT is a builders conviction market index token on Base. Lock SCOUT on builders to fund their work — unlock burns reduce supply. A DeFi primitive by BuilderScout.");
-    ogTitle?.setAttribute("content", "$SCOUT Whitepaper — Builders Conviction Market");
-    ogDesc?.setAttribute("content", "The complete economics of $SCOUT: conviction locking, builder fee flows, deflationary burn mechanics, and predictive analytics. A DeFi primitive on Base.");
-    twTitle?.setAttribute("content", "$SCOUT Whitepaper — Builders Conviction Market");
-    twDesc?.setAttribute("content", "The complete economics of $SCOUT: conviction locking, builder fee flows, deflationary burn mechanics, and predictive analytics.");
-
-    return () => {
-      document.title = prevTitle;
-      metaDesc?.setAttribute("content", prevDesc);
-      ogTitle?.setAttribute("content", prevOgTitle);
-      ogDesc?.setAttribute("content", prevOgDesc);
-      twTitle?.setAttribute("content", prevTwTitle);
-      twDesc?.setAttribute("content", prevTwDesc);
-    };
-  }, []);
+  usePageMeta({
+    title: "$SCOUT Whitepaper — BuilderScout Conviction Market",
+    description: "$SCOUT is a builders conviction market index token on Base. Lock SCOUT on builders to fund their work — unlock burns reduce supply. A DeFi primitive by BuilderScout.",
+    ogTitle: "$SCOUT Whitepaper — Builders Conviction Market",
+    ogDescription: "The complete economics of $SCOUT: conviction locking, builder fee flows, deflationary burn mechanics, and predictive analytics. A DeFi primitive on Base.",
+  });
 
   return (
     <div className="min-h-screen bg-background text-foreground">

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import { Loader2, AlertCircle, Sun, Moon, TrendingUp, TrendingDown, Wallet, Flame, Lock, Users, ArrowUpDown } from "lucide-react";
 import { useAccount, useDisconnect, useSignMessage } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
@@ -97,6 +98,11 @@ function scrollTo(id: string) {
 }
 
 export default function Landing() {
+  usePageMeta({
+    title: "BuilderScout — Builders Conviction Market on Base | Back Builders, Earn $SCOUT",
+    description: "Lock $SCOUT on builders you believe in. Early backers of improving builders profit from the zero-sum global pool. AI-powered builder discovery, 1% builder fee, 1% deflationary burn. A DeFi primitive on Base by Zeno × Talent Protocol.",
+  });
+
   const { data: regStatus } = useQuery<{ open: boolean }>({
     queryKey: ["/api/auth/registration-open"],
     queryFn: async () => {
