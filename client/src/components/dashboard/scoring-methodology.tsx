@@ -1,0 +1,402 @@
+import { useState } from "react";
+import { ChevronDown, ChevronUp, BookOpen, Code, Users, Link, Shield, Brain, Target, Sparkles, TrendingUp, BarChart3 } from "lucide-react";
+import { ANALYTICS_CHART_BG } from "@/lib/dashboard-utils";
+
+interface WeightSegment {
+  label: string;
+  weight: number;
+  color: string;
+}
+
+function WeightBar({ segments }: { segments: WeightSegment[] }) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex h-3 w-full overflow-hidden rounded-sm">
+        {segments.map((seg, i) => (
+          <div
+            key={i}
+            className="h-full transition-all"
+            style={{ width: `${seg.weight * 100}%`, backgroundColor: seg.color }}
+            title={`${seg.label}: ${(seg.weight * 100).toFixed(0)}%`}
+          />
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+        {segments.map((seg, i) => (
+          <span key={i} className="flex items-center gap-1 text-[10px] font-mono text-muted-foreground">
+            <span className="w-2 h-2 rounded-sm inline-block" style={{ backgroundColor: seg.color }} />
+            {seg.label} {(seg.weight * 100).toFixed(0)}%
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AccordionSection({
+  title,
+  icon: Icon,
+  color,
+  children,
+  testId,
+}: {
+  title: string;
+  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
+  color: string;
+  children: React.ReactNode;
+  testId: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={`${ANALYTICS_CHART_BG} overflow-hidden`} data-testid={testId}>
+      <button
+        onClick={() => setOpen(!open)}
+        className="w-full flex items-center justify-between px-4 py-3 hover:bg-foreground/[0.02] transition-colors"
+        data-testid={`${testId}-toggle`}
+      >
+        <div className="flex items-center gap-2">
+          <Icon className="h-4 w-4" style={{ color }} />
+          <span className="font-mono text-xs uppercase tracking-[0.12em] font-medium">{title}</span>
+        </div>
+        {open ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+      </button>
+      {open && <div className="px-4 pb-4 space-y-4 border-t border-foreground/5">{children}</div>}
+    </div>
+  );
+}
+
+function FormulaBlock({ formula, testId }: { formula: string; testId?: string }) {
+  return (
+    <div className="bg-foreground/[0.04] border border-foreground/8 px-3 py-2 rounded-sm font-mono text-[11px] text-foreground/80" data-testid={testId}>
+      {formula}
+    </div>
+  );
+}
+
+function MetricTable({ rows, testId }: { rows: Array<{ metric: string; weight: string; description: string }>; testId?: string }) {
+  return (
+    <table className="w-full font-mono text-[11px]" data-testid={testId}>
+      <thead>
+        <tr className="border-b border-foreground/10">
+          <th className="text-left py-1.5 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Metric</th>
+          <th className="text-right py-1.5 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Weight</th>
+          <th className="text-left py-1.5 pl-4 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row, i) => (
+          <tr key={i} className="border-b border-foreground/5">
+            <td className="py-1.5 text-foreground/80">{row.metric}</td>
+            <td className="py-1.5 text-right font-medium text-foreground/90">{row.weight}</td>
+            <td className="py-1.5 pl-4 text-muted-foreground/60">{row.description}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function BqiSection() {
+  return (
+    <AccordionSection title="Builder Quality Index (BQI)" icon={Code} color="#3b82f6" testId="methodology-bqi">
+      <div className="pt-3 space-y-4">
+        <p className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed">
+          The BQI is a composite score (0–100) that measures builder quality across four dimensions, using percentile ranking against the full builder population.
+        </p>
+
+        <FormulaBlock formula="BQI = Code × 35 + Social × 25 + Onchain × 30 + Verification × 10" testId="formula-bqi" />
+
+        <WeightBar segments={[
+          { label: "Code", weight: 0.35, color: "#3b82f6" },
+          { label: "Social", weight: 0.25, color: "#f59e0b" },
+          { label: "Onchain", weight: 0.30, color: "#8b5cf6" },
+          { label: "Verification", weight: 0.10, color: "#10b981" },
+        ]} />
+
+        <div className="space-y-3">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-blue-400/80 font-medium mb-1.5">Code Dimension</p>
+            <MetricTable testId="table-bqi-code" rows={[
+              { metric: "GitHub Contributions", weight: "40%", description: "Total contributions across repositories" },
+              { metric: "GitHub Stars", weight: "25%", description: "Stars received on repositories" },
+              { metric: "GitHub Repos", weight: "20%", description: "Number of public repositories" },
+              { metric: "Crypto Commits", weight: "15%", description: "Commits to crypto/web3 repositories" },
+            ]} />
+          </div>
+
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-amber-400/80 font-medium mb-1.5">Social Dimension</p>
+            <MetricTable testId="table-bqi-social" rows={[
+              { metric: "Farcaster Followers", weight: "70%", description: "Percentile rank of follower count" },
+              { metric: "Twitter Presence", weight: "30%", description: "Binary: has Twitter handle linked" },
+            ]} />
+          </div>
+
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-violet-400/80 font-medium mb-1.5">Onchain Dimension</p>
+            <MetricTable testId="table-bqi-onchain" rows={[
+              { metric: "Mainnet Contracts", weight: "50%", description: "Contracts deployed on mainnet" },
+              { metric: "Contract Transactions", weight: "35%", description: "Total transactions on deployed contracts" },
+              { metric: "Active Contracts", weight: "15%", description: "Contracts with recent activity" },
+            ]} />
+          </div>
+
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-emerald-400/80 font-medium mb-1.5">Verification Dimension</p>
+            <MetricTable testId="table-bqi-verification" rows={[
+              { metric: "Human Checkmark", weight: "40%", description: "Verified as human" },
+              { metric: "Coinbase Verified", weight: "30%", description: "Coinbase account verification" },
+              { metric: "World ID", weight: "30%", description: "World ID human verification" },
+            ]} />
+          </div>
+        </div>
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">Archetype Classification</p>
+          <div className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed space-y-1">
+            <p><span className="text-emerald-400">Full Stack</span> — All three dimensions (Code, Social, Onchain) ≥ 0.4</p>
+            <p><span className="text-blue-400">Code-First</span> — Code is the highest dimension (≥ 0.15)</p>
+            <p><span className="text-amber-400">Social Builder</span> — Social is the highest dimension (≥ 0.15)</p>
+            <p><span className="text-violet-400">Onchain Native</span> — Onchain is the highest dimension (≥ 0.15)</p>
+            <p><span className="text-slate-400">Emerging</span> — No dimension reaches the threshold</p>
+          </div>
+        </div>
+      </div>
+    </AccordionSection>
+  );
+}
+
+function TalentRadarSection() {
+  return (
+    <AccordionSection title="Talent Radar Score" icon={Target} color="#10b981" testId="methodology-radar">
+      <div className="pt-3 space-y-4">
+        <p className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed">
+          The Talent Radar identifies high-potential builders by combining current strength with growth trajectory over time. It uses builder snapshots to detect momentum and early signals of success.
+        </p>
+
+        <FormulaBlock formula="Radar = Current Strength × 30 + Trajectory Momentum × 30 + Early Signal × 25 + Consistency × 15" testId="formula-radar" />
+
+        <WeightBar segments={[
+          { label: "Current Strength", weight: 0.30, color: "#10b981" },
+          { label: "Trajectory", weight: 0.30, color: "#3b82f6" },
+          { label: "Early Signal", weight: 0.25, color: "#f59e0b" },
+          { label: "Consistency", weight: 0.15, color: "#8b5cf6" },
+        ]} />
+
+        <div className="space-y-3">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-emerald-400/80 font-medium mb-1.5">Metric Weights</p>
+            <MetricTable testId="table-radar-metrics" rows={[
+              { metric: "GitHub Contributions", weight: "20%", description: "Total contributions across repos" },
+              { metric: "Crypto Repo Commits", weight: "15%", description: "Commits to crypto/web3 repos" },
+              { metric: "Mainnet Contracts", weight: "15%", description: "Deployed on mainnet" },
+              { metric: "GitHub Stars", weight: "12%", description: "Stars received" },
+              { metric: "Farcaster Followers", weight: "10%", description: "Follower count" },
+              { metric: "Contract Transactions", weight: "10%", description: "TX on deployed contracts" },
+              { metric: "Active Contracts", weight: "10%", description: "Contracts with recent usage" },
+              { metric: "GitHub Repositories", weight: "8%", description: "Public repositories" },
+            ]} />
+          </div>
+
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">Successful Builder Baselines</p>
+            <div className="grid grid-cols-2 gap-3" data-testid="table-radar-baselines">
+              <div>
+                <p className="font-mono text-[10px] text-blue-400/70 mb-1">Day 7 Targets</p>
+                <div className="font-mono text-[10px] text-muted-foreground/60 space-y-0.5">
+                  <p>GitHub Contributions: 50</p>
+                  <p>GitHub Stars: 5</p>
+                  <p>Repositories: 3</p>
+                  <p>Crypto Commits: 10</p>
+                  <p>Farcaster Followers: 20</p>
+                  <p>Mainnet Contracts: 1</p>
+                  <p>Contract TX: 5</p>
+                  <p>Active Contracts: 1</p>
+                </div>
+              </div>
+              <div>
+                <p className="font-mono text-[10px] text-violet-400/70 mb-1">Day 30 Targets</p>
+                <div className="font-mono text-[10px] text-muted-foreground/60 space-y-0.5">
+                  <p>GitHub Contributions: 200</p>
+                  <p>GitHub Stars: 15</p>
+                  <p>Repositories: 8</p>
+                  <p>Crypto Commits: 40</p>
+                  <p>Farcaster Followers: 100</p>
+                  <p>Mainnet Contracts: 3</p>
+                  <p>Contract TX: 20</p>
+                  <p>Active Contracts: 2</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed space-y-1">
+            <p><span className="text-foreground/80 font-medium">Confidence levels:</span> High (≥5 snapshots, ≥14 days), Medium (≥2 snapshots or ≥7 days), Low (new builders)</p>
+            <p><span className="text-foreground/80 font-medium">High potential threshold:</span> Radar score ≥ 65</p>
+          </div>
+        </div>
+      </div>
+    </AccordionSection>
+  );
+}
+
+function DeepReviewSection() {
+  return (
+    <AccordionSection title="Deep Review Score" icon={Brain} color="#ec4899" testId="methodology-review">
+      <div className="pt-3 space-y-4">
+        <p className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed">
+          The Deep Review is an AI-driven assessment that analyzes a builder's Twitter activity, GitHub profile, and overall builder profile to produce a qualitative evaluation and numeric score.
+        </p>
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">Data Sources Analyzed</p>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { label: "Twitter / X", desc: "Recent tweets, engagement, content quality", color: "#3b82f6" },
+              { label: "GitHub", desc: "Repositories, contributions, code quality signals", color: "#10b981" },
+              { label: "Builder Profile", desc: "Credentials, verification, on-chain activity", color: "#8b5cf6" },
+            ].map((src, i) => (
+              <div key={i} className="bg-foreground/[0.03] border border-foreground/6 p-2.5 rounded-sm">
+                <p className="font-mono text-[10px] font-medium mb-0.5" style={{ color: src.color }}>{src.label}</p>
+                <p className="font-mono text-[10px] text-muted-foreground/50">{src.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">Sub-Scores</p>
+          <div className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed space-y-1">
+            <p><span className="text-foreground/80 font-medium">Twitter Score</span> — Quality of social presence and content (0–100, if handle available)</p>
+            <p><span className="text-foreground/80 font-medium">GitHub Score</span> — Code quality and contribution patterns (0–100, if handle available)</p>
+            <p><span className="text-foreground/80 font-medium">Builder Profile Score</span> — Overall builder credentials and verification (0–100)</p>
+          </div>
+        </div>
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">Scoring Bands</p>
+          <div className="space-y-1">
+            {[
+              { range: "80–100", label: "Exceptional", color: "#22c55e" },
+              { range: "60–79", label: "Strong", color: "#eab308" },
+              { range: "40–59", label: "Moderate", color: "#f97316" },
+              { range: "0–39", label: "Early Stage", color: "#ef4444" },
+            ].map((band, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <span className="w-12 font-mono text-[10px] text-muted-foreground/50">{band.range}</span>
+                <div className="flex-1 h-2 bg-foreground/[0.04] rounded-sm overflow-hidden">
+                  <div className="h-full rounded-sm" style={{ width: `${parseInt(band.range)}%`, backgroundColor: band.color, opacity: 0.6 }} />
+                </div>
+                <span className="font-mono text-[10px] font-medium" style={{ color: band.color }}>{band.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </AccordionSection>
+  );
+}
+
+function FairLaunchSection() {
+  return (
+    <AccordionSection title="Fair Launch Score" icon={Shield} color="#14b8a6" testId="methodology-fairlaunch">
+      <div className="pt-3 space-y-4">
+        <p className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed">
+          The Fair Launch Score evaluates token health across six equally-weighted metrics. Each metric is scored 0–100 and the overall score is the simple average.
+        </p>
+
+        <FormulaBlock formula="Fair Launch = (Liquidity Depth + Fee Generation + Distribution + Price Stability + Holder Conviction + Organic Growth) / 6" testId="formula-fairlaunch" />
+
+        <WeightBar segments={[
+          { label: "Liquidity", weight: 1/6, color: "#10b981" },
+          { label: "Fees", weight: 1/6, color: "#3b82f6" },
+          { label: "Distribution", weight: 1/6, color: "#f59e0b" },
+          { label: "Stability", weight: 1/6, color: "#8b5cf6" },
+          { label: "Conviction", weight: 1/6, color: "#ec4899" },
+          { label: "Growth", weight: 1/6, color: "#14b8a6" },
+        ]} />
+
+        <div>
+          <MetricTable testId="table-fairlaunch-metrics" rows={[
+            { metric: "Liquidity Depth", weight: "1/6", description: "Liquidity-to-market-cap ratio × 500, capped at 100" },
+            { metric: "Fee Generation", weight: "1/6", description: "Annualized fee yield % × 2 (1% swap fee base)" },
+            { metric: "Distribution (HHI)", weight: "1/6", description: "(1 − HHI) × 150 — lower concentration = higher score" },
+            { metric: "Price Stability", weight: "1/6", description: "100 − annualized volatility × 0.4" },
+            { metric: "Holder Conviction", weight: "1/6", description: "100 − token velocity × 20 (lower turnover = higher)" },
+            { metric: "Organic Growth", weight: "1/6", description: "Number of trading pairs × 20, capped at 100" },
+          ]} />
+        </div>
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">Grade Bands</p>
+          <div className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed space-y-1">
+            <p><span className="text-emerald-400 font-medium">Strong</span> — Overall &gt; 70</p>
+            <p><span className="text-amber-400 font-medium">Developing</span> — Overall 41–70</p>
+            <p><span className="text-red-400 font-medium">Early</span> — Overall ≤ 40</p>
+          </div>
+        </div>
+      </div>
+    </AccordionSection>
+  );
+}
+
+function PredictiveScoreSection() {
+  return (
+    <AccordionSection title="Predictive Score" icon={Sparkles} color="#f59e0b" testId="methodology-predictive">
+      <div className="pt-3 space-y-4">
+        <p className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed">
+          The Predictive Score uses a lift-map approach to weight credential percentile rankings by their historical correlation with builder success (token launch).
+        </p>
+
+        <FormulaBlock formula="Predictive = Σ(percentile_rank × lift_factor) / Σ(lift_factor) × 100" testId="formula-predictive" />
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">Credential Fields</p>
+          <MetricTable testId="table-predictive-fields" rows={[
+            { metric: "GitHub Contributions", weight: "lift", description: "Total contributions — percentile ranked" },
+            { metric: "GitHub Stars", weight: "lift", description: "Stars received — percentile ranked" },
+            { metric: "GitHub Repositories", weight: "lift", description: "Public repos — percentile ranked" },
+            { metric: "Farcaster Followers", weight: "lift", description: "Follower count — percentile ranked" },
+            { metric: "Mainnet Contracts", weight: "lift", description: "Contracts deployed — percentile ranked" },
+            { metric: "Onchain Transactions", weight: "lift", description: "Contract TX volume — percentile ranked" },
+            { metric: "Crypto Commits", weight: "lift", description: "Crypto repo commits — percentile ranked" },
+            { metric: "Human Verified", weight: "lift", description: "Binary (0 or 1) × human lift factor" },
+          ]} />
+        </div>
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">How Lift Factors Work</p>
+          <div className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed space-y-2">
+            <p>
+              For each credential, the <span className="text-foreground/80 font-medium">lift ratio</span> is computed as the rate at which builders with that credential achieve success divided by the overall base success rate.
+            </p>
+            <p>
+              A lift of <span className="text-emerald-400">2.0×</span> means builders with that credential are twice as likely to succeed. Higher lifts get more weight in the final score.
+            </p>
+            <p>
+              The full set of 22 credential keys is evaluated, covering Twitter, GitHub, identity verification, Farcaster, ENS, onchain activity, and Base ecosystem credentials.
+            </p>
+          </div>
+        </div>
+      </div>
+    </AccordionSection>
+  );
+}
+
+export function ScoringMethodology() {
+  return (
+    <div className="space-y-3" data-testid="section-scoring-methodology">
+      <div className="flex items-center gap-2 mb-1">
+        <BookOpen className="h-3.5 w-3.5 text-muted-foreground/60" />
+        <p className="font-mono text-[11px] text-muted-foreground/60 leading-relaxed">
+          How each score is calculated. Expand a section to see formulas, weights, and metric definitions.
+        </p>
+      </div>
+      <BqiSection />
+      <TalentRadarSection />
+      <DeepReviewSection />
+      <FairLaunchSection />
+      <PredictiveScoreSection />
+    </div>
+  );
+}

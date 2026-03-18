@@ -23,9 +23,11 @@ import {
   Sparkles,
   Loader2,
   RefreshCw,
+  BookOpen,
 } from "lucide-react";
 import { formatUsd, formatShortDate, formatAnalyticsNum, scoreColor, ANALYTICS_COLORS, ARCHETYPE_COLORS } from "@/lib/utils";
 import { AnalyticsStatCard, AnalyticsChartCard, AnalyticsChartLabel, AnalyticsTooltip, ReviewScoreBar } from "@/components/dashboard/shared";
+import { ScoringMethodology } from "@/components/dashboard/scoring-methodology";
 import type { Scout } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -456,6 +458,7 @@ export function AnalyticsIntelligencePanel() {
     { id: "hidden", label: "Hidden Potential", icon: Filter },
     { id: "revenue", label: "Revenue", icon: BarChart3 },
     { id: "snapshots", label: "Snapshots", icon: Camera },
+    { id: "methodology", label: "Methodology", icon: BookOpen },
   ];
 
   return (
@@ -1131,6 +1134,10 @@ export function AnalyticsIntelligencePanel() {
             </div>
           </AnalyticsChartCard>
         </div>
+      )}
+
+      {activeSection === "methodology" && (
+        <ScoringMethodology />
       )}
     </div>
   );
