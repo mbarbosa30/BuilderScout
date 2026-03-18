@@ -1520,15 +1520,6 @@ export default function BuilderPortal() {
       )}
 
       <aside className={`fixed lg:sticky top-14 left-0 z-50 lg:z-30 h-[calc(100vh-3.5rem)] flex flex-col bg-background border-r border-foreground/10 transition-all duration-200 ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} ${sidebarOpen ? "w-56" : "w-14"}`}>
-        <div className={`flex items-center border-b border-foreground/10 shrink-0 ${sidebarOpen ? "justify-end px-2 py-1" : "justify-center py-1"}`}>
-          <button
-            onClick={() => { setSidebarOpen(!sidebarOpen); }}
-            className="h-7 w-7 hidden lg:flex items-center justify-center text-muted-foreground/50 hover:text-foreground transition-colors"
-            data-testid="button-toggle-sidebar"
-          >
-            {sidebarOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeft className="h-3.5 w-3.5" />}
-          </button>
-        </div>
         {sidebarOpen && profile && (
           <div className="flex items-center gap-3 px-4 py-3 border-b border-foreground/10 shrink-0 min-w-0">
             {profile.imageUrl ? (
@@ -1590,32 +1581,41 @@ export default function BuilderPortal() {
           })}
         </nav>
 
-        {sidebarOpen && (
-          <div className="border-t border-foreground/10 px-4 py-3 shrink-0">
-            {profile?.builderCode && (
-              <div className="flex items-center justify-between gap-2 mb-2 min-w-0">
-                <code className="font-mono text-[10px] bg-muted px-2 py-0.5 truncate min-w-0 flex-1" data-testid="text-builder-code-sidebar">{profile.builderCode}</code>
-                <button
-                  onClick={() => copyText(profile.builderCode!, "code")}
-                  className="text-muted-foreground hover:text-foreground"
-                  data-testid="button-copy-code-sidebar"
-                >
-                  {copiedField === "code" ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
-                </button>
+        <div className="border-t border-foreground/10 shrink-0">
+          {sidebarOpen && (
+            <div className="px-4 py-3">
+              {profile?.builderCode && (
+                <div className="flex items-center justify-between gap-2 mb-2 min-w-0">
+                  <code className="font-mono text-[10px] bg-muted px-2 py-0.5 truncate min-w-0 flex-1" data-testid="text-builder-code-sidebar">{profile.builderCode}</code>
+                  <button
+                    onClick={() => copyText(profile.builderCode!, "code")}
+                    className="text-muted-foreground hover:text-foreground"
+                    data-testid="button-copy-code-sidebar"
+                  >
+                    {copiedField === "code" ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
+                  </button>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/50">Zeno × Talent</span>
+                <a href="/scout" className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/50 hover:text-foreground transition-colors" data-testid="link-scout-sidebar">$SCOUT</a>
               </div>
-            )}
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/50">Zeno × Talent</span>
-              <a href="/scout" className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/50 hover:text-foreground transition-colors" data-testid="link-scout-sidebar">$SCOUT</a>
             </div>
-          </div>
-        )}
+          )}
+          <button
+            onClick={() => { setSidebarOpen(!sidebarOpen); }}
+            className={`hidden lg:flex items-center justify-center text-muted-foreground/50 hover:text-foreground transition-colors w-full py-2 ${sidebarOpen ? "border-t border-foreground/10" : ""}`}
+            data-testid="button-toggle-sidebar"
+          >
+            {sidebarOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeft className="h-3.5 w-3.5" />}
+          </button>
+        </div>
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0 h-[calc(100vh-3.5rem)]">
-        <header className="sticky top-14 z-20 bg-background border-b border-foreground/10 h-12 flex items-center px-4 md:px-6 shrink-0">
+        <header className="sticky top-14 z-20 bg-background border-b border-foreground/10 h-12 flex lg:hidden items-center px-4 md:px-6 shrink-0">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" className="lg:hidden text-muted-foreground -ml-2" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} data-testid="button-open-menu" aria-label="Open menu">
+            <Button variant="ghost" size="icon" className="text-muted-foreground -ml-2" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} data-testid="button-open-menu" aria-label="Open menu">
               <Menu className="h-5 w-5" />
             </Button>
             <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
