@@ -137,38 +137,16 @@ export function computeBuyPrice(totalScoutLocked: number, totalShares: number): 
   return round4(basePrice * (1 + PRICE_PREMIUM_FACTOR * Math.sqrt(totalScoutLocked + 1)));
 }
 
-/**
- * ═══════════════════════════════════════════════════════════════
- * COMPOSITE BUILDER SCORING ENGINE
- * ═══════════════════════════════════════════════════════════════
- *
- * The normalizedScore for each builder in the conviction market is a
- * composite of market conviction (SCOUT locked) and an internal
- * "Builder Intelligence Score" (BIS) that aggregates every data signal
- * available in the system.
- *
- * BIS = weighted blend of:
- *   - Talent Protocol score       (base reputation, 0-100)
- *   - BQI (Builder Quality Index) (code/social/onchain/verification, 0-100)
- *   - Talent Radar score          (momentum + trajectory + early signals, 0-100)
- *   - Snapshot growth factor      (metrics trending up/down over snapshots)
- *
- * Final normalizedScore = CONVICTION_WEIGHT × convictionShare
- *                       + INTELLIGENCE_WEIGHT × BIS percentile
- *
- * When all builders have the same SCOUT locked, their different BIS
- * scores differentiate them. As real user positions come in, the market
- * conviction side naturally dominates.
- *
- * All weights are tunable constants at the top of this block.
- * ═══════════════════════════════════════════════════════════════
- */
-
+// Scoring weights: conviction share vs builder intelligence score (BIS)
 const CONVICTION_WEIGHT = 0.55;
 const INTELLIGENCE_WEIGHT = 0.45;
 
-const BIS_TALENT_WEIGHT = 0.20;
-const BIS_BQI_WEIGHT = 0.35;
+// BIS sub-weights (must sum to 1.0):
+// talent=base reputation, bqi=live quality index, snapshotBqi=historical BQI from snapshots,
+// radar=momentum/trajectory, growth=metric improvement over time
+const BIS_TALENT_WEIGHT = 0.15;
+const BIS_BQI_WEIGHT = 0.25;
+const BIS_SNAPSHOT_BQI_WEIGHT = 0.15;
 const BIS_RADAR_WEIGHT = 0.30;
 const BIS_GROWTH_WEIGHT = 0.15;
 
@@ -223,8 +201,22 @@ async function computeBuilderIntelligenceScores(
 
     const radarScore = (radarMap.get(builder.id) ?? 0) / 100;
 
-    let growthFactor = 0.5;
     const snaps = snapshotsByBuilder.get(builder.id) ?? [];
+
+    // Snapshot BQI: use the most recent snapshot's bqiScore if available
+    let snapshotBqiScore = bqiScore; // fall back to live BQI
+    if (snaps.length > 0) {
+      const sorted = [...snaps].sort(
+        (a, b) => new Date(a.snapshotAt).getTime() - new Date(b.snapshotAt).getTime()
+      );
+      const latestBqi = sorted[sorted.length - 1].bqiScore;
+      if (latestBqi != null) {
+        snapshotBqiScore = latestBqi / 100;
+      }
+    }
+
+    // Growth factor: ratio of metrics that improved between first and last snapshot
+    let growthFactor = 0.5;
     if (snaps.length >= 2) {
       const sorted = [...snaps].sort(
         (a, b) => new Date(a.snapshotAt).getTime() - new Date(b.snapshotAt).getTime()
@@ -244,6 +236,7 @@ async function computeBuilderIntelligenceScores(
       checkGrowth(first.onchainContractTx, last.onchainContractTx);
       checkGrowth(first.onchainContractsDeployed, last.onchainContractsDeployed);
       checkGrowth(first.score, last.score);
+      checkGrowth(first.bqiScore, last.bqiScore);
 
       growthFactor = totalChecks > 0 ? improvements / totalChecks : 0.5;
     }
@@ -251,6 +244,7 @@ async function computeBuilderIntelligenceScores(
     const bis = Math.min(100, Math.max(0, Math.round(
       (BIS_TALENT_WEIGHT * talentScore +
        BIS_BQI_WEIGHT * bqiScore +
+       BIS_SNAPSHOT_BQI_WEIGHT * snapshotBqiScore +
        BIS_RADAR_WEIGHT * radarScore +
        BIS_GROWTH_WEIGHT * growthFactor) * 100
     )));
@@ -871,10 +865,6 @@ export async function refreshAllNormalizedScores(): Promise<number> {
   });
 }
 
-function powerLaw(rank: number, total: number): number {
-  return Math.pow(1 - rank / (total + 1), 2.5);
-}
-
 function jitter(base: number, factor: number): number {
   return base * (1 + (Math.random() - 0.5) * factor);
 }
@@ -901,9 +891,9 @@ export async function adminReseedAll(totalSystemScout = 500_000): Promise<{
   const usersResult = await pool.query("SELECT id FROM users LIMIT 20");
   const userIds: string[] = usersResult.rows.map((r: { id: string }) => r.id);
 
-  const totalBuilders = builderRows.length;
-  const rawWeights = builderRows.map((_: unknown, i: number) =>
-    totalBuilders === 1 ? 1 : powerLaw(i, totalBuilders)
+  // Weight distribution proportional to talent score (minimum 1 to ensure all builders get allocation)
+  const rawWeights = builderRows.map((b: { score: number | null }) =>
+    Math.max(1, b.score ?? 0)
   );
   const weightSum = rawWeights.reduce((a: number, b: number) => a + b, 0);
   const normalizedWeights = rawWeights.map((w: number) => w / weightSum);

@@ -1,9 +1,5 @@
 import pg from "pg";
 
-function powerLaw(rank: number, total: number): number {
-  return Math.pow(1 - rank / (total + 1), 2.5);
-}
-
 function jitter(base: number, factor: number): number {
   return base * (1 + (Math.random() - 0.5) * factor);
 }
@@ -35,8 +31,9 @@ async function main() {
   const totalSystemScout = 500_000;
   const totalBuilders = builders.length;
 
-  const rawWeights = builders.map((_: unknown, i: number) =>
-    totalBuilders === 1 ? 1 : powerLaw(i, totalBuilders)
+  // Weight distribution proportional to talent score (minimum 1 to ensure all builders get allocation)
+  const rawWeights = builders.map((b: { score: number | null }) =>
+    Math.max(1, b.score ?? 0)
   );
   const weightSum = rawWeights.reduce((a: number, b: number) => a + b, 0);
   const normalizedWeights = rawWeights.map((w: number) => w / weightSum);
