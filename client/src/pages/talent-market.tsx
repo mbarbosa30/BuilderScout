@@ -176,7 +176,7 @@ function LockDialog({ builder, onClose, onLock }: {
         <div className="p-4 space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Share Price</p>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Unit Price</p>
               <p className="font-mono text-lg font-semibold">{builder.stats.sharePrice.toFixed(4)}</p>
             </div>
             <div className={`${CHART_BG} p-3`}>
@@ -207,7 +207,7 @@ function LockDialog({ builder, onClose, onLock }: {
                   <span>{(parseFloat(amount) * 0.99).toFixed(2)} SCOUT</span>
                 </div>
                 <div className="flex justify-between font-mono text-xs text-muted-foreground/70 pt-1 border-t border-foreground/5">
-                  <span>Shares received</span>
+                  <span>Conviction units</span>
                   <span>≈ {((parseFloat(amount) * 0.99) / builder.stats.sharePrice).toFixed(4)}</span>
                 </div>
               </div>
@@ -266,7 +266,7 @@ function UnlockDialog({ position, onClose, onUnlock }: {
         <div className="p-4 space-y-4">
           <div className="grid grid-cols-3 gap-3">
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Your Shares</p>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Your Conviction Units</p>
               <p className="font-mono text-sm font-semibold">{position.position.shares.toFixed(2)}</p>
             </div>
             <div className={`${CHART_BG} p-3`}>
@@ -281,7 +281,7 @@ function UnlockDialog({ position, onClose, onUnlock }: {
             </div>
           </div>
           <div>
-            <label className="font-mono text-xs text-muted-foreground/70 uppercase tracking-wide">Shares to sell</label>
+            <label className="font-mono text-xs text-muted-foreground/70 uppercase tracking-wide">Conviction units to sell</label>
             <input
               type="number"
               value={shareAmount}
@@ -333,7 +333,7 @@ function UnlockDialog({ position, onClose, onUnlock }: {
             className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
             data-testid="button-confirm-unlock"
           >
-            Sell {shareAmount || "0"} Shares
+            Sell {shareAmount || "0"} Conviction Units
           </button>
         </div>
       </div>
@@ -408,7 +408,7 @@ function BuilderCard({ entry, rank, onLock }: { entry: LeaderboardEntry; rank: n
       </div>
       <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 mt-3 pt-3 border-t border-foreground/5">
         <div>
-          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Price</p>
+          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Unit Price</p>
           <p className="font-mono text-sm font-medium">{entry.stats.sharePrice.toFixed(4)}</p>
           {priceChange !== 0 && (
             <span className={`font-mono text-[10px] font-medium ${priceChange >= 0 ? "text-green-500" : "text-red-500"}`} data-testid={`text-price-change-${entry.builder.id}`}>
@@ -699,7 +699,7 @@ export default function TalentMarketPage() {
       { axis: "Market Score", market: entry.stats.normalizedScore, bqi: (entry.builder.score || 0) / 100 * entry.stats.normalizedScore },
       { axis: "Backing", market: Math.min(entry.stats.backersCount * 10, 100), bqi: (entry.builder.score || 0) * 0.5 },
       { axis: "SCOUT Locked", market: Math.min(entry.stats.totalScoutLocked / 10, 100), bqi: (entry.builder.score || 0) * 0.3 },
-      { axis: "Share Price", market: Math.min(entry.stats.sharePrice * 50, 100), bqi: 50 },
+      { axis: "Unit Price", market: Math.min(entry.stats.sharePrice * 50, 100), bqi: 50 },
     ];
   }, [selectedBuilder, leaderboard]);
 
@@ -903,7 +903,7 @@ export default function TalentMarketPage() {
                           </Link>
                           <div>
                             <Link href={`/builder/${pos.builder.id}`} className="font-mono text-sm font-medium hover:text-emerald-400 transition-colors" data-testid={`link-position-name-${pos.builder.id}`}>{pos.builder.displayName}</Link>
-                            <p className="font-mono text-[10px] text-muted-foreground/50">{pos.position.shares.toFixed(2)} shares</p>
+                            <p className="font-mono text-[10px] text-muted-foreground/50">{pos.position.shares.toFixed(2)} conviction units</p>
                           </div>
                         </div>
                         <div className="text-right">

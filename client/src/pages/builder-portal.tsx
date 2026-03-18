@@ -2838,7 +2838,7 @@ export default function BuilderPortal() {
                                 )}
                                 <div className="min-w-0">
                                   <p className="font-mono text-sm font-medium truncate">{pos.builder.displayName}</p>
-                                  <p className="font-mono text-[10px] text-muted-foreground">{pos.position.shares.toFixed(1)} shares · avg {pos.position.avgEntryPrice.toFixed(3)}</p>
+                                  <p className="font-mono text-[10px] text-muted-foreground">{pos.position.shares.toFixed(1)} conviction units · avg {pos.position.avgEntryPrice.toFixed(3)}</p>
                                 </div>
                               </div>
                               <div className="text-right shrink-0">

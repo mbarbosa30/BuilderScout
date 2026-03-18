@@ -410,7 +410,7 @@ export default function BuilderProfilePage() {
             </div>
             <div className={`${CHART_BG} p-4`}>
               <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-3">
-                Share Price · SCOUT Locked · Market Score (30d)
+                Unit Price · SCOUT Locked · Market Score (30d)
               </p>
               <ResponsiveContainer width="100%" height={280}>
                 <LineChart data={marketChartData}>
@@ -424,7 +424,7 @@ export default function BuilderProfilePage() {
                     iconType="line"
                     iconSize={10}
                   />
-                  <Line yAxisId="price" type="monotone" dataKey="sharePrice" stroke="#10b981" strokeWidth={2} dot={false} name="Share Price (SCOUT)" />
+                  <Line yAxisId="price" type="monotone" dataKey="sharePrice" stroke="#10b981" strokeWidth={2} dot={false} name="Unit Price (SCOUT)" />
                   <Line yAxisId="scout" type="monotone" dataKey="scoutLocked" stroke="#3b82f6" strokeWidth={2} dot={false} name="SCOUT Locked" />
                   <Line yAxisId="scout" type="monotone" dataKey="marketScore" stroke="#f59e0b" strokeWidth={2} dot={false} name="Market Score" />
                 </LineChart>
@@ -520,7 +520,7 @@ export default function BuilderProfilePage() {
                 <p className="font-mono text-lg font-semibold" data-testid="text-market-locked">{formatNum(marketStats.totalScoutLocked)}</p>
               </div>
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Share Price</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Unit Price</p>
                 <p className="font-mono text-lg font-semibold" data-testid="text-market-share-price">{marketStats.sharePrice.toFixed(4)}</p>
               </div>
               <div className={`${CHART_BG} p-3`}>

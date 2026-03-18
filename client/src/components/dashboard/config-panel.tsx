@@ -800,18 +800,11 @@ function SeedMarketSection() {
     enabled: selectedBuilderId != null,
   });
 
-  const projectedPrice = useMemo(() => {
+  const projectedUnits = useMemo(() => {
     const amt = parseFloat(seedAmount);
     if (!Number.isFinite(amt) || amt <= 0) return null;
-    const currentLocked = builderStats?.stats.totalScoutLocked ?? 0;
-    const currentShares = builderStats?.stats.totalShares ?? 0;
-    const buyPrice = currentShares > 0
-      ? (currentLocked / currentShares) * (1 + 0.01 * Math.sqrt(currentLocked + 1))
-      : 1;
-    const sharesMinted = amt / buyPrice;
-    const newLocked = currentLocked + amt;
-    const newShares = currentShares + sharesMinted;
-    return newShares > 0 ? newLocked / newShares : 1;
+    const scoreRatio = Math.max(0.01, (builderStats?.stats.sharePrice ?? 1));
+    return amt / scoreRatio;
   }, [seedAmount, builderStats]);
 
   const seedMutation = useMutation({
@@ -820,7 +813,7 @@ function SeedMarketSection() {
     onSuccess: (data) => {
       toast({
         title: "Pool seeded",
-        description: `${seedAmount} SCOUT added to ${selectedBuilder?.displayName}'s pool. New price: ${data.stats.sharePrice.toFixed(4)}`,
+        description: `${seedAmount} SCOUT added to global pool for ${selectedBuilder?.displayName}. New unit price: ${data.stats.sharePrice.toFixed(4)}`,
       });
       setSeedAmount("");
       setSelectedBuilderId(null);
@@ -842,7 +835,7 @@ function SeedMarketSection() {
     <div id="config-seed-market" className="border-t border-foreground/10 py-6 scroll-mt-20">
       <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Seed Market Pool</p>
       <p className="text-xs text-muted-foreground mb-4">
-        Add SCOUT directly to a builder's conviction market pool. This creates liquidity without going through the normal lock flow. Logged as "admin_seed" for auditability.
+        Add SCOUT to the global pool and mint conviction units for a builder. This creates liquidity without going through the normal lock flow. Unit prices are recalculated via global pool redistribution. Logged as "admin_seed" for auditability.
       </p>
       <div className="space-y-4 max-w-lg">
         <div className="space-y-2">
@@ -918,18 +911,18 @@ function SeedMarketSection() {
                   <span className="font-medium" data-testid="text-confirm-amount">{parseFloat(seedAmount).toLocaleString()} SCOUT</span>
                 </div>
                 <div className="flex justify-between font-mono text-xs">
-                  <span className="text-muted-foreground">Current Price</span>
-                  <span data-testid="text-current-price">{builderStats?.stats.sharePrice?.toFixed(4) ?? "N/A"}</span>
+                  <span className="text-muted-foreground">Current Unit Price</span>
+                  <span data-testid="text-current-price">{builderStats?.stats.sharePrice?.toFixed(4) ?? "N/A"} SCOUT/unit</span>
                 </div>
-                {projectedPrice != null && (
+                {projectedUnits != null && (
                   <div className="flex justify-between font-mono text-xs">
-                    <span className="text-muted-foreground">Projected Price</span>
-                    <span className="text-emerald-500 font-medium" data-testid="text-projected-price">{projectedPrice.toFixed(4)}</span>
+                    <span className="text-muted-foreground">Conviction Units Minted</span>
+                    <span className="text-emerald-500 font-medium" data-testid="text-projected-units">≈ {projectedUnits.toFixed(2)}</span>
                   </div>
                 )}
               </div>
               <p className="font-mono text-[10px] text-muted-foreground/60 border-t border-foreground/5 pt-2">
-                This will add liquidity directly to the builder's conviction pool. The action is logged as "admin_seed" and cannot be undone.
+                This will add SCOUT to the global pool and mint conviction units for this builder. Unit prices are recalculated via pool redistribution. Logged as "admin_seed".
               </p>
               <div className="flex gap-2 pt-1">
                 <Button
