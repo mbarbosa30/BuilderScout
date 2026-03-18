@@ -11,6 +11,7 @@ type SafeUser = {
   walletAddress: string | null;
   role: string;
   builderId: number | null;
+  needsOnboarding?: boolean;
   builder: {
     id: number;
     displayName: string;

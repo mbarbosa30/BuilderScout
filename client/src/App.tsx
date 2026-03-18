@@ -22,6 +22,7 @@ const BuilderProfilePage = React.lazy(() => import("@/pages/builder-profile"));
 const WhitepaperPage = React.lazy(() => import("@/pages/whitepaper"));
 const FaqPage = React.lazy(() => import("@/pages/faq"));
 const HowItWorksPage = React.lazy(() => import("@/pages/how-it-works"));
+const OnboardingPage = React.lazy(() => import("@/pages/onboarding"));
 
 const GRID_DARK = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M 48 0 L 0 0 0 48' fill='none' stroke='rgba(255,255,255,0.03)' stroke-width='1'/%3E%3C/svg%3E\")";
 const GRID_LIGHT = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M 48 0 L 0 0 0 48' fill='none' stroke='rgba(0,0,0,0.025)' stroke-width='1'/%3E%3C/svg%3E\")";
@@ -158,6 +159,28 @@ function Router() {
     );
   }
 
+  if (isAuthenticated && user?.role === 'builder' && user?.needsOnboarding) {
+    return (
+      <Switch>
+        <Route path="/scout" component={LazyScout} />
+        <Route path="/whitepaper" component={LazyWhitepaper} />
+        <Route path="/faq" component={LazyFaq} />
+        <Route path="/how-it-works" component={LazyHowItWorks} />
+        <Route path="/analytics"><Redirect to="/market" /></Route>
+        <Route path="/market" component={LazyTalentMarket} />
+        <Route path="/builder/:id" component={LazyBuilderProfile} />
+        <Route path="/onboarding">
+          <Suspense fallback={<LazyFallback />}>
+            <OnboardingPage />
+          </Suspense>
+        </Route>
+        <Route>
+          <Redirect to="/onboarding" />
+        </Route>
+      </Switch>
+    );
+  }
+
   if (isAuthenticated && user?.role === 'builder') {
     return (
       <Switch>
@@ -168,6 +191,7 @@ function Router() {
         <Route path="/analytics"><Redirect to="/market" /></Route>
         <Route path="/market" component={LazyTalentMarket} />
         <Route path="/builder/:id" component={LazyBuilderProfile} />
+        <Route path="/onboarding"><Redirect to="/" /></Route>
         <Route path="/admin">
           <Redirect to="/" />
         </Route>

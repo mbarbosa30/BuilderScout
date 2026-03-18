@@ -65,6 +65,47 @@ function safeUser(user: User) {
   return safe;
 }
 
+function builderNeedsOnboarding(builder: { displayName: string; mainWallet?: string | null; twitterHandle?: string | null; githubHandle?: string | null }): boolean {
+  const wallet = builder.mainWallet || "";
+  const truncatedPattern = /^0x[a-f0-9]{4}\.\.\.[a-f0-9]{4}$/i;
+  const shortHexPattern = /^0x[a-f0-9]{6,10}$/i;
+  const displayNameIsWalletDerived = truncatedPattern.test(builder.displayName) || shortHexPattern.test(builder.displayName) || builder.displayName.toLowerCase() === wallet.toLowerCase();
+  const hasProperName = !displayNameIsWalletDerived && builder.displayName.length > 0;
+  const hasSocialHandle = !!(builder.twitterHandle?.trim() || builder.githubHandle?.trim());
+  return !hasProperName || !hasSocialHandle;
+}
+
+async function safeUserWithBuilder(user: User) {
+  const safe = safeUser(user);
+  if (user.builderId) {
+    const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+    if (builder) {
+      return {
+        ...safe,
+        needsOnboarding: builderNeedsOnboarding(builder),
+        builder: {
+          id: builder.id,
+          displayName: builder.displayName,
+          name: builder.name,
+          bio: builder.bio,
+          imageUrl: builder.imageUrl,
+          score: builder.score,
+          rankPosition: builder.rankPosition,
+          humanCheckmark: builder.humanCheckmark,
+          twitterHandle: builder.twitterHandle,
+          githubHandle: builder.githubHandle,
+          builderCode: builder.builderCode,
+          codeWallet: builder.codeWallet,
+          tags: builder.tags,
+          mainRole: builder.mainRole,
+          walletVerified: builder.walletVerified,
+        },
+      };
+    }
+  }
+  return safe;
+}
+
 async function generateBuilderCode(wallet: string): Promise<string> {
   const base = `bc_${wallet.slice(2, 10).toLowerCase()}`;
   const [existing] = await db.select().from(builders).where(eq(builders.builderCode, base));
@@ -196,6 +237,7 @@ export function registerAuthRoutes(app: Express) {
         return res.status(401).json({ message: "Invalid email or password" });
       }
 
+      const loginResponse = await safeUserWithBuilder(user);
       const oldSession = req.session;
       req.session.regenerate((err) => {
         if (err) {
@@ -203,7 +245,7 @@ export function registerAuthRoutes(app: Express) {
           return res.status(500).json({ message: "Failed to log in" });
         }
         req.session.userId = user.id;
-        res.json(safeUser(user));
+        res.json(loginResponse);
       });
     } catch (error) {
       console.error("Login error:", error);
@@ -282,11 +324,12 @@ export function registerAuthRoutes(app: Express) {
             await db.update(builders).set({ builderCode: code, codeWallet: normalizedWallet, updatedAt: new Date() }).where(eq(builders.id, bldr.id));
           }
         }
+        const responseData = await safeUserWithBuilder(existingUser);
         return new Promise<void>((resolve, reject) => {
           req.session.regenerate((err) => {
             if (err) { console.error("Session regeneration error:", err); reject(err); return; }
             req.session.userId = existingUser.id;
-            res.json(safeUser(existingUser));
+            res.json(responseData);
             resolve();
           });
         });
@@ -457,11 +500,12 @@ export function registerAuthRoutes(app: Express) {
         })
         .returning();
 
+      const newUserResponse = await safeUserWithBuilder(newUser);
       return new Promise<void>((resolve, reject) => {
         req.session.regenerate((err) => {
           if (err) { console.error("Session regeneration error:", err); reject(err); return; }
           req.session.userId = newUser.id;
-          res.status(201).json(safeUser(newUser));
+          res.status(201).json(newUserResponse);
           resolve();
         });
       });
@@ -475,11 +519,12 @@ export function registerAuthRoutes(app: Express) {
             .from(users)
             .where(eq(users.walletAddress, normalizedWallet));
           if (existingUser) {
+            const fallbackResponse = await safeUserWithBuilder(existingUser);
             return new Promise<void>((resolve, reject) => {
               req.session.regenerate((err) => {
                 if (err) { console.error("Session regeneration error:", err); reject(err); return; }
                 req.session.userId = existingUser.id;
-                res.json(safeUser(existingUser));
+                res.json(fallbackResponse);
                 resolve();
               });
             });
@@ -509,6 +554,7 @@ export function registerAuthRoutes(app: Express) {
         if (builder) {
           return res.json({
             ...safe,
+            needsOnboarding: builderNeedsOnboarding(builder),
             builder: {
               id: builder.id,
               displayName: builder.displayName,
