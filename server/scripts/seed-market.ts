@@ -1,5 +1,11 @@
 import pg from "pg";
 
+const MIN_SCORE_RATIO = 0.01;
+
+function round4(n: number): number {
+  return Math.round(n * 10000) / 10000;
+}
+
 function jitter(base: number, factor: number): number {
   return base * (1 + (Math.random() - 0.5) * factor);
 }
@@ -26,12 +32,10 @@ async function main() {
   const usersResult = await pool.query("SELECT id FROM users LIMIT 20");
   const userIds: string[] = usersResult.rows.map((r: { id: string }) => r.id);
 
-  console.log(`Found ${builders.length} builders with codes and ${userIds.length} users. Seeding market data...`);
+  console.log(`Found ${builders.length} builders with codes and ${userIds.length} users. Seeding global pool market data...`);
 
   const totalSystemScout = 500_000;
-  const totalBuilders = builders.length;
 
-  // Weight distribution proportional to talent score (minimum 1 to ensure all builders get allocation)
   const rawWeights = builders.map((b: { score: number | null }) =>
     Math.max(1, b.score ?? 0)
   );
@@ -48,46 +52,47 @@ async function main() {
     await client.query("DELETE FROM builder_market_stats");
     console.log("Cleared existing market data.");
 
-    let totalLocked = 0;
     const statsEntries: Array<{
       builderId: number;
       displayName: string;
+      normalizedScore: number;
       scoutLocked: number;
-      shares: number;
+      convictionUnits: number;
       sharePrice: number;
       backers: number;
     }> = [];
 
     for (let i = 0; i < builders.length; i++) {
       const builder = builders[i];
+      const normalizedScore = normalizedWeights[i] * 100;
+      const scoreRatio = Math.max(MIN_SCORE_RATIO, normalizedScore / 100);
       const baseScout = totalSystemScout * normalizedWeights[i];
       const scoutLocked = Math.max(1, Math.round(jitter(baseScout, 0.4)));
-      const baseSharePrice = 1 + 0.01 * Math.sqrt(scoutLocked + 1);
-      const sharePrice = Math.round(jitter(baseSharePrice, 0.15) * 1000) / 1000;
-      const shares = Math.round(scoutLocked / sharePrice);
+      const convictionUnits = round4(scoutLocked / scoreRatio);
+      const sharePrice = round4(scoutLocked / convictionUnits);
       const backers = Math.max(1, Math.round(jitter(Math.sqrt(scoutLocked / 10), 0.5)));
 
-      totalLocked += scoutLocked;
       statsEntries.push({
         builderId: builder.id,
         displayName: builder.display_name,
+        normalizedScore: round4(normalizedScore),
         scoutLocked,
-        shares,
+        convictionUnits,
         sharePrice,
         backers,
       });
     }
 
-    for (const entry of statsEntries) {
-      const normalizedScore = (entry.scoutLocked / totalLocked) * 100;
+    const totalLocked = statsEntries.reduce((s, e) => s + e.scoutLocked, 0);
 
+    for (const entry of statsEntries) {
       await client.query(
         `INSERT INTO builder_market_stats (builder_id, total_scout_locked, total_shares, share_price, normalized_score, backers_count, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, NOW())
          ON CONFLICT (builder_id) DO UPDATE SET
            total_scout_locked = $2, total_shares = $3, share_price = $4,
            normalized_score = $5, backers_count = $6, updated_at = NOW()`,
-        [entry.builderId, entry.scoutLocked, entry.shares, entry.sharePrice, normalizedScore, entry.backers]
+        [entry.builderId, entry.scoutLocked, entry.convictionUnits, entry.sharePrice, entry.normalizedScore, entry.backers]
       );
 
       const days = 7;
@@ -95,7 +100,7 @@ async function main() {
         const dayFactor = 1 + (Math.random() - 0.5) * 0.3;
         const histLocked = Math.round(entry.scoutLocked * dayFactor * (0.6 + 0.4 * (1 - d / days)));
         const histPrice = Math.round(entry.sharePrice * dayFactor * 1000) / 1000;
-        const histScore = (histLocked / (totalLocked * dayFactor)) * 100;
+        const histScore = entry.normalizedScore * dayFactor;
         const histBackers = Math.max(1, Math.round(entry.backers * (0.7 + 0.3 * (1 - d / days))));
 
         await client.query(
@@ -111,9 +116,9 @@ async function main() {
       for (const userId of userIds) {
         const backed = pickRandom(statsEntries, Math.floor(Math.random() * Math.min(5, statsEntries.length)) + 1);
         for (const builder of backed) {
-          const sharesFraction = 0.02 + Math.random() * 0.15;
-          const posShares = Math.max(1, Math.round(builder.shares * sharesFraction));
-          const scoutAmount = Math.round(posShares * builder.sharePrice);
+          const unitFraction = 0.02 + Math.random() * 0.15;
+          const posUnits = Math.max(1, Math.round(builder.convictionUnits * unitFraction));
+          const scoutAmount = Math.round(posUnits * builder.sharePrice);
           const entryPrice = Math.round(builder.sharePrice * (0.85 + Math.random() * 0.2) * 1000) / 1000;
           const daysAgo = Math.floor(Math.random() * 7);
 
@@ -124,7 +129,7 @@ async function main() {
                shares = market_positions.shares + $3,
                total_scout_locked = market_positions.total_scout_locked + $4,
                updated_at = NOW()`,
-            [userId, builder.builderId, posShares, scoutAmount, entryPrice, daysAgo]
+            [userId, builder.builderId, posUnits, scoutAmount, entryPrice, daysAgo]
           );
           positionsCreated++;
         }
@@ -134,20 +139,19 @@ async function main() {
 
     await client.query("COMMIT");
 
-    console.log("\nSeeded builders:");
-    console.log("─".repeat(70));
+    console.log("\nSeeded builders (Global Pool Model):");
+    console.log("─".repeat(90));
     for (let i = 0; i < statsEntries.length; i++) {
       const e = statsEntries[i];
-      const score = ((e.scoutLocked / totalLocked) * 100).toFixed(2);
       console.log(
-        `  ${(i + 1).toString().padStart(2)}. ${e.displayName.padEnd(30)} ${e.scoutLocked.toString().padStart(8)} SCOUT  ${e.sharePrice.toFixed(3)} price  ${score}% share`
+        `  ${(i + 1).toString().padStart(2)}. ${e.displayName.padEnd(30)} ${e.scoutLocked.toString().padStart(8)} SCOUT  ${e.convictionUnits.toFixed(1).padStart(10)} units  ${e.sharePrice.toFixed(4)} price  ${e.normalizedScore.toFixed(2)}% score`
       );
     }
-    console.log("─".repeat(70));
-    console.log(`Total SCOUT locked: ${totalLocked}`);
+    console.log("─".repeat(90));
+    console.log(`Total SCOUT in global pool: ${totalLocked}`);
     console.log(`Builders seeded: ${statsEntries.length}`);
     console.log(`History entries: ${statsEntries.length * 8}`);
-    console.log("\nMarket seed complete.");
+    console.log("\nGlobal pool market seed complete.");
   } catch (err: unknown) {
     await client.query("ROLLBACK");
     const msg = err instanceof Error ? err.message : String(err);
