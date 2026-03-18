@@ -319,10 +319,10 @@ export default function Landing() {
                   <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-emerald-500" data-testid="badge-campaign">SCOUT Backing Budget</p>
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] mb-3" data-testid="text-campaign-title">
-                  100K $SCOUT free backing budget
+                  100M $SCOUT backing budget campaign
                 </h2>
                 <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-xl mb-4" data-testid="text-campaign-description">
-                  Connect your wallet and claim 100,000 $SCOUT backing budget — free, no deposit needed. Lock it on builders you believe in and earn from their growth. All you need is a Talent Protocol profile.
+                  We're distributing 100 million $SCOUT as free backing budget across the community. Each eligible user gets 100K $SCOUT — no deposit needed. Lock it on builders you believe in and earn from their growth. All you need is a Talent Protocol profile.
                 </p>
                 <div className="flex flex-col sm:flex-row items-start gap-3 font-mono text-xs">
                   <div className="flex items-center gap-4 text-muted-foreground/70">
@@ -353,7 +353,7 @@ export default function Landing() {
                   Claim & Start Backing
                 </a>
                 <p className="font-mono text-[10px] text-muted-foreground/50 mt-2 text-center" data-testid="text-campaign-note">
-                  Non-withdrawable &middot; Lock-only budget
+                  100K per user &middot; Non-withdrawable &middot; Lock-only
                 </p>
               </div>
             </div>
