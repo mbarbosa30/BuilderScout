@@ -534,9 +534,9 @@ function HoldingsInfluenceSection() {
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">Holdings Boost Table</p>
           <MetricTable testId="table-holdings-boost" rows={[
             { metric: "0 SCOUT", weight: "0.0", description: "No boost" },
-            { metric: "500 SCOUT", weight: "1.2", description: "Small commitment" },
-            { metric: "1,000 SCOUT", weight: "1.8", description: "Moderate commitment" },
-            { metric: "5,000 SCOUT", weight: "3.8", description: "Strong commitment" },
+            { metric: "500 SCOUT", weight: "0.4", description: "Small commitment" },
+            { metric: "1,000 SCOUT", weight: "0.7", description: "Moderate commitment" },
+            { metric: "5,000 SCOUT", weight: "2.9", description: "Strong commitment" },
             { metric: "10,000+ SCOUT", weight: "5.0", description: "Maximum boost (capped)" },
           ]} />
         </div>
