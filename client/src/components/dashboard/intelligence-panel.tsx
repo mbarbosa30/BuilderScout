@@ -12,7 +12,7 @@ import {
   formatEventDate,
   VERIFICATION_METHOD_LABELS,
   timeAgo,
-} from "@/lib/dashboard-utils";
+} from "@/lib/utils";
 import { ReviewScoreBar, PipelineStep, SkeletonRow } from "@/components/dashboard/shared";
 import {
   Search,

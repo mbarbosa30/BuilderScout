@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import type { Scout } from "@shared/schema";
-import { timeAgo } from "@/lib/dashboard-utils";
+import { timeAgo } from "@/lib/utils";
 import { EditScoutForm } from "@/components/dashboard/edit-scout-form";
 import { AddProjectForm } from "@/components/dashboard/add-project-form";
 import { LaunchTokenDialog } from "@/components/dashboard/launch-token-dialog";

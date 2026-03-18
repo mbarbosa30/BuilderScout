@@ -24,7 +24,7 @@ import {
   Loader2,
   RefreshCw,
 } from "lucide-react";
-import { formatUsd, formatShortDate, formatAnalyticsNum, scoreColor, ANALYTICS_COLORS, ARCHETYPE_COLORS } from "@/lib/dashboard-utils";
+import { formatUsd, formatShortDate, formatAnalyticsNum, scoreColor, ANALYTICS_COLORS, ARCHETYPE_COLORS } from "@/lib/utils";
 import { AnalyticsStatCard, AnalyticsChartCard, AnalyticsChartLabel, AnalyticsTooltip, ReviewScoreBar } from "@/components/dashboard/shared";
 import type { Scout } from "@shared/schema";
 import { Button } from "@/components/ui/button";

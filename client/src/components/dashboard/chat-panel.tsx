@@ -5,7 +5,7 @@ import { ArrowUpRight, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { Message } from "@shared/schema";
-import { formatTimestamp } from "@/lib/dashboard-utils";
+import { formatTimestamp } from "@/lib/utils";
 import { BankrAgentPanel } from "@/components/dashboard/bankr-panel";
 
 export function ChatPanel() {

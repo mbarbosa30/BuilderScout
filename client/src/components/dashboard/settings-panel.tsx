@@ -4,7 +4,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { History, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { HistoryLog } from "@shared/schema";
-import { timeAgo } from "@/lib/dashboard-utils";
+import { timeAgo } from "@/lib/utils";
 import { SkeletonRow } from "@/components/dashboard/shared";
 import { ConfigPanel } from "@/components/dashboard/config-panel";
 

@@ -1,6 +1,6 @@
 import { Progress } from "@/components/ui/progress";
 import { TrendingUp, TrendingDown } from "lucide-react";
-import { ANALYTICS_CHART_BG } from "@/lib/dashboard-utils";
+import { ANALYTICS_CHART_BG } from "@/lib/utils";
 
 export function SkeletonRow({ lines = 2, className = "" }: { lines?: number; className?: string }) {
   return (

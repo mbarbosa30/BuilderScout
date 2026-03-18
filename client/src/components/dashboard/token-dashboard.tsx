@@ -9,7 +9,7 @@ import {
   ExternalLink, TrendingUp, TrendingDown, Activity, Loader2, DollarSign,
   BarChart3, Coins, Copy, MoreVertical, Pencil, Trash2, ArrowUpRight,
 } from "lucide-react";
-import { formatUsd, formatPrice } from "@/lib/dashboard-utils";
+import { formatUsd, formatPrice } from "@/lib/utils";
 import { PriceChange, HealthBadge, SkeletonRow } from "@/components/dashboard/shared";
 import { TradeDialog } from "@/components/dashboard/trade-dialog";
 import { Button } from "@/components/ui/button";
