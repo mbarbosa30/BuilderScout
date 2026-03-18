@@ -28,7 +28,7 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
   return (
     <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10" data-testid="nav-public">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 shrink-0">
           <a href="/" className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="link-nav-home">BuilderScout</a>
           {currentPage && (
             <>
@@ -37,27 +37,29 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
             </>
           )}
         </div>
-        <div className="flex items-center gap-2 sm:gap-4">
+        <div className="hidden sm:flex items-center justify-center gap-4 flex-1 min-w-0">
+          {NAV_LINKS.filter(l => l.label !== currentPage).map(link => (
+            <a
+              key={link.href}
+              href={link.href}
+              className={LINK_CLASS}
+              data-testid={`link-nav-${link.href.replace("/", "")}`}
+            >
+              {link.label}
+            </a>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {isBuilder && currentPage !== "Portal" && (
             <a
               href="/portal"
-              className={`${LINK_CLASS} hidden sm:inline-flex items-center gap-1`}
+              className="font-mono text-[11px] uppercase tracking-[0.1em] text-foreground font-semibold hover:text-primary transition-colors hidden sm:inline-flex items-center gap-1 cursor-pointer"
               data-testid="link-nav-portal"
             >
               <User className="h-3 w-3" />
               Portal
             </a>
           )}
-          {NAV_LINKS.filter(l => l.label !== currentPage).map(link => (
-            <a
-              key={link.href}
-              href={link.href}
-              className={`${LINK_CLASS} hidden sm:block`}
-              data-testid={`link-nav-${link.href.replace("/", "")}`}
-            >
-              {link.label}
-            </a>
-          ))}
           {isWrongChain && (
             <button
               onClick={() => switchChain({ chainId: base.id })}
