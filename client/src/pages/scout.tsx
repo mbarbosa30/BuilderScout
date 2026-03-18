@@ -208,8 +208,8 @@ function ScoutSwapDialog({ open, onClose }: { open: boolean; onClose: () => void
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-swap-scout">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-border rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Buy $SCOUT</h3>
           <button
             onClick={onClose}
@@ -225,7 +225,7 @@ function ScoutSwapDialog({ open, onClose }: { open: boolean; onClose: () => void
               <p className="text-sm text-muted-foreground">Connect your wallet to swap tokens on Base.</p>
               <button
                 onClick={() => connect({ connector: injected() })}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-mono rounded transition-colors"
+                className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-mono rounded transition-colors"
                 data-testid="button-connect-wallet-swap"
               >
                 Connect Wallet
@@ -254,7 +254,7 @@ function ScoutSwapDialog({ open, onClose }: { open: boolean; onClose: () => void
             </div>
           )}
         </div>
-        <div className="px-4 py-3 border-t border-foreground/10">
+        <div className="px-4 py-3 border-t border-border">
           <p className="text-[11px] text-muted-foreground/60 font-mono text-center">
             Powered by Uniswap on Base. Swap fees apply.
           </p>
@@ -391,7 +391,7 @@ function MiniChart({ data, dataKey, color = "currentColor", height = 48, bands }
       </svg>
       {hoverIndex !== null && (
         <div
-          className="absolute top-0 pointer-events-none bg-background/90 border border-foreground/10 px-2 py-1 font-mono text-xs z-10"
+          className="absolute top-0 pointer-events-none bg-background/90 border border-border px-2 py-1 font-mono text-xs z-10"
           style={{
             left: `${(pointCoords[hoverIndex].x / w) * 100}%`,
             transform: "translateX(-50%)",
@@ -463,7 +463,7 @@ function LiquidityFlowChart({ data, height = 64 }: { data: LiquidityFlowPoint[];
 
 function SkeletonRow({ lines = 2, className = "" }: { lines?: number; className?: string }) {
   return (
-    <div className={`border-t border-foreground/10 py-5 animate-pulse ${className}`} data-testid="skeleton-row">
+    <div className={`border-t border-border py-5 animate-pulse ${className}`} data-testid="skeleton-row">
       <div className="flex justify-between items-start gap-4">
         <div className="flex-1 space-y-3">
           <div className="flex items-center gap-3">
@@ -633,17 +633,19 @@ export default function ScoutPage() {
   return (
     <div className="min-h-screen bg-background relative flex flex-col" style={{ zIndex: 1 }}>
       <PublicNav currentPage="$SCOUT" />
-      <header className="border-b border-foreground/10 pt-14">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-2">
+      <ScoutSwapDialog open={swapOpen} onClose={() => setSwapOpen(false)} />
+
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pt-20 sm:pt-22">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <Flame className="h-4 w-4 text-emerald-500 shrink-0" />
-            <span className="font-mono text-sm font-medium tracking-tight shrink-0">$SCOUT Analytics</span>
+            <Flame className="h-5 w-5 text-primary shrink-0" />
+            <h1 className="font-mono text-sm uppercase tracking-[0.2em] font-semibold shrink-0">$SCOUT Analytics</h1>
             <DataFreshness dataUpdatedAt={dataUpdatedAt} />
           </div>
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               onClick={() => setSwapOpen(true)}
-              className="px-2 sm:px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] sm:text-xs font-mono uppercase tracking-[0.1em] rounded transition-colors"
+              className="px-2 sm:px-3 py-1.5 bg-primary hover:bg-primary/90 text-white text-[10px] sm:text-xs font-mono uppercase tracking-[0.1em] rounded transition-colors"
               data-testid="button-buy-scout"
             >
               Buy $SCOUT
@@ -666,10 +668,6 @@ export default function ScoutPage() {
             </a>
           </div>
         </div>
-      </header>
-      <ScoutSwapDialog open={swapOpen} onClose={() => setSwapOpen(false)} />
-
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {isLoading ? (
           <div className="space-y-6" data-testid="panel-scout-token">
             <div>
@@ -724,7 +722,7 @@ export default function ScoutPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-baseline gap-4 sm:gap-8 border-t border-foreground/10 py-4">
+            <div className="flex flex-wrap items-baseline gap-4 sm:gap-8 border-t border-border py-4">
               <div>
                 <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Price</p>
                 <p className="font-mono text-2xl sm:text-3xl font-bold" data-testid="text-scout-price">{formatPrice(scoutData.price)}</p>
@@ -746,7 +744,7 @@ export default function ScoutPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-6 border-t border-foreground/10 py-4">
+            <div className="flex flex-wrap items-center gap-6 border-t border-border py-4">
               <div>
                 <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">1h</p>
                 <PriceChange value={scoutData.priceChange?.h1 ?? null} />
@@ -788,7 +786,7 @@ export default function ScoutPage() {
             </div>
 
             {/* Price History */}
-            <div className="border-t border-foreground/10 py-4">
+            <div className="border-t border-border py-4">
               <div className="flex items-center justify-between mb-3">
                 <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground">
                   <SectionHeader title="Price History" description="Historical price movement of $SCOUT over time. Toggle Bollinger Bands to see volatility range." />
@@ -827,7 +825,7 @@ export default function ScoutPage() {
             </div>
 
             {/* Pool Breakdown */}
-            <div className="border-t border-foreground/10 py-4">
+            <div className="border-t border-border py-4">
               <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
                 <SectionHeader title={`Pool Breakdown (${sortedPairs.length} pools)`} description="All active DEX pools for $SCOUT, sorted by liquidity. Shows where trading is happening." />
               </div>
@@ -835,7 +833,7 @@ export default function ScoutPage() {
                 {sortedPairs.map((pair, idx) => (
                   <div
                     key={pair.pairAddress}
-                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-foreground/8 first:border-t-0 hover:bg-foreground/[0.03] transition-colors"
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-border first:border-t-0 hover:bg-foreground/[0.03] transition-colors"
                     data-testid={`row-pool-${idx}`}
                   >
                     <div className="flex items-center gap-3">
@@ -899,24 +897,24 @@ export default function ScoutPage() {
 
             {/* Platform Pools */}
             {poolPositions && poolPositions.positions.length > 0 && (
-              <div className="border-t border-foreground/10 py-4" data-testid="section-platform-pools">
+              <div className="border-t border-border py-4" data-testid="section-platform-pools">
                 <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
                   <SectionHeader title={`Platform Pools (${poolPositions.summary.poolCount} v4 positions)`} description="Uniswap v4 LP positions managed by the platform wallet. Shows platform-owned liquidity and estimated fee revenue." />
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-                  <div className="bg-foreground/[0.03] border border-foreground/8 p-2.5">
+                  <div className="bg-card border border-border p-2.5">
                     <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">Total Liquidity</p>
                     <p className="font-mono text-sm font-medium" data-testid="text-platform-pools-liquidity">{formatUsd(poolPositions.summary.totalLiquidityUSD)}</p>
                   </div>
-                  <div className="bg-foreground/[0.03] border border-foreground/8 p-2.5">
+                  <div className="bg-card border border-border p-2.5">
                     <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">24h Volume</p>
                     <p className="font-mono text-sm font-medium" data-testid="text-platform-pools-volume">{formatUsd(poolPositions.summary.totalVolume24h)}</p>
                   </div>
-                  <div className="bg-foreground/[0.03] border border-foreground/8 p-2.5">
+                  <div className="bg-card border border-border p-2.5">
                     <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">Est. Daily Fees</p>
                     <p className="font-mono text-sm font-medium text-green-500" data-testid="text-platform-pools-fees">{formatUsd(poolPositions.summary.totalEstimatedDailyFees)}</p>
                   </div>
-                  <div className="bg-foreground/[0.03] border border-foreground/8 p-2.5">
+                  <div className="bg-card border border-border p-2.5">
                     <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">Pool Wallet</p>
                     <p className="font-mono text-xs text-muted-foreground truncate" data-testid="text-platform-pools-wallet">
                       <a
@@ -934,7 +932,7 @@ export default function ScoutPage() {
                   {poolPositions.positions.map((pos, idx) => (
                     <div
                       key={pos.tokenId}
-                      className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-foreground/8 first:border-t-0 hover:bg-foreground/[0.03] transition-colors"
+                      className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-border first:border-t-0 hover:bg-foreground/[0.03] transition-colors"
                       data-testid={`row-platform-pool-${idx}`}
                     >
                       <div className="flex items-center gap-3">
@@ -943,7 +941,7 @@ export default function ScoutPage() {
                           <span className="text-muted-foreground/50 font-mono text-xs">/</span>
                           <span className="font-mono text-xs text-muted-foreground">{pos.token1.symbol}</span>
                         </div>
-                        <span className="font-mono text-[9px] px-1.5 py-0.5 border border-foreground/10 text-muted-foreground/60">v4 {pos.feeTier}</span>
+                        <span className="font-mono text-[9px] px-1.5 py-0.5 border border-border text-muted-foreground/60">v4 {pos.feeTier}</span>
                         <a
                           href={`https://app.uniswap.org/swap?outputCurrency=${pos.token0.symbol === "WETH" || pos.token0.symbol === "USDC" ? pos.token1.address : pos.token0.address}&chain=base`}
                           target="_blank"
@@ -990,7 +988,7 @@ export default function ScoutPage() {
             )}
 
             {/* Volume Breakdown */}
-            <div className="border-t border-foreground/10 py-4">
+            <div className="border-t border-border py-4">
               <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">
                 <SectionHeader title="Volume Breakdown" description="Trading volume across all $SCOUT pools broken down by time period." />
               </div>
@@ -1013,7 +1011,7 @@ export default function ScoutPage() {
 
             {/* Liquidity Flow */}
             {liquidityFlow.length > 0 && (
-              <div className="border-t border-foreground/10 py-4">
+              <div className="border-t border-border py-4">
                 <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
                   <SectionHeader title="Liquidity Flow" description="Net liquidity added or removed from $SCOUT pools over time." />
                 </div>
@@ -1023,7 +1021,7 @@ export default function ScoutPage() {
 
             {/* Portfolio Exposure */}
             {portfolio.length > 0 && (
-              <div className="border-t border-foreground/10 py-4">
+              <div className="border-t border-border py-4">
                 <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
                   <SectionHeader title={`Portfolio Exposure (${portfolioWithPairs.length} tokens)`} description="Builder tokens paired with $SCOUT that have graduated from Bankr launches." />
                 </div>
@@ -1039,7 +1037,7 @@ export default function ScoutPage() {
                     return (
                       <div
                         key={item.id}
-                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-foreground/8 first:border-t-0 hover:bg-foreground/[0.03] transition-colors"
+                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-border first:border-t-0 hover:bg-foreground/[0.03] transition-colors"
                         data-testid={`row-portfolio-${item.id}`}
                       >
                         <div>
@@ -1107,7 +1105,7 @@ export default function ScoutPage() {
 
             {/* Health Metrics */}
             {hasHealthData && (
-              <div className="border-t border-foreground/10 py-4">
+              <div className="border-t border-border py-4">
                 <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
                   <SectionHeader title="Health Metrics" description="Key indicators of $SCOUT market health — liquidity depth, trading activity, buy/sell pressure, and pool concentration." />
                 </div>
@@ -1179,7 +1177,7 @@ export default function ScoutPage() {
               const areaPoints = `${toX(0)},${h} ${points} ${toX(n - 1)},${h}`;
               const totalCumulative = cumulativeValues[cumulativeValues.length - 1];
               return (
-                <div className="border-t border-foreground/10 py-4" data-testid="section-fee-revenue">
+                <div className="border-t border-border py-4" data-testid="section-fee-revenue">
                   <div className="flex items-baseline justify-between mb-3">
                     <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground">
                       <SectionHeader title="Fee Revenue" description="Cumulative swap fees generated by $SCOUT pools. Fees are split between builders (50%) and the platform via Bankr." />
@@ -1207,20 +1205,20 @@ export default function ScoutPage() {
               const barChartW = 600;
               const barChartH = Math.max(br.builders.length * 28 + 10, 60);
               return (
-                <div className="border-t border-foreground/10 py-4" data-testid="section-builder-revenue">
+                <div className="border-t border-border py-4" data-testid="section-builder-revenue">
                   <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
                     <SectionHeader title={`Builder Revenue (${(br.builderFeeShare * 100).toFixed(0)}% Fee Share)`} description="Estimated revenue earned by builders from trading fees on their tokens." />
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
-                    <div className="bg-foreground/[0.03] border border-foreground/8 p-3" data-testid="stat-daily-revenue">
+                    <div className="bg-card border border-border p-3" data-testid="stat-daily-revenue">
                       <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Daily Revenue</p>
                       <p className="font-mono text-sm font-medium text-green-600">{formatUsd(br.totalDailyRevenue)}</p>
                     </div>
-                    <div className="bg-foreground/[0.03] border border-foreground/8 p-3" data-testid="stat-annual-revenue">
+                    <div className="bg-card border border-border p-3" data-testid="stat-annual-revenue">
                       <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Annualized</p>
                       <p className="font-mono text-sm font-medium">{formatUsd(br.totalAnnualizedRevenue)}</p>
                     </div>
-                    <div className="bg-foreground/[0.03] border border-foreground/8 p-3" data-testid="stat-ecosystem-fees">
+                    <div className="bg-card border border-border p-3" data-testid="stat-ecosystem-fees">
                       <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Ecosystem Fees/Day</p>
                       <p className="font-mono text-sm font-medium">{formatUsd(br.scoutEcosystemDailyFees)}</p>
                     </div>
@@ -1249,7 +1247,7 @@ export default function ScoutPage() {
 
             {/* Liquidity & Holders */}
             {(priceImpact || holders) && (
-              <div className="border-t border-foreground/10 py-4" data-testid="section-liquidity-depth-holders">
+              <div className="border-t border-border py-4" data-testid="section-liquidity-depth-holders">
                 <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
                   <SectionHeader title="Liquidity Depth & Distribution" description="Price impact analysis for different trade sizes, and distribution of top token holders." />
                 </div>
@@ -1292,7 +1290,7 @@ export default function ScoutPage() {
                         {holders.holders.slice(0, 20).map((h, i) => {
                           const truncAddr = `${h.address.slice(0, 6)}...${h.address.slice(-4)}`;
                           return (
-                            <div key={i} className="flex items-center gap-2 py-1 border-t border-foreground/8 first:border-t-0" data-testid={`row-holder-${i}`}>
+                            <div key={i} className="flex items-center gap-2 py-1 border-t border-border first:border-t-0" data-testid={`row-holder-${i}`}>
                               <span className="font-mono text-[10px] text-muted-foreground/60 w-5 text-right">{i + 1}</span>
                               <span className="font-mono text-[11px] text-muted-foreground w-24 truncate">{truncAddr}</span>
                               <div className="flex-1 h-2 bg-foreground/5 overflow-hidden">

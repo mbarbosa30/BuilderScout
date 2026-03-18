@@ -181,7 +181,8 @@ function formatDate(ts: string): string {
   return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-const CHART_BG = "bg-foreground/[0.02] border border-foreground/8";
+const CHART_BG = "bg-card border border-border";
+const PRIMARY_HEX = "hsl(var(--primary))";
 
 function StatCard({ label, value, sub, icon: Icon, trend }: {
   label: string; value: string; sub?: string; icon?: any; trend?: number | null;
@@ -189,7 +190,7 @@ function StatCard({ label, value, sub, icon: Icon, trend }: {
   return (
     <div className={`${CHART_BG} p-4`}>
       <div className="flex items-center gap-2 mb-1">
-        {Icon && <Icon className="h-4 w-4 text-emerald-500" />}
+        {Icon && <Icon className="h-4 w-4 text-primary" />}
         <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">{label}</p>
       </div>
       <div className="flex items-baseline gap-2">
@@ -222,10 +223,10 @@ function LockDialog({ builder, onClose, onLock }: {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-lock-scout">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-border rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-            <Lock className="h-4 w-4 text-emerald-500" />
+            <Lock className="h-4 w-4 text-primary" />
             Lock SCOUT on {builder.builder.displayName}
           </h3>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground" data-testid="button-close-lock">×</button>
@@ -248,7 +249,7 @@ function LockDialog({ builder, onClose, onLock }: {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="100"
-              className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-emerald-500"
+              className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-border rounded font-mono text-sm focus:outline-none focus:border-primary"
               data-testid="input-lock-amount"
               min="0"
               step="any"
@@ -275,7 +276,7 @@ function LockDialog({ builder, onClose, onLock }: {
               <button
                 key={v}
                 onClick={() => setAmount(String(v))}
-                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/10 rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
+                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-border rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
                 data-testid={`button-preset-${v}`}
               >
                 {v}
@@ -285,7 +286,7 @@ function LockDialog({ builder, onClose, onLock }: {
           <button
             onClick={handleSubmit}
             disabled={!amount || parseFloat(amount) <= 0}
-            className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
+            className="w-full py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
             data-testid="button-confirm-lock"
           >
             Lock {amount || "0"} SCOUT
@@ -312,8 +313,8 @@ function UnlockDialog({ position, onClose, onUnlock }: {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-unlock-scout">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-border rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
             <Unlock className="h-4 w-4 text-amber-500" />
             Unlock from {position.builder.displayName}
@@ -344,7 +345,7 @@ function UnlockDialog({ position, onClose, onUnlock }: {
               value={shareAmount}
               onChange={(e) => setShareAmount(e.target.value)}
               placeholder={position.position.shares.toFixed(2)}
-              className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-amber-500"
+              className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-border rounded font-mono text-sm focus:outline-none focus:border-amber-500"
               data-testid="input-unlock-shares"
               min="0"
               max={position.position.shares}
@@ -377,7 +378,7 @@ function UnlockDialog({ position, onClose, onUnlock }: {
               <button
                 key={pct}
                 onClick={() => setShareAmount(String(position.position.shares * pct / 100))}
-                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/10 rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
+                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-border rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
                 data-testid={`button-sell-pct-${pct}`}
               >
                 {pct}%
@@ -398,7 +399,7 @@ function UnlockDialog({ position, onClose, onUnlock }: {
   );
 }
 
-function MiniSparkline({ data, color = "#10b981" }: { data: number[]; color?: string }) {
+function MiniSparkline({ data, color = PRIMARY_HEX }: { data: number[]; color?: string }) {
   if (data.length < 2) return null;
   const min = Math.min(...data);
   const max = Math.max(...data);
@@ -430,7 +431,7 @@ function HeatMapGrid({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
             key={entry.builder.id}
             className="relative flex items-center justify-center rounded cursor-pointer group"
             style={{
-              backgroundColor: `rgba(16, 185, 129, ${0.1 + intensity * 0.5})`,
+              backgroundColor: `hsl(var(--primary) / ${0.1 + intensity * 0.5})`,
               height: `${size}px`,
             }}
             title={`${entry.builder.displayName}: score ${entry.stats.normalizedScore.toFixed(1)} · ratio ${Math.max(0.01, entry.stats.normalizedScore / 100).toFixed(4)}`}
@@ -439,7 +440,7 @@ function HeatMapGrid({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
             <span className="font-mono text-[8px] sm:text-[9px] text-white/80 truncate px-0.5 sm:px-1">
               {entry.builder.displayName.slice(0, 6)}
             </span>
-            <div className="absolute -top-8 left-1/2 -translate-x-1/2 hidden group-hover:block bg-background border border-foreground/10 px-2 py-1 rounded text-xs font-mono whitespace-nowrap z-10 pointer-events-none">
+            <div className="absolute -top-8 left-1/2 -translate-x-1/2 hidden group-hover:block bg-background border border-border px-2 py-1 rounded text-xs font-mono whitespace-nowrap z-10 pointer-events-none">
               {entry.builder.displayName}: score {entry.stats.normalizedScore.toFixed(1)} · unit ratio {Math.max(0.01, entry.stats.normalizedScore / 100).toFixed(4)}
             </div>
           </div>
@@ -518,7 +519,7 @@ function DivergenceTable({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
         {divergent.map(e => (
           <div key={e.builder.id} className="grid grid-cols-4 gap-2 items-center" data-testid={`row-divergence-${e.builder.id}`}>
             <span className="font-mono text-xs truncate">{e.builder.displayName}</span>
-            <span className="font-mono text-xs text-right text-emerald-400">{e.stats.normalizedScore.toFixed(1)}</span>
+            <span className="font-mono text-xs text-right text-primary">{e.stats.normalizedScore.toFixed(1)}</span>
             <span className="font-mono text-xs text-right text-blue-400">{e.builder.score}</span>
             <span className={`font-mono text-xs text-right font-medium ${e.marketVsBqi > 0 ? "text-green-500" : "text-red-500"}`}>
               {e.marketVsBqi > 0 ? "Overvalued" : "Undervalued"}
@@ -602,10 +603,10 @@ function DepositDialog({ onClose, config }: {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-deposit-scout">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-border rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-            <Download className="h-4 w-4 text-emerald-500" />
+            <Download className="h-4 w-4 text-primary" />
             Deposit SCOUT
           </h3>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground" data-testid="button-close-deposit">×</button>
@@ -628,7 +629,7 @@ function DepositDialog({ onClose, config }: {
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="1000"
-                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-emerald-500"
+                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-border rounded font-mono text-sm focus:outline-none focus:border-primary"
                   data-testid="input-deposit-amount"
                   min="0"
                   step="any"
@@ -640,7 +641,7 @@ function DepositDialog({ onClose, config }: {
               <button
                 onClick={handleSend}
                 disabled={!amount || parseFloat(amount) <= 0 || !address}
-                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
+                className="w-full py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
                 data-testid="button-confirm-deposit"
               >
                 Deposit {amount || "0"} SCOUT
@@ -649,7 +650,7 @@ function DepositDialog({ onClose, config }: {
           )}
           {step === "sending" && (
             <div className="text-center py-8">
-              <Loader2 className="h-8 w-8 mx-auto text-emerald-500 animate-spin mb-3" />
+              <Loader2 className="h-8 w-8 mx-auto text-primary animate-spin mb-3" />
               <p className="font-mono text-sm">
                 {isSending ? "Confirm in your wallet..." : isConfirming ? "Waiting for onchain confirmation..." : "Processing..."}
               </p>
@@ -658,14 +659,14 @@ function DepositDialog({ onClose, config }: {
           )}
           {step === "verifying" && (
             <div className="text-center py-8">
-              <Loader2 className="h-8 w-8 mx-auto text-emerald-500 animate-spin mb-3" />
+              <Loader2 className="h-8 w-8 mx-auto text-primary animate-spin mb-3" />
               <p className="font-mono text-sm">Verifying deposit onchain...</p>
               <p className="font-mono text-xs text-muted-foreground/50 mt-1">Crediting your balance</p>
             </div>
           )}
           {step === "done" && (
             <div className="text-center py-8">
-              <CheckCircle2 className="h-8 w-8 mx-auto text-emerald-500 mb-3" />
+              <CheckCircle2 className="h-8 w-8 mx-auto text-primary mb-3" />
               <p className="font-mono text-sm font-medium">Deposit confirmed!</p>
               <p className="font-mono text-xs text-muted-foreground/50 mt-1">Your SCOUT balance has been credited</p>
               {txHash && (
@@ -673,7 +674,7 @@ function DepositDialog({ onClose, config }: {
                   href={`https://basescan.org/tx/${txHash}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-mono text-xs text-emerald-500 hover:underline mt-3"
+                  className="inline-flex items-center gap-1 font-mono text-xs text-primary hover:underline mt-3"
                   data-testid="link-deposit-tx"
                 >
                   View on BaseScan <ExternalLink className="h-3 w-3" />
@@ -742,8 +743,8 @@ function WithdrawDialog({ onClose, balance }: {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-withdraw-scout">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-border rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
             <Upload className="h-4 w-4 text-amber-500" />
             Withdraw SCOUT
@@ -758,7 +759,7 @@ function WithdrawDialog({ onClose, balance }: {
               </p>
               <div className={`${CHART_BG} p-3`}>
                 <p className="font-mono text-[10px] text-muted-foreground/50 uppercase mb-1">Withdrawable Balance</p>
-                <p className="font-mono text-lg font-semibold text-emerald-500" data-testid="text-withdraw-balance">{formatNum(withdrawable)} SCOUT</p>
+                <p className="font-mono text-lg font-semibold text-primary" data-testid="text-withdraw-balance">{formatNum(withdrawable)} SCOUT</p>
                 {(balance.campaignBalance ?? 0) > 0 && (
                   <p className="font-mono text-[10px] text-muted-foreground/40 mt-1" data-testid="text-campaign-locked-note">
                     {formatNum(balance.campaignBalance)} SCOUT backing budget is reserved for builder locks only
@@ -772,7 +773,7 @@ function WithdrawDialog({ onClose, balance }: {
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="500"
-                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-amber-500"
+                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-border rounded font-mono text-sm focus:outline-none focus:border-amber-500"
                   data-testid="input-withdraw-amount"
                   min="0"
                   max={withdrawable}
@@ -844,8 +845,8 @@ function WithdrawDialog({ onClose, balance }: {
 function TransactionStatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
     pending: "text-amber-500 bg-amber-500/10",
-    confirmed: "text-emerald-500 bg-emerald-500/10",
-    completed: "text-emerald-500 bg-emerald-500/10",
+    confirmed: "text-primary bg-primary/10",
+    completed: "text-primary bg-primary/10",
     failed: "text-red-500 bg-red-500/10",
   };
   const icons: Record<string, typeof Clock> = {
@@ -866,7 +867,7 @@ function TransactionStatusBadge({ status }: { status: string }) {
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
+    <div className="bg-background/95 border border-border p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
       <p className="text-muted-foreground mb-1.5">{label}</p>
       {payload.map((entry: any, i: number) => (
         <div key={i} className="flex items-center gap-2 py-0.5">
@@ -1118,21 +1119,19 @@ export default function TalentMarketPage() {
   return (
     <div className="min-h-screen bg-background relative z-10 flex flex-col pt-14">
       <PublicNav currentPage="Market" />
-      <header className="sticky top-14 z-30 bg-background/80 backdrop-blur-sm border-b border-foreground/5">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="max-w-5xl mx-auto px-4 py-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Flame className="h-5 w-5 text-emerald-500" />
-              <h1 className="font-mono text-xs sm:text-sm uppercase tracking-[0.2em] font-semibold">Conviction Market</h1>
-            </div>
+            <Flame className="h-5 w-5 text-primary" />
+            <h1 className="font-mono text-sm uppercase tracking-[0.2em] font-semibold">Conviction Market</h1>
             {scoutTokenData?.price && (
-              <div className="flex items-center gap-2 ml-2 pl-2 border-l border-foreground/10" data-testid="scout-usd-price">
-                <span className="font-mono text-xs sm:text-sm font-semibold" data-testid="text-scout-price">
+              <div className="flex items-center gap-2 ml-1 pl-3 border-l border-border" data-testid="scout-usd-price">
+                <span className="font-mono text-sm font-semibold" data-testid="text-scout-price">
                   {formatPriceUsd(scoutTokenData.price)}
                 </span>
                 {scoutTokenData.priceChange?.h24 != null && (
                   <span
-                    className={`font-mono text-[10px] sm:text-xs font-medium flex items-center gap-0.5 ${
+                    className={`font-mono text-xs font-medium flex items-center gap-0.5 ${
                       scoutTokenData.priceChange.h24 >= 0 ? "text-green-500" : "text-red-500"
                     }`}
                     data-testid="text-scout-price-change"
@@ -1153,7 +1152,7 @@ export default function TalentMarketPage() {
             <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
               <div className="font-mono text-xs sm:text-sm">
                 <span className="text-muted-foreground/60">Balance:</span>{" "}
-                <span className="font-semibold text-emerald-500" data-testid="text-scout-balance">{formatNum(balance.balance)} SCOUT</span>
+                <span className="font-semibold text-primary" data-testid="text-scout-balance">{formatNum(balance.balance)} SCOUT</span>
                 {(balance.campaignBalance ?? 0) > 0 && (
                   <span className="text-[10px] text-muted-foreground/40 ml-1 hidden sm:inline" data-testid="text-campaign-balance-hint">
                     ({formatNum(balance.campaignBalance)} backing budget)
@@ -1163,7 +1162,7 @@ export default function TalentMarketPage() {
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => setShowDeposit(true)}
-                  className="px-2 sm:px-3 py-1.5 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-500 font-mono text-[10px] sm:text-xs rounded transition-colors flex items-center gap-1"
+                  className="px-2 sm:px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary font-mono text-[10px] sm:text-xs rounded transition-colors flex items-center gap-1"
                   data-testid="button-open-deposit"
                 >
                   <Download className="h-3 w-3" /> Deposit
@@ -1180,9 +1179,6 @@ export default function TalentMarketPage() {
             </div>
           )}
         </div>
-      </header>
-
-      <div className="max-w-7xl mx-auto px-4 py-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
           <StatCard label="Global Pool" value={`${formatNum(overview?.totalScoutLocked || 0)} SCOUT`} icon={Lock} />
           <StatCard label="Active Builders" value={String(overview?.totalBuilders || 0)} icon={Users} />
@@ -1201,12 +1197,12 @@ export default function TalentMarketPage() {
         </div>
 
         {campaignConfig?.enabled && (
-          <div className="mb-6 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-4" data-testid="campaign-banner">
+          <div className="mb-6 rounded-lg border border-primary/20 bg-primary/5 p-4" data-testid="campaign-banner">
             <div className="flex items-start justify-between gap-4">
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
-                  <Zap className="h-4 w-4 text-emerald-500" />
-                  <h3 className="font-mono text-sm font-semibold text-emerald-500 uppercase tracking-wide">SCOUT Backing Budget</h3>
+                  <Zap className="h-4 w-4 text-primary" />
+                  <h3 className="font-mono text-sm font-semibold text-primary uppercase tracking-wide">SCOUT Backing Budget</h3>
                 </div>
                 <p className="text-xs text-muted-foreground mb-3">
                   Connect your wallet + Talent Protocol profile to unlock <span className="font-semibold text-foreground">{formatNum(campaignConfig.perUserAmount)} SCOUT</span> as your backing budget.
@@ -1216,7 +1212,7 @@ export default function TalentMarketPage() {
                   <div className="flex-1">
                     <div className="h-1.5 rounded-full bg-foreground/5 overflow-hidden">
                       <div
-                        className="h-full bg-emerald-500 rounded-full transition-all"
+                        className="h-full bg-primary rounded-full transition-all"
                         style={{ width: `${Math.min(100, (campaignConfig.totalClaimed / campaignConfig.totalAllocation) * 100)}%` }}
                       />
                     </div>
@@ -1237,14 +1233,14 @@ export default function TalentMarketPage() {
                     Sign in to check<br />eligibility
                   </div>
                 ) : campaignEligibility?.reason === "already_claimed" || campaignEligibility?.reason === "wallet_already_claimed" ? (
-                  <div className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/10 rounded text-emerald-500 font-mono text-xs" data-testid="campaign-claimed-badge">
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 rounded text-primary font-mono text-xs" data-testid="campaign-claimed-badge">
                     <CheckCircle2 className="h-3.5 w-3.5" /> Claimed
                   </div>
                 ) : campaignEligibility?.eligible ? (
                   <button
                     onClick={() => campaignClaimMutation.mutate()}
                     disabled={campaignClaimMutation.isPending}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs rounded transition-colors disabled:opacity-50"
+                    className="px-4 py-2 bg-primary hover:bg-primary/90 text-white font-mono text-xs rounded transition-colors disabled:opacity-50"
                     data-testid="button-campaign-claim"
                   >
                     {campaignClaimMutation.isPending ? (
@@ -1264,7 +1260,7 @@ export default function TalentMarketPage() {
                       href="https://passport.talentprotocol.com"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[10px] text-emerald-500 hover:underline font-mono flex items-center gap-1 justify-end"
+                      className="text-[10px] text-primary hover:underline font-mono flex items-center gap-1 justify-end"
                       data-testid="link-create-talent-profile"
                     >
                       Create Talent Profile <ExternalLink className="h-2.5 w-2.5" />
@@ -1283,21 +1279,21 @@ export default function TalentMarketPage() {
               </div>
             )}
             {campaignClaimMutation.isSuccess && (
-              <div className="mt-2 text-xs text-emerald-500 font-mono" data-testid="campaign-claim-success">
+              <div className="mt-2 text-xs text-primary font-mono" data-testid="campaign-claim-success">
                 {formatNum(campaignConfig.perUserAmount)} SCOUT backing budget activated! Lock it on the builders you believe in below.
               </div>
             )}
           </div>
         )}
 
-        <div className="flex items-center gap-1 mb-6 border-b border-foreground/5 overflow-x-auto">
+        <div className="flex items-center gap-1 mb-6 border-b border-border overflow-x-auto">
           {tabs.map(tab => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-1.5 px-4 py-2.5 font-mono text-xs uppercase tracking-wide transition-colors border-b-2 whitespace-nowrap ${
                 activeTab === tab.id
-                  ? "border-emerald-500 text-emerald-500"
+                  ? "border-primary text-primary"
                   : "border-transparent text-muted-foreground/60 hover:text-muted-foreground"
               }`}
               data-testid={`tab-${tab.id}`}
@@ -1318,7 +1314,7 @@ export default function TalentMarketPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search builders..."
-                  className="w-full pl-9 pr-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-emerald-500"
+                  className="w-full pl-9 pr-3 py-2 bg-foreground/5 border border-border rounded font-mono text-sm focus:outline-none focus:border-primary"
                   data-testid="input-search-builders"
                 />
               </div>
@@ -1335,13 +1331,13 @@ export default function TalentMarketPage() {
                         <div className="flex items-center gap-2">
                           <Link href={`/builder/${b.id}`} data-testid={`link-search-avatar-${b.id}`}>
                             {b.imageUrl ? (
-                              <img src={b.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover hover:ring-2 hover:ring-emerald-500/50 transition-all" />
+                              <img src={b.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover hover:ring-2 hover:ring-primary/50 transition-all" />
                             ) : (
-                              <div className="h-8 w-8 rounded-full bg-emerald-500/20 flex items-center justify-center font-mono text-xs font-bold text-emerald-500 hover:ring-2 hover:ring-emerald-500/50 transition-all">{b.displayName.charAt(0)}</div>
+                              <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center font-mono text-xs font-bold text-primary hover:ring-2 hover:ring-primary/50 transition-all">{b.displayName.charAt(0)}</div>
                             )}
                           </Link>
                           <div>
-                            <Link href={`/builder/${b.id}`} className="font-mono text-sm hover:text-emerald-400 transition-colors" data-testid={`link-search-name-${b.id}`}>{b.displayName}</Link>
+                            <Link href={`/builder/${b.id}`} className="font-mono text-sm hover:text-primary/80 transition-colors" data-testid={`link-search-name-${b.id}`}>{b.displayName}</Link>
                             {b.twitterHandle && <p className="font-mono text-[10px] text-muted-foreground/50">@{b.twitterHandle}</p>}
                           </div>
                         </div>
@@ -1357,7 +1353,7 @@ export default function TalentMarketPage() {
                               volume24h: 0,
                               builderFeeEarned: 0,
                             })}
-                            className="px-3 py-1 bg-emerald-600/10 text-emerald-500 font-mono text-xs rounded hover:bg-emerald-600/20 transition-colors"
+                            className="px-3 py-1 bg-primary/10 text-primary font-mono text-xs rounded hover:bg-primary/20 transition-colors"
                             data-testid={`button-lock-search-${b.id}`}
                           >
                             <Lock className="h-3 w-3 inline mr-1" />Lock
@@ -1379,31 +1375,31 @@ export default function TalentMarketPage() {
                 return (
                   <div
                     key={entry.builder.id}
-                    className="border border-foreground/10 p-3 hover:bg-foreground/[0.02] transition-colors"
+                    className="border border-border p-3 hover:bg-foreground/[0.02] transition-colors"
                     data-testid={`card-market-builder-mobile-${entry.builder.id}`}
                   >
                     <div className="flex items-center gap-2.5 mb-2">
                       <span className="font-mono text-xs text-muted-foreground/40 w-5 shrink-0">{i + 1}</span>
                       <Link href={`/builder/${entry.builder.id}`} className="flex items-center gap-2 min-w-0 flex-1">
                         {entry.builder.imageUrl ? (
-                          <img src={entry.builder.imageUrl} alt="" className="h-7 w-7 rounded-full object-cover border border-foreground/10 shrink-0" />
+                          <img src={entry.builder.imageUrl} alt="" className="h-7 w-7 rounded-full object-cover border border-border shrink-0" />
                         ) : (
-                          <div className="h-7 w-7 rounded-full bg-emerald-500/20 flex items-center justify-center text-[9px] font-bold text-emerald-500 shrink-0">{entry.builder.displayName.charAt(0)}</div>
+                          <div className="h-7 w-7 rounded-full bg-primary/20 flex items-center justify-center text-[9px] font-bold text-primary shrink-0">{entry.builder.displayName.charAt(0)}</div>
                         )}
                         <div className="min-w-0 flex-1">
                           <p className="font-mono text-sm font-medium truncate">{entry.builder.displayName}</p>
                           {entry.builder.twitterHandle && <p className="text-[10px] text-muted-foreground/40">@{entry.builder.twitterHandle}</p>}
                         </div>
                       </Link>
-                      <span className="text-emerald-500 font-mono font-semibold text-sm shrink-0">{entry.stats.normalizedScore.toFixed(1)}</span>
+                      <span className="text-primary font-mono font-semibold text-sm shrink-0">{entry.stats.normalizedScore.toFixed(1)}</span>
                     </div>
                     <div className="flex items-center justify-between pl-[30px] font-mono text-[11px]">
                       <span className="text-muted-foreground/60">{entry.stats.sharePrice.toFixed(3)}</span>
-                      <span className={`font-medium ${pc >= 0 ? "text-emerald-500" : "text-red-400"}`}>{pc >= 0 ? "+" : ""}{pc.toFixed(1)}%</span>
+                      <span className={`font-medium ${pc >= 0 ? "text-green-500" : "text-red-500"}`}>{pc >= 0 ? "+" : ""}{pc.toFixed(1)}%</span>
                       <span className="text-muted-foreground/60">{formatNum(entry.stats.totalScoutLocked)} locked</span>
                       <button
                         onClick={() => setLockTarget(entry)}
-                        className="px-2 py-0.5 bg-emerald-600/10 text-emerald-500 text-[10px] hover:bg-emerald-600/20 transition-colors inline-flex items-center gap-0.5"
+                        className="px-2 py-0.5 bg-primary/10 text-primary text-[10px] hover:bg-primary/20 transition-colors inline-flex items-center gap-0.5"
                         data-testid={`button-lock-mobile-${entry.builder.id}`}
                       >
                         <Lock className="h-2.5 w-2.5" /> Lock
@@ -1417,7 +1413,7 @@ export default function TalentMarketPage() {
             <div className="hidden sm:block overflow-x-auto">
               <table className="w-full font-mono text-sm" data-testid="table-market-builders">
                 <thead>
-                  <tr className="border-b border-foreground/10">
+                  <tr className="border-b border-border">
                     <th className="text-left py-2 pr-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium w-8">#</th>
                     <th className="text-left py-2 pr-3 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium min-w-[140px]">Builder</th>
                     <SortHeader field="score" label="Score" className="text-right" />
@@ -1442,11 +1438,11 @@ export default function TalentMarketPage() {
                       >
                         <td className="py-2.5 pr-1 text-xs text-muted-foreground/40" data-testid={`text-rank-${entry.builder.id}`}>{i + 1}</td>
                         <td className="py-2.5 pr-3">
-                          <Link href={`/builder/${entry.builder.id}`} className="flex items-center gap-2.5 hover:text-emerald-400 transition-colors" data-testid={`link-builder-profile-${entry.builder.id}`}>
+                          <Link href={`/builder/${entry.builder.id}`} className="flex items-center gap-2.5 hover:text-primary/80 transition-colors" data-testid={`link-builder-profile-${entry.builder.id}`}>
                             {entry.builder.imageUrl ? (
-                              <img src={entry.builder.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover border border-foreground/10 shrink-0" />
+                              <img src={entry.builder.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover border border-border shrink-0" />
                             ) : (
-                              <div className="h-8 w-8 rounded-full bg-emerald-500/20 flex items-center justify-center text-xs font-bold text-emerald-500 shrink-0">
+                              <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary shrink-0">
                                 {entry.builder.displayName.charAt(0)}
                               </div>
                             )}
@@ -1466,7 +1462,7 @@ export default function TalentMarketPage() {
                           </Link>
                         </td>
                         <td className="py-2.5 px-2 text-right">
-                          <span className="text-emerald-500 font-semibold" data-testid={`text-market-score-${entry.builder.id}`}>
+                          <span className="text-primary font-semibold" data-testid={`text-market-score-${entry.builder.id}`}>
                             {entry.stats.normalizedScore.toFixed(1)}
                           </span>
                         </td>
@@ -1482,13 +1478,13 @@ export default function TalentMarketPage() {
                         <td className="py-2.5 px-2 text-right text-xs hidden lg:table-cell" data-testid={`text-market-backers-${entry.builder.id}`}>{entry.stats.backersCount}</td>
                         <td className="py-2.5 px-2 text-right hidden lg:table-cell">
                           {entry.sparkline7d && entry.sparkline7d.length > 1 && (
-                            <MiniSparkline data={entry.sparkline7d} color={pc >= 0 ? "#10b981" : "#ef4444"} />
+                            <MiniSparkline data={entry.sparkline7d} color={pc >= 0 ? PRIMARY_HEX : "#ef4444"} />
                           )}
                         </td>
                         <td className="py-2.5 pl-2 text-right">
                           <button
                             onClick={() => setLockTarget(entry)}
-                            className="px-2.5 py-1 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-500 text-xs rounded transition-colors inline-flex items-center gap-1 opacity-70 group-hover:opacity-100"
+                            className="px-2.5 py-1 bg-primary/10 hover:bg-primary/20 text-primary text-xs rounded transition-colors inline-flex items-center gap-1 opacity-70 group-hover:opacity-100"
                             data-testid={`button-lock-${entry.builder.id}`}
                           >
                             <Lock className="h-3 w-3" />
@@ -1523,7 +1519,7 @@ export default function TalentMarketPage() {
         {activeTab === "discover" && (
           <div className="space-y-4">
             <div className="flex items-center gap-2 mb-2">
-              <Compass className="h-4 w-4 text-emerald-500" />
+              <Compass className="h-4 w-4 text-primary" />
               <p className="font-mono text-xs text-muted-foreground/60">
                 High-reputation builders with no market activity yet — be the first to back them
               </p>
@@ -1545,16 +1541,16 @@ export default function TalentMarketPage() {
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <Link href={`/builder/${entry.builder.id}`} data-testid={`link-discover-avatar-${entry.builder.id}`}>
                         {entry.builder.imageUrl ? (
-                          <img src={entry.builder.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover hover:ring-2 hover:ring-emerald-500/50 transition-all" />
+                          <img src={entry.builder.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover hover:ring-2 hover:ring-primary/50 transition-all" />
                         ) : (
-                          <div className="h-10 w-10 rounded-full bg-emerald-500/20 flex items-center justify-center font-mono text-sm font-bold text-emerald-500 hover:ring-2 hover:ring-emerald-500/50 transition-all">
+                          <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center font-mono text-sm font-bold text-primary hover:ring-2 hover:ring-primary/50 transition-all">
                             {entry.builder.displayName.charAt(0)}
                           </div>
                         )}
                       </Link>
                       <div className="min-w-0">
                         <Link href={`/builder/${entry.builder.id}`}>
-                          <p className="font-mono text-sm font-medium truncate hover:text-emerald-500 transition-colors" data-testid={`text-discover-name-${entry.builder.id}`}>
+                          <p className="font-mono text-sm font-medium truncate hover:text-primary transition-colors" data-testid={`text-discover-name-${entry.builder.id}`}>
                             {entry.builder.displayName}
                           </p>
                         </Link>
@@ -1563,7 +1559,7 @@ export default function TalentMarketPage() {
                             <span className="font-mono text-[10px] text-muted-foreground/50 truncate">{entry.builder.mainRole}</span>
                           )}
                           {entry.archetype && (
-                            <span className="font-mono text-[10px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500 rounded">{entry.archetype}</span>
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 bg-primary/10 text-primary rounded">{entry.archetype}</span>
                           )}
                         </div>
                       </div>
@@ -1594,7 +1590,7 @@ export default function TalentMarketPage() {
                           };
                           setLockTarget(fakeEntry);
                         }}
-                        className="px-3 py-1.5 bg-emerald-500/10 text-emerald-500 font-mono text-xs rounded hover:bg-emerald-500/20 transition-colors flex items-center gap-1"
+                        className="px-3 py-1.5 bg-primary/10 text-primary font-mono text-xs rounded hover:bg-primary/20 transition-colors flex items-center gap-1"
                         data-testid={`btn-discover-lock-${entry.builder.id}`}
                       >
                         <Lock className="h-3 w-3" /> Lock
@@ -1633,13 +1629,13 @@ export default function TalentMarketPage() {
                         <div className="flex items-center gap-3">
                           <Link href={`/builder/${pos.builder.id}`} data-testid={`link-position-avatar-${pos.builder.id}`}>
                             {pos.builder.imageUrl ? (
-                              <img src={pos.builder.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover border border-foreground/10 hover:ring-2 hover:ring-emerald-500/50 transition-all" />
+                              <img src={pos.builder.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover border border-border hover:ring-2 hover:ring-primary/50 transition-all" />
                             ) : (
-                              <div className="h-10 w-10 rounded-full bg-emerald-500/20 flex items-center justify-center font-mono text-sm font-bold text-emerald-500 hover:ring-2 hover:ring-emerald-500/50 transition-all">{pos.builder.displayName.charAt(0)}</div>
+                              <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center font-mono text-sm font-bold text-primary hover:ring-2 hover:ring-primary/50 transition-all">{pos.builder.displayName.charAt(0)}</div>
                             )}
                           </Link>
                           <div>
-                            <Link href={`/builder/${pos.builder.id}`} className="font-mono text-sm font-medium hover:text-emerald-400 transition-colors" data-testid={`link-position-name-${pos.builder.id}`}>{pos.builder.displayName}</Link>
+                            <Link href={`/builder/${pos.builder.id}`} className="font-mono text-sm font-medium hover:text-primary/80 transition-colors" data-testid={`link-position-name-${pos.builder.id}`}>{pos.builder.displayName}</Link>
                             <p className="font-mono text-[10px] text-muted-foreground/50">{pos.position.shares.toFixed(2)} conviction units</p>
                           </div>
                         </div>
@@ -1712,7 +1708,7 @@ export default function TalentMarketPage() {
                       </div>
                       {(showTxHistory ? transactions : transactions.slice(0, 3)).map(tx => (
                         <div key={tx.id} className="grid grid-cols-5 gap-2 items-center py-1.5" data-testid={`row-transaction-${tx.id}`}>
-                          <span className={`font-mono text-xs font-medium ${tx.type === "deposit" ? "text-emerald-500" : "text-amber-500"}`}>
+                          <span className={`font-mono text-xs font-medium ${tx.type === "deposit" ? "text-primary" : "text-amber-500"}`}>
                             {tx.type === "deposit" ? "↓ Deposit" : "↑ Withdraw"}
                           </span>
                           <span className="font-mono text-xs text-right">{formatNum(tx.amount)} SCOUT</span>
@@ -1785,7 +1781,7 @@ export default function TalentMarketPage() {
           <div className="space-y-6">
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <Flame className="h-4 w-4 text-emerald-500" />
+                <Flame className="h-4 w-4 text-primary" />
                 <p className="font-mono text-xs uppercase tracking-wide font-medium">Conviction Heat Map</p>
               </div>
               <div className={`${CHART_BG} p-4`}>
@@ -1798,7 +1794,7 @@ export default function TalentMarketPage() {
             {leaderboardLoading ? (
               <div className={`${CHART_BG} p-4`} data-testid="chart-score-distribution-loading">
                 <div className="flex items-center gap-2 mb-3">
-                  <BarChart3 className="h-4 w-4 text-emerald-500" />
+                  <BarChart3 className="h-4 w-4 text-primary" />
                   <p className="font-mono text-xs uppercase tracking-wide font-medium">Score Distribution</p>
                 </div>
                 <div className="h-48 flex items-center justify-center">
@@ -1812,7 +1808,7 @@ export default function TalentMarketPage() {
             ) : leaderboard.length === 0 ? (
               <div className={`${CHART_BG} p-4`} data-testid="chart-score-distribution-empty">
                 <div className="flex items-center gap-2 mb-3">
-                  <BarChart3 className="h-4 w-4 text-emerald-500" />
+                  <BarChart3 className="h-4 w-4 text-primary" />
                   <p className="font-mono text-xs uppercase tracking-wide font-medium">Score Distribution</p>
                 </div>
                 <div className="py-8 text-center">
@@ -1841,7 +1837,7 @@ export default function TalentMarketPage() {
               return (
                 <div className={`${CHART_BG} p-4`} data-testid="chart-score-distribution">
                   <div className="flex items-center gap-2 mb-3">
-                    <BarChart3 className="h-4 w-4 text-emerald-500" />
+                    <BarChart3 className="h-4 w-4 text-primary" />
                     <p className="font-mono text-xs uppercase tracking-wide font-medium">Score Distribution</p>
                   </div>
                   <p className="font-mono text-[10px] text-muted-foreground/50 mb-3">How builder market scores are spread across the ecosystem</p>
@@ -1852,7 +1848,7 @@ export default function TalentMarketPage() {
                         <XAxis dataKey="range" tick={{ fontSize: 10, fontFamily: "monospace" }} />
                         <YAxis tick={{ fontSize: 10, fontFamily: "monospace" }} allowDecimals={false} />
                         <Tooltip content={<CustomTooltip />} />
-                        <Bar dataKey="count" fill="#10b981" name="Builders" radius={[2, 2, 0, 0]} />
+                        <Bar dataKey="count" fill={PRIMARY_HEX} name="Builders" radius={[2, 2, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -1903,7 +1899,7 @@ export default function TalentMarketPage() {
                 archetypeCounts[archetype] = (archetypeCounts[archetype] || 0) + 1;
               });
               const ARCHETYPE_COLORS_MAP: Record<string, string> = {
-                "Full Stack": "#10b981",
+                "Full Stack": PRIMARY_HEX,
                 "Code-First": "#3b82f6",
                 "Social Builder": "#f59e0b",
                 "Onchain Native": "#8b5cf6",
@@ -1985,8 +1981,8 @@ export default function TalentMarketPage() {
                     <AreaChart data={ecosystemSnapshots.map(s => ({ ...s, date: s.date.slice(5) }))}>
                       <defs>
                         <linearGradient id="gradLocked" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                          <stop offset="5%" stopColor={PRIMARY_HEX} stopOpacity={0.3} />
+                          <stop offset="95%" stopColor={PRIMARY_HEX} stopOpacity={0} />
                         </linearGradient>
                         <linearGradient id="gradScore" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
@@ -2003,7 +1999,7 @@ export default function TalentMarketPage() {
                       <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fontFamily: "monospace" }} />
                       <Tooltip content={<CustomTooltip />} />
                       <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace" }} />
-                      <Area yAxisId="left" type="monotone" dataKey="totalLocked" name="Total Locked" stroke="#10b981" fill="url(#gradLocked)" />
+                      <Area yAxisId="left" type="monotone" dataKey="totalLocked" name="Total Locked" stroke={PRIMARY_HEX} fill="url(#gradLocked)" />
                       <Area yAxisId="right" type="monotone" dataKey="avgScore" name="Avg Score" stroke="#3b82f6" fill="url(#gradScore)" />
                       <Area yAxisId="right" type="monotone" dataKey="activeBuilders" name="Active Builders" stroke="#f59e0b" fill="url(#gradBuilders)" />
                     </AreaChart>
@@ -2107,7 +2103,7 @@ export default function TalentMarketPage() {
                               <span className="font-mono text-xs truncate">{e.builder.displayName}</span>
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
-                              <MiniSparkline data={e.scoreHistory7d} color="#10b981" />
+                              <MiniSparkline data={e.scoreHistory7d} color={PRIMARY_HEX} />
                               <span className="font-mono text-xs font-medium text-green-500">+{e.changePct.toFixed(1)}%</span>
                             </div>
                           </div>
@@ -2199,7 +2195,7 @@ export default function TalentMarketPage() {
                       <XAxis dataKey="name" tick={{ fontSize: 10, fontFamily: "monospace" }} />
                       <YAxis tick={{ fontSize: 10, fontFamily: "monospace" }} />
                       <Tooltip content={<CustomTooltip />} />
-                      <Bar dataKey="locked" fill="#10b981" name="Conviction Allocation (SCOUT)" radius={[2, 2, 0, 0]} />
+                      <Bar dataKey="locked" fill={PRIMARY_HEX} name="Conviction Allocation (SCOUT)" radius={[2, 2, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -2219,7 +2215,7 @@ export default function TalentMarketPage() {
                       <XAxis dataKey="time" tick={{ fontSize: 10, fontFamily: "monospace" }} />
                       <YAxis tick={{ fontSize: 10, fontFamily: "monospace" }} />
                       <Tooltip content={<CustomTooltip />} />
-                      <Area type="monotone" dataKey="score" stroke="#10b981" fill="#10b981" fillOpacity={0.1} name="Market Score" />
+                      <Area type="monotone" dataKey="score" stroke={PRIMARY_HEX} fill={PRIMARY_HEX} fillOpacity={0.1} name="Market Score" />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -2235,7 +2231,7 @@ export default function TalentMarketPage() {
                       <PolarGrid stroke="rgba(255,255,255,0.1)" />
                       <PolarAngleAxis dataKey="axis" tick={{ fontSize: 10, fontFamily: "monospace" }} />
                       <PolarRadiusAxis tick={{ fontSize: 9, fontFamily: "monospace" }} />
-                      <Radar name="Market" dataKey="market" stroke="#10b981" fill="#10b981" fillOpacity={0.2} />
+                      <Radar name="Market" dataKey="market" stroke={PRIMARY_HEX} fill={PRIMARY_HEX} fillOpacity={0.2} />
                       <Radar name="BQI" dataKey="bqi" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.1} />
                       <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
                     </RadarChart>
@@ -2252,7 +2248,7 @@ export default function TalentMarketPage() {
                     <button
                       key={e.builder.id}
                       onClick={() => setSelectedBuilder(e.builder.id)}
-                      className="px-3 py-1.5 bg-foreground/5 border border-foreground/10 rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
+                      className="px-3 py-1.5 bg-foreground/5 border border-border rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
                       data-testid={`button-select-builder-${e.builder.id}`}
                     >
                       {e.builder.displayName}
