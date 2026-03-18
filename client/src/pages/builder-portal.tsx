@@ -571,7 +571,7 @@ export default function BuilderPortal() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [postContent, setPostContent] = useState("");
   const [showProjectForm, setShowProjectForm] = useState(false);
-  const [projectForm, setProjectForm] = useState({ name: "", description: "", websiteUrl: "", githubUrl: "" });
+  const [projectForm, setProjectForm] = useState({ name: "", description: "", websiteUrl: "", githubUrl: "", tokenAddress: "", tokenSymbol: "" });
   const [linkingTokenId, setLinkingTokenId] = useState<number | null>(null);
   const [linkTokenAddress, setLinkTokenAddress] = useState("");
   const [showCodeWalletInput, setShowCodeWalletInput] = useState(false);
@@ -819,7 +819,7 @@ export default function BuilderPortal() {
     },
     onSuccess: () => {
       setShowProjectForm(false);
-      setProjectForm({ name: "", description: "", websiteUrl: "", githubUrl: "" });
+      setProjectForm({ name: "", description: "", websiteUrl: "", githubUrl: "", tokenAddress: "", tokenSymbol: "" });
       queryClient.invalidateQueries({ queryKey: ["/api/builder/projects"] });
       toast({ title: "Project created" });
     },
@@ -1860,6 +1860,10 @@ export default function BuilderPortal() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <input value={projectForm.websiteUrl} onChange={(e) => setProjectForm({ ...projectForm, websiteUrl: e.target.value })} placeholder="Website URL" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-website" />
                         <input value={projectForm.githubUrl} onChange={(e) => setProjectForm({ ...projectForm, githubUrl: e.target.value })} placeholder="GitHub URL" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-github" />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <input value={projectForm.tokenAddress} onChange={(e) => setProjectForm({ ...projectForm, tokenAddress: e.target.value })} placeholder="Token Address (0x...)" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-token-address" />
+                        <input value={projectForm.tokenSymbol} onChange={(e) => setProjectForm({ ...projectForm, tokenSymbol: e.target.value })} placeholder="Token Symbol" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-token-symbol" />
                       </div>
                       <Button size="sm" onClick={() => projectForm.name.trim() && createProjectMutation.mutate(projectForm)} disabled={!projectForm.name.trim() || createProjectMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-create-project">
                         {createProjectMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}

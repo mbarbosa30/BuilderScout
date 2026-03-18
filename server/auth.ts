@@ -15,11 +15,19 @@ import * as review from "./services/review";
 import * as poolPositions from "./services/pool-positions";
 
 const projectStatusEnum = z.enum(["draft", "launched", "live"]);
+const normalizeOptionalUrl = z.preprocess((v) => {
+  if (typeof v !== "string" || v.trim() === "") return undefined;
+  const trimmed = v.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return `https://${trimmed}`;
+  return trimmed;
+}, z.string().url().max(500).optional());
 const createProjectSchema = z.object({
   name: z.string().min(1).max(100),
   description: z.string().max(1000).optional(),
-  websiteUrl: z.string().url().max(500).optional().or(z.literal("")),
-  githubUrl: z.string().url().max(500).optional().or(z.literal("")),
+  websiteUrl: normalizeOptionalUrl,
+  githubUrl: normalizeOptionalUrl,
+  tokenAddress: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.string().regex(/^0x[a-fA-F0-9]{40}$/).optional().nullable()),
+  tokenSymbol: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.string().max(10).optional().nullable()),
 });
 const updateProjectSchema = z.object({
   name: z.string().min(1).max(100).optional(),
@@ -1115,7 +1123,7 @@ function registerBuilderRoutes(app: Express) {
       if (!parsed.success) {
         return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
       }
-      const { name, description, websiteUrl, githubUrl } = parsed.data;
+      const { name, description, websiteUrl, githubUrl, tokenAddress, tokenSymbol } = parsed.data;
       const [project] = await db
         .insert(builderProjects)
         .values({
@@ -1124,6 +1132,8 @@ function registerBuilderRoutes(app: Express) {
           description: description?.trim() || null,
           websiteUrl: (websiteUrl && websiteUrl.trim()) || null,
           githubUrl: (githubUrl && githubUrl.trim()) || null,
+          tokenAddress: tokenAddress?.trim() || null,
+          tokenSymbol: tokenSymbol?.trim() || null,
         })
         .returning();
       res.status(201).json(project);
