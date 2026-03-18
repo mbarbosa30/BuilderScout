@@ -7,7 +7,7 @@ import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   ResponsiveContainer, Tooltip, Legend, RadarChart, Radar,
   PolarGrid, PolarAngleAxis, PolarRadiusAxis, Cell,
-  LineChart, Line,
+  LineChart, Line, PieChart, Pie,
 } from "recharts";
 import { Link } from "wouter";
 import {
@@ -1606,6 +1606,239 @@ export default function TalentMarketPage() {
             </div>
 
             <ScoutFlowView overview={overview} />
+
+            {leaderboard.length > 0 && (() => {
+              const scoreBuckets = [
+                { range: "0-10", min: 0, max: 10 },
+                { range: "10-20", min: 10, max: 20 },
+                { range: "20-30", min: 20, max: 30 },
+                { range: "30-40", min: 30, max: 40 },
+                { range: "40-50", min: 40, max: 50 },
+                { range: "50-60", min: 50, max: 60 },
+                { range: "60-70", min: 60, max: 70 },
+                { range: "70-80", min: 70, max: 80 },
+                { range: "80-90", min: 80, max: 90 },
+                { range: "90-100", min: 90, max: 101 },
+              ];
+              const distData = scoreBuckets.map(b => ({
+                range: b.range,
+                count: leaderboard.filter(e => e.stats.normalizedScore >= b.min && e.stats.normalizedScore < b.max).length,
+              })).filter(d => d.count > 0 || scoreBuckets.indexOf(scoreBuckets.find(b => b.range === d.range)!) < 5);
+
+              return (
+                <div className={`${CHART_BG} p-4`} data-testid="chart-score-distribution">
+                  <div className="flex items-center gap-2 mb-3">
+                    <BarChart3 className="h-4 w-4 text-emerald-500" />
+                    <p className="font-mono text-xs uppercase tracking-wide font-medium">Score Distribution</p>
+                  </div>
+                  <p className="font-mono text-[10px] text-muted-foreground/50 mb-3">How builder market scores are spread across the ecosystem</p>
+                  <div className="h-48">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={distData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                        <XAxis dataKey="range" tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                        <YAxis tick={{ fontSize: 10, fontFamily: "monospace" }} allowDecimals={false} />
+                        <Tooltip content={<CustomTooltip />} />
+                        <Bar dataKey="count" fill="#10b981" name="Builders" radius={[2, 2, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {leaderboard.length > 0 && (() => {
+              const roleMap: Record<string, string> = {
+                "founder_ceo": "Full Stack",
+                "developer": "Code-First",
+                "marketing": "Social Builder",
+                "defi_specialist": "Onchain Native",
+              };
+              const archetypeCounts: Record<string, number> = {};
+              leaderboard.forEach(e => {
+                const archetype = e.builder.mainRole
+                  ? (roleMap[e.builder.mainRole] || "Emerging")
+                  : "Emerging";
+                archetypeCounts[archetype] = (archetypeCounts[archetype] || 0) + 1;
+              });
+              const ARCHETYPE_COLORS_MAP: Record<string, string> = {
+                "Full Stack": "#10b981",
+                "Code-First": "#3b82f6",
+                "Social Builder": "#f59e0b",
+                "Onchain Native": "#8b5cf6",
+                "Emerging": "#6b7280",
+              };
+              const pieData = Object.entries(archetypeCounts).map(([name, value]) => ({
+                name,
+                value,
+                color: ARCHETYPE_COLORS_MAP[name] || "#6b7280",
+              }));
+
+              if (pieData.length === 0) return null;
+
+              return (
+                <div className={`${CHART_BG} p-4`} data-testid="chart-archetype-breakdown">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Users className="h-4 w-4 text-purple-500" />
+                    <p className="font-mono text-xs uppercase tracking-wide font-medium">Archetype Breakdown</p>
+                  </div>
+                  <p className="font-mono text-[10px] text-muted-foreground/50 mb-3">Builder classification by role and credentials</p>
+                  <div className="flex items-center gap-6">
+                    <div className="h-48 w-48 shrink-0">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={pieData}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={40}
+                            outerRadius={70}
+                            paddingAngle={2}
+                            dataKey="value"
+                            nameKey="name"
+                          >
+                            {pieData.map((entry, i) => (
+                              <Cell key={i} fill={entry.color} />
+                            ))}
+                          </Pie>
+                          <Tooltip content={<CustomTooltip />} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="space-y-2 flex-1">
+                      {pieData.map(d => (
+                        <div key={d.name} className="flex items-center justify-between" data-testid={`archetype-${d.name.toLowerCase().replace(/\s/g, "-")}`}>
+                          <div className="flex items-center gap-2">
+                            <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: d.color }} />
+                            <span className="font-mono text-xs">{d.name}</span>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <span className="font-mono text-xs font-medium">{d.value}</span>
+                            <span className="font-mono text-[10px] text-muted-foreground/50">{((d.value / leaderboard.length) * 100).toFixed(0)}%</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {overview && (
+              <div className={`${CHART_BG} p-4`} data-testid="chart-growth-trends">
+                <div className="flex items-center gap-2 mb-3">
+                  <TrendingUp className="h-4 w-4 text-blue-500" />
+                  <p className="font-mono text-xs uppercase tracking-wide font-medium">Ecosystem Overview</p>
+                </div>
+                <p className="font-mono text-[10px] text-muted-foreground/50 mb-3">Aggregate ecosystem metrics</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="border border-foreground/5 p-3" data-testid="stat-eco-builders">
+                    <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Builders</p>
+                    <p className="font-mono text-lg font-semibold">{overview.totalBuilders}</p>
+                  </div>
+                  <div className="border border-foreground/5 p-3" data-testid="stat-eco-locked">
+                    <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Total Locked</p>
+                    <p className="font-mono text-lg font-semibold">{formatNum(overview.totalScoutLocked)}</p>
+                  </div>
+                  <div className="border border-foreground/5 p-3" data-testid="stat-eco-positions">
+                    <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Positions</p>
+                    <p className="font-mono text-lg font-semibold">{overview.totalPositions}</p>
+                  </div>
+                  <div className="border border-foreground/5 p-3" data-testid="stat-eco-burned">
+                    <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Burned</p>
+                    <p className="font-mono text-lg font-semibold">{formatNum(overview.totalBurned)}</p>
+                  </div>
+                </div>
+                {leaderboard.length > 1 && (
+                  <div className="mt-4">
+                    <p className="font-mono text-[10px] text-muted-foreground/50 uppercase mb-2">Avg Market Score</p>
+                    <p className="font-mono text-2xl font-semibold">
+                      {(leaderboard.reduce((s, e) => s + e.stats.normalizedScore, 0) / leaderboard.length).toFixed(1)}
+                    </p>
+                    <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
+                      Range: {Math.min(...leaderboard.map(e => e.stats.normalizedScore)).toFixed(1)} — {Math.max(...leaderboard.map(e => e.stats.normalizedScore)).toFixed(1)}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {leaderboard.length > 0 && (() => {
+              const withChange = leaderboard
+                .filter(e => e.sparkline7d && e.sparkline7d.length >= 2)
+                .map(e => {
+                  const spark = e.sparkline7d;
+                  const first = spark[0] || 1;
+                  const last = spark[spark.length - 1] || 1;
+                  const changePct = first > 0 ? ((last - first) / first) * 100 : 0;
+                  return { ...e, changePct };
+                })
+                .filter(e => Math.abs(e.changePct) > 0.01);
+
+              const gainers = withChange.filter(e => e.changePct > 0).sort((a, b) => b.changePct - a.changePct).slice(0, 5);
+              const losers = withChange.filter(e => e.changePct < 0).sort((a, b) => a.changePct - b.changePct).slice(0, 5);
+
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" data-testid="section-top-movers">
+                  <div className={`${CHART_BG} p-4`}>
+                    <div className="flex items-center gap-2 mb-3">
+                      <ArrowUpRight className="h-4 w-4 text-green-500" />
+                      <p className="font-mono text-xs uppercase tracking-wide font-medium">Top Gainers (7d)</p>
+                    </div>
+                    {gainers.length === 0 ? (
+                      <p className="font-mono text-xs text-muted-foreground/40 py-4">No gainers this week</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {gainers.map(e => (
+                          <div key={e.builder.id} className="flex items-center justify-between" data-testid={`mover-gainer-${e.builder.id}`}>
+                            <div className="flex items-center gap-2 min-w-0">
+                              {e.builder.imageUrl ? (
+                                <img src={e.builder.imageUrl} alt="" className="h-6 w-6 object-cover bg-muted shrink-0" />
+                              ) : (
+                                <div className="h-6 w-6 bg-muted shrink-0" />
+                              )}
+                              <span className="font-mono text-xs truncate">{e.builder.displayName}</span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <MiniSparkline data={e.sparkline7d} color="#10b981" />
+                              <span className="font-mono text-xs font-medium text-green-500">+{e.changePct.toFixed(1)}%</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className={`${CHART_BG} p-4`}>
+                    <div className="flex items-center gap-2 mb-3">
+                      <ArrowDownRight className="h-4 w-4 text-red-500" />
+                      <p className="font-mono text-xs uppercase tracking-wide font-medium">Top Decliners (7d)</p>
+                    </div>
+                    {losers.length === 0 ? (
+                      <p className="font-mono text-xs text-muted-foreground/40 py-4">No decliners this week</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {losers.map(e => (
+                          <div key={e.builder.id} className="flex items-center justify-between" data-testid={`mover-loser-${e.builder.id}`}>
+                            <div className="flex items-center gap-2 min-w-0">
+                              {e.builder.imageUrl ? (
+                                <img src={e.builder.imageUrl} alt="" className="h-6 w-6 object-cover bg-muted shrink-0" />
+                              ) : (
+                                <div className="h-6 w-6 bg-muted shrink-0" />
+                              )}
+                              <span className="font-mono text-xs truncate">{e.builder.displayName}</span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <MiniSparkline data={e.sparkline7d} color="#ef4444" />
+                              <span className="font-mono text-xs font-medium text-red-500">{e.changePct.toFixed(1)}%</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
 
             {builderEarnings.length > 0 && (
               <div className={`${CHART_BG} p-4`}>
