@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { useAccount, useConnect, useSwitchChain, useSendTransaction } from "wagmi";
+import { useAccount, useSwitchChain, useSendTransaction } from "wagmi";
+import { useAppKit } from "@reown/appkit/react";
 import { base } from "wagmi/chains";
 import { parseEther } from "viem";
 import { useBuilderCodeSuffix, useTokenBuilderCode } from "@/lib/builder-code";
@@ -16,7 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 export function TradeDialog({ tokenAddress, tokenSymbol, open, onOpenChange }: { tokenAddress: string; tokenSymbol: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { address, isConnected, chainId } = useAccount();
   const { switchChain } = useSwitchChain();
-  const { connect, connectors } = useConnect();
+  const { open: openAppKit } = useAppKit();
   const { data: tokenBuilderCode } = useTokenBuilderCode(tokenAddress);
   const activeCode = tokenBuilderCode?.builderCode || undefined;
   const dataSuffix = useBuilderCodeSuffix(activeCode);
@@ -95,18 +96,13 @@ export function TradeDialog({ tokenAddress, tokenSymbol, open, onOpenChange }: {
           {!isConnected ? (
             <div className="space-y-2">
               <p className="text-xs text-muted-foreground">Connect a wallet to trade</p>
-              <div className="flex flex-wrap gap-2">
-                {connectors.map((connector) => (
-                  <button
-                    key={connector.uid}
-                    onClick={() => connect({ connector })}
-                    className="px-3 py-2 border border-foreground/10 hover:border-foreground/20 font-mono text-[11px] text-muted-foreground hover:text-foreground transition-colors"
-                    data-testid={`button-trade-connector-${connector.id}`}
-                  >
-                    {connector.name}
-                  </button>
-                ))}
-              </div>
+              <button
+                onClick={() => openAppKit()}
+                className="w-full px-3 py-2 border border-foreground/10 hover:border-foreground/20 font-mono text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+                data-testid="button-trade-connect-wallet"
+              >
+                Connect Wallet
+              </button>
             </div>
           ) : isWrongChain ? (
             <button

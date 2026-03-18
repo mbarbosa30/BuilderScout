@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { useAccount, useConnect, useDisconnect } from "wagmi";
+import { useAccount, useDisconnect } from "wagmi";
+import { useAppKit } from "@reown/appkit/react";
 import { Loader2, ExternalLink } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -399,7 +400,7 @@ export function ConfigPanel({ configData, updateConfig, isAdmin }: ConfigPanelPr
 
 function OnchainSection({ builderCode, setBuilderCode }: { builderCode: string; setBuilderCode: (v: string) => void }) {
   const { address, isConnected } = useAccount();
-  const { connect, connectors } = useConnect();
+  const { open } = useAppKit();
   const { disconnect } = useDisconnect();
 
   return (
@@ -460,18 +461,13 @@ function OnchainSection({ builderCode, setBuilderCode }: { builderCode: string; 
               </button>
             </div>
           ) : (
-            <div className="flex flex-wrap gap-2">
-              {connectors.map((connector) => (
-                <button
-                  key={connector.uid}
-                  onClick={() => connect({ connector })}
-                  className="px-3 py-2 border border-foreground/10 hover:border-foreground/20 font-mono text-[11px] text-muted-foreground hover:text-foreground transition-colors"
-                  data-testid={`button-settings-connector-${connector.id}`}
-                >
-                  {connector.name}
-                </button>
-              ))}
-            </div>
+            <button
+              onClick={() => open()}
+              className="px-3 py-2 border border-foreground/10 hover:border-foreground/20 font-mono text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+              data-testid="button-settings-connect-wallet"
+            >
+              Connect Wallet
+            </button>
           )}
         </div>
 

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useAccount, useConnect, useDisconnect, useSwitchChain } from "wagmi";
+import { useAccount, useDisconnect, useSwitchChain } from "wagmi";
+import { useAppKit } from "@reown/appkit/react";
 import { base } from "wagmi/chains";
 import { Wallet, Copy, Unplug, Link2 } from "lucide-react";
 import {
@@ -11,10 +11,9 @@ import {
 
 export function WalletButton() {
   const { address, isConnected, chainId } = useAccount();
-  const { connect, connectors } = useConnect();
   const { disconnect } = useDisconnect();
   const { switchChain } = useSwitchChain();
-  const [showConnectors, setShowConnectors] = useState(false);
+  const { open } = useAppKit();
   const isWrongChain = isConnected && chainId !== base.id;
 
   if (isConnected && address) {
@@ -58,27 +57,13 @@ export function WalletButton() {
   }
 
   return (
-    <DropdownMenu open={showConnectors} onOpenChange={setShowConnectors}>
-      <DropdownMenuTrigger asChild>
-        <button
-          className="h-8 flex items-center gap-1.5 px-2 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
-          data-testid="button-connect-wallet"
-        >
-          <Wallet className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Connect</span>
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {connectors.map((connector) => (
-          <DropdownMenuItem
-            key={connector.uid}
-            onClick={() => { connect({ connector }); setShowConnectors(false); }}
-            data-testid={`button-connector-${connector.id}`}
-          >
-            {connector.name}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <button
+      onClick={() => open()}
+      className="h-8 flex items-center gap-1.5 px-2 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+      data-testid="button-connect-wallet"
+    >
+      <Wallet className="h-3.5 w-3.5" />
+      <span className="hidden sm:inline">Connect</span>
+    </button>
   );
 }

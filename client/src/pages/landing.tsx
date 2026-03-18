@@ -5,8 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2, AlertCircle, Sun, Moon, TrendingUp, TrendingDown, Wallet, Flame, Lock } from "lucide-react";
-import { useAccount, useConnect, useDisconnect, useSignMessage } from "wagmi";
-import { injected } from "wagmi/connectors";
+import { useAccount, useDisconnect, useSignMessage } from "wagmi";
+import { useAppKit } from "@reown/appkit/react";
 
 interface ScoutSummary {
   price: string | null;
@@ -107,7 +107,7 @@ export default function Landing() {
 
   const queryClient = useQueryClient();
   const { address, isConnected } = useAccount();
-  const { connect, isPending: isConnecting } = useConnect();
+  const { open: openAppKit } = useAppKit();
   const { disconnect } = useDisconnect();
   const { signMessageAsync } = useSignMessage();
 
@@ -183,20 +183,15 @@ export default function Landing() {
               size="sm"
               onClick={() => {
                 if (!isConnected) {
-                  connect({ connector: injected() });
+                  openAppKit();
                 } else {
                   scrollTo("auth");
                 }
               }}
-              disabled={isConnecting}
               className="h-8 px-4 font-mono text-[10px] uppercase tracking-[0.1em]"
               data-testid="button-nav-connect"
             >
-              {isConnecting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-              ) : (
-                <Wallet className="h-3.5 w-3.5 mr-1.5" />
-              )}
+              <Wallet className="h-3.5 w-3.5 mr-1.5" />
               {isConnected ? `${address?.slice(0, 6)}...${address?.slice(-4)}` : "Connect"}
             </Button>
             <button
@@ -541,16 +536,11 @@ export default function Landing() {
                 {!isConnected ? (
                   <div className="space-y-3">
                     <Button
-                      onClick={() => connect({ connector: injected() })}
-                      disabled={isConnecting}
+                      onClick={() => openAppKit()}
                       className="w-full h-12 font-mono text-xs uppercase tracking-[0.1em]"
                       data-testid="button-connect-wallet"
                     >
-                      {isConnecting ? (
-                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      ) : (
-                        <Wallet className="h-4 w-4 mr-2" />
-                      )}
+                      <Wallet className="h-4 w-4 mr-2" />
                       Connect Wallet
                     </Button>
                     <p className="text-[11px] text-muted-foreground text-center leading-relaxed" data-testid="text-talent-recommendation">
