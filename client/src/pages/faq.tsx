@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Sun, Moon, ArrowLeft, ChevronDown, Menu, X } from "lucide-react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import { usePageMeta } from "@/hooks/use-page-meta";
+import { PublicNav, PublicFooter } from "@/components/public-nav";
 
 const FAQ_ITEMS = [
   {
@@ -117,7 +118,6 @@ function FaqItem({ q, a, isOpen, onToggle }: { q: string; a: string; isOpen: boo
 
 export default function FaqPage() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   usePageMeta({
     title: "FAQ — BuilderScout Conviction Market",
@@ -128,47 +128,7 @@ export default function FaqPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <a href="/" className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="link-faq-home">BuilderScout</a>
-            <span className="text-foreground/20 hidden sm:inline">|</span>
-            <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hidden sm:inline" data-testid="text-faq-label">FAQ</span>
-          </div>
-          <div className="flex items-center gap-4">
-            <a href="/market" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-faq-market">Market</a>
-            <a href="/how-it-works" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-faq-hiw">How It Works</a>
-            <a href="/whitepaper" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-faq-whitepaper">Whitepaper</a>
-            <button
-              onClick={() => {
-                const isDark = document.documentElement.classList.toggle("dark");
-                try { localStorage.setItem("theme", isDark ? "dark" : "light"); } catch {}
-              }}
-              className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
-              aria-label="Toggle theme"
-              data-testid="button-faq-toggle-theme"
-            >
-              <Sun className="h-4 w-4 hidden dark:block" />
-              <Moon className="h-4 w-4 block dark:hidden" />
-            </button>
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors sm:hidden"
-              aria-label="Toggle menu"
-              data-testid="button-faq-mobile-menu"
-            >
-              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            </button>
-          </div>
-        </div>
-        {mobileMenuOpen && (
-          <div className="sm:hidden border-t border-foreground/10 bg-background px-4 py-3 space-y-3" data-testid="nav-faq-mobile-menu">
-            <a href="/market" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">Market</a>
-            <a href="/how-it-works" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">How It Works</a>
-            <a href="/whitepaper" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">Whitepaper</a>
-          </div>
-        )}
-      </nav>
+      <PublicNav currentPage="FAQ" />
 
       <main className="pt-14">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-16 md:py-24">
@@ -215,19 +175,7 @@ export default function FaqPage() {
         </div>
       </main>
 
-      <footer className="border-t border-foreground/10 py-6" data-testid="footer-faq">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-          <span>
-            BuilderScout by <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-faq-footer-zeno">Zeno</a> &times; <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-faq-footer-talent">Talent</a> &mdash; {new Date().getFullYear()}
-          </span>
-          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-            <a href="/whitepaper" className="hover:text-foreground transition-colors" data-testid="link-faq-footer-whitepaper">Whitepaper</a>
-            <a href="/how-it-works" className="hover:text-foreground transition-colors" data-testid="link-faq-footer-hiw">How It Works</a>
-            <a href="/market" className="hover:text-foreground transition-colors" data-testid="link-faq-footer-market">Market</a>
-            <a href="https://x.com/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-faq-footer-x">X</a>
-          </div>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

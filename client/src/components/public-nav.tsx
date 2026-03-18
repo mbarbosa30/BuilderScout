@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Sun, Moon, Menu, X } from "lucide-react";
+import { Sun, Moon, Menu, X, Wallet } from "lucide-react";
+import { useAccount, useDisconnect } from "wagmi";
+import { useAppKit } from "@reown/appkit/react";
 
 const NAV_LINKS = [
   { href: "/market", label: "Market" },
@@ -13,6 +15,9 @@ const LINK_CLASS = "font-mono text-[11px] uppercase tracking-[0.1em] text-muted-
 
 export function PublicNav({ currentPage }: { currentPage?: string }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { address, isConnected } = useAccount();
+  const { open: openAppKit } = useAppKit();
+  const { disconnect } = useDisconnect();
 
   return (
     <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10" data-testid="nav-public">
@@ -39,6 +44,20 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
           ))}
           <button
             onClick={() => {
+              if (isConnected) {
+                disconnect();
+              } else {
+                openAppKit();
+              }
+            }}
+            className="h-8 px-3 sm:px-4 font-mono text-[10px] uppercase tracking-[0.1em] bg-primary text-primary-foreground hover:bg-primary/90 rounded-md inline-flex items-center gap-1 sm:gap-1.5 transition-colors"
+            data-testid="button-nav-connect"
+          >
+            <Wallet className="h-3.5 w-3.5" />
+            {isConnected ? `${address?.slice(0, 4)}...${address?.slice(-3)}` : "Connect"}
+          </button>
+          <button
+            onClick={() => {
               const isDark = document.documentElement.classList.toggle("dark");
               try { localStorage.setItem("theme", isDark ? "dark" : "light"); } catch {}
             }}
@@ -61,7 +80,7 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
       </div>
       {mobileMenuOpen && (
         <div className="sm:hidden border-t border-foreground/10 bg-background px-4 py-3 space-y-3" data-testid="nav-mobile-menu">
-          <a href="/" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`}>Home</a>
+          <a href="/" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-home">Home</a>
           {NAV_LINKS.filter(l => l.label !== currentPage).map(link => (
             <a
               key={link.href}

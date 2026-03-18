@@ -402,7 +402,7 @@ export default function BuilderProfilePage() {
   return (
     <div className="min-h-screen bg-background relative z-10 flex flex-col">
       <PublicNav />
-      <div className="flex-1 max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-6 pt-[4.5rem] sm:pt-[5rem] w-full">
+      <div className="flex-1 max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-6 pt-14 w-full">
         <button
           onClick={() => window.history.length > 1 ? window.history.back() : navigate("/market")}
           className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground transition-colors mb-4 sm:mb-6"

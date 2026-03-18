@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { Sun, Moon, ArrowLeft, Lock, Flame, TrendingUp, TrendingDown, Users, BarChart3, ArrowRight, Coins, Radar, Brain, Camera, Menu, X } from "lucide-react";
+import { ArrowLeft, Lock, Flame, TrendingUp, TrendingDown, Users, BarChart3, ArrowRight, Coins, Radar, Brain, Camera } from "lucide-react";
 import { usePageMeta } from "@/hooks/use-page-meta";
+import { PublicNav, PublicFooter } from "@/components/public-nav";
 
 function StepCard({ step, title, description, children }: { step: string; title: string; description: string; children?: React.ReactNode }) {
   return (
@@ -18,8 +18,6 @@ function StepCard({ step, title, description, children }: { step: string; title:
 }
 
 export default function HowItWorksPage() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
   usePageMeta({
     title: "How It Works — BuilderScout Conviction Market",
     description: "Step-by-step guide to the BuilderScout conviction market on Base. Discover builders, lock $SCOUT, zero-sum score rebalancing, conviction units, fee flows, and unlock mechanics explained.",
@@ -29,47 +27,7 @@ export default function HowItWorksPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <a href="/" className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="link-hiw-home">BuilderScout</a>
-            <span className="text-foreground/20 hidden sm:inline">|</span>
-            <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hidden sm:inline" data-testid="text-hiw-label">How It Works</span>
-          </div>
-          <div className="flex items-center gap-4">
-            <a href="/market" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-hiw-market">Market</a>
-            <a href="/faq" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-hiw-faq">FAQ</a>
-            <a href="/whitepaper" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-hiw-whitepaper">Whitepaper</a>
-            <button
-              onClick={() => {
-                const isDark = document.documentElement.classList.toggle("dark");
-                try { localStorage.setItem("theme", isDark ? "dark" : "light"); } catch {}
-              }}
-              className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
-              aria-label="Toggle theme"
-              data-testid="button-hiw-toggle-theme"
-            >
-              <Sun className="h-4 w-4 hidden dark:block" />
-              <Moon className="h-4 w-4 block dark:hidden" />
-            </button>
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors sm:hidden"
-              aria-label="Toggle menu"
-              data-testid="button-hiw-mobile-menu"
-            >
-              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            </button>
-          </div>
-        </div>
-        {mobileMenuOpen && (
-          <div className="sm:hidden border-t border-foreground/10 bg-background px-4 py-3 space-y-3" data-testid="nav-hiw-mobile-menu">
-            <a href="/market" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">Market</a>
-            <a href="/faq" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">FAQ</a>
-            <a href="/whitepaper" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">Whitepaper</a>
-          </div>
-        )}
-      </nav>
+      <PublicNav currentPage="How It Works" />
 
       <main className="pt-14">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-16 md:py-24">
@@ -399,19 +357,7 @@ export default function HowItWorksPage() {
         </div>
       </main>
 
-      <footer className="border-t border-foreground/10 py-6" data-testid="footer-hiw">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-          <span>
-            BuilderScout by <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-hiw-footer-zeno">Zeno</a> &times; <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-hiw-footer-talent">Talent</a> &mdash; {new Date().getFullYear()}
-          </span>
-          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-            <a href="/whitepaper" className="hover:text-foreground transition-colors" data-testid="link-hiw-footer-whitepaper">Whitepaper</a>
-            <a href="/faq" className="hover:text-foreground transition-colors" data-testid="link-hiw-footer-faq">FAQ</a>
-            <a href="/market" className="hover:text-foreground transition-colors" data-testid="link-hiw-footer-market">Market</a>
-            <a href="https://x.com/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-hiw-footer-x">X</a>
-          </div>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { usePageMeta } from "@/hooks/use-page-meta";
-import { Loader2, AlertCircle, Sun, Moon, TrendingUp, TrendingDown, Wallet, Flame, Lock, Users, ArrowUpDown, Menu, X } from "lucide-react";
+import { PublicNav, PublicFooter } from "@/components/public-nav";
+import { Loader2, AlertCircle, TrendingUp, TrendingDown, Wallet, Flame, Lock, Users, Gift, ArrowRight } from "lucide-react";
 import { useAccount, useDisconnect, useSignMessage } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
 
@@ -161,7 +162,6 @@ export default function Landing() {
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [walletError, setWalletError] = useState("");
   const [isSigning, setIsSigning] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const justConnectedRef = useRef(false);
   const prevConnectedRef = useRef(false);
 
@@ -234,60 +234,7 @@ export default function Landing() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-          <span className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="text-logo">BuilderScout</span>
-          <div className="flex items-center gap-2 sm:gap-4">
-            <a href="/market" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-nav-market">Market</a>
-            <a href="/how-it-works" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-nav-how-it-works">How It Works</a>
-            <a href="/faq" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-nav-faq">FAQ</a>
-            <a href="/whitepaper" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-nav-whitepaper">Whitepaper</a>
-            <Button
-              size="sm"
-              onClick={() => {
-                if (!isConnected) {
-                  openAppKit();
-                } else {
-                  scrollTo("auth");
-                }
-              }}
-              className="h-8 px-3 sm:px-4 font-mono text-[10px] uppercase tracking-[0.1em]"
-              data-testid="button-nav-connect"
-            >
-              <Wallet className="h-3.5 w-3.5 mr-1 sm:mr-1.5" />
-              {isConnected ? `${address?.slice(0, 4)}...${address?.slice(-3)}` : "Connect"}
-            </Button>
-            <button
-              onClick={() => {
-                const isDark = document.documentElement.classList.toggle('dark');
-                try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch {}
-              }}
-              className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
-              aria-label="Toggle theme"
-              data-testid="button-toggle-theme"
-            >
-              <Sun className="h-4 w-4 hidden dark:block" />
-              <Moon className="h-4 w-4 block dark:hidden" />
-            </button>
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors sm:hidden"
-              aria-label="Toggle menu"
-              data-testid="button-mobile-menu"
-            >
-              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            </button>
-          </div>
-        </div>
-        {mobileMenuOpen && (
-          <div className="sm:hidden border-t border-foreground/10 bg-background px-4 py-3 space-y-3" data-testid="nav-mobile-menu">
-            <a href="/market" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2" data-testid="link-mobile-market">Market</a>
-            <a href="/how-it-works" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2" data-testid="link-mobile-how-it-works">How It Works</a>
-            <a href="/faq" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2" data-testid="link-mobile-faq">FAQ</a>
-            <a href="/whitepaper" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2" data-testid="link-mobile-whitepaper">Whitepaper</a>
-          </div>
-        )}
-      </nav>
+      <PublicNav />
 
       <main className="pt-14">
         {/* Hero Section */}
@@ -357,6 +304,57 @@ export default function Landing() {
               <div className="sm:pl-10" data-testid="stat-builders-tracked">
                 <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders Tracked</p>
                 <span className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{platformStats?.buildersTracked ?? "—"}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SCOUT Backing Budget Campaign */}
+        <section className="border-t border-foreground/15 bg-emerald-500/[0.03]" data-testid="section-campaign">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 md:py-14">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 md:gap-10">
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-3">
+                  <Gift className="h-4 w-4 text-emerald-500" />
+                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-emerald-500" data-testid="badge-campaign">SCOUT Backing Budget</p>
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] mb-3" data-testid="text-campaign-title">
+                  100K $SCOUT free backing budget
+                </h2>
+                <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-xl mb-4" data-testid="text-campaign-description">
+                  Connect your wallet and claim 100,000 $SCOUT backing budget — free, no deposit needed. Lock it on builders you believe in and earn from their growth. All you need is a Talent Protocol profile.
+                </p>
+                <div className="flex flex-col sm:flex-row items-start gap-3 font-mono text-xs">
+                  <div className="flex items-center gap-4 text-muted-foreground/70">
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      Connect wallet
+                    </span>
+                    <ArrowRight className="h-3 w-3 text-foreground/20" />
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      Claim budget
+                    </span>
+                    <ArrowRight className="h-3 w-3 text-foreground/20" />
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      Lock on builders
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="shrink-0">
+                <a
+                  href="/market"
+                  className="inline-flex items-center gap-2 h-12 px-6 sm:px-8 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-sm uppercase tracking-[0.1em] rounded transition-colors"
+                  data-testid="button-campaign-cta"
+                >
+                  <Lock className="h-4 w-4" />
+                  Claim & Start Backing
+                </a>
+                <p className="font-mono text-[10px] text-muted-foreground/50 mt-2 text-center" data-testid="text-campaign-note">
+                  Non-withdrawable &middot; Lock-only budget
+                </p>
               </div>
             </div>
           </div>
@@ -870,21 +868,7 @@ export default function Landing() {
         </section>
       </main>
 
-      <footer className="border-t border-foreground/15 py-6">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-          <span>
-            BuilderScout by <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-zeno">Zeno</a> &times; <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-talent">Talent</a> &mdash; {new Date().getFullYear()}
-          </span>
-          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-            <a href="/how-it-works" className="hover:text-foreground transition-colors" data-testid="link-footer-how-it-works">How It Works</a>
-            <a href="/faq" className="hover:text-foreground transition-colors" data-testid="link-footer-faq">FAQ</a>
-            <a href="/whitepaper" className="hover:text-foreground transition-colors" data-testid="link-footer-whitepaper">Whitepaper</a>
-            <a href="https://x.com/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-x">X</a>
-            <a href="https://t.me/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-telegram">Telegram</a>
-            <a href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-dexscreener">DexScreener</a>
-          </div>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }
