@@ -6,6 +6,9 @@ import { setupAuth, registerAuthRoutes } from "./auth";
 import { startSnapshotService } from "./services/token-snapshots";
 import { startBuilderSnapshotService } from "./services/builder-snapshots";
 import { refreshAllNormalizedScores, startMarketSnapshotService } from "./services/talent-market";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { db } from "./db";
+import path from "path";
 
 const app = express();
 const httpServer = createServer(app);
@@ -64,6 +67,12 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  if (process.env.NODE_ENV === "production") {
+    log("Running database migrations...", "migrate");
+    await migrate(db, { migrationsFolder: path.join(process.cwd(), "migrations") });
+    log("Database migrations complete.", "migrate");
+  }
+
   setupAuth(app);
   registerAuthRoutes(app);
   await registerRoutes(httpServer, app);
