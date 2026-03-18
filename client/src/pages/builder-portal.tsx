@@ -1513,49 +1513,49 @@ export default function BuilderPortal() {
       )}
 
       <aside className={`fixed lg:sticky top-14 left-0 z-50 lg:z-30 h-[calc(100vh-3.5rem)] flex flex-col bg-background border-r border-foreground/10 transition-all duration-200 ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} ${sidebarOpen ? "w-56" : "w-14"}`}>
-        <div className={`flex items-center h-12 border-b border-foreground/10 shrink-0 ${sidebarOpen ? "justify-between px-4" : "justify-center px-0"}`}>
-          {sidebarOpen && profile && (
-            <div className="flex items-center gap-3 min-w-0">
-              {profile.imageUrl ? (
-                <img src={profile.imageUrl} alt="" className="h-7 w-7 object-cover bg-muted shrink-0" />
-              ) : (
-                <div className="h-7 w-7 bg-muted flex items-center justify-center shrink-0">
-                  <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
-                </div>
-              )}
-              <div className="min-w-0">
-                <p className="font-medium text-xs truncate">{profile.displayName}</p>
-                <div className="flex items-center gap-2 font-mono text-[10px] text-foreground font-medium" data-testid="sidebar-score-primary">
-                  {(marketStats?.backersCount ?? 0) === 0 && (statusData?.bqiScore ?? latestSnapshot?.bqiScore) != null ? (
-                    <>
-                      <span>{statusData?.bqiScore ?? latestSnapshot?.bqiScore}</span>
-                      <span className="text-muted-foreground/40 font-normal">BQI</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>{marketStats?.backersCount ?? "0"}</span>
-                      <span className="text-muted-foreground/40 font-normal">Backers</span>
-                    </>
-                  )}
-                  {myMarketRank != null && myMarketRank > 0 && (
-                    <>
-                      <span className="text-foreground/20">|</span>
-                      <span className="text-muted-foreground font-normal">#{myMarketRank}</span>
-                    </>
-                  )}
-                  {profile.humanCheckmark && <Shield className="h-3 w-3 text-green-500" />}
-                </div>
-              </div>
-            </div>
-          )}
+        <div className={`flex items-center border-b border-foreground/10 shrink-0 ${sidebarOpen ? "justify-end px-2 py-1" : "justify-center py-1"}`}>
           <button
             onClick={() => { setSidebarOpen(!sidebarOpen); }}
-            className="h-8 w-8 hidden lg:flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+            className="h-7 w-7 hidden lg:flex items-center justify-center text-muted-foreground/50 hover:text-foreground transition-colors"
             data-testid="button-toggle-sidebar"
           >
-            {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
+            {sidebarOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeft className="h-3.5 w-3.5" />}
           </button>
         </div>
+        {sidebarOpen && profile && (
+          <div className="flex items-center gap-3 px-4 py-3 border-b border-foreground/10 shrink-0 min-w-0">
+            {profile.imageUrl ? (
+              <img src={profile.imageUrl} alt="" className="h-7 w-7 object-cover bg-muted shrink-0" />
+            ) : (
+              <div className="h-7 w-7 bg-muted flex items-center justify-center shrink-0">
+                <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="font-medium text-xs truncate">{profile.displayName}</p>
+              <div className="flex items-center gap-2 font-mono text-[10px] text-foreground font-medium" data-testid="sidebar-score-primary">
+                {(marketStats?.backersCount ?? 0) === 0 && (statusData?.bqiScore ?? latestSnapshot?.bqiScore) != null ? (
+                  <>
+                    <span>{statusData?.bqiScore ?? latestSnapshot?.bqiScore}</span>
+                    <span className="text-muted-foreground/40 font-normal">BQI</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{marketStats?.backersCount ?? "0"}</span>
+                    <span className="text-muted-foreground/40 font-normal">Backers</span>
+                  </>
+                )}
+                {myMarketRank != null && myMarketRank > 0 && (
+                  <>
+                    <span className="text-foreground/20">|</span>
+                    <span className="text-muted-foreground font-normal">#{myMarketRank}</span>
+                  </>
+                )}
+                {profile.humanCheckmark && <Shield className="h-3 w-3 text-green-500" />}
+              </div>
+            </div>
+          </div>
+        )}
 
         <nav className="flex-1 overflow-y-auto py-3" data-testid="nav-sidebar">
           {navItems.map((item) => {

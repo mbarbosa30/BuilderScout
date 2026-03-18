@@ -106,11 +106,11 @@ function FaqItem({ q, a, isOpen, onToggle }: { q: string; a: string; isOpen: boo
         className="w-full flex items-start justify-between gap-4 py-6 text-left group"
         data-testid={`button-faq-toggle-${q.slice(0, 20).replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`}
       >
-        <span className="text-base font-medium text-foreground group-hover:text-primary transition-colors">{q}</span>
+        <span className="text-[15px] font-medium text-foreground group-hover:text-primary transition-colors">{q}</span>
         <ChevronDown className={`h-4 w-4 shrink-0 mt-1 text-muted-foreground transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
       </button>
       {isOpen && (
-        <p className="text-base text-muted-foreground leading-relaxed pb-6 pr-8">{a}</p>
+        <p className="text-sm text-muted-foreground leading-relaxed pb-6 pr-8">{a}</p>
       )}
     </div>
   );
@@ -131,14 +131,14 @@ export default function FaqPage() {
       <PublicNav currentPage="FAQ" />
 
       <main className="pt-14">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16 md:py-24">
-          <a href="/" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors mb-8" data-testid="link-faq-back">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-16 md:py-24">
+          <a href="/" className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors mb-8" data-testid="link-faq-back">
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to BuilderScout
           </a>
 
           <div className="mb-10 sm:mb-12">
-            <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-faq-badge">Frequently Asked Questions</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-faq-badge">Frequently Asked Questions</p>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-faq-title">
               Everything you need<br />
               <span className="text-muted-foreground">to know about $SCOUT</span>
@@ -163,13 +163,13 @@ export default function FaqPage() {
 
           <div className="border border-foreground/10 p-6 sm:p-8 text-center" data-testid="card-faq-cta">
             <h3 className="text-lg font-semibold mb-2">Still have questions?</h3>
-            <p className="text-base text-muted-foreground mb-6">Read the full whitepaper or explore the market to see it in action.</p>
+            <p className="text-sm text-muted-foreground mb-6">Read the full whitepaper or explore the market to see it in action.</p>
             <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-              <a href="/whitepaper" className="font-mono text-xs uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-whitepaper">Read Whitepaper</a>
+              <a href="/whitepaper" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-whitepaper">Read Whitepaper</a>
               <span className="text-foreground/20">|</span>
-              <a href="/how-it-works" className="font-mono text-xs uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-hiw">How It Works</a>
+              <a href="/how-it-works" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-hiw">How It Works</a>
               <span className="text-foreground/20">|</span>
-              <a href="/market" className="font-mono text-xs uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-market">Enter Market</a>
+              <a href="/market" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-market">Enter Market</a>
             </div>
           </div>
         </div>

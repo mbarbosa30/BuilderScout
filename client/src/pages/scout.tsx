@@ -255,7 +255,7 @@ function ScoutSwapDialog({ open, onClose }: { open: boolean; onClose: () => void
           )}
         </div>
         <div className="px-4 py-3 border-t border-foreground/10">
-          <p className="text-xs text-muted-foreground/60 font-mono text-center">
+          <p className="text-[11px] text-muted-foreground/60 font-mono text-center">
             Powered by Uniswap on Base. Swap fees apply.
           </p>
         </div>
@@ -398,7 +398,7 @@ function MiniChart({ data, dataKey, color = "currentColor", height = 48, bands }
           }}
         >
           <div className="font-medium">{formatVal(pointCoords[hoverIndex].value)}</div>
-          <div className="text-muted-foreground/70 text-xs">{new Date(data[hoverIndex].snapshotAt).toLocaleString()}</div>
+          <div className="text-muted-foreground/70 text-[10px]">{new Date(data[hoverIndex].snapshotAt).toLocaleString()}</div>
         </div>
       )}
     </div>
@@ -508,7 +508,7 @@ function DataFreshness({ dataUpdatedAt }: { dataUpdatedAt: number | undefined })
   const label = secondsAgo < 60 ? `${secondsAgo}s ago` : `${Math.floor(secondsAgo / 60)}m ago`;
 
   return (
-    <span className="font-mono text-xs text-muted-foreground/60 ml-2" data-testid="text-data-freshness">
+    <span className="font-mono text-[11px] text-muted-foreground/60 ml-2" data-testid="text-data-freshness">
       Updated {label}
     </span>
   );
@@ -634,7 +634,7 @@ export default function ScoutPage() {
     <div className="min-h-screen bg-background relative flex flex-col" style={{ zIndex: 1 }}>
       <PublicNav currentPage="$SCOUT" />
       <header className="border-b border-foreground/10 pt-14">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-2">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Flame className="h-4 w-4 text-emerald-500 shrink-0" />
             <span className="font-mono text-sm font-medium tracking-tight shrink-0">$SCOUT Analytics</span>
@@ -643,14 +643,14 @@ export default function ScoutPage() {
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               onClick={() => setSwapOpen(true)}
-              className="px-2 sm:px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono uppercase tracking-[0.1em] rounded transition-colors"
+              className="px-2 sm:px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] sm:text-xs font-mono uppercase tracking-[0.1em] rounded transition-colors"
               data-testid="button-buy-scout"
             >
               Buy $SCOUT
             </button>
             <a
               href="/market"
-              className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+              className="font-mono text-[10px] sm:text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
               data-testid="link-market"
             >
               Market
@@ -669,7 +669,7 @@ export default function ScoutPage() {
       </header>
       <ScoutSwapDialog open={swapOpen} onClose={() => setSwapOpen(false)} />
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {isLoading ? (
           <div className="space-y-6" data-testid="panel-scout-token">
             <div>
@@ -816,10 +816,10 @@ export default function ScoutPage() {
               <MiniChart data={history} dataKey="priceUsd" height={64} bands={bbBands} />
               {history.length >= 2 && (
                 <div className="flex justify-between mt-1">
-                  <span className="font-mono text-xs text-muted-foreground/50">
+                  <span className="font-mono text-[11px] text-muted-foreground/50">
                     {new Date(history[0].snapshotAt).toLocaleDateString()}
                   </span>
-                  <span className="font-mono text-xs text-muted-foreground/50">
+                  <span className="font-mono text-[11px] text-muted-foreground/50">
                     {new Date(history[history.length - 1].snapshotAt).toLocaleDateString()}
                   </span>
                 </div>
@@ -848,7 +848,7 @@ export default function ScoutPage() {
                         href={`https://app.uniswap.org/swap?outputCurrency=${pair.baseToken.address}&chain=base`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-mono text-xs uppercase tracking-[0.1em] px-1.5 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
+                        className="font-mono text-[9px] uppercase tracking-[0.1em] px-1.5 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
                         data-testid={`link-swap-pool-breakdown-${idx}`}
                       >
                         Swap
@@ -865,20 +865,20 @@ export default function ScoutPage() {
                     </div>
                     <div className="flex items-center gap-4 sm:gap-6 text-right">
                       <div>
-                        <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60">Price</p>
+                        <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Price</p>
                         <p className="font-mono text-xs">{formatPrice(pair.priceUsd)}</p>
                       </div>
                       <div>
-                        <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60">Vol 24h</p>
+                        <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Vol 24h</p>
                         <p className="font-mono text-xs">{formatUsd(pair.volume?.h24)}</p>
                       </div>
                       <div>
-                        <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60">Liq</p>
+                        <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Liq</p>
                         <p className="font-mono text-xs">{formatUsd(pair.liquidity?.usd)}</p>
                       </div>
                       {pair.capitalEfficiency != null && (
                         <div>
-                          <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60">APY</p>
+                          <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">APY</p>
                           <p className={`font-mono text-xs font-medium ${
                             pair.capitalEfficiency > 100 ? "text-green-600" :
                             pair.capitalEfficiency > 50 ? "text-amber-500" : "text-muted-foreground"
@@ -888,7 +888,7 @@ export default function ScoutPage() {
                         </div>
                       )}
                       <div>
-                        <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60">24h</p>
+                        <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">24h</p>
                         <PriceChange value={pair.priceChange?.h24 ?? null} />
                       </div>
                     </div>
@@ -905,19 +905,19 @@ export default function ScoutPage() {
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                   <div className="bg-foreground/[0.03] border border-foreground/8 p-2.5">
-                    <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">Total Liquidity</p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">Total Liquidity</p>
                     <p className="font-mono text-sm font-medium" data-testid="text-platform-pools-liquidity">{formatUsd(poolPositions.summary.totalLiquidityUSD)}</p>
                   </div>
                   <div className="bg-foreground/[0.03] border border-foreground/8 p-2.5">
-                    <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">24h Volume</p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">24h Volume</p>
                     <p className="font-mono text-sm font-medium" data-testid="text-platform-pools-volume">{formatUsd(poolPositions.summary.totalVolume24h)}</p>
                   </div>
                   <div className="bg-foreground/[0.03] border border-foreground/8 p-2.5">
-                    <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">Est. Daily Fees</p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">Est. Daily Fees</p>
                     <p className="font-mono text-sm font-medium text-green-500" data-testid="text-platform-pools-fees">{formatUsd(poolPositions.summary.totalEstimatedDailyFees)}</p>
                   </div>
                   <div className="bg-foreground/[0.03] border border-foreground/8 p-2.5">
-                    <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">Pool Wallet</p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">Pool Wallet</p>
                     <p className="font-mono text-xs text-muted-foreground truncate" data-testid="text-platform-pools-wallet">
                       <a
                         href={`https://base.blockscout.com/address/${poolPositions.summary.poolWallet}`}
@@ -943,12 +943,12 @@ export default function ScoutPage() {
                           <span className="text-muted-foreground/50 font-mono text-xs">/</span>
                           <span className="font-mono text-xs text-muted-foreground">{pos.token1.symbol}</span>
                         </div>
-                        <span className="font-mono text-xs px-1.5 py-0.5 border border-foreground/10 text-muted-foreground/60">v4 {pos.feeTier}</span>
+                        <span className="font-mono text-[9px] px-1.5 py-0.5 border border-foreground/10 text-muted-foreground/60">v4 {pos.feeTier}</span>
                         <a
                           href={`https://app.uniswap.org/swap?outputCurrency=${pos.token0.symbol === "WETH" || pos.token0.symbol === "USDC" ? pos.token1.address : pos.token0.address}&chain=base`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="font-mono text-xs uppercase tracking-[0.1em] px-1.5 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
+                          className="font-mono text-[9px] uppercase tracking-[0.1em] px-1.5 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
                           data-testid={`link-swap-pool-${idx}`}
                         >
                           Swap
@@ -967,19 +967,19 @@ export default function ScoutPage() {
                       </div>
                       <div className="flex items-center gap-4 sm:gap-6 text-right">
                         <div>
-                          <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60">Liquidity</p>
+                          <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Liquidity</p>
                           <p className="font-mono text-xs">{pos.liquidityUSD != null ? formatUsd(pos.liquidityUSD) : "—"}</p>
                         </div>
                         <div>
-                          <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60">Volume 24h</p>
+                          <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Volume 24h</p>
                           <p className="font-mono text-xs">{pos.volume24h != null ? formatUsd(pos.volume24h) : "—"}</p>
                         </div>
                         <div>
-                          <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60">Est. Fees</p>
+                          <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Est. Fees</p>
                           <p className="font-mono text-xs text-green-500">{pos.estimatedDailyFees != null ? formatUsd(pos.estimatedDailyFees) : "—"}</p>
                         </div>
                         <div>
-                          <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60">24h</p>
+                          <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">24h</p>
                           <PriceChange value={pos.priceChange24h ?? null} />
                         </div>
                       </div>
@@ -996,15 +996,15 @@ export default function ScoutPage() {
               </div>
               <div className="flex items-baseline gap-6 mt-2">
                 <div>
-                  <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">1h</p>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">1h</p>
                   <p className="font-mono text-sm font-medium" data-testid="text-scout-vol-1h">{formatUsd(scoutData.totalVolume.h1)}</p>
                 </div>
                 <div>
-                  <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">6h</p>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">6h</p>
                   <p className="font-mono text-sm font-medium" data-testid="text-scout-vol-6h">{formatUsd(scoutData.totalVolume.h6)}</p>
                 </div>
                 <div>
-                  <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">24h</p>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">24h</p>
                   <p className="font-mono text-sm font-medium" data-testid="text-scout-vol-24h">{formatUsd(scoutData.totalVolume.h24)}</p>
                 </div>
               </div>
@@ -1051,19 +1051,19 @@ export default function ScoutPage() {
                         </div>
                         <div className="flex items-center gap-4 sm:gap-6">
                           <div className="text-right">
-                            <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60">Price</p>
+                            <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Price</p>
                             <p className="font-mono text-xs">{formatPrice(item.pair?.priceUsd)}</p>
                           </div>
                           <div className="text-right">
-                            <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60">Vol 24h</p>
+                            <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Vol 24h</p>
                             <p className="font-mono text-xs">{formatUsd(item.pair?.volume?.h24)}</p>
                           </div>
                           <div className="text-right">
-                            <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60">24h</p>
+                            <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">24h</p>
                             <PriceChange value={itemChange} />
                           </div>
                           <div className="text-right">
-                            <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60">Corr</p>
+                            <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Corr</p>
                             {itemChange !== null && scoutChange !== null ? (
                               <span className={`font-mono text-xs font-medium ${sameDirection ? "text-green-600" : "text-amber-500"}`}>
                                 {sameDirection ? "aligned" : "diverged"}
@@ -1076,7 +1076,7 @@ export default function ScoutPage() {
                             href={`https://app.uniswap.org/swap?outputCurrency=${item.tokenAddress}&chain=base`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="font-mono text-xs uppercase tracking-[0.1em] px-1.5 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
+                            className="font-mono text-[9px] uppercase tracking-[0.1em] px-1.5 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
                             data-testid={`link-swap-portfolio-${item.id}`}
                           >
                             Swap
@@ -1113,20 +1113,20 @@ export default function ScoutPage() {
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   <div data-testid="metric-liquidity-depth">
-                    <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Liquidity Depth</p>
+                    <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Liquidity Depth</p>
                     <HealthBadge value={analytics!.liquidityDepth} thresholds={[0.05, 0.15]} />
                     <p className="font-mono text-xs text-muted-foreground/50 mt-0.5">liq / mcap</p>
                     {analytics!.liquidityDepth != null && analytics!.liquidityDepth > 0.33 && (
-                      <p className="font-mono text-xs text-green-600 mt-0.5">Strong organic backing</p>
+                      <p className="font-mono text-[10px] text-green-600 mt-0.5">Strong organic backing</p>
                     )}
                   </div>
                   <div data-testid="metric-volume-liquidity">
-                    <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Trading Velocity</p>
+                    <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Trading Velocity</p>
                     <HealthBadge value={analytics!.volumeLiquidityRatio} thresholds={[1, 5]} format="number" />
                     <p className="font-mono text-xs text-muted-foreground/50 mt-0.5">vol / liq</p>
                   </div>
                   <div data-testid="metric-buy-pressure">
-                    <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Buy Pressure 24h</p>
+                    <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Buy Pressure 24h</p>
                     {analytics!.buyPressure.h24 != null ? (
                       <div>
                         <div className="flex items-center gap-1.5">
@@ -1146,7 +1146,7 @@ export default function ScoutPage() {
                     )}
                   </div>
                   <div data-testid="metric-hhi">
-                    <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Pool Concentration</p>
+                    <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Pool Concentration</p>
                     <HealthBadge value={analytics!.hhi} thresholds={[0.5, 0.9]} format="ratio" />
                     <div className="flex items-center gap-1.5 mt-0.5">
                       <p className="font-mono text-xs text-muted-foreground/50">HHI</p>
@@ -1156,7 +1156,7 @@ export default function ScoutPage() {
                       }`}>{analytics!.concentrationRisk}</span>
                     </div>
                     {analytics!.concentrationRisk === "diversified" && (
-                      <p className="font-mono text-xs text-green-600 mt-0.5">Organic market-making</p>
+                      <p className="font-mono text-[10px] text-green-600 mt-0.5">Organic market-making</p>
                     )}
                   </div>
                 </div>
@@ -1213,15 +1213,15 @@ export default function ScoutPage() {
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
                     <div className="bg-foreground/[0.03] border border-foreground/8 p-3" data-testid="stat-daily-revenue">
-                      <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Daily Revenue</p>
+                      <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Daily Revenue</p>
                       <p className="font-mono text-sm font-medium text-green-600">{formatUsd(br.totalDailyRevenue)}</p>
                     </div>
                     <div className="bg-foreground/[0.03] border border-foreground/8 p-3" data-testid="stat-annual-revenue">
-                      <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Annualized</p>
+                      <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Annualized</p>
                       <p className="font-mono text-sm font-medium">{formatUsd(br.totalAnnualizedRevenue)}</p>
                     </div>
                     <div className="bg-foreground/[0.03] border border-foreground/8 p-3" data-testid="stat-ecosystem-fees">
-                      <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Ecosystem Fees/Day</p>
+                      <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Ecosystem Fees/Day</p>
                       <p className="font-mono text-sm font-medium">{formatUsd(br.scoutEcosystemDailyFees)}</p>
                     </div>
                   </div>
@@ -1256,7 +1256,7 @@ export default function ScoutPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   {priceImpact && priceImpact.aggregateImpacts.length > 0 && (
                     <div data-testid="chart-price-impact">
-                      <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Price Impact (Slippage)</p>
+                      <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">Price Impact (Slippage)</p>
                       {(() => {
                         const impacts = priceImpact.aggregateImpacts;
                         const maxImpact = Math.max(...impacts.map(i => i.priceImpactPercent), 0.01);
@@ -1285,7 +1285,7 @@ export default function ScoutPage() {
                   )}
                   {holders && holders.holders.length > 0 && (
                     <div data-testid="chart-holder-distribution">
-                      <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-2">
                         Top Holders ({holders.totalHolders} total · {holders.topHolderConcentration.toFixed(1)}% top concentration)
                       </p>
                       <div className="space-y-0">
@@ -1293,12 +1293,12 @@ export default function ScoutPage() {
                           const truncAddr = `${h.address.slice(0, 6)}...${h.address.slice(-4)}`;
                           return (
                             <div key={i} className="flex items-center gap-2 py-1 border-t border-foreground/8 first:border-t-0" data-testid={`row-holder-${i}`}>
-                              <span className="font-mono text-xs text-muted-foreground/60 w-5 text-right">{i + 1}</span>
-                              <span className="font-mono text-xs text-muted-foreground w-24 truncate">{truncAddr}</span>
+                              <span className="font-mono text-[10px] text-muted-foreground/60 w-5 text-right">{i + 1}</span>
+                              <span className="font-mono text-[11px] text-muted-foreground w-24 truncate">{truncAddr}</span>
                               <div className="flex-1 h-2 bg-foreground/5 overflow-hidden">
                                 <div className="h-full bg-primary/60" style={{ width: `${Math.min(h.percentage, 100)}%` }} />
                               </div>
-                              <span className="font-mono text-xs font-medium w-14 text-right">{h.percentage.toFixed(1)}%</span>
+                              <span className="font-mono text-[11px] font-medium w-14 text-right">{h.percentage.toFixed(1)}%</span>
                             </div>
                           );
                         })}

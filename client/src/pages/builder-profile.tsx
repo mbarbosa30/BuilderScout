@@ -235,12 +235,12 @@ function CredentialCard({ label, value, icon: Icon, sub }: {
     <div className={`${CHART_BG} p-3`}>
       <div className="flex items-center gap-2 mb-1">
         <Icon className="h-3.5 w-3.5 text-emerald-500/70" />
-        <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/60">{label}</p>
+        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">{label}</p>
       </div>
       <p className="font-mono text-lg font-semibold" data-testid={`text-credential-${label.toLowerCase().replace(/\s+/g, "-")}`}>
         {value ?? "—"}
       </p>
-      {sub && <p className="font-mono text-xs text-muted-foreground/40 mt-0.5">{sub}</p>}
+      {sub && <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">{sub}</p>}
     </div>
   );
 }
@@ -430,12 +430,12 @@ export default function BuilderProfilePage() {
               <div className="flex items-center gap-3 flex-wrap">
                 <h1 className="font-mono text-xl font-bold" data-testid="text-builder-name">{builder.displayName}</h1>
                 {builder.humanCheckmark && (
-                  <span className="flex items-center gap-1 text-emerald-500 font-mono text-xs uppercase">
+                  <span className="flex items-center gap-1 text-emerald-500 font-mono text-[10px] uppercase">
                     <Shield className="h-3.5 w-3.5" /> Verified
                   </span>
                 )}
                 {builder.walletVerified && (
-                  <span className="flex items-center gap-1 text-blue-400 font-mono text-xs uppercase">
+                  <span className="flex items-center gap-1 text-blue-400 font-mono text-[10px] uppercase">
                     <Shield className="h-3.5 w-3.5" /> Wallet
                   </span>
                 )}
@@ -445,19 +445,19 @@ export default function BuilderProfilePage() {
               )}
               <div className="flex items-center gap-3 mt-3 flex-wrap">
                 {builder.mainRole && (
-                  <span className="font-mono text-xs px-2 py-0.5 bg-foreground/5 border border-foreground/10 text-muted-foreground" data-testid="text-builder-role">
+                  <span className="font-mono text-[10px] px-2 py-0.5 bg-foreground/5 border border-foreground/10 text-muted-foreground" data-testid="text-builder-role">
                     {builder.mainRole}
                   </span>
                 )}
                 <span
-                  className="font-mono text-xs px-2 py-0.5 border"
+                  className="font-mono text-[10px] px-2 py-0.5 border"
                   style={{ borderColor: archetypeColor + "40", color: archetypeColor, backgroundColor: archetypeColor + "10" }}
                   data-testid="text-builder-archetype"
                 >
                   {archetype}
                 </span>
                 {builder.tags.slice(0, 4).map((tag) => (
-                  <span key={tag} className="font-mono text-xs px-1.5 py-0.5 bg-foreground/5 text-muted-foreground/60">
+                  <span key={tag} className="font-mono text-[10px] px-1.5 py-0.5 bg-foreground/5 text-muted-foreground/60">
                     {tag}
                   </span>
                 ))}
@@ -486,7 +486,7 @@ export default function BuilderProfilePage() {
                   </a>
                 )}
                 {builder.builderCode && (
-                  <span className="font-mono text-xs px-2 py-0.5 border border-emerald-400/20 bg-emerald-400/5 text-emerald-400" data-testid="text-builder-code">
+                  <span className="font-mono text-[10px] px-2 py-0.5 border border-emerald-400/20 bg-emerald-400/5 text-emerald-400" data-testid="text-builder-code">
                     {builder.builderCode}
                   </span>
                 )}
@@ -496,7 +496,7 @@ export default function BuilderProfilePage() {
               {builder.score != null && (
                 <div data-testid="text-talent-score">
                   <p className="font-mono text-3xl font-bold text-emerald-500">{builder.score}</p>
-                  <p className="font-mono text-xs text-muted-foreground/50 uppercase">Talent Score</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Talent Score</p>
                 </div>
               )}
               {builder.rankPosition != null && (
@@ -510,19 +510,19 @@ export default function BuilderProfilePage() {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6" data-testid="section-score-cards">
           <div className={`${CHART_BG} p-3`}>
-            <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Talent Score</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Talent Score</p>
             <p className="font-mono text-xl font-semibold" data-testid="text-score-talent">{builder.score ?? "—"}</p>
           </div>
           <div className={`${CHART_BG} p-3`}>
-            <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">BQI</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">BQI</p>
             <p className="font-mono text-xl font-semibold" data-testid="text-score-bqi">{latestSnapshot?.bqiScore ?? "—"}</p>
           </div>
           {radar && (
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Radar Score</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Radar Score</p>
               <div className="flex items-baseline gap-2">
                 <p className="font-mono text-xl font-semibold" data-testid="text-score-radar">{radar.radarScore.toFixed(0)}</p>
-                <span className={`font-mono text-xs px-1.5 py-0.5 rounded ${
+                <span className={`font-mono text-[10px] px-1.5 py-0.5 rounded ${
                   radar.confidence === "high" ? "bg-green-500/10 text-green-500" :
                   radar.confidence === "medium" ? "bg-yellow-500/10 text-yellow-500" :
                   "bg-gray-500/10 text-gray-500"
@@ -531,7 +531,7 @@ export default function BuilderProfilePage() {
             </div>
           )}
           <div className={`${CHART_BG} p-3`}>
-            <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">
               {marketStats && marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"}
             </p>
             <p className="font-mono text-xl font-semibold text-emerald-500" data-testid="text-score-market">
@@ -550,19 +550,19 @@ export default function BuilderProfilePage() {
                 <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Market Performance</h3>
               </div>
               <div className={`${CHART_BG} p-4 flex-1`}>
-                <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-3">
+                <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-3">
                   Conviction Unit Price · Pool Allocation · Market Score (30d)
                 </p>
                 <div className="h-[200px] sm:h-[280px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={marketChartData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="date" tick={{ fontSize: 12, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} />
-                    <YAxis yAxisId="price" orientation="left" tick={{ fontSize: 12, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} tickFormatter={(v) => v.toFixed(2)} label={{ value: "Unit Price", angle: -90, position: "insideLeft", style: { fontSize: 12, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" } }} />
-                    <YAxis yAxisId="scout" orientation="right" tick={{ fontSize: 12, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} tickFormatter={(v) => formatNum(v)} label={{ value: "Allocation / Score", angle: 90, position: "insideRight", style: { fontSize: 12, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" } }} />
+                    <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} />
+                    <YAxis yAxisId="price" orientation="left" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} tickFormatter={(v) => v.toFixed(2)} label={{ value: "Unit Price", angle: -90, position: "insideLeft", style: { fontSize: 9, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" } }} />
+                    <YAxis yAxisId="scout" orientation="right" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} tickFormatter={(v) => formatNum(v)} label={{ value: "Allocation / Score", angle: 90, position: "insideRight", style: { fontSize: 9, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" } }} />
                     <Tooltip content={<CustomTooltip />} />
                     <Legend
-                      wrapperStyle={{ fontFamily: "monospace", fontSize: 12 }}
+                      wrapperStyle={{ fontFamily: "monospace", fontSize: 10 }}
                       iconType="line"
                       iconSize={10}
                     />
@@ -586,10 +586,10 @@ export default function BuilderProfilePage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-mono text-2xl font-bold" data-testid="text-radar-score-large">{radar.radarScore.toFixed(0)}</p>
-                    <p className="font-mono text-xs text-muted-foreground/50 uppercase">Predictive Score</p>
+                    <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Predictive Score</p>
                   </div>
                   {radar.highPotential && (
-                    <span className="font-mono text-xs px-2 py-1 bg-amber-500/10 border border-amber-500/20 text-amber-500 uppercase">
+                    <span className="font-mono text-[10px] px-2 py-1 bg-amber-500/10 border border-amber-500/20 text-amber-500 uppercase">
                       High Potential
                     </span>
                   )}
@@ -603,7 +603,7 @@ export default function BuilderProfilePage() {
                   ].map(({ label, value }) => (
                     <div key={label}>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="font-mono text-xs text-muted-foreground/60 uppercase">{label}</span>
+                        <span className="font-mono text-[10px] text-muted-foreground/60 uppercase">{label}</span>
                         <span className="font-mono text-xs font-medium">{value.toFixed(0)}</span>
                       </div>
                       <div className="h-1.5 bg-foreground/5 rounded-full overflow-hidden">
@@ -614,10 +614,10 @@ export default function BuilderProfilePage() {
                 </div>
                 {radar.topFactors.length > 0 && (
                   <div>
-                    <p className="font-mono text-xs text-muted-foreground/50 uppercase mb-1.5">Key Factors</p>
+                    <p className="font-mono text-[10px] text-muted-foreground/50 uppercase mb-1.5">Key Factors</p>
                     <div className="flex flex-wrap gap-1.5">
                       {radar.topFactors.map((f) => (
-                        <span key={f} className="font-mono text-xs px-1.5 py-0.5 bg-foreground/5 text-muted-foreground/70">
+                        <span key={f} className="font-mono text-[10px] px-1.5 py-0.5 bg-foreground/5 text-muted-foreground/70">
                           {f}
                         </span>
                       ))}
@@ -678,19 +678,19 @@ export default function BuilderProfilePage() {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Pool Allocation</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Pool Allocation</p>
                 <p className="font-mono text-lg font-semibold" data-testid="text-market-locked">{formatNum(marketStats.totalScoutLocked)} SCOUT</p>
               </div>
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Conviction Unit Price</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Conviction Unit Price</p>
                 <p className="font-mono text-lg font-semibold" data-testid="text-market-share-price">{marketStats.sharePrice.toFixed(4)}</p>
               </div>
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Backers</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Backers</p>
                 <p className="font-mono text-lg font-semibold" data-testid="text-market-backers">{marketStats.backersCount}</p>
               </div>
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">
                   {marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"}
                 </p>
                 <p className="font-mono text-lg font-semibold text-emerald-500" data-testid="text-market-score-value">
@@ -703,15 +703,15 @@ export default function BuilderProfilePage() {
             {myPosition && (
               <div className="mt-3 grid grid-cols-3 gap-3">
                 <div className={`${CHART_BG} p-3`}>
-                  <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Your Units</p>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Your Units</p>
                   <p className="font-mono text-sm font-semibold" data-testid="text-my-shares">{myPosition.position.shares.toFixed(2)}</p>
                 </div>
                 <div className={`${CHART_BG} p-3`}>
-                  <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Current Value</p>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Current Value</p>
                   <p className="font-mono text-sm font-semibold">{myPosition.currentValue.toFixed(2)} SCOUT</p>
                 </div>
                 <div className={`${CHART_BG} p-3`}>
-                  <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">P&L</p>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">P&L</p>
                   <p className={`font-mono text-sm font-semibold ${myPosition.pnl >= 0 ? "text-green-500" : "text-red-500"}`}>
                     {myPosition.pnl >= 0 ? "+" : ""}{myPosition.pnl.toFixed(2)}
                   </p>
@@ -768,9 +768,9 @@ export default function BuilderProfilePage() {
                             <p className="font-mono text-sm font-medium" data-testid={`text-token-symbol-${token.tokenAddress}`}>
                               {token.tokenSymbol ? `$${token.tokenSymbol}` : token.name || "Token"}
                             </p>
-                            <span className="font-mono text-xs text-muted-foreground/40 px-1.5 py-0.5 bg-foreground/5">{token.source}</span>
+                            <span className="font-mono text-[10px] text-muted-foreground/40 px-1.5 py-0.5 bg-foreground/5">{token.source}</span>
                           </div>
-                          <p className="font-mono text-xs text-muted-foreground/40 mt-0.5">
+                          <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
                             {token.tokenAddress.slice(0, 8)}...{token.tokenAddress.slice(-6)}
                           </p>
                         </div>
@@ -780,13 +780,13 @@ export default function BuilderProfilePage() {
                           <p className="font-mono text-lg font-semibold" data-testid={`text-token-price-${token.tokenAddress}`}>{formatPrice(token.priceUsd)}</p>
                           <div className="flex items-center gap-2 justify-end">
                             {token.priceChange24h != null && (
-                              <span className={`font-mono text-xs font-medium flex items-center gap-0.5 ${token.priceChange24h >= 0 ? "text-green-500" : "text-red-500"}`} data-testid={`text-token-change24h-${token.tokenAddress}`}>
+                              <span className={`font-mono text-[10px] font-medium flex items-center gap-0.5 ${token.priceChange24h >= 0 ? "text-green-500" : "text-red-500"}`} data-testid={`text-token-change24h-${token.tokenAddress}`}>
                                 {token.priceChange24h >= 0 ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}
                                 {token.priceChange24h >= 0 ? "+" : ""}{token.priceChange24h.toFixed(1)}% 24h
                               </span>
                             )}
                             {sevenDayChange != null && (
-                              <span className={`font-mono text-xs font-medium flex items-center gap-0.5 ${sevenDayChange >= 0 ? "text-emerald-400" : "text-red-400"}`} data-testid={`text-token-change7d-${token.tokenAddress}`}>
+                              <span className={`font-mono text-[10px] font-medium flex items-center gap-0.5 ${sevenDayChange >= 0 ? "text-emerald-400" : "text-red-400"}`} data-testid={`text-token-change7d-${token.tokenAddress}`}>
                                 {sevenDayChange >= 0 ? "+" : ""}{sevenDayChange.toFixed(1)}% 7d
                               </span>
                             )}
@@ -808,8 +808,8 @@ export default function BuilderProfilePage() {
                       <Heart className="h-3.5 w-3.5" style={{ color: health.color }} />
                       <div className="flex-1">
                         <div className="flex items-center justify-between mb-1">
-                          <span className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/50">Token Health</span>
-                          <span className="font-mono text-xs font-semibold" style={{ color: health.color }} data-testid={`text-token-health-label-${token.tokenAddress}`}>
+                          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50">Token Health</span>
+                          <span className="font-mono text-[10px] font-semibold" style={{ color: health.color }} data-testid={`text-token-health-label-${token.tokenAddress}`}>
                             {health.label} ({health.score})
                           </span>
                         </div>
@@ -821,30 +821,30 @@ export default function BuilderProfilePage() {
 
                     <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-3">
                       <div className="bg-foreground/[0.03] p-2 border border-foreground/5">
-                        <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/50">MCap</p>
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">MCap</p>
                         <p className="font-mono text-xs font-semibold" data-testid={`text-token-mcap-${token.tokenAddress}`}>{formatUsd(token.marketCap)}</p>
                       </div>
                       <div className="bg-foreground/[0.03] p-2 border border-foreground/5">
-                        <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/50">Vol 24h</p>
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">Vol 24h</p>
                         <p className="font-mono text-xs font-semibold" data-testid={`text-token-vol-${token.tokenAddress}`}>{formatUsd(token.volume24h)}</p>
                       </div>
                       <div className="bg-foreground/[0.03] p-2 border border-foreground/5">
-                        <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/50">Liq</p>
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">Liq</p>
                         <p className="font-mono text-xs font-semibold" data-testid={`text-token-liq-${token.tokenAddress}`}>{formatUsd(token.liquidity)}</p>
                       </div>
                       <div className="bg-foreground/[0.03] p-2 border border-foreground/5">
-                        <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/50">7d Hi</p>
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">7d Hi</p>
                         <p className="font-mono text-xs font-semibold text-green-500/80">{peakPrice != null ? formatPrice(peakPrice) : "—"}</p>
                       </div>
                       <div className="bg-foreground/[0.03] p-2 border border-foreground/5">
-                        <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/50">7d Lo</p>
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">7d Lo</p>
                         <p className="font-mono text-xs font-semibold text-red-500/80">{lowPrice != null ? formatPrice(lowPrice) : "—"}</p>
                       </div>
                     </div>
 
                     {chartData.length >= 2 && (
                       <div data-testid={`chart-token-price-${token.tokenAddress}`}>
-                        <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/50 mb-2">7-Day Price</p>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/50 mb-2">7-Day Price</p>
                         <ResponsiveContainer width="100%" height={120}>
                           <AreaChart data={chartData}>
                             <defs>
@@ -854,8 +854,8 @@ export default function BuilderProfilePage() {
                               </linearGradient>
                             </defs>
                             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
-                            <XAxis dataKey="date" tick={{ fontSize: 12, fontFamily: "monospace", fill: "rgba(255,255,255,0.25)" }} />
-                            <YAxis tick={{ fontSize: 12, fontFamily: "monospace", fill: "rgba(255,255,255,0.25)" }} tickFormatter={(v) => formatPrice(v).replace("$", "")} domain={["auto", "auto"]} />
+                            <XAxis dataKey="date" tick={{ fontSize: 9, fontFamily: "monospace", fill: "rgba(255,255,255,0.25)" }} />
+                            <YAxis tick={{ fontSize: 9, fontFamily: "monospace", fill: "rgba(255,255,255,0.25)" }} tickFormatter={(v) => formatPrice(v).replace("$", "")} domain={["auto", "auto"]} />
                             <Tooltip content={<CustomTooltip />} />
                             <Area
                               type="monotone"
@@ -872,7 +872,7 @@ export default function BuilderProfilePage() {
 
                     {dailyVolumes.length >= 2 && (
                       <div className="mt-2" data-testid={`chart-token-volume-${token.tokenAddress}`}>
-                        <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/50 mb-2">7-Day Volume Trend</p>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/50 mb-2">7-Day Volume Trend</p>
                         <ResponsiveContainer width="100%" height={60}>
                           <AreaChart data={dailyVolumes}>
                             <defs>
@@ -881,7 +881,7 @@ export default function BuilderProfilePage() {
                                 <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
                               </linearGradient>
                             </defs>
-                            <XAxis dataKey="date" tick={{ fontSize: 12, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" }} />
+                            <XAxis dataKey="date" tick={{ fontSize: 8, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" }} />
                             <Tooltip content={<CustomTooltip />} />
                             <Area type="monotone" dataKey="volume" stroke="#3b82f6" strokeWidth={1} fill={`url(#volGrad-${token.tokenAddress.slice(-6)})`} name="Volume (USD)" />
                           </AreaChart>
@@ -911,9 +911,9 @@ export default function BuilderProfilePage() {
                   }`} />
                   <div className="flex-1 min-w-0">
                     <p className="font-mono text-xs text-foreground" data-testid={`text-activity-desc-${i}`}>{item.description}</p>
-                    <p className="font-mono text-xs text-muted-foreground/40 mt-0.5">{timeAgo(item.date)}</p>
+                    <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">{timeAgo(item.date)}</p>
                   </div>
-                  <span className="font-mono text-xs uppercase tracking-wider text-muted-foreground/30 shrink-0">
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground/30 shrink-0">
                     {item.type.replace(/_/g, " ")}
                   </span>
                 </div>
@@ -929,12 +929,12 @@ export default function BuilderProfilePage() {
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Growth Trajectory</h3>
             </div>
             <div className={`${CHART_BG} p-4`}>
-              <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-3">Score & BQI Over Time</p>
+              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-3">Score & BQI Over Time</p>
               <ResponsiveContainer width="100%" height={200}>
                 <LineChart data={snapshotChartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="date" tick={{ fontSize: 12, fill: "rgba(255,255,255,0.3)" }} />
-                  <YAxis tick={{ fontSize: 12, fill: "rgba(255,255,255,0.3)" }} />
+                  <XAxis dataKey="date" tick={{ fontSize: 10, fill: "rgba(255,255,255,0.3)" }} />
+                  <YAxis tick={{ fontSize: 10, fill: "rgba(255,255,255,0.3)" }} />
                   <Tooltip content={<CustomTooltip />} />
                   <Line type="monotone" dataKey="score" stroke="#10b981" strokeWidth={2} dot={false} name="Talent Score" />
                   <Line type="monotone" dataKey="bqi" stroke="#3b82f6" strokeWidth={2} dot={false} name="BQI" />
@@ -944,12 +944,12 @@ export default function BuilderProfilePage() {
 
             {snapshotChartData.some((d) => d.github > 0) && (
               <div className={`${CHART_BG} p-4 mt-3`}>
-                <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground/60 mb-3">GitHub Activity</p>
+                <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-3">GitHub Activity</p>
                 <ResponsiveContainer width="100%" height={150}>
                   <AreaChart data={snapshotChartData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="date" tick={{ fontSize: 12, fill: "rgba(255,255,255,0.3)" }} />
-                    <YAxis tick={{ fontSize: 12, fill: "rgba(255,255,255,0.3)" }} />
+                    <XAxis dataKey="date" tick={{ fontSize: 10, fill: "rgba(255,255,255,0.3)" }} />
+                    <YAxis tick={{ fontSize: 10, fill: "rgba(255,255,255,0.3)" }} />
                     <Tooltip content={<CustomTooltip />} />
                     <Area type="monotone" dataKey="github" stroke="#8b5cf6" fill="#8b5cf6" fillOpacity={0.1} name="Contributions" />
                     <Area type="monotone" dataKey="stars" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.1} name="Stars" />
@@ -974,7 +974,7 @@ export default function BuilderProfilePage() {
                   const display = typeof value === "number" ? formatNum(value) : String(value);
                   return (
                     <div key={key}>
-                      <p className="font-mono text-xs text-muted-foreground/50 uppercase">{label}</p>
+                      <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">{label}</p>
                       <p className="font-mono text-sm font-medium">{display}</p>
                     </div>
                   );
@@ -985,7 +985,7 @@ export default function BuilderProfilePage() {
         )}
 
         <div className="text-center pb-8">
-          <p className="font-mono text-xs text-muted-foreground/30">
+          <p className="font-mono text-[10px] text-muted-foreground/30">
             Last updated {timeAgo(builder.updatedAt)} · Discovered {timeAgo(builder.discoveredAt)}
           </p>
         </div>
@@ -1006,11 +1006,11 @@ export default function BuilderProfilePage() {
             <div className="p-4 space-y-4 overflow-y-auto pb-[env(safe-area-inset-bottom,16px)]">
               <div className="grid grid-cols-2 gap-3">
                 <div className={`${CHART_BG} p-3`}>
-                  <p className="font-mono text-xs text-muted-foreground/60 uppercase">Unit Price</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Unit Price</p>
                   <p className="font-mono text-lg font-semibold">{marketStats.sharePrice.toFixed(4)}</p>
                 </div>
                 <div className={`${CHART_BG} p-3`}>
-                  <p className="font-mono text-xs text-muted-foreground/60 uppercase">
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">
                     {marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"}
                   </p>
                   <p className="font-mono text-lg font-semibold">
@@ -1022,7 +1022,7 @@ export default function BuilderProfilePage() {
               </div>
               {balance && (
                 <div className={`${CHART_BG} p-3`}>
-                  <p className="font-mono text-xs text-muted-foreground/60 uppercase">Your Balance</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Your Balance</p>
                   <p className="font-mono text-sm font-semibold text-emerald-500">{balance.balance.toFixed(0)} SCOUT</p>
                 </div>
               )}
@@ -1100,15 +1100,15 @@ export default function BuilderProfilePage() {
             <div className="p-4 space-y-4 overflow-y-auto pb-[env(safe-area-inset-bottom,16px)]">
               <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 <div className={`${CHART_BG} p-2 sm:p-3`}>
-                  <p className="font-mono text-xs text-muted-foreground/60 uppercase">Your Units</p>
+                  <p className="font-mono text-[9px] sm:text-[10px] text-muted-foreground/60 uppercase">Your Units</p>
                   <p className="font-mono text-xs sm:text-sm font-semibold">{myPosition.position.shares.toFixed(2)}</p>
                 </div>
                 <div className={`${CHART_BG} p-2 sm:p-3`}>
-                  <p className="font-mono text-xs text-muted-foreground/60 uppercase">Value</p>
+                  <p className="font-mono text-[9px] sm:text-[10px] text-muted-foreground/60 uppercase">Value</p>
                   <p className="font-mono text-xs sm:text-sm font-semibold">{myPosition.currentValue.toFixed(2)}</p>
                 </div>
                 <div className={`${CHART_BG} p-2 sm:p-3`}>
-                  <p className="font-mono text-xs text-muted-foreground/60 uppercase">P&L</p>
+                  <p className="font-mono text-[9px] sm:text-[10px] text-muted-foreground/60 uppercase">P&L</p>
                   <p className={`font-mono text-xs sm:text-sm font-semibold truncate ${myPosition.pnl >= 0 ? "text-green-500" : "text-red-500"}`}>
                     {myPosition.pnl >= 0 ? "+" : ""}{myPosition.pnl.toFixed(2)}
                   </p>

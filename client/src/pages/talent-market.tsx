@@ -190,7 +190,7 @@ function StatCard({ label, value, sub, icon: Icon, trend }: {
     <div className={`${CHART_BG} p-4`}>
       <div className="flex items-center gap-2 mb-1">
         {Icon && <Icon className="h-4 w-4 text-emerald-500" />}
-        <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/60">{label}</p>
+        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">{label}</p>
       </div>
       <div className="flex items-baseline gap-2">
         <p className="font-mono text-xl font-semibold">{value}</p>
@@ -201,7 +201,7 @@ function StatCard({ label, value, sub, icon: Icon, trend }: {
           </span>
         )}
       </div>
-      {sub && <p className="font-mono text-xs text-muted-foreground/50 mt-0.5">{sub}</p>}
+      {sub && <p className="font-mono text-[11px] text-muted-foreground/50 mt-0.5">{sub}</p>}
     </div>
   );
 }
@@ -233,11 +233,11 @@ function LockDialog({ builder, onClose, onLock }: {
         <div className="p-4 space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-xs text-muted-foreground/60 uppercase">Unit Price</p>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Unit Price</p>
               <p className="font-mono text-lg font-semibold">{builder.stats.sharePrice.toFixed(4)}</p>
             </div>
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-xs text-muted-foreground/60 uppercase">Market Score</p>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Market Score</p>
               <p className="font-mono text-lg font-semibold">{builder.stats.normalizedScore.toFixed(1)}</p>
             </div>
           </div>
@@ -323,15 +323,15 @@ function UnlockDialog({ position, onClose, onUnlock }: {
         <div className="p-4 space-y-4">
           <div className="grid grid-cols-3 gap-3">
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-xs text-muted-foreground/60 uppercase">Your Conviction Units</p>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Your Conviction Units</p>
               <p className="font-mono text-sm font-semibold">{position.position.shares.toFixed(2)}</p>
             </div>
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-xs text-muted-foreground/60 uppercase">Current Value</p>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Current Value</p>
               <p className="font-mono text-sm font-semibold">{position.currentValue.toFixed(2)}</p>
             </div>
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-xs text-muted-foreground/60 uppercase">P&L</p>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">P&L</p>
               <p className={`font-mono text-sm font-semibold ${position.pnl >= 0 ? "text-green-500" : "text-red-500"}`}>
                 {position.pnl >= 0 ? "+" : ""}{position.pnl.toFixed(2)}
               </p>
@@ -436,7 +436,7 @@ function HeatMapGrid({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
             title={`${entry.builder.displayName}: score ${entry.stats.normalizedScore.toFixed(1)} · ratio ${Math.max(0.01, entry.stats.normalizedScore / 100).toFixed(4)}`}
             data-testid={`heatmap-cell-${entry.builder.id}`}
           >
-            <span className="font-mono text-xs text-white/80 truncate px-0.5 sm:px-1">
+            <span className="font-mono text-[8px] sm:text-[9px] text-white/80 truncate px-0.5 sm:px-1">
               {entry.builder.displayName.slice(0, 6)}
             </span>
             <div className="absolute -top-8 left-1/2 -translate-x-1/2 hidden group-hover:block bg-background border border-foreground/10 px-2 py-1 rounded text-xs font-mono whitespace-nowrap z-10 pointer-events-none">
@@ -509,7 +509,7 @@ function DivergenceTable({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
         <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground/60">Market vs Machine Divergence</p>
       </div>
       <div className="space-y-2">
-        <div className="grid grid-cols-4 gap-2 font-mono text-xs text-muted-foreground/50 uppercase pb-1 border-b border-foreground/5">
+        <div className="grid grid-cols-4 gap-2 font-mono text-[10px] text-muted-foreground/50 uppercase pb-1 border-b border-foreground/5">
           <span>Builder</span>
           <span className="text-right">Market</span>
           <span className="text-right">Score</span>
@@ -618,7 +618,7 @@ function DepositDialog({ onClose, config }: {
                 Your internal balance will be credited after onchain confirmation.
               </p>
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-xs text-muted-foreground/50 uppercase mb-1">Pool Wallet</p>
+                <p className="font-mono text-[10px] text-muted-foreground/50 uppercase mb-1">Pool Wallet</p>
                 <p className="font-mono text-xs break-all" data-testid="text-pool-wallet">{config.poolWallet}</p>
               </div>
               <div>
@@ -757,10 +757,10 @@ function WithdrawDialog({ onClose, balance }: {
                 Request a withdrawal of SCOUT tokens to your wallet. Withdrawals are processed manually and may take up to 24 hours.
               </p>
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-xs text-muted-foreground/50 uppercase mb-1">Withdrawable Balance</p>
+                <p className="font-mono text-[10px] text-muted-foreground/50 uppercase mb-1">Withdrawable Balance</p>
                 <p className="font-mono text-lg font-semibold text-emerald-500" data-testid="text-withdraw-balance">{formatNum(withdrawable)} SCOUT</p>
                 {(balance.campaignBalance ?? 0) > 0 && (
-                  <p className="font-mono text-xs text-muted-foreground/40 mt-1" data-testid="text-campaign-locked-note">
+                  <p className="font-mono text-[10px] text-muted-foreground/40 mt-1" data-testid="text-campaign-locked-note">
                     {formatNum(balance.campaignBalance)} SCOUT backing budget is reserved for builder locks only
                   </p>
                 )}
@@ -780,7 +780,7 @@ function WithdrawDialog({ onClose, balance }: {
                 />
                 <button
                   onClick={() => setAmount(String(withdrawable))}
-                  className="font-mono text-xs text-amber-500 hover:underline mt-1"
+                  className="font-mono text-[10px] text-amber-500 hover:underline mt-1"
                   data-testid="button-withdraw-max"
                 >
                   Max: {formatNum(withdrawable)} SCOUT
@@ -791,7 +791,7 @@ function WithdrawDialog({ onClose, balance }: {
               )}
               {address && (
                 <div className={`${CHART_BG} p-3`}>
-                  <p className="font-mono text-xs text-muted-foreground/50 uppercase mb-1">Withdraw to</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/50 uppercase mb-1">Withdraw to</p>
                   <p className="font-mono text-xs break-all">{address}</p>
                 </div>
               )}
@@ -856,7 +856,7 @@ function TransactionStatusBadge({ status }: { status: string }) {
   };
   const Icon = icons[status] || Clock;
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono text-xs uppercase ${styles[status] || "text-muted-foreground bg-foreground/5"}`}>
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[10px] uppercase ${styles[status] || "text-muted-foreground bg-foreground/5"}`}>
       <Icon className="h-3 w-3" />
       {status}
     </span>
@@ -1092,7 +1092,7 @@ export default function TalentMarketPage() {
 
   const SortHeader = ({ field, label, className = "" }: { field: typeof sortField; label: string; className?: string }) => (
     <th
-      className={`py-2 px-2 text-xs uppercase tracking-[0.12em] text-muted-foreground/60 font-medium cursor-pointer hover:text-muted-foreground transition-colors select-none ${className}`}
+      className={`py-2 px-2 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium cursor-pointer hover:text-muted-foreground transition-colors select-none ${className}`}
       onClick={() => handleSort(field)}
       data-testid={`sort-${field}`}
     >
@@ -1119,7 +1119,7 @@ export default function TalentMarketPage() {
     <div className="min-h-screen bg-background relative z-10 flex flex-col pt-14">
       <PublicNav currentPage="Market" />
       <header className="sticky top-14 z-30 bg-background/80 backdrop-blur-sm border-b border-foreground/5">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2">
               <Flame className="h-5 w-5 text-emerald-500" />
@@ -1132,7 +1132,7 @@ export default function TalentMarketPage() {
                 </span>
                 {scoutTokenData.priceChange?.h24 != null && (
                   <span
-                    className={`font-mono text-xs font-medium flex items-center gap-0.5 ${
+                    className={`font-mono text-[10px] sm:text-xs font-medium flex items-center gap-0.5 ${
                       scoutTokenData.priceChange.h24 >= 0 ? "text-green-500" : "text-red-500"
                     }`}
                     data-testid="text-scout-price-change"
@@ -1155,7 +1155,7 @@ export default function TalentMarketPage() {
                 <span className="text-muted-foreground/60">Balance:</span>{" "}
                 <span className="font-semibold text-emerald-500" data-testid="text-scout-balance">{formatNum(balance.balance)} SCOUT</span>
                 {(balance.campaignBalance ?? 0) > 0 && (
-                  <span className="text-xs text-muted-foreground/40 ml-1 hidden sm:inline" data-testid="text-campaign-balance-hint">
+                  <span className="text-[10px] text-muted-foreground/40 ml-1 hidden sm:inline" data-testid="text-campaign-balance-hint">
                     ({formatNum(balance.campaignBalance)} backing budget)
                   </span>
                 )}
@@ -1163,7 +1163,7 @@ export default function TalentMarketPage() {
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => setShowDeposit(true)}
-                  className="px-2 sm:px-3 py-1.5 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-500 font-mono text-xs rounded transition-colors flex items-center gap-1"
+                  className="px-2 sm:px-3 py-1.5 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-500 font-mono text-[10px] sm:text-xs rounded transition-colors flex items-center gap-1"
                   data-testid="button-open-deposit"
                 >
                   <Download className="h-3 w-3" /> Deposit
@@ -1171,7 +1171,7 @@ export default function TalentMarketPage() {
                 <button
                   onClick={() => setShowWithdraw(true)}
                   disabled={Math.max(0, balance.balance - (balance.campaignBalance ?? 0)) <= 0}
-                  className="px-2 sm:px-3 py-1.5 bg-amber-600/10 hover:bg-amber-600/20 text-amber-500 font-mono text-xs rounded transition-colors flex items-center gap-1 disabled:opacity-40"
+                  className="px-2 sm:px-3 py-1.5 bg-amber-600/10 hover:bg-amber-600/20 text-amber-500 font-mono text-[10px] sm:text-xs rounded transition-colors flex items-center gap-1 disabled:opacity-40"
                   data-testid="button-open-withdraw"
                 >
                   <Upload className="h-3 w-3" /> Withdraw
@@ -1182,7 +1182,7 @@ export default function TalentMarketPage() {
         </div>
       </header>
 
-      <div className="max-w-6xl mx-auto px-4 py-6">
+      <div className="max-w-7xl mx-auto px-4 py-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
           <StatCard label="Global Pool" value={`${formatNum(overview?.totalScoutLocked || 0)} SCOUT`} icon={Lock} />
           <StatCard label="Active Builders" value={String(overview?.totalBuilders || 0)} icon={Users} />
@@ -1221,11 +1221,11 @@ export default function TalentMarketPage() {
                       />
                     </div>
                   </div>
-                  <span className="text-xs font-mono text-muted-foreground/60 whitespace-nowrap">
+                  <span className="text-[10px] font-mono text-muted-foreground/60 whitespace-nowrap">
                     {formatNum(campaignConfig.totalClaimed)} / {formatNum(campaignConfig.totalAllocation)} allocated
                   </span>
                 </div>
-                <div className="flex items-center gap-3 text-xs font-mono text-muted-foreground/60">
+                <div className="flex items-center gap-3 text-[10px] font-mono text-muted-foreground/60">
                   <span>{campaignConfig.claimantCount} claimants</span>
                   <span>·</span>
                   <span>{formatNum(campaignConfig.remaining)} remaining</span>
@@ -1264,7 +1264,7 @@ export default function TalentMarketPage() {
                       href="https://passport.talentprotocol.com"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs text-emerald-500 hover:underline font-mono flex items-center gap-1 justify-end"
+                      className="text-[10px] text-emerald-500 hover:underline font-mono flex items-center gap-1 justify-end"
                       data-testid="link-create-talent-profile"
                     >
                       Create Talent Profile <ExternalLink className="h-2.5 w-2.5" />
@@ -1342,7 +1342,7 @@ export default function TalentMarketPage() {
                           </Link>
                           <div>
                             <Link href={`/builder/${b.id}`} className="font-mono text-sm hover:text-emerald-400 transition-colors" data-testid={`link-search-name-${b.id}`}>{b.displayName}</Link>
-                            {b.twitterHandle && <p className="font-mono text-xs text-muted-foreground/50">@{b.twitterHandle}</p>}
+                            {b.twitterHandle && <p className="font-mono text-[10px] text-muted-foreground/50">@{b.twitterHandle}</p>}
                           </div>
                         </div>
                         {!inMarket && isAuthenticated && b.builderCode && (
@@ -1364,7 +1364,7 @@ export default function TalentMarketPage() {
                           </button>
                         )}
                         {!inMarket && isAuthenticated && !b.builderCode && (
-                          <span className="font-mono text-xs text-muted-foreground/40 px-2">No builder code</span>
+                          <span className="font-mono text-[10px] text-muted-foreground/40 px-2">No builder code</span>
                         )}
                       </div>
                     );
@@ -1388,22 +1388,22 @@ export default function TalentMarketPage() {
                         {entry.builder.imageUrl ? (
                           <img src={entry.builder.imageUrl} alt="" className="h-7 w-7 rounded-full object-cover border border-foreground/10 shrink-0" />
                         ) : (
-                          <div className="h-7 w-7 rounded-full bg-emerald-500/20 flex items-center justify-center text-xs font-bold text-emerald-500 shrink-0">{entry.builder.displayName.charAt(0)}</div>
+                          <div className="h-7 w-7 rounded-full bg-emerald-500/20 flex items-center justify-center text-[9px] font-bold text-emerald-500 shrink-0">{entry.builder.displayName.charAt(0)}</div>
                         )}
                         <div className="min-w-0 flex-1">
                           <p className="font-mono text-sm font-medium truncate">{entry.builder.displayName}</p>
-                          {entry.builder.twitterHandle && <p className="text-xs text-muted-foreground/40">@{entry.builder.twitterHandle}</p>}
+                          {entry.builder.twitterHandle && <p className="text-[10px] text-muted-foreground/40">@{entry.builder.twitterHandle}</p>}
                         </div>
                       </Link>
                       <span className="text-emerald-500 font-mono font-semibold text-sm shrink-0">{entry.stats.normalizedScore.toFixed(1)}</span>
                     </div>
-                    <div className="flex items-center justify-between pl-[30px] font-mono text-xs">
+                    <div className="flex items-center justify-between pl-[30px] font-mono text-[11px]">
                       <span className="text-muted-foreground/60">{entry.stats.sharePrice.toFixed(3)}</span>
                       <span className={`font-medium ${pc >= 0 ? "text-emerald-500" : "text-red-400"}`}>{pc >= 0 ? "+" : ""}{pc.toFixed(1)}%</span>
                       <span className="text-muted-foreground/60">{formatNum(entry.stats.totalScoutLocked)} locked</span>
                       <button
                         onClick={() => setLockTarget(entry)}
-                        className="px-2 py-0.5 bg-emerald-600/10 text-emerald-500 text-xs hover:bg-emerald-600/20 transition-colors inline-flex items-center gap-0.5"
+                        className="px-2 py-0.5 bg-emerald-600/10 text-emerald-500 text-[10px] hover:bg-emerald-600/20 transition-colors inline-flex items-center gap-0.5"
                         data-testid={`button-lock-mobile-${entry.builder.id}`}
                       >
                         <Lock className="h-2.5 w-2.5" /> Lock
@@ -1418,8 +1418,8 @@ export default function TalentMarketPage() {
               <table className="w-full font-mono text-sm" data-testid="table-market-builders">
                 <thead>
                   <tr className="border-b border-foreground/10">
-                    <th className="text-left py-2 pr-1 text-xs uppercase tracking-[0.12em] text-muted-foreground/60 font-medium w-8">#</th>
-                    <th className="text-left py-2 pr-3 text-xs uppercase tracking-[0.12em] text-muted-foreground/60 font-medium min-w-[140px]">Builder</th>
+                    <th className="text-left py-2 pr-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium w-8">#</th>
+                    <th className="text-left py-2 pr-3 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium min-w-[140px]">Builder</th>
                     <SortHeader field="score" label="Score" className="text-right" />
                     <SortHeader field="price" label="Price" className="text-right" />
                     <SortHeader field="change" label="24h" className="text-right hidden sm:table-cell" />
@@ -1427,8 +1427,8 @@ export default function TalentMarketPage() {
                     <SortHeader field="mcap" label="Mkt Cap" className="text-right hidden md:table-cell" />
                     <SortHeader field="volume" label="24h Vol" className="text-right hidden md:table-cell" />
                     <SortHeader field="backers" label="Backers" className="text-right hidden lg:table-cell" />
-                    <th className="py-2 px-2 text-right text-xs uppercase tracking-[0.12em] text-muted-foreground/60 font-medium hidden lg:table-cell">7d</th>
-                    <th className="py-2 pl-2 text-right text-xs uppercase tracking-[0.12em] text-muted-foreground/60 font-medium w-20"></th>
+                    <th className="py-2 px-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium hidden lg:table-cell">7d</th>
+                    <th className="py-2 pl-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium w-20"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1454,10 +1454,10 @@ export default function TalentMarketPage() {
                               <p className="text-sm font-medium truncate">{entry.builder.displayName}</p>
                               <div className="flex items-center gap-1.5">
                                 {entry.builder.twitterHandle && (
-                                  <span className="text-xs text-muted-foreground/40">@{entry.builder.twitterHandle}</span>
+                                  <span className="text-[10px] text-muted-foreground/40">@{entry.builder.twitterHandle}</span>
                                 )}
                                 {entry.talentScore > 0 && (
-                                  <span className="text-xs px-1 py-0.5 bg-blue-500/10 rounded text-blue-400 font-medium" data-testid={`badge-talent-${entry.builder.id}`}>
+                                  <span className="text-[9px] px-1 py-0.5 bg-blue-500/10 rounded text-blue-400 font-medium" data-testid={`badge-talent-${entry.builder.id}`}>
                                     TP {entry.talentScore}
                                   </span>
                                 )}
@@ -1560,10 +1560,10 @@ export default function TalentMarketPage() {
                         </Link>
                         <div className="flex items-center gap-2 mt-0.5">
                           {entry.builder.mainRole && (
-                            <span className="font-mono text-xs text-muted-foreground/50 truncate">{entry.builder.mainRole}</span>
+                            <span className="font-mono text-[10px] text-muted-foreground/50 truncate">{entry.builder.mainRole}</span>
                           )}
                           {entry.archetype && (
-                            <span className="font-mono text-xs px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500 rounded">{entry.archetype}</span>
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500 rounded">{entry.archetype}</span>
                           )}
                         </div>
                       </div>
@@ -1640,7 +1640,7 @@ export default function TalentMarketPage() {
                           </Link>
                           <div>
                             <Link href={`/builder/${pos.builder.id}`} className="font-mono text-sm font-medium hover:text-emerald-400 transition-colors" data-testid={`link-position-name-${pos.builder.id}`}>{pos.builder.displayName}</Link>
-                            <p className="font-mono text-xs text-muted-foreground/50">{pos.position.shares.toFixed(2)} conviction units</p>
+                            <p className="font-mono text-[10px] text-muted-foreground/50">{pos.position.shares.toFixed(2)} conviction units</p>
                           </div>
                         </div>
                         <div className="text-right">
@@ -1652,15 +1652,15 @@ export default function TalentMarketPage() {
                       </div>
                       <div className="grid grid-cols-3 gap-3 mt-3 pt-3 border-t border-foreground/5">
                         <div>
-                          <p className="font-mono text-xs text-muted-foreground/50 uppercase">Entry Price</p>
+                          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Entry Price</p>
                           <p className="font-mono text-xs">{pos.position.avgEntryPrice.toFixed(4)}</p>
                         </div>
                         <div>
-                          <p className="font-mono text-xs text-muted-foreground/50 uppercase">Current Price</p>
+                          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Current Price</p>
                           <p className="font-mono text-xs">{pos.currentPrice.toFixed(4)}</p>
                         </div>
                         <div>
-                          <p className="font-mono text-xs text-muted-foreground/50 uppercase">Invested</p>
+                          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Invested</p>
                           <p className="font-mono text-xs">{pos.position.totalScoutLocked.toFixed(2)} SCOUT</p>
                         </div>
                       </div>
@@ -1703,7 +1703,7 @@ export default function TalentMarketPage() {
                   </div>
                   {transactions.length > 0 ? (
                     <div className="space-y-2">
-                      <div className="grid grid-cols-5 gap-2 font-mono text-xs text-muted-foreground/50 uppercase pb-2 border-b border-foreground/5">
+                      <div className="grid grid-cols-5 gap-2 font-mono text-[10px] text-muted-foreground/50 uppercase pb-2 border-b border-foreground/5">
                         <span>Type</span>
                         <span className="text-right">Amount</span>
                         <span>Status</span>
@@ -1717,20 +1717,20 @@ export default function TalentMarketPage() {
                           </span>
                           <span className="font-mono text-xs text-right">{formatNum(tx.amount)} SCOUT</span>
                           <TransactionStatusBadge status={tx.status} />
-                          <span className="font-mono text-xs text-muted-foreground/60">{formatDate(tx.createdAt)}</span>
+                          <span className="font-mono text-[10px] text-muted-foreground/60">{formatDate(tx.createdAt)}</span>
                           <span className="text-right">
                             {tx.txHash ? (
                               <a
                                 href={`https://basescan.org/tx/${tx.txHash}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="font-mono text-xs text-blue-400 hover:underline inline-flex items-center gap-0.5"
+                                className="font-mono text-[10px] text-blue-400 hover:underline inline-flex items-center gap-0.5"
                                 data-testid={`link-tx-${tx.id}`}
                               >
                                 {tx.txHash.slice(0, 8)}… <ExternalLink className="h-2.5 w-2.5" />
                               </a>
                             ) : (
-                              <span className="font-mono text-xs text-muted-foreground/30">—</span>
+                              <span className="font-mono text-[10px] text-muted-foreground/30">—</span>
                             )}
                           </span>
                         </div>
@@ -1754,7 +1754,7 @@ export default function TalentMarketPage() {
               </div>
               {topScouts.length > 0 ? (
                 <div className="space-y-2">
-                  <div className="grid grid-cols-4 gap-2 font-mono text-xs text-muted-foreground/50 uppercase pb-2 border-b border-foreground/5">
+                  <div className="grid grid-cols-4 gap-2 font-mono text-[10px] text-muted-foreground/50 uppercase pb-2 border-b border-foreground/5">
                     <span>Rank</span>
                     <span className="text-right">Total P&L</span>
                     <span className="text-right">Portfolio</span>
@@ -1844,13 +1844,13 @@ export default function TalentMarketPage() {
                     <BarChart3 className="h-4 w-4 text-emerald-500" />
                     <p className="font-mono text-xs uppercase tracking-wide font-medium">Score Distribution</p>
                   </div>
-                  <p className="font-mono text-xs text-muted-foreground/50 mb-3">How builder market scores are spread across the ecosystem</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/50 mb-3">How builder market scores are spread across the ecosystem</p>
                   <div className="h-48">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={distData}>
                         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                        <XAxis dataKey="range" tick={{ fontSize: 12, fontFamily: "monospace" }} />
-                        <YAxis tick={{ fontSize: 12, fontFamily: "monospace" }} allowDecimals={false} />
+                        <XAxis dataKey="range" tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                        <YAxis tick={{ fontSize: 10, fontFamily: "monospace" }} allowDecimals={false} />
                         <Tooltip content={<CustomTooltip />} />
                         <Bar dataKey="count" fill="#10b981" name="Builders" radius={[2, 2, 0, 0]} />
                       </BarChart>
@@ -1923,7 +1923,7 @@ export default function TalentMarketPage() {
                     <Users className="h-4 w-4 text-purple-500" />
                     <p className="font-mono text-xs uppercase tracking-wide font-medium">Archetype Breakdown</p>
                   </div>
-                  <p className="font-mono text-xs text-muted-foreground/50 mb-3">Builder classification by role and credentials</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/50 mb-3">Builder classification by role and credentials</p>
                   <div className="flex items-center gap-6">
                     <div className="h-48 w-48 shrink-0">
                       <ResponsiveContainer width="100%" height="100%">
@@ -1955,7 +1955,7 @@ export default function TalentMarketPage() {
                           </div>
                           <div className="flex items-center gap-3">
                             <span className="font-mono text-xs font-medium">{d.value}</span>
-                            <span className="font-mono text-xs text-muted-foreground/50">{((d.value / leaderboard.length) * 100).toFixed(0)}%</span>
+                            <span className="font-mono text-[10px] text-muted-foreground/50">{((d.value / leaderboard.length) * 100).toFixed(0)}%</span>
                           </div>
                         </div>
                       ))}
@@ -1970,7 +1970,7 @@ export default function TalentMarketPage() {
                 <TrendingUp className="h-4 w-4 text-blue-500" />
                 <p className="font-mono text-xs uppercase tracking-wide font-medium">Growth Trends</p>
               </div>
-              <p className="font-mono text-xs text-muted-foreground/50 mb-3">Ecosystem metrics over time — SCOUT locked, active builders, avg score</p>
+              <p className="font-mono text-[10px] text-muted-foreground/50 mb-3">Ecosystem metrics over time — SCOUT locked, active builders, avg score</p>
               {ecosystemLoading ? (
                 <div className="h-56 flex items-center justify-center">
                   <div className="space-y-2 w-full">
@@ -1998,11 +1998,11 @@ export default function TalentMarketPage() {
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                      <XAxis dataKey="date" tick={{ fontSize: 12, fontFamily: "monospace" }} />
-                      <YAxis yAxisId="left" tick={{ fontSize: 12, fontFamily: "monospace" }} />
-                      <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12, fontFamily: "monospace" }} />
+                      <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <YAxis yAxisId="left" tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fontFamily: "monospace" }} />
                       <Tooltip content={<CustomTooltip />} />
-                      <Legend wrapperStyle={{ fontSize: 12, fontFamily: "monospace" }} />
+                      <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace" }} />
                       <Area yAxisId="left" type="monotone" dataKey="totalLocked" name="Total Locked" stroke="#10b981" fill="url(#gradLocked)" />
                       <Area yAxisId="right" type="monotone" dataKey="avgScore" name="Avg Score" stroke="#3b82f6" fill="url(#gradScore)" />
                       <Area yAxisId="right" type="monotone" dataKey="activeBuilders" name="Active Builders" stroke="#f59e0b" fill="url(#gradBuilders)" />
@@ -2018,19 +2018,19 @@ export default function TalentMarketPage() {
               {overview && (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
                   <div className="border border-foreground/5 p-3" data-testid="stat-eco-builders">
-                    <p className="font-mono text-xs text-muted-foreground/50 uppercase">Builders</p>
+                    <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Builders</p>
                     <p className="font-mono text-lg font-semibold">{overview.totalBuilders}</p>
                   </div>
                   <div className="border border-foreground/5 p-3" data-testid="stat-eco-locked">
-                    <p className="font-mono text-xs text-muted-foreground/50 uppercase">Total Locked</p>
+                    <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Total Locked</p>
                     <p className="font-mono text-lg font-semibold">{formatNum(overview.totalScoutLocked)}</p>
                   </div>
                   <div className="border border-foreground/5 p-3" data-testid="stat-eco-positions">
-                    <p className="font-mono text-xs text-muted-foreground/50 uppercase">Positions</p>
+                    <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Positions</p>
                     <p className="font-mono text-lg font-semibold">{overview.totalPositions}</p>
                   </div>
                   <div className="border border-foreground/5 p-3" data-testid="stat-eco-burned">
-                    <p className="font-mono text-xs text-muted-foreground/50 uppercase">Burned</p>
+                    <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Burned</p>
                     <p className="font-mono text-lg font-semibold">{formatNum(overview.totalBurned)}</p>
                   </div>
                 </div>
@@ -2153,9 +2153,9 @@ export default function TalentMarketPage() {
                   <Wallet className="h-4 w-4 text-amber-500" />
                   <p className="font-mono text-xs uppercase tracking-wide font-medium">Builder Fee Earnings</p>
                 </div>
-                <p className="font-mono text-xs text-muted-foreground/50 mb-3">1% of every lock goes directly to the builder</p>
+                <p className="font-mono text-[10px] text-muted-foreground/50 mb-3">1% of every lock goes directly to the builder</p>
                 <div className="space-y-2">
-                  <div className="grid grid-cols-4 gap-2 font-mono text-xs text-muted-foreground/50 uppercase pb-2 border-b border-foreground/5">
+                  <div className="grid grid-cols-4 gap-2 font-mono text-[10px] text-muted-foreground/50 uppercase pb-2 border-b border-foreground/5">
                     <span>Builder</span>
                     <span className="text-right">Total Fees</span>
                     <span className="text-right">Locks</span>
@@ -2196,8 +2196,8 @@ export default function TalentMarketPage() {
                       score: e.stats.normalizedScore,
                     }))}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                      <XAxis dataKey="name" tick={{ fontSize: 12, fontFamily: "monospace" }} />
-                      <YAxis tick={{ fontSize: 12, fontFamily: "monospace" }} />
+                      <XAxis dataKey="name" tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <YAxis tick={{ fontSize: 10, fontFamily: "monospace" }} />
                       <Tooltip content={<CustomTooltip />} />
                       <Bar dataKey="locked" fill="#10b981" name="Conviction Allocation (SCOUT)" radius={[2, 2, 0, 0]} />
                     </BarChart>
@@ -2216,8 +2216,8 @@ export default function TalentMarketPage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={scoreChartData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                      <XAxis dataKey="time" tick={{ fontSize: 12, fontFamily: "monospace" }} />
-                      <YAxis tick={{ fontSize: 12, fontFamily: "monospace" }} />
+                      <XAxis dataKey="time" tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <YAxis tick={{ fontSize: 10, fontFamily: "monospace" }} />
                       <Tooltip content={<CustomTooltip />} />
                       <Area type="monotone" dataKey="score" stroke="#10b981" fill="#10b981" fillOpacity={0.1} name="Market Score" />
                     </AreaChart>
@@ -2233,11 +2233,11 @@ export default function TalentMarketPage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <RadarChart data={radarData}>
                       <PolarGrid stroke="rgba(255,255,255,0.1)" />
-                      <PolarAngleAxis dataKey="axis" tick={{ fontSize: 12, fontFamily: "monospace" }} />
-                      <PolarRadiusAxis tick={{ fontSize: 12, fontFamily: "monospace" }} />
+                      <PolarAngleAxis dataKey="axis" tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <PolarRadiusAxis tick={{ fontSize: 9, fontFamily: "monospace" }} />
                       <Radar name="Market" dataKey="market" stroke="#10b981" fill="#10b981" fillOpacity={0.2} />
                       <Radar name="BQI" dataKey="bqi" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.1} />
-                      <Legend wrapperStyle={{ fontSize: 12, fontFamily: "monospace" }} />
+                      <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
                     </RadarChart>
                   </ResponsiveContainer>
                 </div>

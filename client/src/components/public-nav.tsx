@@ -12,7 +12,7 @@ const NAV_LINKS = [
   { href: "/scout", label: "$SCOUT" },
 ];
 
-const LINK_CLASS = "font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors";
+const LINK_CLASS = "font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors";
 
 export function PublicNav({ currentPage }: { currentPage?: string }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -30,7 +30,7 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
           {currentPage && (
             <>
               <span className="text-foreground/20 hidden sm:inline">|</span>
-              <span className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hidden sm:inline">{currentPage}</span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hidden sm:inline">{currentPage}</span>
             </>
           )}
         </div>
@@ -63,7 +63,7 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
                 openAppKit();
               }
             }}
-            className="h-8 px-3 sm:px-4 font-mono text-xs uppercase tracking-[0.1em] bg-primary text-primary-foreground hover:bg-primary/90 rounded-md inline-flex items-center gap-1 sm:gap-1.5 transition-colors"
+            className="h-8 px-3 sm:px-4 font-mono text-[10px] uppercase tracking-[0.1em] bg-primary text-primary-foreground hover:bg-primary/90 rounded-md inline-flex items-center gap-1 sm:gap-1.5 transition-colors"
             data-testid="button-nav-connect"
           >
             <Wallet className="h-3.5 w-3.5" />
@@ -119,7 +119,7 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
 export function PublicFooter() {
   return (
     <footer className="border-t border-foreground/10 py-6" data-testid="footer-public">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col items-center gap-3 font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
         <span>
           BuilderScout by{" "}
           <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-zeno">Zeno</a>
