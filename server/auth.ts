@@ -13,6 +13,11 @@ import { z } from "zod";
 import * as bankr from "./services/bankr";
 import * as review from "./services/review";
 import * as poolPositions from "./services/pool-positions";
+import {
+  computeBqi, buildPopulationArrays, buildPredictivePopulation,
+  computePredictiveScore, computeLiftMap, percentileRank,
+  getCredNumZero, normalizeHandle,
+} from "./services/scoring";
 
 const projectStatusEnum = z.enum(["draft", "launched", "live"]);
 const normalizeOptionalUrl = z.preprocess((v) => {
@@ -743,6 +748,62 @@ function registerBuilderRoutes(app: Express) {
     } catch (error) {
       console.error("Get builder profile error:", error);
       res.status(500).json({ message: "Failed to get builder profile" });
+    }
+  });
+
+  app.get("/api/builder/status", isAuthenticated, async (req, res) => {
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      if (!user || user.role !== "builder" || !user.builderId) {
+        return res.status(403).json({ message: "Builder access required" });
+      }
+
+      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      if (!builder) {
+        return res.status(404).json({ message: "Builder not found" });
+      }
+
+      const allBuilders = await db.select().from(builders);
+      const pop = buildPopulationArrays(allBuilders);
+      const bqiResult = computeBqi(builder, pop);
+
+      const credPercentiles: Record<string, number> = {
+        contributions: Math.round(percentileRank(pop.ghContribs, getCredNumZero(builder, "githubTotalContributions")) * 100),
+        stars: Math.round(percentileRank(pop.ghStars, getCredNumZero(builder, "githubStars")) * 100),
+        repos: Math.round(percentileRank(pop.ghRepos, getCredNumZero(builder, "githubRepositories")) * 100),
+        cryptoCommits: Math.round(percentileRank(pop.ghCrypto, getCredNumZero(builder, "githubCryptoRepoCommits")) * 100),
+        contractTx: Math.round(percentileRank(pop.contractTx, getCredNumZero(builder, "onchainTotalContractTx")) * 100),
+        contractsDeployed: Math.round(percentileRank(pop.contracts, getCredNumZero(builder, "onchainMainnetContractsDeployed")) * 100),
+        followers: Math.round(percentileRank(pop.fcFollowers, getCredNumZero(builder, "farcasterFollowers")) * 100),
+      };
+
+      const successHandles = new Set<string>();
+      for (const b of allBuilders) {
+        if ((b.score ?? 0) >= 50 && b.twitterHandle) {
+          successHandles.add(normalizeHandle(b.twitterHandle));
+        }
+      }
+      const liftMap = computeLiftMap(allBuilders, successHandles);
+      const predPop = buildPredictivePopulation(pop);
+      const predictiveScore = computePredictiveScore(builder, predPop, liftMap);
+
+      res.json({
+        percentiles: credPercentiles,
+        bqiDimensions: {
+          code: Math.round(bqiResult.dimensions.code * 100),
+          social: Math.round(bqiResult.dimensions.social * 100),
+          onchain: Math.round(bqiResult.dimensions.onchain * 100),
+          verification: Math.round(bqiResult.dimensions.verification * 100),
+        },
+        bqiScore: bqiResult.bqi,
+        archetype: bqiResult.archetype,
+        predictiveScore,
+        totalBuilders: allBuilders.length,
+        rankPosition: builder.rankPosition,
+      });
+    } catch (error) {
+      console.error("Get builder status error:", error);
+      res.status(500).json({ message: "Failed to get builder status" });
     }
   });
 

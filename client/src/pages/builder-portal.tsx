@@ -200,6 +200,16 @@ interface BuilderSnapshot {
   farcasterFollowers: number | null;
 }
 
+interface BuilderStatusData {
+  percentiles: Record<string, number>;
+  bqiDimensions: { code: number; social: number; onchain: number; verification: number };
+  bqiScore: number;
+  archetype: string;
+  predictiveScore: number;
+  totalBuilders: number;
+  rankPosition: number | null;
+}
+
 interface PipelineStatus {
   joined: boolean;
   verified: boolean;
@@ -618,7 +628,7 @@ export default function BuilderPortal() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"dashboard" | "profile" | "projects" | "market" | "community" | "assistant" | "settings" | "earnings" | "scores">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "profile" | "projects" | "market" | "community" | "assistant" | "settings" | "earnings" | "status">("dashboard");
   const [marketSort, setMarketSort] = useState<{ col: string; dir: "asc" | "desc" }>({ col: "score", dir: "desc" });
   const [portalLockTarget, setPortalLockTarget] = useState<{ builderId: number; name: string; sharePrice: number; normalizedScore: number } | null>(null);
   const [portalLockAmount, setPortalLockAmount] = useState("");
@@ -721,6 +731,18 @@ export default function BuilderPortal() {
   });
 
   const latestSnapshot = snapshots?.length ? snapshots[snapshots.length - 1] : null;
+  const previousSnapshot = snapshots && snapshots.length >= 2 ? snapshots[snapshots.length - 2] : null;
+
+  const { data: statusData } = useQuery<BuilderStatusData>({
+    queryKey: ["/api/builder/status"],
+    queryFn: async () => {
+      const res = await fetch("/api/builder/status", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch status");
+      return res.json();
+    },
+    enabled: !!profileId,
+    staleTime: 5 * 60 * 1000,
+  });
 
   interface MarketLeaderboardEntry {
     stats: { id: number; builderId: number; totalScoutLocked: number; totalShares: number; sharePrice: number; normalizedScore: number; backersCount: number; updatedAt: string };
@@ -780,7 +802,7 @@ export default function BuilderPortal() {
       if (!res.ok) return [];
       return res.json();
     },
-    enabled: activeTab === "market" || activeTab === "dashboard" || activeTab === "scores" || activeTab === "profile",
+    enabled: activeTab === "market" || activeTab === "dashboard" || activeTab === "status" || activeTab === "profile",
     staleTime: 60_000,
   });
 
@@ -795,7 +817,7 @@ export default function BuilderPortal() {
       if (!res.ok) throw new Error("Failed");
       return res.json();
     },
-    enabled: activeTab === "market" || activeTab === "dashboard" || activeTab === "scores",
+    enabled: activeTab === "market" || activeTab === "dashboard" || activeTab === "status",
     staleTime: 60_000,
   });
 
@@ -1445,10 +1467,10 @@ export default function BuilderPortal() {
 
   const unreadCount = notificationsData?.unreadCount || 0;
 
-  const navItems: Array<{ key: "dashboard" | "profile" | "projects" | "market" | "community" | "assistant" | "settings" | "earnings" | "scores"; label: string; icon: typeof User; badge?: number }> = [
+  const navItems: Array<{ key: "dashboard" | "profile" | "projects" | "market" | "community" | "assistant" | "settings" | "earnings" | "status"; label: string; icon: typeof User; badge?: number }> = [
     { key: "dashboard", label: "Dashboard", icon: User },
     { key: "profile", label: "Profile", icon: Edit3 },
-    { key: "scores", label: "Scores", icon: Activity },
+    { key: "status", label: "Status", icon: Activity },
     { key: "earnings", label: "Earnings", icon: DollarSign },
     { key: "projects", label: "Projects", icon: FolderOpen },
     { key: "market", label: "Exposure", icon: LineChart },
@@ -1853,9 +1875,9 @@ export default function BuilderPortal() {
                   <section className="border border-border bg-card p-3 sm:p-4" data-testid="section-score-summary">
                     <div className="flex items-center justify-between mb-3">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-                        <Activity className="h-4 w-4" /> Scores
+                        <Activity className="h-4 w-4" /> Status
                       </h2>
-                      <button onClick={() => setActiveTab("scores")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-500 hover:text-emerald-400 flex items-center gap-1 transition-colors" data-testid="link-view-scores">
+                      <button onClick={() => setActiveTab("status")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-500 hover:text-emerald-400 flex items-center gap-1 transition-colors" data-testid="link-view-status">
                         View Details <ArrowRight className="h-3 w-3" />
                       </button>
                     </div>
@@ -2542,13 +2564,20 @@ export default function BuilderPortal() {
                 </>
               )}
 
-              {activeTab === "scores" && (
+              {activeTab === "status" && (
                 <>
                   <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-score-cards">
-                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
-                      <Activity className="h-4 w-4" /> Intelligence Scores
-                    </h2>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="flex items-center justify-between mb-4">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                        <Activity className="h-4 w-4" /> Intelligence Scores
+                      </h2>
+                      {statusData && (
+                        <span className="font-mono text-[10px] text-muted-foreground" data-testid="text-rank-position">
+                          #{statusData.rankPosition ?? "—"} of {statusData.totalBuilders} builders
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                       <div className="border border-border bg-background/50 p-3" data-testid="score-card-market">
                         <div className="flex items-center gap-2 mb-1">
                           <TrendingUp className="h-3.5 w-3.5 text-emerald-500/70" />
@@ -2564,12 +2593,23 @@ export default function BuilderPortal() {
                           <BarChart3 className="h-3.5 w-3.5 text-emerald-500/70" />
                           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">BQI Score</p>
                         </div>
-                        {snapshotsLoading ? (
-                          <div className="h-7 w-12 bg-muted animate-pulse mt-1" />
-                        ) : (
-                          <p className="font-mono text-lg font-semibold" data-testid="text-bqi-score">{latestSnapshot?.bqiScore ?? "—"}</p>
-                        )}
-                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">{latestSnapshot?.archetype ?? "Builder Quality Index"}</p>
+                        <div className="flex items-center gap-2">
+                          {snapshotsLoading && !statusData ? (
+                            <div className="h-7 w-12 bg-muted animate-pulse mt-1" />
+                          ) : (
+                            <p className="font-mono text-lg font-semibold" data-testid="text-bqi-score">{statusData?.bqiScore ?? latestSnapshot?.bqiScore ?? "—"}</p>
+                          )}
+                          {previousSnapshot && (statusData?.bqiScore ?? latestSnapshot?.bqiScore) != null && previousSnapshot.bqiScore != null && (() => {
+                            const current = statusData?.bqiScore ?? latestSnapshot?.bqiScore ?? 0;
+                            const delta = current - previousSnapshot.bqiScore!;
+                            return delta !== 0 ? (
+                              <span className={`font-mono text-[10px] font-bold ${delta > 0 ? "text-green-500" : "text-red-500"}`} data-testid="delta-bqi">
+                                {delta > 0 ? "+" : ""}{delta} {delta > 0 ? "↑" : "↓"}
+                              </span>
+                            ) : null;
+                          })()}
+                        </div>
+                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">{statusData?.archetype ?? latestSnapshot?.archetype ?? "Builder Quality Index"}</p>
                       </div>
                       <div className="border border-border bg-background/50 p-3" data-testid="score-card-radar">
                         <div className="flex items-center gap-2 mb-1">
@@ -2594,11 +2634,62 @@ export default function BuilderPortal() {
                           <Star className="h-3.5 w-3.5 text-emerald-500/70" />
                           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Talent Protocol</p>
                         </div>
-                        <p className="font-mono text-lg font-semibold" data-testid="text-talent-score">{profile.score ?? "—"}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="font-mono text-lg font-semibold" data-testid="text-talent-score">{profile.score ?? "—"}</p>
+                          {previousSnapshot && profile.score != null && previousSnapshot.score != null && (
+                            <span className={`font-mono text-[10px] font-bold ${profile.score - previousSnapshot.score > 0 ? "text-green-500" : profile.score - previousSnapshot.score < 0 ? "text-red-500" : "text-muted-foreground"}`} data-testid="delta-talent">
+                              {profile.score - previousSnapshot.score > 0 ? "+" : ""}{profile.score - previousSnapshot.score} {profile.score - previousSnapshot.score > 0 ? "↑" : profile.score - previousSnapshot.score < 0 ? "↓" : ""}
+                            </span>
+                          )}
+                        </div>
                         <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">15% weight</p>
+                      </div>
+                      <div className="border border-border bg-background/50 p-3" data-testid="score-card-predictive">
+                        <div className="flex items-center gap-2 mb-1">
+                          <Sparkles className="h-3.5 w-3.5 text-emerald-500/70" />
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Predictive</p>
+                        </div>
+                        <p className="font-mono text-lg font-semibold" data-testid="text-predictive-score">{statusData?.predictiveScore ?? "—"}</p>
+                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Success likelihood</p>
                       </div>
                     </div>
                   </section>
+
+                  {statusData && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-bqi-dimensions">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
+                        <BarChart3 className="h-4 w-4" /> BQI Dimensions
+                      </h2>
+                      <div className="space-y-3">
+                        {[
+                          { label: "Code", value: statusData.bqiDimensions.code, weight: "35%", color: "bg-blue-500" },
+                          { label: "Social", value: statusData.bqiDimensions.social, weight: "25%", color: "bg-amber-500" },
+                          { label: "Onchain", value: statusData.bqiDimensions.onchain, weight: "30%", color: "bg-purple-500" },
+                          { label: "Verification", value: statusData.bqiDimensions.verification, weight: "10%", color: "bg-emerald-500" },
+                        ].map((dim) => (
+                          <div key={dim.label} data-testid={`bqi-dim-${dim.label.toLowerCase()}`}>
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">{dim.label} <span className="text-muted-foreground/30">({dim.weight})</span></span>
+                              <span className="font-mono text-xs font-medium">{dim.value}%</span>
+                            </div>
+                            <div className="h-2 bg-muted rounded-sm overflow-hidden">
+                              <div className={`h-full ${dim.color} transition-all duration-500 rounded-sm`} style={{ width: `${Math.min(100, dim.value)}%` }} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-4 pt-3 border-t border-foreground/10" data-testid="archetype-context">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Archetype: <span className="text-foreground font-medium">{statusData.archetype}</span></p>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                          {statusData.archetype === "Full Stack" && "You excel across all dimensions. Your balanced profile gives equal scoring weight to Code, Social, and Onchain activity. Keep strengthening all areas to maintain your top ranking."}
+                          {statusData.archetype === "Code-First" && "Your strongest dimension is Code. Your BQI weighs code contributions and crypto commits most heavily. To shift archetype, focus on growing your Social presence (Farcaster followers) or deploying more onchain contracts."}
+                          {statusData.archetype === "Social Builder" && "Your strongest dimension is Social. Your BQI benefits most from follower growth and community presence. To shift archetype, increase your GitHub contributions or deploy smart contracts onchain."}
+                          {statusData.archetype === "Onchain Native" && "Your strongest dimension is Onchain. Contract deployments and transactions drive your BQI the most. To shift archetype, boost your GitHub activity or grow your social following."}
+                          {statusData.archetype === "Emerging" && "You're just getting started. No single dimension stands out yet. Focus on building GitHub contributions, growing social presence, or deploying contracts to develop your archetype."}
+                        </p>
+                      </div>
+                    </section>
+                  )}
 
                   {(githubCredentials || onchainCredentials || socialCredentials) && (
                     <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-credentials">
@@ -2613,7 +2704,12 @@ export default function BuilderPortal() {
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Contributions</p>
                             </div>
                             <p className="font-mono text-lg font-semibold">{githubCredentials.contributions.toLocaleString()}</p>
-                            <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">GitHub total</p>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <p className="font-mono text-[10px] text-muted-foreground/40">GitHub total</p>
+                              {statusData?.percentiles.contributions != null && (
+                                <span className="font-mono text-[9px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500" data-testid="percentile-contributions">{statusData.percentiles.contributions}th pctl</span>
+                              )}
+                            </div>
                           </div>
                         )}
                         {githubCredentials?.stars != null && (
@@ -2623,7 +2719,12 @@ export default function BuilderPortal() {
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Stars</p>
                             </div>
                             <p className="font-mono text-lg font-semibold">{githubCredentials.stars.toLocaleString()}</p>
-                            <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">GitHub repos</p>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <p className="font-mono text-[10px] text-muted-foreground/40">GitHub repos</p>
+                              {statusData?.percentiles.stars != null && (
+                                <span className="font-mono text-[9px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500" data-testid="percentile-stars">{statusData.percentiles.stars}th pctl</span>
+                              )}
+                            </div>
                           </div>
                         )}
                         {githubCredentials?.repos != null && (
@@ -2633,6 +2734,9 @@ export default function BuilderPortal() {
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Public Repos</p>
                             </div>
                             <p className="font-mono text-lg font-semibold">{githubCredentials.repos.toLocaleString()}</p>
+                            {statusData?.percentiles.repos != null && (
+                              <span className="font-mono text-[9px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500 mt-0.5 inline-block" data-testid="percentile-repos">{statusData.percentiles.repos}th pctl</span>
+                            )}
                           </div>
                         )}
                         {githubCredentials?.cryptoCommits != null && (
@@ -2642,7 +2746,12 @@ export default function BuilderPortal() {
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Crypto Commits</p>
                             </div>
                             <p className="font-mono text-lg font-semibold">{githubCredentials.cryptoCommits.toLocaleString()}</p>
-                            <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Web3 repos</p>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <p className="font-mono text-[10px] text-muted-foreground/40">Web3 repos</p>
+                              {statusData?.percentiles.cryptoCommits != null && (
+                                <span className="font-mono text-[9px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500" data-testid="percentile-crypto-commits">{statusData.percentiles.cryptoCommits}th pctl</span>
+                              )}
+                            </div>
                           </div>
                         )}
                         {onchainCredentials?.transactions != null && (
@@ -2652,7 +2761,12 @@ export default function BuilderPortal() {
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Contract Tx</p>
                             </div>
                             <p className="font-mono text-lg font-semibold">{onchainCredentials.transactions.toLocaleString()}</p>
-                            <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Onchain total</p>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <p className="font-mono text-[10px] text-muted-foreground/40">Onchain total</p>
+                              {statusData?.percentiles.contractTx != null && (
+                                <span className="font-mono text-[9px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500" data-testid="percentile-contract-tx">{statusData.percentiles.contractTx}th pctl</span>
+                              )}
+                            </div>
                           </div>
                         )}
                         {onchainCredentials?.contractsDeployed != null && (
@@ -2662,7 +2776,12 @@ export default function BuilderPortal() {
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Deployed</p>
                             </div>
                             <p className="font-mono text-lg font-semibold">{onchainCredentials.contractsDeployed.toLocaleString()}</p>
-                            <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Mainnet contracts</p>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <p className="font-mono text-[10px] text-muted-foreground/40">Mainnet contracts</p>
+                              {statusData?.percentiles.contractsDeployed != null && (
+                                <span className="font-mono text-[9px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500" data-testid="percentile-contracts-deployed">{statusData.percentiles.contractsDeployed}th pctl</span>
+                              )}
+                            </div>
                           </div>
                         )}
                         {socialCredentials?.followers != null && (
@@ -2672,7 +2791,12 @@ export default function BuilderPortal() {
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">FC Followers</p>
                             </div>
                             <p className="font-mono text-lg font-semibold">{socialCredentials.followers.toLocaleString()}</p>
-                            <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Farcaster</p>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <p className="font-mono text-[10px] text-muted-foreground/40">Farcaster</p>
+                              {statusData?.percentiles.followers != null && (
+                                <span className="font-mono text-[9px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500" data-testid="percentile-followers">{statusData.percentiles.followers}th pctl</span>
+                              )}
+                            </div>
                           </div>
                         )}
                         {socialCredentials?.casts != null && (
@@ -2688,6 +2812,116 @@ export default function BuilderPortal() {
                       </div>
                     </section>
                   )}
+
+                  {snapshots && snapshots.length >= 2 && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-historical-trends">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
+                        <LineChart className="h-4 w-4" /> Historical Trends
+                      </h2>
+                      <div className="space-y-6">
+                        {[
+                          { label: "BQI Score", key: "bqiScore" as const, color: "#10b981" },
+                          { label: "Talent Protocol", key: "score" as const, color: "#3b82f6" },
+                          { label: "Contributions", key: "githubContributions" as const, color: "#f59e0b" },
+                          { label: "Stars", key: "githubStars" as const, color: "#8b5cf6" },
+                          { label: "Followers", key: "farcasterFollowers" as const, color: "#ec4899" },
+                          { label: "Contract Tx", key: "onchainContractTx" as const, color: "#06b6d4" },
+                        ].map(({ label, key, color }) => {
+                          const points = snapshots.filter(s => s[key] != null).map(s => ({ date: new Date(s.snapshotAt), value: s[key] as number }));
+                          if (points.length < 2) return null;
+                          const values = points.map(p => p.value);
+                          const min = Math.min(...values);
+                          const max = Math.max(...values);
+                          const range = max - min || 1;
+                          const w = 280;
+                          const h = 40;
+                          const svgPoints = points.map((p, i) => {
+                            const x = (i / (points.length - 1)) * w;
+                            const y = h - ((p.value - min) / range) * (h - 4) - 2;
+                            return `${x.toFixed(1)},${y.toFixed(1)}`;
+                          }).join(" ");
+                          return (
+                            <div key={key} data-testid={`trend-${key}`}>
+                              <div className="flex items-center justify-between mb-1">
+                                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">{label}</span>
+                                <span className="font-mono text-xs font-medium">{values[values.length - 1]?.toLocaleString()}</span>
+                              </div>
+                              <svg width="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="w-full">
+                                <polyline points={svgPoints} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                              </svg>
+                            </div>
+                          );
+                        }).filter(Boolean)}
+                      </div>
+                    </section>
+                  )}
+
+                  {(() => {
+                    const traction = profile?.traction as Record<string, any> | null;
+                    if (!traction) return null;
+                    const activity = traction.activity as Record<string, any> | null;
+                    const npmDownloads = traction.npmDownloads as { total: number; packages: { name: string; downloads: number }[] } | null;
+                    const webTraffic = traction.webTraffic as { topDomain: string | null; bestTrancoRank: number | null } | null;
+                    const socialBuzz = traction.socialBuzz as { tweetCount: number; engagementScore: number; totalLikes: number; totalRetweets: number } | null;
+                    const tractionLevel = traction.tractionLevel as string | null;
+                    const hasData = activity || (npmDownloads && npmDownloads.total > 0) || webTraffic?.bestTrancoRank || socialBuzz;
+                    if (!hasData) return null;
+                    return (
+                      <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-traction">
+                        <div className="flex items-center justify-between mb-4">
+                          <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                            <Rocket className="h-4 w-4" /> Traction
+                          </h2>
+                          {tractionLevel && (
+                            <span className={`font-mono text-[9px] uppercase tracking-[0.1em] px-1.5 py-0.5 ${tractionLevel === "High" ? "bg-green-500/10 text-green-500" : tractionLevel === "Medium" ? "bg-yellow-500/10 text-yellow-500" : "bg-muted text-muted-foreground"}`} data-testid="badge-traction-level">{tractionLevel}</span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                          {activity && (
+                            <>
+                              <div className="border border-border bg-background/50 p-3" data-testid="traction-monthly-commits">
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Monthly Commits</p>
+                                <p className="font-mono text-lg font-semibold">{(activity.monthlyCommits ?? 0).toLocaleString()}</p>
+                              </div>
+                              <div className="border border-border bg-background/50 p-3" data-testid="traction-yearly-commits">
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Yearly Commits</p>
+                                <p className="font-mono text-lg font-semibold">{(activity.yearlyCommits ?? 0).toLocaleString()}</p>
+                              </div>
+                              <div className="border border-border bg-background/50 p-3" data-testid="traction-activity-status">
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Activity Status</p>
+                                <p className={`font-mono text-lg font-semibold ${activity.activityStatus === "Active" ? "text-green-500" : activity.activityStatus === "Recent" ? "text-yellow-500" : "text-muted-foreground"}`}>{activity.activityStatus ?? "Unknown"}</p>
+                              </div>
+                              <div className="border border-border bg-background/50 p-3" data-testid="traction-last-push">
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Last Push</p>
+                                <p className="font-mono text-lg font-semibold">{activity.lastPushDaysAgo != null ? `${activity.lastPushDaysAgo}d ago` : "—"}</p>
+                              </div>
+                            </>
+                          )}
+                          {npmDownloads && npmDownloads.total > 0 && (
+                            <div className="border border-border bg-background/50 p-3" data-testid="traction-npm-downloads">
+                              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">NPM Downloads</p>
+                              <p className="font-mono text-lg font-semibold">{npmDownloads.total.toLocaleString()}</p>
+                              <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">monthly</p>
+                            </div>
+                          )}
+                          {webTraffic?.bestTrancoRank && (
+                            <div className="border border-border bg-background/50 p-3" data-testid="traction-tranco-rank">
+                              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Web Rank</p>
+                              <p className="font-mono text-lg font-semibold">#{webTraffic.bestTrancoRank.toLocaleString()}</p>
+                              <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">{webTraffic.topDomain ?? "Tranco"}</p>
+                            </div>
+                          )}
+                          {socialBuzz && socialBuzz.tweetCount > 0 && (
+                            <div className="border border-border bg-background/50 p-3" data-testid="traction-social-buzz">
+                              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Social Buzz</p>
+                              <p className="font-mono text-lg font-semibold">{socialBuzz.tweetCount}</p>
+                              <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">{socialBuzz.totalLikes} likes · {socialBuzz.totalRetweets} RTs</p>
+                            </div>
+                          )}
+                        </div>
+                      </section>
+                    );
+                  })()}
 
                   {radarLoading && profileId && (
                     <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-talent-radar-loading">
@@ -3581,7 +3815,7 @@ export default function BuilderPortal() {
                         </li>
                         <li className="flex items-start gap-2">
                           <span className="text-green-500 font-mono font-bold shrink-0">5.</span>
-                          <span><strong className="text-foreground">Request an AI Deep Review</strong> — Get a comprehensive analysis of your X posts, GitHub repos, and builder profile in the Scores tab. Use the feedback to improve.</span>
+                          <span><strong className="text-foreground">Request an AI Deep Review</strong> — Get a comprehensive analysis of your X posts, GitHub repos, and builder profile in the Status tab. Use the feedback to improve.</span>
                         </li>
                       </ol>
                     </div>
@@ -3617,7 +3851,7 @@ export default function BuilderPortal() {
                         { q: "What fees do I earn as a builder?", a: "Every time someone locks SCOUT on you, a 1% builder fee goes directly to you. When someone unlocks, 1% is burned — making $SCOUT deflationary. The more conviction you attract, the more you earn." },
                         { q: "What is the SCOUT Backing Campaign?", a: "Every user with a Talent Protocol profile receives 100,000 non-withdrawable $SCOUT as a backing budget. These tokens can only be locked on builders — they cannot be transferred or withdrawn. This bootstraps the ecosystem so every verified user has a stake." },
                         { q: "How are Builder Quality Index archetypes determined?", a: "The BQI model classifies builders into five archetypes: Full Stack, Code-First, Social Builder, Onchain Native, and Emerging. Your archetype is based on your credential distribution across GitHub, onchain activity, social presence, and verification status. Each archetype has different scoring weights." },
-                        { q: "How do I improve my score?", a: "Build in public — push to GitHub, ship onchain, grow your social presence. Get your Talent Protocol profile verified with credentials. Attract backers who lock SCOUT on you. Request an AI Deep Review in the Scores tab for personalized feedback." },
+                        { q: "How do I improve my score?", a: "Build in public — push to GitHub, ship onchain, grow your social presence. Get your Talent Protocol profile verified with credentials. Attract backers who lock SCOUT on you. Request an AI Deep Review in the Status tab for personalized feedback." },
                         { q: "What is a builder code?", a: "Your builder code (ERC-8021) is a unique identifier embedded in swap transactions for your tokens. It enables onchain attribution so the protocol knows which builder benefits from each trade." },
                         { q: "Can I withdraw campaign SCOUT?", a: "No. Campaign balance is non-withdrawable — it can only be used to lock on builders. Your withdrawable balance is your total balance minus the campaign amount." },
                       ].map((item, idx) => (
