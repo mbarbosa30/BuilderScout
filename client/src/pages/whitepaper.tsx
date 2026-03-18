@@ -423,10 +423,10 @@ export default function WhitepaperPage() {
 
               <SectionAnchor id="tokenomics" icon={<BarChart3 className="h-4 w-4" />} title="Tokenomics & Fee Structure">
                 <p className="text-foreground font-medium">
-                  Three fee mechanisms create a self-reinforcing economic loop.
+                  Two fee mechanisms create a self-reinforcing economic loop within the conviction market.
                 </p>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-0 border border-foreground/10" data-testid="diagram-wp-fees">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-0 border border-foreground/10" data-testid="diagram-wp-fees">
                   <div className="p-6 border-b md:border-b-0 md:border-r border-foreground/10">
                     <div className="flex items-center gap-2 mb-3">
                       <Lock className="h-4 w-4 text-emerald-500" />
@@ -437,7 +437,7 @@ export default function WhitepaperPage() {
                       Applied on every lock (buy). Flows directly to the builder as income. Creates a sustainable revenue stream tied to community conviction.
                     </p>
                   </div>
-                  <div className="p-6 border-b md:border-b-0 md:border-r border-foreground/10">
+                  <div className="p-6">
                     <div className="flex items-center gap-2 mb-3">
                       <Flame className="h-4 w-4 text-orange-500" />
                       <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500">Burn Rate</span>
@@ -445,16 +445,6 @@ export default function WhitepaperPage() {
                     <p className="text-3xl font-bold text-foreground mb-2">1%</p>
                     <p className="text-sm text-muted-foreground">
                       Applied on every unlock (sell). Permanently removes $SCOUT from circulation. Supply only ever decreases — no inflation, no emissions.
-                    </p>
-                  </div>
-                  <div className="p-6">
-                    <div className="flex items-center gap-2 mb-3">
-                      <Coins className="h-4 w-4 text-primary" />
-                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary">Bankr Swap Fee</span>
-                    </div>
-                    <p className="text-3xl font-bold text-foreground mb-2">1.2%</p>
-                    <p className="text-sm text-muted-foreground">
-                      Applied on DEX swaps of graduated builder tokens launched via Bankr. 50% of swap fees flow to the builder (fees recipient). Ongoing income from market activity.
                     </p>
                   </div>
                 </div>
@@ -473,12 +463,6 @@ export default function WhitepaperPage() {
                       <span className="text-muted-foreground">Unlock shares</span>
                       <span className="text-foreground/20 flex-1 border-b border-dashed border-foreground/10" />
                       <span className="text-orange-500">1% → Burned forever</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="w-2 h-2 bg-primary shrink-0" />
-                      <span className="text-muted-foreground">DEX swap (graduated token via Bankr)</span>
-                      <span className="text-foreground/20 flex-1 border-b border-dashed border-foreground/10" />
-                      <span className="text-primary">1.2% fee → 50% to builder</span>
                     </div>
                   </div>
                 </div>
@@ -576,12 +560,12 @@ export default function WhitepaperPage() {
                       <p className="text-muted-foreground">1% of every $SCOUT locked on you goes directly to your wallet. Scales with community belief.</p>
                     </div>
                     <div className="flex items-start gap-3">
-                      <span className="text-primary font-medium shrink-0">Swap Fees</span>
-                      <p className="text-muted-foreground">50% of the 1.2% Bankr swap fee on your graduated token pair flows to you. Ongoing income from DEX activity.</p>
-                    </div>
-                    <div className="flex items-start gap-3">
                       <span className="text-foreground font-medium shrink-0">Share Price</span>
                       <p className="text-muted-foreground">As your share price rises, your pool's notional value increases — signaling market-recognized builder quality.</p>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <span className="text-muted-foreground/70 font-medium shrink-0">Token Fees</span>
+                      <p className="text-muted-foreground">Graduated builders earn additional income from DEX swap fees on their Bankr-launched token pairs.</p>
                     </div>
                   </div>
                 </div>
@@ -637,7 +621,7 @@ export default function WhitepaperPage() {
                     </div>
                     <div className="space-y-2">
                       <p className="text-foreground font-medium">Fee Feedback Loop</p>
-                      <p className="text-muted-foreground text-xs">Trading on builder token ↔ $SCOUT pair → 1.2% Bankr swap fee → 50% to builder, 50% to LP → $SCOUT demand</p>
+                      <p className="text-muted-foreground text-xs">Trading on builder token ↔ $SCOUT pair → Bankr swap fees → builder income + LP rewards → $SCOUT demand</p>
                     </div>
                   </div>
                 </div>
@@ -648,7 +632,7 @@ export default function WhitepaperPage() {
                   Onchain attribution that links every transaction to the builder who earns it.
                 </p>
                 <p>
-                  Builder Codes are onchain identifiers following the ERC-8021 standard. Every builder in the ecosystem is assigned a unique Builder Code that is embedded in all transactions related to their work — conviction locks, fee distributions, token launches, and swap fees.
+                  Builder Codes are onchain identifiers following the ERC-8021 standard. Every builder in the ecosystem is assigned a unique Builder Code that is embedded in all transactions related to their work — conviction locks, fee distributions, and token launches.
                 </p>
                 <p>
                   This creates a transparent, verifiable record of builder contributions and earnings. Anyone can audit the flow of fees from conviction locks to builder wallets. Builder Codes also serve as portable reputation — a builder's onchain track record is permanent and composable with other protocols.

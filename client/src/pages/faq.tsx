@@ -52,7 +52,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What is graduation?",
-    a: "Graduation is when a builder who has demonstrated sustained quality launches their own token through Bankr. Graduated builder tokens are paired with $SCOUT in LP pools, creating a direct economic link. Bankr swap fees on these pairs (1.2%, with 50% going to the builder as fees recipient) generate ongoing income for the builder beyond conviction market fees.",
+    a: "Graduation is when a builder who has demonstrated sustained quality launches their own token through Bankr. Graduated builder tokens are paired with $SCOUT in LP pools, creating a direct economic link between every successful builder and the broader $SCOUT ecosystem.",
   },
   {
     q: "What is the Builder Intelligence Score?",
@@ -68,7 +68,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "How do builders earn income?",
-    a: "Builders earn income from two sources in the conviction market: (1) a 1% fee on every lock, which flows directly to the builder's wallet, and (2) Bankr swap fees on their graduated token pair (50% of the 1.2% fee). The more people who lock on a builder, the more income they generate. This creates a sustainable revenue stream tied to community conviction, not one-time grants.",
+    a: "In the conviction market, builders earn a 1% fee on every lock, which flows directly to the builder's wallet. The more people who lock on a builder, the more income they generate. Graduated builders also earn additional income from DEX swap fees on their Bankr-launched token pairs. This creates a sustainable revenue stream tied to community conviction, not one-time grants.",
   },
   {
     q: "What is the Talent Radar?",

@@ -581,7 +581,9 @@ export function DiscoverBuildersPanel() {
   const [activityBuilder, setActivityBuilder] = useState<{ id: number; name: string; hasTalent: boolean } | null>(null);
   const [codeRegistryOpen, setCodeRegistryOpen] = useState(false);
   const [managingBuilder, setManagingBuilder] = useState<BuilderRecord | null>(null);
+  const [showAllBuilders, setShowAllBuilders] = useState(false);
   const pageSize = 50;
+  const collapsedCount = 10;
 
   const { data: stats } = useQuery<BuilderStats>({
     queryKey: ["/api/builders/stats"],
@@ -903,26 +905,31 @@ export function DiscoverBuildersPanel() {
             </select>
           </div>
           <div>
-            {[...builders].sort((a, b) => {
-              const getCred = (builder: BuilderRecord, key: string) => {
-                const creds = builder.credentials as Record<string, number> | null;
-                return creds?.[key] ?? 0;
-              };
-              switch (builderSortBy) {
-                case "score":
-                  return (b.score ?? 0) - (a.score ?? 0);
-                case "github":
-                  return getCred(b, "githubTotalContributions") - getCred(a, "githubTotalContributions");
-                case "onchain":
-                  return getCred(b, "onchainTotalContractTx") - getCred(a, "onchainTotalContractTx");
-                case "rewards":
-                  return getCred(b, "talentBuilderRewardsUsd") - getCred(a, "talentBuilderRewardsUsd");
-                case "recent":
-                  return new Date(b.discoveredAt ?? 0).getTime() - new Date(a.discoveredAt ?? 0).getTime();
-                default:
-                  return (a.rankPosition ?? 999999) - (b.rankPosition ?? 999999);
-              }
-            }).map((builder) => (
+            {(() => {
+              const sorted = [...builders].sort((a, b) => {
+                const getCred = (builder: BuilderRecord, key: string) => {
+                  const creds = builder.credentials as Record<string, number> | null;
+                  return creds?.[key] ?? 0;
+                };
+                switch (builderSortBy) {
+                  case "score":
+                    return (b.score ?? 0) - (a.score ?? 0);
+                  case "github":
+                    return getCred(b, "githubTotalContributions") - getCred(a, "githubTotalContributions");
+                  case "onchain":
+                    return getCred(b, "onchainTotalContractTx") - getCred(a, "onchainTotalContractTx");
+                  case "rewards":
+                    return getCred(b, "talentBuilderRewardsUsd") - getCred(a, "talentBuilderRewardsUsd");
+                  case "recent":
+                    return new Date(b.discoveredAt ?? 0).getTime() - new Date(a.discoveredAt ?? 0).getTime();
+                  default:
+                    return (a.rankPosition ?? 999999) - (b.rankPosition ?? 999999);
+                }
+              });
+              const displayed = showAllBuilders ? sorted : sorted.slice(0, collapsedCount);
+              const hasMore = sorted.length > collapsedCount;
+              return (<>
+                {displayed.map((builder) => (
               <div key={builder.id} className="border-t border-foreground/10 py-3 flex gap-4 hover:bg-foreground/[0.02] transition-colors" data-testid={`card-builder-${builder.id}`}>
                 <div className="shrink-0 w-12 text-right pt-0.5">
                   {builder.score !== null && (
@@ -1071,6 +1078,18 @@ export function DiscoverBuildersPanel() {
                 </div>
               </div>
             ))}
+                {hasMore && (
+                  <button
+                    onClick={() => setShowAllBuilders(!showAllBuilders)}
+                    className="w-full border-t border-foreground/10 py-3 text-xs font-mono text-muted-foreground hover:text-foreground transition-colors flex items-center justify-center gap-1.5"
+                    data-testid="button-toggle-builders"
+                  >
+                    {showAllBuilders ? `Show top ${collapsedCount}` : `Show all ${sorted.length} builders`}
+                    <span className="text-[10px]">{showAllBuilders ? "▲" : "▼"}</span>
+                  </button>
+                )}
+              </>);
+            })()}
           </div>
 
           <div className="flex items-center justify-between pt-2">

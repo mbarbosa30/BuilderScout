@@ -515,27 +515,30 @@ export function AnalyticsIntelligencePanel() {
                   </span>
                 ))}
               </div>
-              <div className="h-64" data-testid="chart-builder-scatter">
+              <div className="h-72" data-testid="chart-builder-scatter">
                 <ResponsiveContainer width="100%" height="100%">
-                  <ScatterChart>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                    <XAxis type="number" dataKey="score" name="Score" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} domain={[0, 100]} label={{ value: "Builder Score", position: "insideBottom", offset: -5, fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                    <YAxis type="number" dataKey="tokenVolume" name="24h Volume" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={v => v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`} label={{ value: "Token 24h Volume ($)", angle: -90, position: "insideLeft", fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                  <ScatterChart margin={{ top: 10, right: 20, bottom: 25, left: 10 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.08} />
+                    <XAxis type="number" dataKey="score" name="Score" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} domain={[0, 100]} tickCount={6} label={{ value: "Builder Score", position: "insideBottom", offset: -15, fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                    <YAxis type="number" dataKey="tokenVolume" name="24h Volume" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={(v: number) => v >= 1_000_000 ? `$${(v / 1_000_000).toFixed(1)}M` : v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`} label={{ value: "Token 24h Volume", angle: -90, position: "insideLeft", offset: 5, fontSize: 10, fill: "var(--color-muted-foreground)" }} width={65} />
                     <Tooltip content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;
                       const d = payload[0]?.payload as typeof builderScoreScatter[0];
                       return (
-                        <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
-                          <p className="font-medium">{d?.name}</p>
-                          <p className="text-muted-foreground">Score: {d?.score} | BQI: {d?.bqi} | Pred: {d?.predictive}</p>
-                          <p className="text-muted-foreground">Archetype: {d?.archetype}</p>
-                          <p className="text-muted-foreground">24h Volume: {d?.tokenVolume > 0 ? `$${d.tokenVolume.toLocaleString()}` : "No token"}</p>
+                        <div className="bg-background/95 border border-foreground/10 p-3 text-xs font-mono shadow-lg backdrop-blur-sm space-y-1">
+                          <p className="font-medium text-sm">{d?.name}</p>
+                          <div className="flex items-center gap-2">
+                            <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: d?.fill }} />
+                            <span className="text-muted-foreground">{d?.archetype}</span>
+                          </div>
+                          <p className="text-muted-foreground">Score: <span className="text-foreground">{d?.score}</span> | BQI: <span className="text-foreground">{d?.bqi}</span> | Predictive: <span className="text-foreground">{d?.predictive}</span></p>
+                          <p className="text-muted-foreground">24h Volume: <span className="text-foreground">{d?.tokenVolume != null && d.tokenVolume > 0 ? `$${d.tokenVolume.toLocaleString()}` : "No token"}</span></p>
                         </div>
                       );
                     }} />
                     <Scatter data={builderScoreScatter} name="Builders">
                       {builderScoreScatter.map((entry, i) => (
-                        <Cell key={i} fill={entry.fill} />
+                        <Cell key={i} fill={entry.fill} opacity={0.85} />
                       ))}
                     </Scatter>
                   </ScatterChart>
@@ -548,20 +551,20 @@ export function AnalyticsIntelligencePanel() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <AnalyticsChartCard>
                 <AnalyticsChartLabel text="Builder Archetype Distribution" />
-                <div className="h-64" data-testid="chart-archetype-pie">
+                <div className="h-72" data-testid="chart-archetype-pie">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
-                      <Pie data={intelligence.archetypeDistribution} dataKey="count" nameKey="name" cx="50%" cy="50%" outerRadius={80} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false} fontSize={10}>
+                      <Pie data={intelligence.archetypeDistribution} dataKey="count" nameKey="name" cx="50%" cy="50%" innerRadius={45} outerRadius={85} paddingAngle={2} label={({ name, count, percent }) => `${name} (${count}) ${(percent * 100).toFixed(0)}%`} labelLine={true} fontSize={10}>
                         {intelligence.archetypeDistribution.map((entry, i) => (
-                          <Cell key={i} fill={entry.color} />
+                          <Cell key={i} fill={entry.color} stroke="var(--color-background)" strokeWidth={2} />
                         ))}
                       </Pie>
                       <Tooltip content={({ active, payload }) => {
                         if (!active || !payload?.length) return null;
                         const d = payload[0]?.payload as typeof intelligence.archetypeDistribution[0];
                         return (
-                          <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
-                            <p className="font-medium">{d?.name}</p>
+                          <div className="bg-background/95 border border-foreground/10 p-3 text-xs font-mono shadow-lg backdrop-blur-sm">
+                            <p className="font-medium text-sm">{d?.name}</p>
                             <p className="text-muted-foreground">{d?.count} builders ({d?.percent.toFixed(1)}%)</p>
                           </div>
                         );
@@ -601,28 +604,28 @@ export function AnalyticsIntelligencePanel() {
           {credentialHeatData.length > 0 && (
             <AnalyticsChartCard>
               <AnalyticsChartLabel text="Credential-to-Success Correlation (success = token launched)" />
-              <div className="h-72" data-testid="chart-credential-heatmap">
+              <div className="h-80" data-testid="chart-credential-heatmap">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={credentialHeatData} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                    <XAxis type="number" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={v => `${v}%`} />
-                    <YAxis type="category" dataKey="credential" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} width={120} />
+                  <BarChart data={credentialHeatData} layout="vertical" margin={{ top: 5, right: 20, bottom: 5, left: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.08} horizontal={false} />
+                    <XAxis type="number" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={(v: number) => `${v}%`} domain={[0, 100]} />
+                    <YAxis type="category" dataKey="credential" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} width={130} />
                     <Tooltip content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;
                       const d = payload[0]?.payload as typeof credentialHeatData[0];
                       return (
-                        <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
-                          <p className="font-medium">{d?.credential}</p>
-                          <p className="text-muted-foreground">In successful builders: {d?.successPercent.toFixed(0)}%</p>
-                          <p className="text-muted-foreground">In non-successful: {d?.nonSuccessPercent.toFixed(0)}%</p>
-                          <p className="text-muted-foreground">Lift ratio: {d?.liftRatio != null ? `${d.liftRatio.toFixed(1)}x` : "N/A"}</p>
+                        <div className="bg-background/95 border border-foreground/10 p-3 text-xs font-mono shadow-lg backdrop-blur-sm space-y-1">
+                          <p className="font-medium text-sm">{d?.credential}</p>
+                          <p className="text-muted-foreground">In successful: <span className="text-emerald-500 font-medium">{d?.successPercent.toFixed(0)}%</span></p>
+                          <p className="text-muted-foreground">In non-successful: <span className="text-foreground">{d?.nonSuccessPercent.toFixed(0)}%</span></p>
+                          <p className="text-muted-foreground">Lift ratio: <span className="text-foreground font-medium">{d?.liftRatio != null ? `${d.liftRatio.toFixed(1)}x` : "N/A"}</span></p>
                           <p className="text-muted-foreground">Total: {d?.totalCount} ({d?.totalPercent.toFixed(0)}%)</p>
                         </div>
                       );
                     }} />
-                    <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
-                    <Bar dataKey="successPercent" name="In Successful %" fill="#10b981" opacity={0.8} />
-                    <Bar dataKey="nonSuccessPercent" name="In Non-Successful %" fill="#94a3b8" opacity={0.6} />
+                    <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace" }} />
+                    <Bar dataKey="successPercent" name="In Successful %" fill="#10b981" opacity={0.85} radius={[0, 3, 3, 0]} />
+                    <Bar dataKey="nonSuccessPercent" name="In Non-Successful %" fill="#94a3b8" opacity={0.5} radius={[0, 3, 3, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -632,14 +635,14 @@ export function AnalyticsIntelligencePanel() {
           {intelligence?.scoreHistogram && intelligence.scoreHistogram.length > 0 && (
             <AnalyticsChartCard>
               <AnalyticsChartLabel text="Builder Score Distribution (from scouted projects)" />
-              <div className="h-48" data-testid="chart-builder-score-hist">
+              <div className="h-56" data-testid="chart-builder-score-hist">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={intelligence.scoreHistogram}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
+                  <BarChart data={intelligence.scoreHistogram} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.08} horizontal />
                     <XAxis dataKey="range" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                    <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                    <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} allowDecimals={false} />
                     <Tooltip content={<AnalyticsTooltip />} />
-                    <Bar dataKey="count" name="Projects" fill="#8b5cf6" opacity={0.8} />
+                    <Bar dataKey="count" name="Projects" fill="#8b5cf6" opacity={0.85} radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -649,28 +652,27 @@ export function AnalyticsIntelligencePanel() {
           {intelligence?.credentialDepth && intelligence.credentialDepth.length > 0 && (
             <AnalyticsChartCard>
               <AnalyticsChartLabel text="Credential Depth — median values for builders with vs without tokens" />
-              <div className="h-72" data-testid="chart-credential-depth">
+              <div className="h-80" data-testid="chart-credential-depth">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={intelligence.credentialDepth} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                    <XAxis type="number" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                    <YAxis type="category" dataKey="credential" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} width={120} />
+                  <BarChart data={intelligence.credentialDepth} layout="vertical" margin={{ top: 5, right: 20, bottom: 5, left: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.08} horizontal={false} />
+                    <XAxis type="number" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={(v: number) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)} />
+                    <YAxis type="category" dataKey="credential" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} width={130} />
                     <Tooltip content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;
                       const d = payload[0]?.payload as { credential: string; successMedian: number; nonSuccessMedian: number; successP75: number; nonSuccessP75: number; successCount: number; nonSuccessCount: number };
                       return (
-                        <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
-                          <p className="font-medium">{d?.credential}</p>
-                          <p className="text-muted-foreground">Successful median: {d?.successMedian.toLocaleString()} (n={d?.successCount})</p>
-                          <p className="text-muted-foreground">Non-successful median: {d?.nonSuccessMedian.toLocaleString()} (n={d?.nonSuccessCount})</p>
-                          <p className="text-muted-foreground">Successful P75: {d?.successP75.toLocaleString()}</p>
-                          <p className="text-muted-foreground">Non-successful P75: {d?.nonSuccessP75.toLocaleString()}</p>
+                        <div className="bg-background/95 border border-foreground/10 p-3 text-xs font-mono shadow-lg backdrop-blur-sm space-y-1">
+                          <p className="font-medium text-sm">{d?.credential}</p>
+                          <p className="text-muted-foreground">With token median: <span className="text-emerald-500 font-medium">{d?.successMedian.toLocaleString()}</span> (n={d?.successCount})</p>
+                          <p className="text-muted-foreground">Without token median: <span className="text-foreground">{d?.nonSuccessMedian.toLocaleString()}</span> (n={d?.nonSuccessCount})</p>
+                          <p className="text-muted-foreground">P75: {d?.successP75.toLocaleString()} / {d?.nonSuccessP75.toLocaleString()}</p>
                         </div>
                       );
                     }} />
-                    <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
-                    <Bar dataKey="successMedian" name="With Token (median)" fill="#10b981" opacity={0.8} />
-                    <Bar dataKey="nonSuccessMedian" name="Without Token (median)" fill="#94a3b8" opacity={0.6} />
+                    <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace" }} />
+                    <Bar dataKey="successMedian" name="With Token (median)" fill="#10b981" opacity={0.85} radius={[0, 3, 3, 0]} />
+                    <Bar dataKey="nonSuccessMedian" name="Without Token (median)" fill="#94a3b8" opacity={0.5} radius={[0, 3, 3, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -730,25 +732,25 @@ export function AnalyticsIntelligencePanel() {
             <>
               <AnalyticsChartCard>
                 <AnalyticsChartLabel text="Rising Stars — Radar Score Breakdown" />
-                <div className="h-72" data-testid="chart-radar-scores">
+                <div className="h-80" data-testid="chart-radar-scores">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={talentRadar.risingStars.slice(0, 15)} layout="vertical">
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                      <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                      <YAxis type="category" dataKey="builderName" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} width={120} />
+                    <BarChart data={talentRadar.risingStars.slice(0, 15)} layout="vertical" margin={{ top: 5, right: 20, bottom: 5, left: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.08} horizontal={false} />
+                      <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickCount={6} />
+                      <YAxis type="category" dataKey="builderName" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} width={130} />
                       <Tooltip content={({ active, payload }) => {
                         if (!active || !payload?.length) return null;
                         const d = payload[0]?.payload as TalentRadarStarItem;
                         return (
-                          <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
-                            <p className="font-medium">{d?.builderName}</p>
-                            <p className="text-muted-foreground">Radar Score: {d?.radarScore}</p>
-                            <p className="text-muted-foreground">Confidence: {d?.confidence} ({d?.confidencePercent}%)</p>
+                          <div className="bg-background/95 border border-foreground/10 p-3 text-xs font-mono shadow-lg backdrop-blur-sm space-y-1">
+                            <p className="font-medium text-sm">{d?.builderName}</p>
+                            <p className="text-muted-foreground">Radar Score: <span className="text-emerald-500 font-medium">{d?.radarScore}</span></p>
+                            <p className="text-muted-foreground">Confidence: <span className="text-foreground">{d?.confidence} ({d?.confidencePercent}%)</span></p>
                             <p className="text-muted-foreground">Strength: {d?.components.currentStrength} | Momentum: {d?.components.trajectoryMomentum}</p>
                           </div>
                         );
                       }} />
-                      <Bar dataKey="radarScore" name="Radar Score" fill="#10b981" opacity={0.8} />
+                      <Bar dataKey="radarScore" name="Radar Score" fill="#10b981" opacity={0.85} radius={[0, 4, 4, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -874,12 +876,12 @@ export function AnalyticsIntelligencePanel() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <AnalyticsChartCard>
               <AnalyticsChartLabel text="Pipeline Status Breakdown" />
-              <div className="h-56" data-testid="chart-status-pie">
+              <div className="h-60" data-testid="chart-status-pie">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
-                    <Pie data={scoutStatusData} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={2} dataKey="value" nameKey="name" label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
+                    <Pie data={scoutStatusData} cx="50%" cy="50%" innerRadius={45} outerRadius={80} paddingAngle={3} dataKey="value" nameKey="name" label={({ name, value, percent }) => `${name} (${value}) ${(percent * 100).toFixed(0)}%`} fontSize={10}>
                       {scoutStatusData.map((_, i) => (
-                        <Cell key={i} fill={ANALYTICS_COLORS[i % ANALYTICS_COLORS.length]} />
+                        <Cell key={i} fill={ANALYTICS_COLORS[i % ANALYTICS_COLORS.length]} stroke="var(--color-background)" strokeWidth={2} />
                       ))}
                     </Pie>
                     <Tooltip content={<AnalyticsTooltip />} />
@@ -890,14 +892,14 @@ export function AnalyticsIntelligencePanel() {
 
             <AnalyticsChartCard>
               <AnalyticsChartLabel text="Score Distribution" />
-              <div className="h-56" data-testid="chart-score-dist">
+              <div className="h-60" data-testid="chart-score-dist">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={scoutScoreDistribution}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
+                  <BarChart data={scoutScoreDistribution} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.08} />
                     <XAxis dataKey="range" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                    <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                    <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} allowDecimals={false} />
                     <Tooltip content={<AnalyticsTooltip />} />
-                    <Bar dataKey="count" name="Projects" fill="#10b981" opacity={0.8} />
+                    <Bar dataKey="count" name="Projects" fill="#10b981" opacity={0.85} radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -906,16 +908,16 @@ export function AnalyticsIntelligencePanel() {
 
           <AnalyticsChartCard>
             <AnalyticsChartLabel text="Builder Pipeline Funnel — scouted to conviction market participant" />
-            <div className="h-48" data-testid="chart-funnel">
+            <div className="h-56" data-testid="chart-funnel">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={pipelineFunnel} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                  <XAxis type="number" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                  <YAxis type="category" dataKey="stage" tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} width={80} />
+                <BarChart data={pipelineFunnel} layout="vertical" margin={{ top: 5, right: 20, bottom: 5, left: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.08} horizontal={false} />
+                  <XAxis type="number" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} allowDecimals={false} />
+                  <YAxis type="category" dataKey="stage" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} width={90} />
                   <Tooltip content={<AnalyticsTooltip />} />
-                  <Bar dataKey="count" name="Count">
+                  <Bar dataKey="count" name="Count" radius={[0, 4, 4, 0]}>
                     {pipelineFunnel.map((_, i) => (
-                      <Cell key={i} fill={ANALYTICS_COLORS[i]} opacity={0.8} />
+                      <Cell key={i} fill={ANALYTICS_COLORS[i]} opacity={0.85} />
                     ))}
                   </Bar>
                 </BarChart>
