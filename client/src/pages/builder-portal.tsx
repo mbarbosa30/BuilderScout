@@ -48,6 +48,10 @@ import {
   Award,
   Target,
   Bot,
+  Lock,
+  Unlock,
+  LineChart,
+  ArrowUpDown,
 } from "lucide-react";
 
 interface BuilderProfile {
@@ -588,7 +592,8 @@ export default function BuilderPortal() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"dashboard" | "projects" | "community" | "assistant" | "settings">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "projects" | "market" | "community" | "assistant" | "settings">("dashboard");
+  const [marketSort, setMarketSort] = useState<{ col: string; dir: "asc" | "desc" }>({ col: "score", dir: "desc" });
   const [assistantMode, setAssistantMode] = useState<"advisor" | "bankr">("advisor");
   const [communityView, setCommunityView] = useState<"feed" | "leaderboard" | "notifications">("feed");
   const [showAllBuilders, setShowAllBuilders] = useState(false);
@@ -683,6 +688,87 @@ export default function BuilderPortal() {
   });
 
   const latestSnapshot = snapshots?.length ? snapshots[snapshots.length - 1] : null;
+
+  interface MarketLeaderboardEntry {
+    stats: { id: number; builderId: number; totalScoutLocked: number; totalShares: number; sharePrice: number; normalizedScore: number; backersCount: number; updatedAt: string };
+    builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null };
+  }
+
+  interface MarketOverview {
+    totalScoutLocked: number;
+    totalBuilders: number;
+    totalPositions: number;
+    topGainers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
+    topLosers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
+  }
+
+  interface MarketPosition {
+    position: { id: number; userId: string; builderId: number; shares: number; totalScoutLocked: number; avgEntryPrice: number; createdAt: string; updatedAt: string };
+    builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null };
+    currentPrice: number;
+    currentValue: number;
+    pnl: number;
+    pnlPercent: number;
+  }
+
+  const { data: marketLeaderboard = [], isLoading: marketLeaderboardLoading } = useQuery<MarketLeaderboardEntry[]>({
+    queryKey: ["/api/market/leaderboard"],
+    queryFn: async () => {
+      const res = await fetch("/api/market/leaderboard?limit=100", { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: activeTab === "market" || activeTab === "dashboard",
+    staleTime: 60_000,
+  });
+
+  const { data: marketOverview } = useQuery<MarketOverview>({
+    queryKey: ["/api/market/overview"],
+    queryFn: async () => {
+      const res = await fetch("/api/market/overview", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: activeTab === "market" || activeTab === "dashboard",
+    staleTime: 60_000,
+  });
+
+  const { data: marketBalance } = useQuery<{ balance: number }>({
+    queryKey: ["/api/market/balance"],
+    queryFn: async () => {
+      const res = await fetch("/api/market/balance", { credentials: "include" });
+      if (!res.ok) return { balance: 0 };
+      return res.json();
+    },
+    enabled: activeTab === "market",
+  });
+
+  const { data: marketPositions = [] } = useQuery<MarketPosition[]>({
+    queryKey: ["/api/market/positions"],
+    queryFn: async () => {
+      const res = await fetch("/api/market/positions", { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: activeTab === "market",
+  });
+
+  const sortedLeaderboard = [...marketLeaderboard].sort((a, b) => {
+    const dir = marketSort.dir === "asc" ? 1 : -1;
+    switch (marketSort.col) {
+      case "name": return dir * a.builder.displayName.localeCompare(b.builder.displayName);
+      case "code": return dir * (a.builder.builderCode ?? "").localeCompare(b.builder.builderCode ?? "");
+      case "price": return dir * (a.stats.sharePrice - b.stats.sharePrice);
+      case "locked": return dir * (a.stats.totalScoutLocked - b.stats.totalScoutLocked);
+      case "score": return dir * (a.stats.normalizedScore - b.stats.normalizedScore);
+      case "backers": return dir * (a.stats.backersCount - b.stats.backersCount);
+      default: return dir * (a.stats.normalizedScore - b.stats.normalizedScore);
+    }
+  });
+
+  const toggleSort = (col: string) => {
+    setMarketSort(prev => prev.col === col ? { col, dir: prev.dir === "asc" ? "desc" : "asc" } : { col, dir: "desc" });
+  };
 
   const refreshMutation = useMutation({
     mutationFn: async () => {
@@ -1244,9 +1330,10 @@ export default function BuilderPortal() {
 
   const unreadCount = notificationsData?.unreadCount || 0;
 
-  const navItems: Array<{ key: "dashboard" | "projects" | "community" | "assistant" | "settings"; label: string; icon: typeof User; badge?: number }> = [
+  const navItems: Array<{ key: "dashboard" | "projects" | "market" | "community" | "assistant" | "settings"; label: string; icon: typeof User; badge?: number }> = [
     { key: "dashboard", label: "Dashboard", icon: User },
     { key: "projects", label: "Projects", icon: FolderOpen },
+    { key: "market", label: "Market", icon: LineChart },
     { key: "community", label: "Community", icon: Users, badge: unreadCount },
     { key: "assistant", label: "AI Assistant", icon: Sparkles },
     { key: "settings", label: "Settings", icon: Settings },
@@ -2122,6 +2209,64 @@ export default function BuilderPortal() {
                     </section>
                   )}
 
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-market-leaders">
+                    <div className="flex items-center justify-between mb-4">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                        <LineChart className="h-4 w-4" /> Market Leaders
+                      </h2>
+                      <button onClick={() => setActiveTab("market")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-500 hover:text-emerald-400 flex items-center gap-1 transition-colors" data-testid="link-view-market">
+                        View Market <ArrowRight className="h-3 w-3" />
+                      </button>
+                    </div>
+                    {marketLeaderboardLoading ? (
+                      <div className="space-y-2">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                          <div key={i} className="h-8 bg-foreground/5 animate-pulse" />
+                        ))}
+                      </div>
+                    ) : marketLeaderboard.length === 0 ? (
+                      <p className="text-xs text-muted-foreground font-mono" data-testid="text-no-market-data">No market data available yet.</p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs font-mono">
+                          <thead>
+                            <tr className="border-b border-foreground/10">
+                              <th className="text-left py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium w-8">#</th>
+                              <th className="text-left py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Builder</th>
+                              <th className="text-left py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium hidden sm:table-cell">Code</th>
+                              <th className="text-right py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Price</th>
+                              <th className="text-right py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium hidden sm:table-cell">Locked</th>
+                              <th className="text-right py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Score</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {marketLeaderboard.slice(0, 10).map((entry, idx) => (
+                              <tr key={entry.stats.builderId} className="border-b border-foreground/5 hover:bg-foreground/[0.02] cursor-pointer transition-colors" onClick={() => window.open(`/builders/${entry.stats.builderId}`, "_blank")} data-testid={`row-market-leader-${entry.stats.builderId}`}>
+                                <td className="py-2 text-muted-foreground">{idx + 1}</td>
+                                <td className="py-2">
+                                  <div className="flex items-center gap-2">
+                                    {entry.builder.imageUrl ? (
+                                      <img src={entry.builder.imageUrl} alt="" className="h-5 w-5 rounded-full object-cover" />
+                                    ) : (
+                                      <div className="h-5 w-5 rounded-full bg-emerald-500/20 flex items-center justify-center text-[8px] font-bold text-emerald-500">{entry.builder.displayName.charAt(0)}</div>
+                                    )}
+                                    <span className="truncate max-w-[120px]">{entry.builder.displayName}</span>
+                                  </div>
+                                </td>
+                                <td className="py-2 hidden sm:table-cell">
+                                  {entry.builder.builderCode && <span className="bg-foreground/5 px-1.5 py-0.5 text-[9px] text-muted-foreground">{entry.builder.builderCode}</span>}
+                                </td>
+                                <td className="py-2 text-right text-emerald-500">{entry.stats.sharePrice.toFixed(3)}</td>
+                                <td className="py-2 text-right hidden sm:table-cell">{Math.round(entry.stats.totalScoutLocked).toLocaleString()}</td>
+                                <td className="py-2 text-right">{entry.stats.normalizedScore.toFixed(2)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+
                   <div className="border-t border-foreground/10 pt-4 mt-2">
                     <h3 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
                       <DollarSign className="h-4 w-4" /> Earnings
@@ -2519,6 +2664,138 @@ export default function BuilderPortal() {
                       </p>
                     )}
                   </section>
+                </>
+              )}
+
+              {activeTab === "market" && (
+                <>
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-market-overview">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                      <LineChart className="h-4 w-4" /> Conviction Market
+                    </h2>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+                      <div className="border border-border p-3" data-testid="stat-total-locked">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Total SCOUT Locked</p>
+                        <p className="font-mono text-lg font-bold text-emerald-500">{marketOverview ? Math.round(marketOverview.totalScoutLocked).toLocaleString() : "—"}</p>
+                      </div>
+                      <div className="border border-border p-3" data-testid="stat-builders-listed">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Builders Listed</p>
+                        <p className="font-mono text-lg font-bold">{marketOverview?.totalBuilders ?? "—"}</p>
+                      </div>
+                      <div className="border border-border p-3" data-testid="stat-your-balance">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Your Balance</p>
+                        <p className="font-mono text-lg font-bold">{marketBalance ? Math.round(marketBalance.balance).toLocaleString() : "—"} <span className="text-xs text-muted-foreground">SCOUT</span></p>
+                      </div>
+                      <div className="border border-border p-3" data-testid="stat-your-positions">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Your Positions</p>
+                        <p className="font-mono text-lg font-bold">{marketPositions.length}</p>
+                      </div>
+                    </div>
+
+                    {marketLeaderboardLoading ? (
+                      <div className="space-y-2">
+                        {Array.from({ length: 8 }).map((_, i) => (
+                          <div key={i} className="h-10 bg-foreground/5 animate-pulse" />
+                        ))}
+                      </div>
+                    ) : sortedLeaderboard.length === 0 ? (
+                      <div className="text-center py-12" data-testid="text-market-empty">
+                        <LineChart className="h-8 w-8 mx-auto mb-3 text-muted-foreground/40" />
+                        <p className="text-sm text-muted-foreground font-mono">No builders in the market yet.</p>
+                        <p className="text-xs text-muted-foreground/60 mt-1">Builders need a builder code to appear in the conviction market.</p>
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto -mx-4 sm:mx-0">
+                        <table className="w-full text-xs font-mono min-w-[640px]" data-testid="table-market-stock">
+                          <thead>
+                            <tr className="border-b border-foreground/10">
+                              <th className="text-left py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium w-8">#</th>
+                              <th className="text-left py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("name")}>
+                                <span className="flex items-center gap-1">Builder {marketSort.col === "name" && <ArrowUpDown className="h-3 w-3" />}</span>
+                              </th>
+                              <th className="text-left py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("code")}>
+                                <span className="flex items-center gap-1">Code {marketSort.col === "code" && <ArrowUpDown className="h-3 w-3" />}</span>
+                              </th>
+                              <th className="text-right py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("price")}>
+                                <span className="flex items-center gap-1 justify-end">Price {marketSort.col === "price" && <ArrowUpDown className="h-3 w-3" />}</span>
+                              </th>
+                              <th className="text-right py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("locked")}>
+                                <span className="flex items-center gap-1 justify-end">SCOUT Locked {marketSort.col === "locked" && <ArrowUpDown className="h-3 w-3" />}</span>
+                              </th>
+                              <th className="text-right py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("score")}>
+                                <span className="flex items-center gap-1 justify-end">Score {marketSort.col === "score" && <ArrowUpDown className="h-3 w-3" />}</span>
+                              </th>
+                              <th className="text-right py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("backers")}>
+                                <span className="flex items-center gap-1 justify-end">Backers {marketSort.col === "backers" && <ArrowUpDown className="h-3 w-3" />}</span>
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {sortedLeaderboard.map((entry, idx) => {
+                              const priceAboveBase = entry.stats.sharePrice > 1;
+                              return (
+                                <tr key={entry.stats.builderId} className="border-b border-foreground/5 hover:bg-foreground/[0.03] cursor-pointer transition-colors" onClick={() => window.open(`/builders/${entry.stats.builderId}`, "_blank")} data-testid={`row-market-builder-${entry.stats.builderId}`}>
+                                  <td className="py-2.5 px-2 text-muted-foreground">{idx + 1}</td>
+                                  <td className="py-2.5 px-2">
+                                    <div className="flex items-center gap-2">
+                                      {entry.builder.imageUrl ? (
+                                        <img src={entry.builder.imageUrl} alt="" className="h-6 w-6 rounded-full object-cover shrink-0" />
+                                      ) : (
+                                        <div className="h-6 w-6 rounded-full bg-emerald-500/20 flex items-center justify-center text-[9px] font-bold text-emerald-500 shrink-0">{entry.builder.displayName.charAt(0)}</div>
+                                      )}
+                                      <div className="min-w-0">
+                                        <p className="truncate max-w-[140px] font-medium">{entry.builder.displayName}</p>
+                                        {entry.builder.twitterHandle && <p className="text-[9px] text-muted-foreground/60 truncate">@{entry.builder.twitterHandle}</p>}
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="py-2.5 px-2">
+                                    {entry.builder.builderCode && <span className="bg-foreground/5 border border-foreground/10 px-1.5 py-0.5 text-[9px] text-muted-foreground tracking-wider">{entry.builder.builderCode}</span>}
+                                  </td>
+                                  <td className={`py-2.5 px-2 text-right font-medium ${priceAboveBase ? "text-emerald-500" : "text-red-400"}`}>{entry.stats.sharePrice.toFixed(3)}</td>
+                                  <td className="py-2.5 px-2 text-right">{Math.round(entry.stats.totalScoutLocked).toLocaleString()}</td>
+                                  <td className="py-2.5 px-2 text-right font-medium">{entry.stats.normalizedScore.toFixed(2)}</td>
+                                  <td className="py-2.5 px-2 text-right">{entry.stats.backersCount}</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+
+                  {marketPositions.length > 0 && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-my-positions">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                        <Wallet className="h-4 w-4" /> Your Positions
+                      </h2>
+                      <div className="space-y-3">
+                        {marketPositions.map((pos) => (
+                          <div key={pos.position.id} className="border border-foreground/10 p-3 flex items-center justify-between gap-3" data-testid={`card-position-${pos.position.builderId}`}>
+                            <div className="flex items-center gap-3 min-w-0">
+                              {pos.builder.imageUrl ? (
+                                <img src={pos.builder.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover shrink-0" />
+                              ) : (
+                                <div className="h-8 w-8 rounded-full bg-emerald-500/20 flex items-center justify-center text-xs font-bold text-emerald-500 shrink-0">{pos.builder.displayName.charAt(0)}</div>
+                              )}
+                              <div className="min-w-0">
+                                <p className="font-mono text-sm font-medium truncate">{pos.builder.displayName}</p>
+                                <p className="font-mono text-[10px] text-muted-foreground">{pos.position.shares.toFixed(1)} shares · avg {pos.position.avgEntryPrice.toFixed(3)}</p>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p className="font-mono text-sm font-medium">{pos.currentValue.toFixed(1)} <span className="text-xs text-muted-foreground">SCOUT</span></p>
+                              <p className={`font-mono text-[10px] flex items-center justify-end gap-0.5 ${pos.pnl >= 0 ? "text-emerald-500" : "text-red-400"}`}>
+                                {pos.pnl >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                                {pos.pnl >= 0 ? "+" : ""}{pos.pnl.toFixed(1)} ({pos.pnlPercent >= 0 ? "+" : ""}{pos.pnlPercent.toFixed(1)}%)
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
                 </>
               )}
 
