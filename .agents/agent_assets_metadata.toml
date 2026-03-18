@@ -1,0 +1,26 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "9I96k92TmguD58nflaTp1"
+uri = "file://attached_assets/logo-v1-compass-block.png"
+type = "image"
+title = "V1 — Compass Block"
+
+[[outputs]]
+id = "O399dw4KlK_RLma5u-CGU"
+uri = "file://attached_assets/logo-v2-telescope-hex.png"
+type = "image"
+title = "V2 — Hex Blocks"
+
+[[outputs]]
+id = "tMTbI6yzmjSJv_fL_JJbr"
+uri = "file://attached_assets/logo-v3-shield-scan.png"
+type = "image"
+title = "V3 — Shield Scan"
+
+[[outputs]]
+id = "MIc-adWQ05jV-d54YAxYT"
+uri = "file://attached_assets/logo-v4-monogram.png"
+type = "image"
+title = "V4 — BS Monogram"
