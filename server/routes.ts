@@ -2873,6 +2873,18 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/market/admin/seed-pool", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const { builderId, amount } = req.body;
+      if (builderId == null || amount == null) return res.status(400).json({ error: "builderId and amount required" });
+      if (Number(amount) <= 0) return res.status(400).json({ error: "Amount must be positive" });
+      const result = await talentMarket.adminSeedBuilderPool(Number(builderId), Number(amount));
+      res.json(result);
+    } catch (err: unknown) {
+      res.status(400).json({ error: (err instanceof Error ? err.message : "Failed to seed pool") });
+    }
+  });
+
   app.post("/api/market/admin/adjust-balance", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const { userId, amount, reason } = req.body;

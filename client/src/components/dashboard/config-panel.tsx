@@ -381,6 +381,8 @@ export function ConfigPanel({ configData, updateConfig, isAdmin }: ConfigPanelPr
           </div>
         </div>
 
+        {isAdmin && <SeedMarketSection />}
+
       </div>
 
       <div className={`sticky bottom-0 z-10 max-w-4xl border-t border-foreground/10 pt-4 pb-4 bg-background transition-all ${hasUnsavedChanges ? 'border-t-primary/50' : ''}`}>
@@ -755,6 +757,168 @@ function UserManagement() {
             </div>
           )}
       </div>
+    </div>
+  );
+}
+
+interface SeedBuilder {
+  id: number;
+  displayName: string;
+  builderCode: string | null;
+  score: number | null;
+}
+
+function SeedMarketSection() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [selectedBuilderId, setSelectedBuilderId] = useState<number | null>(null);
+  const [seedAmount, setSeedAmount] = useState("");
+  const [showConfirm, setShowConfirm] = useState(false);
+
+  const { data: buildersData } = useQuery<SeedBuilder[]>({
+    queryKey: ["/api/builders", "seed-list"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/builders?limit=500");
+      return res.json();
+    },
+  });
+
+  const builders = useMemo(() => {
+    return (buildersData || []).filter((b: SeedBuilder) => b.builderCode);
+  }, [buildersData]);
+
+  const selectedBuilder = builders.find((b: SeedBuilder) => b.id === selectedBuilderId);
+
+  const seedMutation = useMutation({
+    mutationFn: (data: { builderId: number; amount: number }) =>
+      apiRequest("POST", "/api/market/admin/seed-pool", data).then(r => r.json()),
+    onSuccess: (data) => {
+      toast({
+        title: "Pool seeded",
+        description: `${seedAmount} SCOUT added to ${selectedBuilder?.displayName}'s pool. New price: ${data.stats.sharePrice.toFixed(4)}`,
+      });
+      setSeedAmount("");
+      setSelectedBuilderId(null);
+      setShowConfirm(false);
+      queryClient.invalidateQueries({ queryKey: ["/api/market"] });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Seed failed", description: err.message, variant: "destructive" });
+      setShowConfirm(false);
+    },
+  });
+
+  const handleSeed = () => {
+    if (selectedBuilderId == null || !seedAmount) return;
+    seedMutation.mutate({ builderId: selectedBuilderId, amount: parseFloat(seedAmount) });
+  };
+
+  return (
+    <div id="config-seed-market" className="border-t border-foreground/10 py-6 scroll-mt-20">
+      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Seed Market Pool</p>
+      <p className="text-xs text-muted-foreground mb-4">
+        Add SCOUT directly to a builder's conviction market pool. This creates liquidity without going through the normal lock flow. Logged as "admin_seed" for auditability.
+      </p>
+      <div className="space-y-4 max-w-lg">
+        <div className="space-y-2">
+          <Label className="text-sm">Builder</Label>
+          <select
+            value={selectedBuilderId ?? ""}
+            onChange={(e) => setSelectedBuilderId(e.target.value ? Number(e.target.value) : null)}
+            className="w-full h-9 px-3 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-primary"
+            data-testid="select-seed-builder"
+          >
+            <option value="">Select a builder...</option>
+            {builders.map((b: SeedBuilder) => (
+              <option key={b.id} value={b.id}>
+                {b.displayName} ({b.builderCode}) — Score: {b.score ?? "N/A"}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-2">
+          <Label className="text-sm">SCOUT Amount</Label>
+          <Input
+            type="number"
+            value={seedAmount}
+            onChange={(e) => setSeedAmount(e.target.value)}
+            placeholder="10000"
+            min="1"
+            step="any"
+            className="h-9 text-sm font-mono"
+            data-testid="input-seed-amount"
+          />
+        </div>
+        <div className="flex gap-2">
+          {[1000, 5000, 10000, 50000].map(v => (
+            <button
+              key={v}
+              onClick={() => setSeedAmount(String(v))}
+              className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/10 rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
+              data-testid={`button-seed-preset-${v}`}
+            >
+              {(v / 1000).toFixed(0)}K
+            </button>
+          ))}
+        </div>
+        <Button
+          onClick={() => setShowConfirm(true)}
+          disabled={!selectedBuilderId || !seedAmount || parseFloat(seedAmount) <= 0}
+          className="w-full"
+          data-testid="button-seed-pool"
+        >
+          Seed Pool
+        </Button>
+      </div>
+
+      {showConfirm && selectedBuilder && parseFloat(seedAmount) > 0 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="dialog-confirm-seed">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowConfirm(false)} />
+          <div className="relative w-full max-w-sm mx-4 bg-background border border-foreground/10 rounded-lg shadow-xl">
+            <div className="px-4 py-3 border-b border-foreground/10">
+              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Confirm Pool Seed</h3>
+            </div>
+            <div className="p-4 space-y-3">
+              <div className="space-y-2">
+                <div className="flex justify-between font-mono text-xs">
+                  <span className="text-muted-foreground">Builder</span>
+                  <span data-testid="text-confirm-builder">{selectedBuilder.displayName}</span>
+                </div>
+                <div className="flex justify-between font-mono text-xs">
+                  <span className="text-muted-foreground">Builder Code</span>
+                  <span className="text-muted-foreground/70">{selectedBuilder.builderCode}</span>
+                </div>
+                <div className="flex justify-between font-mono text-xs">
+                  <span className="text-muted-foreground">SCOUT Amount</span>
+                  <span className="font-medium" data-testid="text-confirm-amount">{parseFloat(seedAmount).toLocaleString()} SCOUT</span>
+                </div>
+              </div>
+              <p className="font-mono text-[10px] text-muted-foreground/60 border-t border-foreground/5 pt-2">
+                This will add liquidity directly to the builder's conviction pool. The action is logged as "admin_seed" and cannot be undone.
+              </p>
+              <div className="flex gap-2 pt-1">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowConfirm(false)}
+                  className="flex-1"
+                  data-testid="button-cancel-seed"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleSeed}
+                  disabled={seedMutation.isPending}
+                  className="flex-1"
+                  data-testid="button-confirm-seed"
+                >
+                  {seedMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+                  Confirm Seed
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -62,6 +62,66 @@ export async function adminAdjustBalance(userId: string, amount: number, reason:
   return updated;
 }
 
+export async function adminSeedBuilderPool(builderId: number, amount: number): Promise<{
+  stats: BuilderMarketStats;
+  transaction: MarketTransaction;
+  sharesMinted: number;
+}> {
+  if (amount <= 0) throw new Error("Amount must be positive");
+  if (amount < 1) throw new Error("Minimum seed amount is 1 SCOUT");
+
+  const [builder] = await db.select().from(builders).where(eq(builders.id, builderId));
+  if (!builder) throw new Error("Builder not found");
+
+  return await db.transaction(async (tx) => {
+    let [stats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId)).for("update");
+    if (!stats) {
+      const [created] = await tx.insert(builderMarketStats).values({
+        builderId,
+        totalScoutLocked: 0,
+        totalShares: 0,
+        sharePrice: 1,
+        normalizedScore: 0,
+        backersCount: 0,
+      }).onConflictDoNothing().returning();
+      if (created) {
+        stats = created;
+      } else {
+        [stats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId)).for("update");
+      }
+    }
+
+    const buyPrice = stats.totalShares > 0 ? computeBuyPrice(stats.totalScoutLocked, stats.totalShares) : 1;
+    const sharesMinted = round4(amount / buyPrice);
+
+    const newTotalScout = round4(stats.totalScoutLocked + amount);
+    const newTotalShares = round4(stats.totalShares + sharesMinted);
+    const newPrice = round4(computeSharePrice(newTotalScout, newTotalShares));
+
+    await tx.update(builderMarketStats).set({
+      totalScoutLocked: newTotalScout,
+      totalShares: newTotalShares,
+      sharePrice: newPrice,
+      updatedAt: new Date(),
+    }).where(eq(builderMarketStats.id, stats.id));
+
+    const [transaction] = await tx.insert(marketTransactions).values({
+      userId: "system_admin",
+      builderId,
+      type: "admin_seed",
+      scoutAmount: amount,
+      shares: sharesMinted,
+      pricePerShare: buyPrice,
+    }).returning();
+
+    await recalculateNormalizedScores(tx);
+
+    const [updatedStats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId));
+
+    return { stats: updatedStats, transaction, sharesMinted };
+  });
+}
+
 export function computeSharePrice(totalScoutLocked: number, totalShares: number): number {
   if (totalShares <= 0 || totalScoutLocked <= 0) return 1;
   return totalScoutLocked / totalShares;
