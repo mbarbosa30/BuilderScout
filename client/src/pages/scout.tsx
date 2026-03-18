@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { PublicNav, PublicFooter } from "@/components/public-nav";
-import { useAccount, useConnect } from "wagmi";
-import { injected } from "wagmi/connectors";
+import { useAccount } from "wagmi";
+import { useAppKit } from "@reown/appkit/react";
 import {
   Swap,
   SwapAmountInput,
@@ -201,7 +201,7 @@ function SectionHeader({ title, description }: { title: string; description: str
 
 function ScoutSwapDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { isConnected } = useAccount();
-  const { connect } = useConnect();
+  const { open: openAppKit } = useAppKit();
 
   if (!open) return null;
 
@@ -224,7 +224,7 @@ function ScoutSwapDialog({ open, onClose }: { open: boolean; onClose: () => void
             <div className="text-center py-8 space-y-4">
               <p className="text-sm text-muted-foreground">Connect your wallet to swap tokens on Base.</p>
               <button
-                onClick={() => connect({ connector: injected() })}
+                onClick={() => openAppKit()}
                 className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-mono rounded transition-colors"
                 data-testid="button-connect-wallet-swap"
               >

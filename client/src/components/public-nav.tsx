@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Sun, Moon, Menu, X, Wallet, User } from "lucide-react";
-import { useAccount, useDisconnect } from "wagmi";
+import { Sun, Moon, Menu, X, Wallet, User, AlertTriangle } from "lucide-react";
+import { useAccount, useDisconnect, useSwitchChain } from "wagmi";
+import { base } from "wagmi/chains";
 import { useAppKit } from "@reown/appkit/react";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -16,11 +17,13 @@ const LINK_CLASS = "font-mono text-[11px] uppercase tracking-[0.1em] text-muted-
 
 export function PublicNav({ currentPage }: { currentPage?: string }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, chainId } = useAccount();
   const { open: openAppKit } = useAppKit();
   const { disconnect } = useDisconnect();
+  const { switchChain } = useSwitchChain();
   const { user, isAuthenticated } = useAuth();
   const isBuilder = isAuthenticated && user?.role === "builder";
+  const isWrongChain = isConnected && chainId !== base.id;
 
   return (
     <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10" data-testid="nav-public">
@@ -55,6 +58,17 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
               {link.label}
             </a>
           ))}
+          {isWrongChain && (
+            <button
+              onClick={() => switchChain({ chainId: base.id })}
+              className="h-8 px-3 sm:px-4 font-mono text-[10px] uppercase tracking-[0.1em] bg-amber-600 text-white hover:bg-amber-500 rounded-md inline-flex items-center gap-1 sm:gap-1.5 transition-colors"
+              data-testid="button-nav-switch-chain"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Switch to Base</span>
+              <span className="sm:hidden">Base</span>
+            </button>
+          )}
           <button
             onClick={() => {
               if (isConnected) {
@@ -63,7 +77,11 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
                 openAppKit();
               }
             }}
-            className="h-8 px-3 sm:px-4 font-mono text-[10px] uppercase tracking-[0.1em] bg-primary text-primary-foreground hover:bg-primary/90 rounded-md inline-flex items-center gap-1 sm:gap-1.5 transition-colors"
+            className={`h-8 px-3 sm:px-4 font-mono text-[10px] uppercase tracking-[0.1em] rounded-md inline-flex items-center gap-1 sm:gap-1.5 transition-colors ${
+              isWrongChain
+                ? "border border-amber-500/30 text-amber-400 hover:border-amber-500/50"
+                : "bg-primary text-primary-foreground hover:bg-primary/90"
+            }`}
             data-testid="button-nav-connect"
           >
             <Wallet className="h-3.5 w-3.5" />
