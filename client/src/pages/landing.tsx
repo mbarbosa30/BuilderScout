@@ -296,9 +296,8 @@ export default function Landing() {
             <div className="max-w-3xl">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6 sm:mb-8" data-testid="text-badge">Builders Infrastructure &middot; DeFi Primitive</p>
               <h1 className="text-3xl sm:text-5xl md:text-[4.5rem] font-bold tracking-[-0.03em] leading-[1.05] mb-6 sm:mb-8" data-testid="text-headline">
-                Discover builders.<br />
-                Back the best.<br />
-                <span className="font-mono text-primary">Earn as they grow.</span>
+                The Builder<br />
+                <span className="font-mono text-primary">Conviction Market.</span>
               </h1>
               <p className="text-base sm:text-lg text-muted-foreground max-w-3xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
                 Lock $SCOUT on builders you believe in. When they ship, grow, and improve — your position grows too. Fees fund builders directly, every unlock burns supply.
