@@ -938,21 +938,31 @@ export async function getEcosystemSnapshots(days: number = 30): Promise<Array<{
   activeBuilders: number;
 }>> {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-  const rows = await db.select({
-    date: sql<string>`DATE(${marketScoreHistory.recordedAt})`.as("date"),
-    avgScore: sql<number>`AVG(${marketScoreHistory.normalizedScore})`.as("avg_score"),
-    totalLocked: sql<number>`SUM(${marketScoreHistory.totalScoutLocked})`.as("total_locked"),
-    activeBuilders: sql<number>`COUNT(DISTINCT ${marketScoreHistory.builderId})`.as("active_builders"),
-  })
-    .from(marketScoreHistory)
-    .where(gte(marketScoreHistory.recordedAt, since))
-    .groupBy(sql`DATE(${marketScoreHistory.recordedAt})`)
-    .orderBy(asc(sql`DATE(${marketScoreHistory.recordedAt})`));
-  return rows.map(r => ({
+  const rows = await db.execute(sql`
+    WITH daily_latest AS (
+      SELECT DISTINCT ON (builder_id, DATE(recorded_at))
+        builder_id,
+        DATE(recorded_at) AS snap_date,
+        normalized_score,
+        total_scout_locked
+      FROM market_score_history
+      WHERE recorded_at >= ${since}
+      ORDER BY builder_id, DATE(recorded_at), recorded_at DESC
+    )
+    SELECT
+      snap_date::text AS date,
+      AVG(normalized_score) AS avg_score,
+      SUM(total_scout_locked) AS total_locked,
+      COUNT(DISTINCT builder_id) AS active_builders
+    FROM daily_latest
+    GROUP BY snap_date
+    ORDER BY snap_date ASC
+  `);
+  return (rows.rows as Array<{ date: string; avg_score: string; total_locked: string; active_builders: string }>).map(r => ({
     date: String(r.date),
-    avgScore: Number(r.avgScore) || 0,
-    totalLocked: Number(r.totalLocked) || 0,
-    activeBuilders: Number(r.activeBuilders) || 0,
+    avgScore: parseFloat(r.avg_score) || 0,
+    totalLocked: parseFloat(r.total_locked) || 0,
+    activeBuilders: parseInt(r.active_builders) || 0,
   }));
 }
 
