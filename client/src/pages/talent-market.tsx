@@ -5,6 +5,7 @@ import { usePageMeta } from "@/hooks/use-page-meta";
 import { PublicNav, PublicFooter } from "@/components/public-nav";
 import { apiRequest } from "@/lib/queryClient";
 import { formatPrice as formatPriceUsd } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   ResponsiveContainer, Tooltip, Legend, RadarChart, Radar,
@@ -207,10 +208,12 @@ function StatCard({ label, value, sub, icon: Icon, trend }: {
   );
 }
 
-function LockDialog({ builder, onClose, onLock }: {
+function LockDialog({ builder, onClose, onLock, isPending, error }: {
   builder: LeaderboardEntry | null;
   onClose: () => void;
   onLock: (builderId: number, amount: number) => void;
+  isPending?: boolean;
+  error?: string | null;
 }) {
   const [amount, setAmount] = useState("");
   if (!builder) return null;
@@ -229,7 +232,7 @@ function LockDialog({ builder, onClose, onLock }: {
             <Lock className="h-4 w-4 text-primary" />
             Lock SCOUT on {builder.builder.displayName}
           </h3>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground" data-testid="button-close-lock">×</button>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground cursor-pointer" data-testid="button-close-lock">×</button>
         </div>
         <div className="p-4 space-y-4">
           <div className="grid grid-cols-2 gap-3">
@@ -253,6 +256,7 @@ function LockDialog({ builder, onClose, onLock }: {
               data-testid="input-lock-amount"
               min="0"
               step="any"
+              disabled={isPending}
             />
             {parseFloat(amount) > 0 && (
               <div className="mt-2 space-y-1">
@@ -276,20 +280,28 @@ function LockDialog({ builder, onClose, onLock }: {
               <button
                 key={v}
                 onClick={() => setAmount(String(v))}
-                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-border rounded font-mono text-xs hover:bg-foreground/10 transition-colors cursor-pointer"
+                disabled={isPending}
+                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-border rounded font-mono text-xs hover:bg-foreground/10 transition-colors cursor-pointer disabled:opacity-40"
                 data-testid={`button-preset-${v}`}
               >
                 {v}
               </button>
             ))}
           </div>
+          {error && (
+            <p className="font-mono text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded px-3 py-2" data-testid="text-lock-error">{error}</p>
+          )}
           <button
             onClick={handleSubmit}
-            disabled={!amount || parseFloat(amount) <= 0}
-            className="w-full py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors cursor-pointer"
+            disabled={!amount || parseFloat(amount) <= 0 || isPending}
+            className="w-full py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors cursor-pointer flex items-center justify-center gap-2"
             data-testid="button-confirm-lock"
           >
-            Lock {amount || "0"} SCOUT
+            {isPending ? (
+              <><Loader2 className="h-4 w-4 animate-spin" /> Locking...</>
+            ) : (
+              <>Lock {amount || "0"} SCOUT</>
+            )}
           </button>
         </div>
       </div>
@@ -297,10 +309,12 @@ function LockDialog({ builder, onClose, onLock }: {
   );
 }
 
-function UnlockDialog({ position, onClose, onUnlock }: {
+function UnlockDialog({ position, onClose, onUnlock, isPending, error }: {
   position: PositionEntry | null;
   onClose: () => void;
   onUnlock: (builderId: number, shares: number) => void;
+  isPending?: boolean;
+  error?: string | null;
 }) {
   const [shareAmount, setShareAmount] = useState("");
   if (!position) return null;
@@ -319,7 +333,7 @@ function UnlockDialog({ position, onClose, onUnlock }: {
             <Unlock className="h-4 w-4 text-amber-500" />
             Unlock from {position.builder.displayName}
           </h3>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground" data-testid="button-close-unlock">×</button>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground cursor-pointer" data-testid="button-close-unlock">×</button>
         </div>
         <div className="p-4 space-y-4">
           <div className="grid grid-cols-3 gap-3">
@@ -350,6 +364,7 @@ function UnlockDialog({ position, onClose, onUnlock }: {
               min="0"
               max={position.position.shares}
               step="any"
+              disabled={isPending}
             />
             {parseFloat(shareAmount) > 0 && (() => {
               const gross = parseFloat(shareAmount) * position.currentPrice;
@@ -378,20 +393,28 @@ function UnlockDialog({ position, onClose, onUnlock }: {
               <button
                 key={pct}
                 onClick={() => setShareAmount(String(position.position.shares * pct / 100))}
-                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-border rounded font-mono text-xs hover:bg-foreground/10 transition-colors cursor-pointer"
+                disabled={isPending}
+                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-border rounded font-mono text-xs hover:bg-foreground/10 transition-colors cursor-pointer disabled:opacity-40"
                 data-testid={`button-sell-pct-${pct}`}
               >
                 {pct}%
               </button>
             ))}
           </div>
+          {error && (
+            <p className="font-mono text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded px-3 py-2" data-testid="text-unlock-error">{error}</p>
+          )}
           <button
             onClick={handleSubmit}
-            disabled={!shareAmount || parseFloat(shareAmount) <= 0}
-            className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors cursor-pointer"
+            disabled={!shareAmount || parseFloat(shareAmount) <= 0 || isPending}
+            className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors cursor-pointer flex items-center justify-center gap-2"
             data-testid="button-confirm-unlock"
           >
-            Sell {shareAmount || "0"} Conviction Units
+            {isPending ? (
+              <><Loader2 className="h-4 w-4 animate-spin" /> Selling...</>
+            ) : (
+              <>Sell {shareAmount || "0"} Conviction Units</>
+            )}
           </button>
         </div>
       </div>
@@ -889,6 +912,8 @@ export default function TalentMarketPage() {
   });
 
   const { user, isAuthenticated } = useAuth();
+  const { isConnected } = useAccount();
+  const { toast } = useToast();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"market" | "discover" | "positions" | "scouts" | "ecosystem">("market");
   const [searchQuery, setSearchQuery] = useState("");
@@ -1018,6 +1043,11 @@ export default function TalentMarketPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/market/builder-earnings"] });
       queryClient.invalidateQueries({ queryKey: ["/api/market/discover"] });
       setLockTarget(null);
+      toast({ title: "Locked successfully", description: "Your SCOUT has been locked on this builder." });
+    },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : "Lock failed";
+      toast({ title: "Lock failed", description: msg, variant: "destructive" });
     },
   });
 
@@ -1030,8 +1060,27 @@ export default function TalentMarketPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/market/overview"] });
       setUnlockTarget(null);
+      toast({ title: "Unlocked successfully", description: "Your conviction units have been sold." });
+    },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : "Unlock failed";
+      toast({ title: "Unlock failed", description: msg, variant: "destructive" });
     },
   });
+
+  const requireAuth = (action: () => void) => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Sign in required",
+        description: isConnected
+          ? "Your wallet is connected, but you need to sign in first. Go to the homepage and click \"Sign & Enter\"."
+          : "Connect your wallet and sign in to lock SCOUT on builders.",
+        variant: "destructive",
+      });
+      return;
+    }
+    action();
+  };
 
   const filteredLeaderboard = useMemo(() => {
     let list = leaderboard;
@@ -1341,9 +1390,9 @@ export default function TalentMarketPage() {
                             {b.twitterHandle && <p className="font-mono text-[10px] text-muted-foreground/50">@{b.twitterHandle}</p>}
                           </div>
                         </div>
-                        {!inMarket && isAuthenticated && b.builderCode && (
+                        {!inMarket && b.builderCode && (
                           <button
-                            onClick={() => setLockTarget({
+                            onClick={() => requireAuth(() => setLockTarget({
                               stats: { id: 0, builderId: b.id, totalScoutLocked: 0, totalShares: 0, sharePrice: 1, normalizedScore: 0, backersCount: 0 },
                               builder: { ...b, mainRole: b.mainRole, builderCode: b.builderCode },
                               priceChange24h: 0,
@@ -1352,14 +1401,14 @@ export default function TalentMarketPage() {
                               marketCap: 0,
                               volume24h: 0,
                               builderFeeEarned: 0,
-                            })}
-                            className="px-3 py-1 bg-primary/10 text-primary font-mono text-xs rounded hover:bg-primary/20 transition-colors"
+                            }))}
+                            className="px-3 py-1 bg-primary/10 text-primary font-mono text-xs rounded hover:bg-primary/20 transition-colors cursor-pointer"
                             data-testid={`button-lock-search-${b.id}`}
                           >
                             <Lock className="h-3 w-3 inline mr-1" />Lock
                           </button>
                         )}
-                        {!inMarket && isAuthenticated && !b.builderCode && (
+                        {!inMarket && !b.builderCode && (
                           <span className="font-mono text-[10px] text-muted-foreground/40 px-2">No builder code</span>
                         )}
                       </div>
@@ -1398,8 +1447,8 @@ export default function TalentMarketPage() {
                       <span className={`font-medium ${pc >= 0 ? "text-green-500" : "text-red-500"}`}>{pc >= 0 ? "+" : ""}{pc.toFixed(1)}%</span>
                       <span className="text-muted-foreground/60">{formatNum(entry.stats.totalScoutLocked)} locked</span>
                       <button
-                        onClick={() => setLockTarget(entry)}
-                        className="px-2 py-0.5 bg-primary/10 text-primary text-[10px] hover:bg-primary/20 transition-colors inline-flex items-center gap-0.5"
+                        onClick={() => requireAuth(() => setLockTarget(entry))}
+                        className="px-2 py-0.5 bg-primary/10 text-primary text-[10px] hover:bg-primary/20 transition-colors inline-flex items-center gap-0.5 cursor-pointer"
                         data-testid={`button-lock-mobile-${entry.builder.id}`}
                       >
                         <Lock className="h-2.5 w-2.5" /> Lock
@@ -1483,8 +1532,8 @@ export default function TalentMarketPage() {
                         </td>
                         <td className="py-2.5 pl-2 text-right">
                           <button
-                            onClick={() => setLockTarget(entry)}
-                            className="px-2.5 py-1 bg-primary/10 hover:bg-primary/20 text-primary text-xs rounded transition-colors inline-flex items-center gap-1 opacity-70 group-hover:opacity-100"
+                            onClick={() => requireAuth(() => setLockTarget(entry))}
+                            className="px-2.5 py-1 bg-primary/10 hover:bg-primary/20 text-primary text-xs rounded transition-colors inline-flex items-center gap-1 opacity-70 group-hover:opacity-100 cursor-pointer"
                             data-testid={`button-lock-${entry.builder.id}`}
                           >
                             <Lock className="h-3 w-3" />
@@ -1576,7 +1625,7 @@ export default function TalentMarketPage() {
                         </div>
                       )}
                       <button
-                        onClick={() => {
+                        onClick={() => requireAuth(() => {
                           const fakeEntry: LeaderboardEntry = {
                             stats: { id: 0, builderId: entry.builder.id, totalScoutLocked: 0, totalShares: 0, sharePrice: 1, normalizedScore: 0, backersCount: 0 },
                             builder: entry.builder,
@@ -1589,8 +1638,8 @@ export default function TalentMarketPage() {
                             builderFeeEarned: 0,
                           };
                           setLockTarget(fakeEntry);
-                        }}
-                        className="px-3 py-1.5 bg-primary/10 text-primary font-mono text-xs rounded hover:bg-primary/20 transition-colors flex items-center gap-1"
+                        })}
+                        className="px-3 py-1.5 bg-primary/10 text-primary font-mono text-xs rounded hover:bg-primary/20 transition-colors flex items-center gap-1 cursor-pointer"
                         data-testid={`btn-discover-lock-${entry.builder.id}`}
                       >
                         <Lock className="h-3 w-3" /> Lock
@@ -2263,8 +2312,20 @@ export default function TalentMarketPage() {
 
       <PublicFooter />
 
-      <LockDialog builder={lockTarget} onClose={() => setLockTarget(null)} onLock={(id, amt) => lockMutation.mutate({ builderId: id, amount: amt })} />
-      <UnlockDialog position={unlockTarget} onClose={() => setUnlockTarget(null)} onUnlock={(id, shares) => unlockMutation.mutate({ builderId: id, shares })} />
+      <LockDialog
+        builder={lockTarget}
+        onClose={() => { setLockTarget(null); lockMutation.reset(); }}
+        onLock={(id, amt) => lockMutation.mutate({ builderId: id, amount: amt })}
+        isPending={lockMutation.isPending}
+        error={lockMutation.isError ? ((lockMutation.error instanceof Error ? lockMutation.error.message : "Lock failed")) : null}
+      />
+      <UnlockDialog
+        position={unlockTarget}
+        onClose={() => { setUnlockTarget(null); unlockMutation.reset(); }}
+        onUnlock={(id, shares) => unlockMutation.mutate({ builderId: id, shares })}
+        isPending={unlockMutation.isPending}
+        error={unlockMutation.isError ? ((unlockMutation.error instanceof Error ? unlockMutation.error.message : "Unlock failed")) : null}
+      />
       {showDeposit && marketConfig && <DepositDialog onClose={() => setShowDeposit(false)} config={marketConfig} />}
       {showWithdraw && balance && <WithdrawDialog onClose={() => setShowWithdraw(false)} balance={balance} />}
     </div>

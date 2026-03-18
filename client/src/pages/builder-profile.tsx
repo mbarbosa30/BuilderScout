@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRoute, useLocation } from "wouter";
 import { usePageMeta } from "@/hooks/use-page-meta";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import { PublicNav, PublicFooter } from "@/components/public-nav";
 import {
   ArrowLeft, ExternalLink, Shield, Code, Globe, TrendingUp,
@@ -249,6 +251,8 @@ export default function BuilderProfilePage() {
   const [, params] = useRoute("/builder/:id");
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { isAuthenticated } = useAuth();
   const builderId = params?.id;
   const [showLock, setShowLock] = useState(false);
   const [showUnlock, setShowUnlock] = useState(false);
@@ -298,6 +302,11 @@ export default function BuilderProfilePage() {
       queryClient.invalidateQueries({ queryKey: [`/api/public/builders/${builderId}/profile`] });
       setShowLock(false);
       setLockAmount("");
+      toast({ title: "Locked successfully", description: "Your SCOUT has been locked on this builder." });
+    },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : "Lock failed";
+      toast({ title: "Lock failed", description: msg, variant: "destructive" });
     },
   });
 
@@ -310,6 +319,11 @@ export default function BuilderProfilePage() {
       queryClient.invalidateQueries({ queryKey: [`/api/public/builders/${builderId}/profile`] });
       setShowUnlock(false);
       setUnlockShares("");
+      toast({ title: "Unlocked successfully", description: "Your conviction units have been sold." });
+    },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : "Unlock failed";
+      toast({ title: "Unlock failed", description: msg, variant: "destructive" });
     },
   });
 
@@ -659,8 +673,14 @@ export default function BuilderProfilePage() {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button
-                  onClick={() => setShowLock(true)}
-                  className="px-3 py-1.5 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-500 font-mono text-xs rounded transition-colors flex items-center gap-1"
+                  onClick={() => {
+                    if (!isAuthenticated) {
+                      toast({ title: "Sign in required", description: "Connect your wallet and sign in to lock SCOUT on builders.", variant: "destructive" });
+                      return;
+                    }
+                    setShowLock(true);
+                  }}
+                  className="px-3 py-1.5 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-500 font-mono text-xs rounded transition-colors flex items-center gap-1 cursor-pointer"
                   data-testid="button-profile-lock"
                 >
                   <Lock className="h-3 w-3" /> Lock SCOUT
@@ -994,14 +1014,14 @@ export default function BuilderProfilePage() {
 
       {showLock && marketStats && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-profile-lock">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => setShowLock(false)} />
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => { setShowLock(false); lockMutation.reset(); }} />
           <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0">
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2 min-w-0">
                 <Lock className="h-4 w-4 text-emerald-500 shrink-0" />
                 <span className="truncate">Lock SCOUT on {builder.displayName}</span>
               </h3>
-              <button onClick={() => setShowLock(false)} className="text-muted-foreground hover:text-foreground" data-testid="button-close-profile-lock">×</button>
+              <button onClick={() => { setShowLock(false); lockMutation.reset(); }} className="text-muted-foreground hover:text-foreground cursor-pointer" data-testid="button-close-profile-lock">×</button>
             </div>
             <div className="p-4 space-y-4 overflow-y-auto pb-[env(safe-area-inset-bottom,16px)]">
               <div className="grid grid-cols-2 gap-3">
@@ -1068,7 +1088,7 @@ export default function BuilderProfilePage() {
                 ))}
               </div>
               {lockMutation.isError && (
-                <p className="font-mono text-xs text-red-400">{(lockMutation.error as Error)?.message || "Failed to lock"}</p>
+                <p className="font-mono text-xs text-red-400" data-testid="text-lock-error">{lockMutation.error instanceof Error ? lockMutation.error.message : "Failed to lock"}</p>
               )}
               <button
                 onClick={() => {
@@ -1088,14 +1108,14 @@ export default function BuilderProfilePage() {
 
       {showUnlock && myPosition && marketStats && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-profile-unlock">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => setShowUnlock(false)} />
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => { setShowUnlock(false); unlockMutation.reset(); }} />
           <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0">
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2 min-w-0">
                 <Unlock className="h-4 w-4 text-amber-500 shrink-0" />
                 <span className="truncate">Unlock from {builder.displayName}</span>
               </h3>
-              <button onClick={() => setShowUnlock(false)} className="text-muted-foreground hover:text-foreground" data-testid="button-close-profile-unlock">×</button>
+              <button onClick={() => { setShowUnlock(false); unlockMutation.reset(); }} className="text-muted-foreground hover:text-foreground cursor-pointer" data-testid="button-close-profile-unlock">×</button>
             </div>
             <div className="p-4 space-y-4 overflow-y-auto pb-[env(safe-area-inset-bottom,16px)]">
               <div className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -1162,7 +1182,7 @@ export default function BuilderProfilePage() {
                 ))}
               </div>
               {unlockMutation.isError && (
-                <p className="font-mono text-xs text-red-400">{(unlockMutation.error as Error)?.message || "Failed to unlock"}</p>
+                <p className="font-mono text-xs text-red-400" data-testid="text-unlock-error">{unlockMutation.error instanceof Error ? unlockMutation.error.message : "Failed to unlock"}</p>
               )}
               <button
                 onClick={() => {
