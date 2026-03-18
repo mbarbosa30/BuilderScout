@@ -4,11 +4,11 @@ import { useRoute, useLocation } from "wouter";
 import {
   ArrowLeft, ExternalLink, Shield, Code, Globe, TrendingUp,
   TrendingDown, Users, Lock, BarChart3, Zap, Award, Star,
-  Github, ChevronRight,
+  Github, ChevronRight, Activity,
 } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, ResponsiveContainer,
-  Tooltip, LineChart, Line,
+  Tooltip, LineChart, Line, Legend,
 } from "recharts";
 
 interface BuilderProfileData {
@@ -80,6 +80,16 @@ interface BuilderProfileData {
   }>;
 }
 
+interface MarketScoreHistoryEntry {
+  id: number;
+  builderId: number;
+  normalizedScore: number;
+  sharePrice: number;
+  totalScoutLocked: number;
+  backersCount: number;
+  recordedAt: string;
+}
+
 const CHART_BG = "bg-foreground/[0.02] border border-foreground/8";
 
 function formatUsd(v: number | null | undefined): string {
@@ -135,7 +145,7 @@ const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?:
         <div key={i} className="flex items-center gap-2 py-0.5">
           <div className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
           <span className="text-muted-foreground/80">{entry.name}:</span>
-          <span className="font-medium">{typeof entry.value === "number" ? entry.value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : entry.value}</span>
+          <span className="font-medium">{typeof entry.value === "number" ? entry.value.toLocaleString(undefined, { maximumFractionDigits: 4 }) : entry.value}</span>
         </div>
       ))}
     </div>
@@ -169,6 +179,22 @@ export default function BuilderProfilePage() {
     enabled: !!builderId,
     refetchInterval: 60000,
   });
+
+  const { data: scoreHistory } = useQuery<MarketScoreHistoryEntry[]>({
+    queryKey: [`/api/market/history/${builderId}`],
+    enabled: !!builderId,
+    refetchInterval: 120000,
+  });
+
+  const marketChartData = useMemo(() => {
+    if (!scoreHistory?.length) return [];
+    return scoreHistory.map((entry) => ({
+      date: formatShortDate(entry.recordedAt),
+      sharePrice: entry.sharePrice,
+      scoutLocked: entry.totalScoutLocked,
+      marketScore: entry.normalizedScore,
+    }));
+  }, [scoreHistory]);
 
   const snapshotChartData = useMemo(() => {
     if (!data?.snapshots?.length) return [];
@@ -375,6 +401,37 @@ export default function BuilderProfilePage() {
             </div>
           )}
         </div>
+
+        {marketChartData.length >= 2 && (
+          <div className="mb-6" data-testid="section-market-performance">
+            <div className="flex items-center gap-2 mb-3">
+              <Activity className="h-4 w-4 text-primary" />
+              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Market Performance</h3>
+            </div>
+            <div className={`${CHART_BG} p-4`}>
+              <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-3">
+                Share Price · SCOUT Locked · Market Score (30d)
+              </p>
+              <ResponsiveContainer width="100%" height={280}>
+                <LineChart data={marketChartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                  <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} />
+                  <YAxis yAxisId="price" orientation="left" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} tickFormatter={(v) => v.toFixed(2)} label={{ value: "Price", angle: -90, position: "insideLeft", style: { fontSize: 9, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" } }} />
+                  <YAxis yAxisId="scout" orientation="right" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} tickFormatter={(v) => formatNum(v)} label={{ value: "SCOUT / Score", angle: 90, position: "insideRight", style: { fontSize: 9, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" } }} />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Legend
+                    wrapperStyle={{ fontFamily: "monospace", fontSize: 10 }}
+                    iconType="line"
+                    iconSize={10}
+                  />
+                  <Line yAxisId="price" type="monotone" dataKey="sharePrice" stroke="#10b981" strokeWidth={2} dot={false} name="Share Price (SCOUT)" />
+                  <Line yAxisId="scout" type="monotone" dataKey="scoutLocked" stroke="#3b82f6" strokeWidth={2} dot={false} name="SCOUT Locked" />
+                  <Line yAxisId="scout" type="monotone" dataKey="marketScore" stroke="#f59e0b" strokeWidth={2} dot={false} name="Market Score" />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
           {(githubData || onchainData || socialData) ? (
