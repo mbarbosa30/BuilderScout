@@ -3,10 +3,11 @@ import pg from "pg";
 import {
   scoutBalances, marketPositions, builderMarketStats,
   marketScoreHistory, marketTransactions, builders,
-  builderSnapshots, scoutTransactions,
+  builderSnapshots, scoutTransactions, campaignClaims,
   type ScoutBalance, type MarketPosition, type BuilderMarketStats,
   type MarketScoreHistory, type MarketTransaction,
   type Builder, type BuilderSnapshot, type ScoutTransaction,
+  type CampaignClaim,
 } from "@shared/schema";
 import { eq, desc, asc, and, gte, sql, count as drizzleCount } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -1375,26 +1376,37 @@ export async function requestWithdrawal(
 
 export async function adminProcessWithdrawal(
   transactionId: number,
-  txHash: string,
   adminUserId: string,
 ): Promise<ScoutTransaction> {
-  const [tx] = await db.select().from(scoutTransactions)
-    .where(and(
-      eq(scoutTransactions.id, transactionId),
-      eq(scoutTransactions.type, "withdraw"),
-      eq(scoutTransactions.status, "pending"),
-    ));
-  if (!tx) throw new Error("Pending withdrawal not found");
-
-  const [updated] = await db.update(scoutTransactions).set({
-    status: "completed",
-    txHash: txHash.toLowerCase().trim(),
+  const [locked] = await db.update(scoutTransactions).set({
+    status: "processing",
     processedBy: adminUserId,
-    processedAt: new Date(),
-  }).where(eq(scoutTransactions.id, transactionId)).returning();
+  }).where(and(
+    eq(scoutTransactions.id, transactionId),
+    eq(scoutTransactions.type, "withdraw"),
+    eq(scoutTransactions.status, "pending"),
+  )).returning();
 
-  console.log(`[withdraw] Admin ${adminUserId} processed withdrawal #${transactionId} (tx: ${txHash})`);
-  return updated;
+  if (!locked) throw new Error("Pending withdrawal not found or already being processed");
+
+  try {
+    const txHash = await sendScoutTokens(locked.walletAddress, locked.amount);
+
+    const [updated] = await db.update(scoutTransactions).set({
+      status: "completed",
+      txHash,
+      processedAt: new Date(),
+    }).where(eq(scoutTransactions.id, transactionId)).returning();
+
+    console.log(`[withdraw] Admin ${adminUserId} processed withdrawal #${transactionId} → tx: ${txHash}`);
+    return updated;
+  } catch (err: unknown) {
+    await db.update(scoutTransactions).set({
+      status: "failed",
+      errorMessage: err instanceof Error ? err.message : "Transaction send failed",
+    }).where(eq(scoutTransactions.id, transactionId));
+    throw err;
+  }
 }
 
 export async function getUserTransactions(userId: string): Promise<ScoutTransaction[]> {
@@ -1419,4 +1431,190 @@ export function getPoolWalletAddress(): string {
 
 export function getScoutTokenAddress(): string {
   return SCOUT_TOKEN_ADDRESS;
+}
+
+async function sendScoutTokens(toAddress: string, amount: number): Promise<string> {
+  const privateKey = process.env.POOL_WALLET_PRIVATE_KEY;
+  if (!privateKey) throw new Error("POOL_WALLET_PRIVATE_KEY not configured");
+  const alchemyKey = process.env.ALCHEMY_API_KEY;
+  if (!alchemyKey) throw new Error("ALCHEMY_API_KEY not configured");
+
+  const rpcUrl = `https://base-mainnet.g.alchemy.com/v2/${alchemyKey}`;
+  const pk = privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`;
+
+  const { createWalletClient, http, parseUnits, encodeFunctionData } = await import("viem");
+  const { privateKeyToAccount } = await import("viem/accounts");
+  const { base } = await import("viem/chains");
+
+  const account = privateKeyToAccount(pk as `0x${string}`);
+  const client = createWalletClient({
+    account,
+    chain: base,
+    transport: http(rpcUrl),
+  });
+
+  const transferData = encodeFunctionData({
+    abi: [{
+      name: "transfer",
+      type: "function",
+      inputs: [
+        { name: "to", type: "address" },
+        { name: "amount", type: "uint256" },
+      ],
+      outputs: [{ type: "bool" }],
+    }],
+    functionName: "transfer",
+    args: [toAddress as `0x${string}`, parseUnits(String(amount), 18)],
+  });
+
+  const txHash = await client.sendTransaction({
+    to: SCOUT_TOKEN_ADDRESS as `0x${string}`,
+    data: transferData,
+  });
+
+  console.log(`[sendScout] Sent ${amount} SCOUT to ${toAddress} → tx: ${txHash}`);
+  return txHash;
+}
+
+const CAMPAIGN_PER_USER_AMOUNT = 100000;
+const CAMPAIGN_TOTAL_ALLOCATION = 10000000;
+
+export async function getCampaignConfig() {
+  const totalClaimedResult = await db.select({
+    totalClaimed: sql<number>`COALESCE(SUM(${campaignClaims.amount}), 0)`,
+    claimantCount: drizzleCount(),
+  }).from(campaignClaims);
+
+  const totalClaimed = Number(totalClaimedResult[0]?.totalClaimed || 0);
+  const claimantCount = Number(totalClaimedResult[0]?.claimantCount || 0);
+  const remaining = CAMPAIGN_TOTAL_ALLOCATION - totalClaimed;
+
+  return {
+    enabled: remaining > 0,
+    totalAllocation: CAMPAIGN_TOTAL_ALLOCATION,
+    perUserAmount: CAMPAIGN_PER_USER_AMOUNT,
+    totalClaimed,
+    claimantCount,
+    remaining,
+  };
+}
+
+export async function checkCampaignEligibility(userId: string, walletAddress: string | null): Promise<{
+  eligible: boolean;
+  reason: string;
+  talentProfile?: { id: string; score: number | null; displayName: string };
+}> {
+  if (!walletAddress) {
+    return { eligible: false, reason: "no_wallet" };
+  }
+
+  const [existing] = await db.select().from(campaignClaims)
+    .where(eq(campaignClaims.userId, userId));
+  if (existing) {
+    return { eligible: false, reason: "already_claimed" };
+  }
+
+  const [existingWallet] = await db.select().from(campaignClaims)
+    .where(eq(campaignClaims.walletAddress, walletAddress.toLowerCase()));
+  if (existingWallet) {
+    return { eligible: false, reason: "wallet_already_claimed" };
+  }
+
+  const config = await getCampaignConfig();
+  if (!config.enabled || config.remaining < CAMPAIGN_PER_USER_AMOUNT) {
+    return { eligible: false, reason: "campaign_ended" };
+  }
+
+  const { getProfile, getScore } = await import("./talent");
+  const profile = await getProfile(walletAddress, "wallet");
+  if (!profile) {
+    return { eligible: false, reason: "no_talent_profile" };
+  }
+
+  const score = await getScore(walletAddress, "wallet");
+
+  return {
+    eligible: true,
+    reason: "eligible",
+    talentProfile: {
+      id: profile.id || walletAddress,
+      score: score?.points ?? profile.score ?? null,
+      displayName: profile.name || profile.displayName || "Builder",
+    },
+  };
+}
+
+export async function claimCampaignScout(
+  userId: string,
+  walletAddress: string,
+): Promise<CampaignClaim> {
+  const eligibility = await checkCampaignEligibility(userId, walletAddress);
+  if (!eligibility.eligible) {
+    const messages: Record<string, string> = {
+      no_wallet: "Connect a wallet first",
+      already_claimed: "You have already claimed your campaign SCOUT",
+      wallet_already_claimed: "This wallet has already been used for a campaign claim",
+      campaign_ended: "Campaign has ended or allocation is fully claimed",
+      no_talent_profile: "No Talent Protocol profile found for this wallet. Create one at passport.talentprotocol.com to qualify.",
+    };
+    throw new Error(messages[eligibility.reason] || "Not eligible");
+  }
+
+  const talentId = eligibility.talentProfile!.id;
+  const talentScore = eligibility.talentProfile!.score;
+  const normalizedWallet = walletAddress.toLowerCase();
+
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const claimResult = await client.query(
+      `INSERT INTO campaign_claims (user_id, wallet_address, amount, talent_id, talent_score)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT DO NOTHING
+       RETURNING *`,
+      [userId, normalizedWallet, CAMPAIGN_PER_USER_AMOUNT, talentId, talentScore ?? null]
+    );
+    if (claimResult.rowCount === 0) {
+      throw new Error("Already claimed (race condition prevented)");
+    }
+
+    await client.query(
+      `INSERT INTO scout_balances (user_id, balance, total_deposited, updated_at)
+       VALUES ($1, $2, $2, NOW())
+       ON CONFLICT (user_id) DO UPDATE SET
+         balance = scout_balances.balance + $2,
+         total_deposited = scout_balances.total_deposited + $2,
+         updated_at = NOW()`,
+      [userId, CAMPAIGN_PER_USER_AMOUNT]
+    );
+
+    await client.query("COMMIT");
+
+    const claim: CampaignClaim = {
+      id: claimResult.rows[0].id,
+      userId,
+      walletAddress: normalizedWallet,
+      amount: CAMPAIGN_PER_USER_AMOUNT,
+      talentId,
+      talentScore: talentScore ?? null,
+      claimedAt: claimResult.rows[0].claimed_at,
+    };
+
+    console.log(`[campaign] User ${userId} claimed ${CAMPAIGN_PER_USER_AMOUNT} SCOUT (wallet: ${walletAddress}, talent: ${talentId})`);
+    return claim;
+  } catch (err: unknown) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+    await pool.end();
+  }
+}
+
+export async function getCampaignClaimants(): Promise<CampaignClaim[]> {
+  return db.select().from(campaignClaims)
+    .orderBy(desc(campaignClaims.claimedAt))
+    .limit(100);
 }

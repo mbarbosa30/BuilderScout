@@ -2873,6 +2873,49 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/campaign/config", async (_req, res) => {
+    try {
+      const config = await talentMarket.getCampaignConfig();
+      res.json(config);
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get campaign config") });
+    }
+  });
+
+  app.get("/api/campaign/eligibility", isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const [user] = await db.select().from(users).where(eq(users.id, userId));
+      if (!user) return res.status(404).json({ error: "User not found" });
+      const result = await talentMarket.checkCampaignEligibility(userId, user.walletAddress);
+      res.json(result);
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to check eligibility") });
+    }
+  });
+
+  app.post("/api/campaign/claim", isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const [user] = await db.select().from(users).where(eq(users.id, userId));
+      if (!user) return res.status(404).json({ error: "User not found" });
+      if (!user.walletAddress) return res.status(400).json({ error: "Connect a wallet first" });
+      const claim = await talentMarket.claimCampaignScout(userId, user.walletAddress);
+      res.json(claim);
+    } catch (err: unknown) {
+      res.status(400).json({ error: (err instanceof Error ? err.message : "Failed to claim campaign SCOUT") });
+    }
+  });
+
+  app.get("/api/campaign/admin/claimants", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const claimants = await talentMarket.getCampaignClaimants();
+      res.json(claimants);
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get claimants") });
+    }
+  });
+
   app.post("/api/market/admin/seed-pool", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const { builderId, amount } = req.body;
@@ -3092,13 +3135,11 @@ export async function registerRoutes(
 
   app.post("/api/market/admin/process-withdrawal", isAuthenticated, isAdmin, async (req, res) => {
     try {
-      const { transactionId, txHash } = req.body;
+      const { transactionId } = req.body;
       const numId = Number(transactionId);
       if (!Number.isFinite(numId)) return res.status(400).json({ error: "transactionId is required" });
-      if (!txHash || typeof txHash !== "string") return res.status(400).json({ error: "txHash is required" });
-      if (!/^0x[a-fA-F0-9]{64}$/.test(txHash)) return res.status(400).json({ error: "Invalid transaction hash format" });
       const adminUserId = req.session.userId!;
-      const result = await talentMarket.adminProcessWithdrawal(numId, txHash, adminUserId);
+      const result = await talentMarket.adminProcessWithdrawal(numId, adminUserId);
       res.json(result);
     } catch (err: unknown) {
       res.status(400).json({ error: (err instanceof Error ? err.message : "Failed to process withdrawal") });

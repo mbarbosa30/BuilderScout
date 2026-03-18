@@ -135,6 +135,21 @@ interface MarketConfig {
   chainId: number;
 }
 
+interface CampaignConfig {
+  enabled: boolean;
+  totalAllocation: number;
+  perUserAmount: number;
+  totalClaimed: number;
+  claimantCount: number;
+  remaining: number;
+}
+
+interface CampaignEligibility {
+  eligible: boolean;
+  reason: string;
+  talentProfile?: { id: string; score: number | null; displayName: string };
+}
+
 function formatNum(v: number): string {
   if (Math.abs(v) >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
   if (Math.abs(v) >= 1e3) return `${(v / 1e3).toFixed(1)}K`;
@@ -1008,10 +1023,28 @@ export default function TalentMarketPage() {
     enabled: isAuthenticated,
   });
 
+  const { data: campaignConfig } = useQuery<CampaignConfig>({
+    queryKey: ["/api/campaign/config"],
+  });
+
+  const { data: campaignEligibility, refetch: refetchEligibility } = useQuery<CampaignEligibility>({
+    queryKey: ["/api/campaign/eligibility"],
+    enabled: isAuthenticated,
+  });
+
   const claimMutation = useMutation({
     mutationFn: () => apiRequest("POST", "/api/market/claim"),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
+    },
+  });
+
+  const campaignClaimMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/campaign/claim"),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaign/eligibility"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaign/config"] });
     },
   });
 
@@ -1100,16 +1133,6 @@ export default function TalentMarketPage() {
                 <span className="font-semibold text-emerald-500" data-testid="text-scout-balance">{formatNum(balance.balance)} SCOUT</span>
               </div>
               <div className="flex items-center gap-1.5">
-                {!balance.lastClaimedAt && (
-                  <button
-                    onClick={() => claimMutation.mutate()}
-                    disabled={claimMutation.isPending}
-                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs rounded transition-colors"
-                    data-testid="button-claim-scout"
-                  >
-                    {claimMutation.isPending ? "Claiming..." : "Claim 1,000 SCOUT"}
-                  </button>
-                )}
                 <button
                   onClick={() => setShowDeposit(true)}
                   className="px-3 py-1.5 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-500 font-mono text-xs rounded transition-colors flex items-center gap-1"
@@ -1143,11 +1166,101 @@ export default function TalentMarketPage() {
             trend={totalPortfolioValue > 0 ? (totalPnl / totalPortfolioValue) * 100 : null}
           />
         </div>
-        <div className="grid grid-cols-3 gap-4 mb-8">
+        <div className="grid grid-cols-3 gap-4 mb-5">
           <StatCard label="24h Volume" value={`${formatNum(overview?.volume24h || 0)} SCOUT`} icon={BarChart3} sub="Global pool lock + unlock flow" />
           <StatCard label="Builder Fees" value={`${formatNum(overview?.totalBuilderFees || 0)} SCOUT`} icon={Wallet} sub="Total earned by builders" />
           <StatCard label="SCOUT Burned" value={`${formatNum(overview?.totalBurned || 0)} SCOUT`} icon={Flame} sub="Permanently removed" />
         </div>
+
+        {campaignConfig?.enabled && (
+          <div className="mb-6 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-4" data-testid="campaign-banner">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-1">
+                  <Zap className="h-4 w-4 text-emerald-500" />
+                  <h3 className="font-mono text-sm font-semibold text-emerald-500 uppercase tracking-wide">Free SCOUT Campaign</h3>
+                </div>
+                <p className="text-xs text-muted-foreground mb-3">
+                  Connect your wallet + Talent Protocol profile to claim <span className="font-semibold text-foreground">{formatNum(campaignConfig.perUserAmount)} SCOUT</span> for free.
+                  Use it to back builders in the conviction market.
+                </p>
+                <div className="flex items-center gap-4 mb-2">
+                  <div className="flex-1">
+                    <div className="h-1.5 rounded-full bg-foreground/5 overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-500 rounded-full transition-all"
+                        style={{ width: `${Math.min(100, (campaignConfig.totalClaimed / campaignConfig.totalAllocation) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-mono text-muted-foreground/60 whitespace-nowrap">
+                    {formatNum(campaignConfig.totalClaimed)} / {formatNum(campaignConfig.totalAllocation)} claimed
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 text-[10px] font-mono text-muted-foreground/60">
+                  <span>{campaignConfig.claimantCount} claimants</span>
+                  <span>·</span>
+                  <span>{formatNum(campaignConfig.remaining)} remaining</span>
+                </div>
+              </div>
+              <div className="flex-shrink-0">
+                {!isAuthenticated ? (
+                  <div className="text-xs text-muted-foreground/60 font-mono text-right">
+                    Sign in to check<br />eligibility
+                  </div>
+                ) : campaignEligibility?.reason === "already_claimed" || campaignEligibility?.reason === "wallet_already_claimed" ? (
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/10 rounded text-emerald-500 font-mono text-xs" data-testid="campaign-claimed-badge">
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Claimed
+                  </div>
+                ) : campaignEligibility?.eligible ? (
+                  <button
+                    onClick={() => campaignClaimMutation.mutate()}
+                    disabled={campaignClaimMutation.isPending}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs rounded transition-colors disabled:opacity-50"
+                    data-testid="button-campaign-claim"
+                  >
+                    {campaignClaimMutation.isPending ? (
+                      <span className="flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Claiming...</span>
+                    ) : (
+                      `Claim ${formatNum(campaignConfig.perUserAmount)} SCOUT`
+                    )}
+                  </button>
+                ) : campaignEligibility?.reason === "no_wallet" ? (
+                  <div className="text-xs text-muted-foreground/60 font-mono text-right max-w-[180px]">
+                    Connect a wallet to check eligibility
+                  </div>
+                ) : campaignEligibility?.reason === "no_talent_profile" ? (
+                  <div className="text-right">
+                    <div className="text-xs text-amber-500/80 font-mono mb-1">Not eligible</div>
+                    <a
+                      href="https://passport.talentprotocol.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[10px] text-emerald-500 hover:underline font-mono flex items-center gap-1 justify-end"
+                      data-testid="link-create-talent-profile"
+                    >
+                      Create Talent Profile <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                  </div>
+                ) : (
+                  <div className="text-xs text-muted-foreground/60 font-mono">
+                    Checking...
+                  </div>
+                )}
+              </div>
+            </div>
+            {campaignClaimMutation.isError && (
+              <div className="mt-2 text-xs text-red-400 font-mono" data-testid="campaign-claim-error">
+                {(campaignClaimMutation.error as Error)?.message || "Failed to claim"}
+              </div>
+            )}
+            {campaignClaimMutation.isSuccess && (
+              <div className="mt-2 text-xs text-emerald-500 font-mono" data-testid="campaign-claim-success">
+                Successfully claimed {formatNum(campaignConfig.perUserAmount)} SCOUT! Start backing builders below.
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="flex items-center gap-1 mb-6 border-b border-foreground/5 overflow-x-auto">
           {tabs.map(tab => (

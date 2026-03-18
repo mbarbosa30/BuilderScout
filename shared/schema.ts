@@ -401,3 +401,21 @@ export const scoutTransactions = pgTable("scout_transactions", {
 export const insertScoutTransactionSchema = createInsertSchema(scoutTransactions).omit({ id: true, createdAt: true, processedAt: true });
 export type InsertScoutTransaction = z.infer<typeof insertScoutTransactionSchema>;
 export type ScoutTransaction = typeof scoutTransactions.$inferSelect;
+
+export const campaignClaims = pgTable("campaign_claims", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull(),
+  walletAddress: varchar("wallet_address").notNull(),
+  amount: real("amount").notNull(),
+  talentId: text("talent_id").notNull(),
+  talentScore: integer("talent_score"),
+  claimedAt: timestamp("claimed_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("campaign_claims_user").on(table.userId),
+  uniqueIndex("campaign_claims_wallet").on(table.walletAddress),
+  index("idx_campaign_claims_talent").on(table.talentId),
+]);
+
+export const insertCampaignClaimSchema = createInsertSchema(campaignClaims).omit({ id: true, claimedAt: true });
+export type InsertCampaignClaim = z.infer<typeof insertCampaignClaimSchema>;
+export type CampaignClaim = typeof campaignClaims.$inferSelect;
