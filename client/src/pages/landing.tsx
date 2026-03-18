@@ -740,9 +740,10 @@ export default function Landing() {
                 </p>
               </div>
 
-              <div className="mb-6 border border-border bg-card p-5" data-testid="section-get-started-guide">
+              <div className="flex flex-col md:flex-row gap-6">
+              <div className="flex-1 border border-border bg-card p-5" data-testid="section-get-started-guide">
                 <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Recommended Path</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 gap-4">
                   {[
                     { step: "1", title: "Build your Talent Protocol profile", desc: "Create your profile at talent.app and connect your wallet.", url: "https://www.talent.app" },
                     { step: "2", title: "Connect here with that wallet", desc: "Sign in here with the same wallet. Your score and credentials link automatically." },
@@ -767,8 +768,8 @@ export default function Landing() {
                 </div>
               </div>
 
-              <div className="max-w-sm mx-auto">
-              <div className="p-6 border border-border bg-card">
+              <div className="w-full md:w-80 shrink-0">
+              <div className="p-6 border border-border bg-card h-full">
                 <h3 className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-4" data-testid="text-auth-title">
                   Wallet Sign-In
                 </h3>
@@ -861,6 +862,8 @@ export default function Landing() {
                   </div>
                 )}
               </div>
+              </div>
+              </div>
 
               <div className="mt-6">
                 <button
@@ -931,7 +934,6 @@ export default function Landing() {
                     )}
                   </div>
                 )}
-              </div>
               </div>
             </div>
           </div>
