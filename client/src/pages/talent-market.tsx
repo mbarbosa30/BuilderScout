@@ -754,7 +754,7 @@ export default function TalentMarketPage() {
       </header>
 
       <div className="max-w-7xl mx-auto px-4 py-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
           <StatCard label="Global Pool" value={`${formatNum(overview?.totalScoutLocked || 0)} SCOUT`} icon={Lock} sub="Total SCOUT locked across all builders" />
           <StatCard label="Active Builders" value={String(overview?.totalBuilders || 0)} icon={Users} />
           <StatCard label="Total Positions" value={String(overview?.totalPositions || 0)} icon={Target} />
@@ -765,7 +765,7 @@ export default function TalentMarketPage() {
             trend={totalPortfolioValue > 0 ? (totalPnl / totalPortfolioValue) * 100 : null}
           />
         </div>
-        <div className="grid grid-cols-3 gap-3 mb-6">
+        <div className="grid grid-cols-3 gap-4 mb-8">
           <StatCard label="24h Volume" value={`${formatNum(overview?.volume24h || 0)} SCOUT`} icon={BarChart3} sub="Global pool lock + unlock flow" />
           <StatCard label="Builder Fees" value={`${formatNum(overview?.totalBuilderFees || 0)} SCOUT`} icon={Wallet} sub="Total earned by builders" />
           <StatCard label="SCOUT Burned" value={`${formatNum(overview?.totalBurned || 0)} SCOUT`} icon={Flame} sub="Permanently removed" />
@@ -854,7 +854,7 @@ export default function TalentMarketPage() {
               </div>
             )}
 
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               {filteredLeaderboard.map((entry, i) => (
                 <BuilderCard key={entry.builder.id} entry={entry} rank={i + 1} onLock={setLockTarget} />
               ))}
@@ -879,7 +879,7 @@ export default function TalentMarketPage() {
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-4">
                   <StatCard label="Total Value" value={`${formatNum(totalPortfolioValue)} SCOUT`} icon={Wallet} />
                   <StatCard
                     label="Total P&L"
@@ -889,7 +889,7 @@ export default function TalentMarketPage() {
                   <StatCard label="Positions" value={String(positions.length)} icon={Target} />
                 </div>
 
-                <div className="space-y-3">
+                <div className="space-y-4">
                   {positions.map(pos => (
                     <div key={pos.position.id} className={`${CHART_BG} p-4`} data-testid={`card-position-${pos.position.id}`}>
                       <div className="flex items-center justify-between">

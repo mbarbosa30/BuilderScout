@@ -12,7 +12,7 @@ export function HowItWorksPanel() {
       <div className="border-t border-foreground/10 py-6">
         <p className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-2">The Vision</p>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          BuilderScout exists to help builders become self-sustainable. Powered by Zeno and Talent Protocol, it discovers great builders on X, evaluates their work on potential, and launches community-driven fair tokens for qualifying projects through Bankr on Base. A 1.2% swap fee on every trade — with 57% flowing directly to the builder — turns real innovation into an ongoing income stream. ERC-8021 Builder Codes provide transparent onchain attribution for every transaction. Graduated tokens unlock Coinbase Token Manager for vesting schedules, community airdrops, and $SCOUT LP pairing. The market reacts in real-time to builder growth and engagement, creating a direct feedback loop between building and value.
+          BuilderScout exists to help builders become self-sustainable. Powered by Zeno and Talent Protocol, it discovers great builders on X, evaluates their work on potential, and launches community-driven fair tokens for qualifying projects through Bankr on Base. A 1.2% Bankr swap fee on every trade — with 50% flowing directly to the builder — turns real innovation into an ongoing income stream. ERC-8021 Builder Codes provide transparent onchain attribution for every transaction. Graduated tokens unlock Coinbase Token Manager for vesting schedules, community airdrops, and $SCOUT LP pairing. The market reacts in real-time to builder growth and engagement, creating a direct feedback loop between building and value.
         </p>
       </div>
 
@@ -115,13 +115,13 @@ export function HowItWorksPanel() {
           <ul className="list-disc list-inside space-y-1 ml-1">
             <li>The agent replies to the builder's X post with a @bankrbot command to create the token</li>
             <li>Fair launch through Bankr on Base — the community participates from the start</li>
-            <li>1.2% swap fee on every trade — 57% flows directly to the builder</li>
+            <li>1.2% Bankr swap fee on every trade — 50% flows directly to the builder</li>
             <li>ERC-8021 Builder Codes provide onchain attribution, linking every trade back to the builder</li>
             <li>Every decision logged with full reasoning for transparency and trust</li>
           </ul>
           <div className="border-l-2 border-foreground/10 pl-3 mt-3">
             <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-1">Fee Economics</p>
-            <p className="text-xs text-muted-foreground">Each swap incurs a 1.2% fee — 57% goes to the builder, the rest supports the protocol and liquidity. ERC-8021 Builder Codes ensure transparent, verifiable onchain attribution.</p>
+            <p className="text-xs text-muted-foreground">Each swap incurs a 1.2% Bankr fee — 50% goes to the builder, the rest supports the protocol and liquidity. ERC-8021 Builder Codes ensure transparent, verifiable onchain attribution.</p>
           </div>
           <div className="border-l-2 border-foreground/10 pl-3 mt-2">
             <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-1">Safety</p>

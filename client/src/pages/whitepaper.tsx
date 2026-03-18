@@ -1,10 +1,14 @@
-import { useEffect } from "react";
-import { Sun, Moon, ArrowLeft, Lock, Flame, TrendingUp, Users, BarChart3, Coins, Shield, GitBranch, Vote } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Sun, Moon, ArrowLeft, Lock, Flame, TrendingUp, Users, BarChart3, Coins, Shield, GitBranch, Vote, Zap } from "lucide-react";
+import katex from "katex";
+import "katex/dist/katex.min.css";
 
 const SECTIONS = [
   { id: "overview", label: "Overview" },
+  { id: "fair-launch", label: "Fair Launch" },
   { id: "problem", label: "The Problem" },
   { id: "mechanism", label: "The Mechanism" },
+  { id: "score-boosts", label: "Score Influence" },
   { id: "tokenomics", label: "Tokenomics & Fees" },
   { id: "flywheel", label: "Economic Flywheel" },
   { id: "builder-alignment", label: "Builder Alignment" },
@@ -16,6 +20,31 @@ const SECTIONS = [
 
 function scrollToSection(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function Formula({ tex, display = true, className = "" }: { tex: string; display?: boolean; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (ref.current) {
+      katex.render(tex, ref.current, {
+        displayMode: display,
+        throwOnError: false,
+        trust: true,
+      });
+    }
+  }, [tex, display]);
+
+  if (display) {
+    return (
+      <div
+        className={`my-5 py-4 px-6 border border-foreground/8 bg-foreground/[0.02] rounded overflow-x-auto ${className}`}
+        data-testid="formula-block"
+      >
+        <div ref={ref} className="text-center" />
+      </div>
+    );
+  }
+  return <span ref={ref} className={className} />;
 }
 
 function SectionAnchor({ id, icon, title, children }: { id: string; icon: React.ReactNode; title: string; children: React.ReactNode }) {
@@ -104,13 +133,13 @@ export default function WhitepaperPage() {
           </a>
 
           <div className="mb-16">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-wp-badge">Whitepaper v1.0</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-wp-badge">Whitepaper v1.1</p>
             <h1 className="text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-wp-title">
               $SCOUT<br />
               <span className="text-muted-foreground">Builders Conviction Market</span>
             </h1>
             <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-wp-subtitle">
-              A DeFi primitive where demand funds builders and supply burns benefit everyone. One token, collective builder success.
+              A community-driven fair launch DeFi primitive where demand funds builders and supply burns benefit everyone. One token, collective builder success.
             </p>
           </div>
 
@@ -134,7 +163,7 @@ export default function WhitepaperPage() {
             <div className="flex-1 space-y-16">
               <SectionAnchor id="overview" icon={<Coins className="h-4 w-4" />} title="Overview">
                 <p className="text-foreground font-medium">
-                  $SCOUT is a builders conviction market index token deployed on Base (ERC-20).
+                  $SCOUT is a builders conviction market index token deployed on Base (ERC-20), launched through a community-driven fair launch via Bankr with locked liquidity.
                 </p>
                 <p>
                   BuilderScout is a DeFi primitive that lets anyone express conviction in builders — the people shipping real products onchain. By locking $SCOUT on a builder, you signal belief in their work and directly generate income for them. When you unlock, a portion of $SCOUT is permanently burned, reducing total supply and benefiting all remaining holders.
@@ -151,15 +180,47 @@ export default function WhitepaperPage() {
                     <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Standard</p>
                     <p className="font-mono text-sm font-medium text-foreground">ERC-20</p>
                   </div>
-                  <div className="border border-foreground/10 p-4" data-testid="stat-wp-buy-fee">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Buy Fee</p>
-                    <p className="font-mono text-sm font-medium text-emerald-500">1%</p>
+                  <div className="border border-foreground/10 p-4" data-testid="stat-wp-launch">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Launch</p>
+                    <p className="font-mono text-sm font-medium text-primary">Fair Launch</p>
                   </div>
-                  <div className="border border-foreground/10 p-4" data-testid="stat-wp-burn">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Burn Rate</p>
-                    <p className="font-mono text-sm font-medium text-orange-500">1%</p>
+                  <div className="border border-foreground/10 p-4" data-testid="stat-wp-liquidity">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
+                    <p className="font-mono text-sm font-medium text-emerald-500">Locked</p>
                   </div>
                 </div>
+              </SectionAnchor>
+
+              <SectionAnchor id="fair-launch" icon={<Shield className="h-4 w-4" />} title="Community-Driven Fair Launch">
+                <p className="text-foreground font-medium">
+                  $SCOUT was launched through Bankr — a fair, permissionless launch mechanism on Base with locked liquidity.
+                </p>
+                <p>
+                  Unlike VC-backed token launches with insider allocations, pre-sales, or team vesting schedules, $SCOUT was launched as a community-driven fair launch through <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">@bankrbot</a>. This means no private rounds, no privileged access, and no insider advantages — every participant had equal opportunity from the start.
+                </p>
+                <p>
+                  The liquidity for $SCOUT is locked, ensuring that the trading pool cannot be drained or rugged. This locked liquidity commitment aligns with the core philosophy of BuilderScout: genuine conviction over speculation. By removing the possibility of liquidity withdrawal, the market is fundamentally more trustworthy and transparent.
+                </p>
+                <div className="border border-foreground/10 p-6 space-y-4" data-testid="diagram-wp-fair-launch">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Fair Launch Properties</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono text-sm">
+                    <div className="space-y-1">
+                      <p className="text-primary font-medium">Equal Access</p>
+                      <p className="text-muted-foreground text-xs">No pre-sale, no private rounds, no insider allocations. Everyone starts on equal footing.</p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-emerald-500 font-medium">Locked Liquidity</p>
+                      <p className="text-muted-foreground text-xs">LP tokens are locked — the trading pool cannot be pulled. Community trust is built into the contract.</p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-foreground font-medium">Community Owned</p>
+                      <p className="text-muted-foreground text-xs">No team token allocation. $SCOUT is fully in the hands of the community from day one.</p>
+                    </div>
+                  </div>
+                </div>
+                <p>
+                  This fair launch model elevates the democratization of the conviction market. The builders it supports are evaluated by the same community that holds the token — creating a fully aligned ecosystem where success is shared, not extracted.
+                </p>
               </SectionAnchor>
 
               <SectionAnchor id="problem" icon={<Users className="h-4 w-4" />} title="The Problem">
@@ -182,11 +243,27 @@ export default function WhitepaperPage() {
                   All locked $SCOUT sits in a single global pool. Conviction units are priced by builder score ratios. Score changes redistribute value — zero-sum.
                 </p>
                 <p>
-                  Unlike per-builder isolated pools, BuilderScout uses a single global pool. When you lock $SCOUT on a builder, you receive conviction units priced by the builder's score ratio (normalizedScore / 100, minimum 0.01). The formula is: <strong>units = amountToPool / scoreRatio</strong>. Builders with higher scores have higher score ratios, so each unit costs more — but represents a proportionally larger claim on the pool.
+                  Unlike per-builder isolated pools, BuilderScout uses a single global pool. When you lock $SCOUT on a builder, you receive conviction units priced by the builder's score ratio. The core formulas:
+                </p>
+
+                <Formula tex="\text{scoreRatio} = \max\!\left(0.01,\;\frac{\text{normalizedScore}}{100}\right)" />
+                <Formula tex="\text{units} = \frac{\text{amountToPool}}{\text{scoreRatio}}" />
+
+                <p>
+                  Builders with higher scores have higher score ratios, so each unit costs more — but represents a proportionally larger claim on the pool.
                 </p>
                 <p>
-                  When builder scores change, the entire pool is redistributed proportionally. Each builder's share of the pool is recalculated based on their score ratio relative to all other builders. This creates zero-sum dynamics: improving builders gain pool share at the expense of declining builders. Your conviction units don't change in quantity, but their value (share price) shifts with every score update.
+                  When builder scores change, the entire pool is redistributed proportionally. Each builder's share of the pool is recalculated based on their score ratio relative to all other builders:
                 </p>
+
+                <Formula tex="\text{totalCV} = \sum_{i}\;\text{units}_i \times \text{scoreRatio}_i" />
+                <Formula tex="\text{builderShare}_i = \frac{\text{units}_i \times \text{scoreRatio}_i}{\text{totalCV}} \times \text{pool}" />
+                <Formula tex="\text{sharePrice}_i = \frac{\text{builderShare}_i}{\text{totalShares}_i}" />
+
+                <p>
+                  This creates zero-sum dynamics: improving builders gain pool share at the expense of declining builders. Your conviction units don't change in quantity, but their value (share price) shifts with every score update.
+                </p>
+
                 <div className="border border-foreground/10 p-6 space-y-4 font-mono text-sm" data-testid="diagram-wp-global-pool">
                   <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-2">Global Pool Mechanics</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -194,22 +271,22 @@ export default function WhitepaperPage() {
                       <p className="text-emerald-500 font-medium">Lock $SCOUT</p>
                       <p className="text-muted-foreground text-xs">1% builder fee → builder wallet</p>
                       <p className="text-muted-foreground text-xs">99% → global pool</p>
-                      <p className="text-muted-foreground text-xs">units = amountToPool / scoreRatio</p>
                     </div>
                     <div className="space-y-1">
                       <p className="text-foreground font-medium">Score Redistribution</p>
-                      <p className="text-muted-foreground text-xs">scoreRatio = normalizedScore / 100</p>
-                      <p className="text-muted-foreground text-xs">builderShare = units × scoreRatio / totalCV × pool</p>
                       <p className="text-muted-foreground text-xs">Zero-sum: total pool conserved</p>
+                      <p className="text-muted-foreground text-xs">Value flows to improving builders</p>
                     </div>
                     <div className="space-y-1">
                       <p className="text-orange-500 font-medium">Unlock Units</p>
-                      <p className="text-muted-foreground text-xs">grossReturn = units × sharePrice</p>
-                      <p className="text-muted-foreground text-xs">sharePrice = builderPoolShare / totalShares</p>
                       <p className="text-muted-foreground text-xs">1% of return burned permanently</p>
                     </div>
                   </div>
                 </div>
+
+                <Formula tex="\text{grossReturn} = \text{units} \times \text{sharePrice}" />
+                <Formula tex="\text{netReturn} = \text{grossReturn} \times 0.99 \quad \text{(1\% burned)}" />
+
                 <p>
                   The global pool model means every builder competes in the same market. There's no order book manipulation, no market makers — just a mathematical relationship between builder scores and pool distribution. Early backers of builders whose scores later improve profit from the zero-sum redistribution. Late backers or backers of declining builders lose proportionally.
                 </p>
@@ -224,38 +301,38 @@ export default function WhitepaperPage() {
                     <p>Global pool: empty</p>
                   </div>
 
-                  <div className="border-t border-foreground/10 pt-4 space-y-1 text-xs text-muted-foreground">
+                  <div className="border-t border-foreground/10 pt-4 space-y-2 text-xs text-muted-foreground">
                     <p className="text-emerald-500 font-medium mb-2">Step 1: Alice locks 100 SCOUT on Builder A</p>
                     <p>Builder fee: 1 SCOUT → Builder A's wallet</p>
                     <p>To pool: 99 SCOUT</p>
-                    <p>Units: 99 / 0.60 = 165.00 conviction units</p>
-                    <p>Global pool: 99 SCOUT</p>
+                    <Formula tex="\text{units} = \frac{99}{0.60} = 165.00 \;\text{conviction units}" display={false} className="block mt-1" />
+                    <p className="mt-1">Global pool: 99 SCOUT</p>
                   </div>
 
-                  <div className="border-t border-foreground/10 pt-4 space-y-1 text-xs text-muted-foreground">
+                  <div className="border-t border-foreground/10 pt-4 space-y-2 text-xs text-muted-foreground">
                     <p className="text-blue-500 font-medium mb-2">Step 2: Bob locks 100 SCOUT on Builder B</p>
                     <p>Builder fee: 1 SCOUT → Builder B's wallet</p>
                     <p>To pool: 99 SCOUT</p>
-                    <p>Units: 99 / 0.40 = 247.50 conviction units</p>
-                    <p>Global pool: 198 SCOUT</p>
+                    <Formula tex="\text{units} = \frac{99}{0.40} = 247.50 \;\text{conviction units}" display={false} className="block mt-1" />
+                    <p className="mt-1">Global pool: 198 SCOUT</p>
                   </div>
 
-                  <div className="border-t border-foreground/10 pt-4 space-y-1 text-xs text-muted-foreground">
+                  <div className="border-t border-foreground/10 pt-4 space-y-2 text-xs text-muted-foreground">
                     <p className="text-foreground font-medium mb-2">Pool distribution (before score change)</p>
-                    <p>Total conviction value = (165 × 0.60) + (247.50 × 0.40) = 99 + 99 = 198</p>
-                    <p>Builder A share: 99/198 × 198 = 99 SCOUT → sharePrice = 99/165 = 0.60</p>
-                    <p>Builder B share: 99/198 × 198 = 99 SCOUT → sharePrice = 99/247.50 = 0.40</p>
-                    <p className="italic">Both positions at breakeven (ignoring the 1% lock fee).</p>
+                    <Formula tex="\text{totalCV} = (165 \times 0.60) + (247.50 \times 0.40) = 99 + 99 = 198" display={false} className="block" />
+                    <Formula tex="\text{A share} = \frac{99}{198} \times 198 = 99\;\text{SCOUT} \;\;\Rightarrow\;\; \text{sharePrice} = \frac{99}{165} = 0.60" display={false} className="block mt-1" />
+                    <Formula tex="\text{B share} = \frac{99}{198} \times 198 = 99\;\text{SCOUT} \;\;\Rightarrow\;\; \text{sharePrice} = \frac{99}{247.50} = 0.40" display={false} className="block mt-1" />
+                    <p className="italic mt-2">Both positions at breakeven (ignoring the 1% lock fee).</p>
                   </div>
 
-                  <div className="border-t border-foreground/10 pt-4 space-y-1 text-xs text-muted-foreground">
+                  <div className="border-t border-foreground/10 pt-4 space-y-2 text-xs text-muted-foreground">
                     <p className="text-foreground font-medium mb-2">Step 3: Scores update — Builder A rises, Builder B drops</p>
                     <p>Builder A: 60 → 80 (scoreRatio = 0.80)</p>
                     <p>Builder B: 40 → 20 (scoreRatio = 0.20)</p>
-                    <p>New total CV = (165 × 0.80) + (247.50 × 0.20) = 132 + 49.50 = 181.50</p>
-                    <p>Builder A new share: 132/181.50 × 198 = <span className="text-emerald-500">143.97 SCOUT</span></p>
-                    <p>Builder B new share: 49.50/181.50 × 198 = <span className="text-red-500">54.03 SCOUT</span></p>
-                    <p>Pool total: 143.97 + 54.03 = 198 SCOUT (conserved)</p>
+                    <Formula tex="\text{totalCV} = (165 \times 0.80) + (247.50 \times 0.20) = 132 + 49.50 = 181.50" display={false} className="block mt-1" />
+                    <Formula tex="\text{A share} = \frac{132}{181.50} \times 198 = 143.97\;\text{SCOUT}" display={false} className="block mt-1 text-emerald-500" />
+                    <Formula tex="\text{B share} = \frac{49.50}{181.50} \times 198 = 54.03\;\text{SCOUT}" display={false} className="block mt-1 text-red-500" />
+                    <p className="mt-1">Pool total: 143.97 + 54.03 = 198 SCOUT (conserved)</p>
                   </div>
 
                   <div className="border-t border-foreground/10 pt-4">
@@ -278,6 +355,70 @@ export default function WhitepaperPage() {
                     </p>
                   </div>
                 </div>
+              </SectionAnchor>
+
+              <SectionAnchor id="score-boosts" icon={<Zap className="h-4 w-4" />} title="Score Influence: Lock Activity & Holdings Boosts">
+                <p className="text-foreground font-medium">
+                  Builder scores are influenced by two additional factors: the level of locking activity on a builder, and how much $SCOUT the builder themselves holds.
+                </p>
+                <p>
+                  Beyond the base composite score (conviction unit share + Builder Intelligence Score), two bounded boost factors reward alignment between builders, their backers, and the ecosystem.
+                </p>
+
+                <div className="border border-foreground/10 p-6 space-y-6" data-testid="diagram-wp-lock-boost">
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-500 mb-3">Lock Activity Boost</p>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      Builders who attract a larger share of the global pool receive a score boost, reflecting the community's collective conviction. The boost is proportional to the builder's share of the total pool, capped to prevent manipulation:
+                    </p>
+                    <Formula tex="\text{lockPct} = \frac{\text{builderScoutLocked}}{\text{globalPool}} \times 100" />
+                    <Formula tex="\text{lockActivityBoost} = \min\!\left(10,\;\text{lockPct} \times 0.1\right)" />
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Maximum boost: 10 points. Applied to the conviction component (55% weight side). A builder with 2% of the global pool receives approximately a 0.2-point boost. This automatically decreases when SCOUT is unlocked from the builder.
+                    </p>
+                  </div>
+
+                  <div className="border-t border-foreground/10 pt-6">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary mb-3">Builder SCOUT Holdings Boost</p>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      Builders who hold $SCOUT themselves demonstrate skin-in-the-game alignment with the ecosystem. The boost uses a logarithmic scale with diminishing returns, rewarding meaningful holdings without allowing whales to dominate:
+                    </p>
+                    <Formula tex="\text{holdingsBoost} = \min\!\left(5,\;\log_2\!\left(1 + \frac{\text{holdings}}{10{,}000}\right) \times 5\right)" />
+                    <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs text-center">
+                      <div className="border border-foreground/10 p-2">
+                        <p className="text-muted-foreground/60">0 SCOUT</p>
+                        <p className="font-medium">+0.0</p>
+                      </div>
+                      <div className="border border-foreground/10 p-2">
+                        <p className="text-muted-foreground/60">500</p>
+                        <p className="font-medium">+0.4</p>
+                      </div>
+                      <div className="border border-foreground/10 p-2">
+                        <p className="text-muted-foreground/60">1,000</p>
+                        <p className="font-medium">+0.7</p>
+                      </div>
+                      <div className="border border-foreground/10 p-2">
+                        <p className="text-muted-foreground/60">5,000</p>
+                        <p className="font-medium">+2.9</p>
+                      </div>
+                      <div className="border border-foreground/10 p-2">
+                        <p className="text-muted-foreground/60">10,000+</p>
+                        <p className="font-medium text-primary">+5.0 max</p>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Maximum boost: 5 points. Applied to the intelligence component (45% weight side). Reference amount: 10,000 SCOUT gives maximum boost.
+                    </p>
+                  </div>
+                </div>
+
+                <p>
+                  The final composite score formula, incorporating both boosts:
+                </p>
+                <Formula tex="\text{compositeScore} = (\text{convictionPct} + \text{lockActivityBoost}) \times 0.55 + (\text{bisPct} + \text{holdingsBoost}) \times 0.45" />
+                <p>
+                  Both boosts are strictly bounded (10 and 5 points respectively) to ensure they influence — but never dominate — the overall scoring. The primary drivers remain conviction unit share and the Builder Intelligence Score.
+                </p>
               </SectionAnchor>
 
               <SectionAnchor id="tokenomics" icon={<BarChart3 className="h-4 w-4" />} title="Tokenomics & Fee Structure">
@@ -309,11 +450,11 @@ export default function WhitepaperPage() {
                   <div className="p-6">
                     <div className="flex items-center gap-2 mb-3">
                       <Coins className="h-4 w-4 text-primary" />
-                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary">Swap Fee</span>
+                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary">Bankr Swap Fee</span>
                     </div>
-                    <p className="text-3xl font-bold text-foreground mb-2">1%</p>
+                    <p className="text-3xl font-bold text-foreground mb-2">1.2%</p>
                     <p className="text-sm text-muted-foreground">
-                      Applied on DEX swaps of graduated builder tokens paired with $SCOUT. 57% of swap fees flow to the builder. Ongoing income from market activity.
+                      Applied on DEX swaps of graduated builder tokens launched via Bankr. 50% of swap fees flow to the builder (fees recipient). Ongoing income from market activity.
                     </p>
                   </div>
                 </div>
@@ -335,9 +476,9 @@ export default function WhitepaperPage() {
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="w-2 h-2 bg-primary shrink-0" />
-                      <span className="text-muted-foreground">DEX swap (graduated token)</span>
+                      <span className="text-muted-foreground">DEX swap (graduated token via Bankr)</span>
                       <span className="text-foreground/20 flex-1 border-b border-dashed border-foreground/10" />
-                      <span className="text-primary">1% fee → 57% to builder</span>
+                      <span className="text-primary">1.2% fee → 50% to builder</span>
                     </div>
                   </div>
                 </div>
@@ -436,7 +577,7 @@ export default function WhitepaperPage() {
                     </div>
                     <div className="flex items-start gap-3">
                       <span className="text-primary font-medium shrink-0">Swap Fees</span>
-                      <p className="text-muted-foreground">57% of the 1% swap fee on your graduated token pair flows to you. Ongoing income from DEX activity.</p>
+                      <p className="text-muted-foreground">50% of the 1.2% Bankr swap fee on your graduated token pair flows to you. Ongoing income from DEX activity.</p>
                     </div>
                     <div className="flex items-start gap-3">
                       <span className="text-foreground font-medium shrink-0">Share Price</span>
@@ -481,7 +622,7 @@ export default function WhitepaperPage() {
                   One token. Exposure to the entire builder ecosystem. Every graduated builder success flows back to $SCOUT.
                 </p>
                 <p>
-                  $SCOUT functions as an index token for the builder ecosystem. When builders graduate from the conviction market and launch their own tokens, those tokens are paired with $SCOUT in Uniswap v4 LP pools. This creates a direct economic link between every graduated builder's success and the $SCOUT token itself.
+                  $SCOUT functions as an index token for the builder ecosystem. When builders graduate from the conviction market and launch their own tokens via Bankr, those tokens are paired with $SCOUT in LP pools. This creates a direct economic link between every graduated builder's success and the $SCOUT token itself.
                 </p>
                 <p>
                   Holding $SCOUT gives you indirect exposure to the collective output of all builders in the ecosystem. As builders succeed and their tokens gain traction, trading volume generates fees that flow back through the $SCOUT economy. The more builders that graduate successfully, the more valuable the index becomes.
@@ -492,11 +633,11 @@ export default function WhitepaperPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-mono text-sm">
                     <div className="space-y-2">
                       <p className="text-foreground font-medium">Builder Graduation</p>
-                      <p className="text-muted-foreground text-xs">Builder reaches conviction threshold → launches their own token → paired with $SCOUT in LP pool</p>
+                      <p className="text-muted-foreground text-xs">Builder reaches conviction threshold → launches their own token via Bankr → paired with $SCOUT in LP pool</p>
                     </div>
                     <div className="space-y-2">
                       <p className="text-foreground font-medium">Fee Feedback Loop</p>
-                      <p className="text-muted-foreground text-xs">Trading on builder token ↔ $SCOUT pair → 1% swap fee → 57% to builder, 43% to LP → $SCOUT demand</p>
+                      <p className="text-muted-foreground text-xs">Trading on builder token ↔ $SCOUT pair → 1.2% Bankr swap fee → 50% to builder, 50% to LP → $SCOUT demand</p>
                     </div>
                   </div>
                 </div>

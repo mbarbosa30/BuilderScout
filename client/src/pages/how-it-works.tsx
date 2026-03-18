@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Sun, Moon, ArrowLeft, Lock, Flame, TrendingUp, TrendingDown, Users, BarChart3, ArrowRight } from "lucide-react";
+import { Sun, Moon, ArrowLeft, Lock, Flame, TrendingUp, TrendingDown, Users, BarChart3, ArrowRight, Coins } from "lucide-react";
 
 function StepCard({ step, title, description, children }: { step: string; title: string; description: string; children?: React.ReactNode }) {
   return (
@@ -213,6 +213,38 @@ export default function HowItWorksPage() {
                 </div>
               </div>
             </StepCard>
+          </section>
+
+          {/* Score Boosts */}
+          <section className="mb-20" data-testid="section-hiw-boosts">
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Score Influence</p>
+            <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em] mb-4">Lock activity & holdings boosts</h2>
+            <p className="text-muted-foreground max-w-xl mb-8">
+              Builder scores are influenced by two additional bounded factors that reward alignment between builders, backers, and the ecosystem.
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-0">
+              <div className="border border-foreground/10 p-6" data-testid="card-hiw-lock-boost">
+                <div className="flex items-center gap-2 mb-4">
+                  <Lock className="h-4 w-4 text-emerald-500" />
+                  <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500">Lock Activity Boost</span>
+                </div>
+                <p className="text-3xl font-bold text-emerald-500 mb-2">Up to +10</p>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Builders who attract more SCOUT locks relative to the global pool receive a score boost (max 10 points). Applied to the conviction component (55% weight). Decreases automatically when SCOUT is unlocked.
+                </p>
+              </div>
+              <div className="border border-foreground/10 border-l-0 md:border-l p-6" data-testid="card-hiw-holdings-boost">
+                <div className="flex items-center gap-2 mb-4">
+                  <Coins className="h-4 w-4 text-primary" />
+                  <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary">Holdings Boost</span>
+                </div>
+                <p className="text-3xl font-bold text-primary mb-2">Up to +5</p>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Builders who hold $SCOUT themselves get a logarithmic score boost (max 5 points). 10,000+ SCOUT gives max boost. Applied to the intelligence component (45% weight). Rewards skin-in-the-game alignment.
+                </p>
+              </div>
+            </div>
           </section>
 
           {/* Fee Flows */}

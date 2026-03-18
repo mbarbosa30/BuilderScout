@@ -2299,7 +2299,7 @@ export default function BuilderPortal() {
                     <h3 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
                       <DollarSign className="h-4 w-4" /> Earnings
                     </h3>
-                    <p className="text-xs text-muted-foreground mb-4">Swap fee revenue from your tokens' trading volume. Fees = Volume × 1% swap fee × 57% builder share.</p>
+                    <p className="text-xs text-muted-foreground mb-4">Swap fee revenue from your tokens' trading volume. Fees = Volume × 1.2% Bankr swap fee × 50% builder share.</p>
                   </div>
                 </>
               )}
@@ -2672,9 +2672,9 @@ export default function BuilderPortal() {
                     </h2>
                     <div className="space-y-2">
                       {[
-                        { label: "Swap Fee", value: "1%", desc: "Charged on every trade of your token" },
-                        { label: "Builder Share", value: "57%", desc: "Of swap fees go directly to you" },
-                        { label: "Bankr Share", value: "36.1%", desc: "Protocol and infrastructure" },
+                        { label: "Bankr Swap Fee", value: "1.2%", desc: "Charged on every trade of your token" },
+                        { label: "Builder Share", value: "50%", desc: "Of swap fees go directly to you" },
+                        { label: "Bankr Share", value: "43.1%", desc: "Protocol and infrastructure" },
                         { label: "LP Rewards", value: "6.9%", desc: "Liquidity provider incentives" },
                       ].map((item) => (
                         <div key={item.label} className="flex items-center justify-between py-1.5 border-b border-foreground/5 last:border-0">
@@ -3102,9 +3102,9 @@ export default function BuilderPortal() {
                     </h2>
                     <div className="space-y-2">
                       {[
-                        { label: "Swap Fee", value: "1%", desc: "Charged on every trade of your token" },
-                        { label: "Builder Share", value: "57%", desc: "Of swap fees go directly to you" },
-                        { label: "Bankr Share", value: "36.1%", desc: "Protocol and infrastructure" },
+                        { label: "Bankr Swap Fee", value: "1.2%", desc: "Charged on every trade of your token" },
+                        { label: "Builder Share", value: "50%", desc: "Of swap fees go directly to you" },
+                        { label: "Bankr Share", value: "43.1%", desc: "Protocol and infrastructure" },
                         { label: "LP Rewards", value: "6.9%", desc: "Liquidity provider incentives" },
                       ].map((item) => (
                         <div key={item.label} className="flex items-center justify-between py-1.5 border-b border-foreground/5 last:border-0">
@@ -3203,7 +3203,7 @@ export default function BuilderPortal() {
                         <DollarSign className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
                           <p className="text-sm font-medium">Fee Economics</p>
-                          <p className="text-xs text-muted-foreground mt-1">Every swap on your token's pool charges a 1% fee. 57% of that fee goes directly to you as the builder. The more your community trades, the more you earn.</p>
+                          <p className="text-xs text-muted-foreground mt-1">Every swap on your token's pool charges a 1.2% Bankr fee. 50% of that fee goes directly to you as the builder. The more your community trades, the more you earn.</p>
                         </div>
                       </div>
 

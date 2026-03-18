@@ -52,7 +52,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What is graduation?",
-    a: "Graduation is when a builder who has demonstrated sustained quality launches their own token through the platform. Graduated builder tokens are paired with $SCOUT in Uniswap v4 LP pools, creating a direct economic link. Swap fees on these pairs (1%, with 57% going to the builder) generate ongoing income for the builder beyond conviction market fees.",
+    a: "Graduation is when a builder who has demonstrated sustained quality launches their own token through Bankr. Graduated builder tokens are paired with $SCOUT in LP pools, creating a direct economic link. Bankr swap fees on these pairs (1.2%, with 50% going to the builder as fees recipient) generate ongoing income for the builder beyond conviction market fees.",
   },
   {
     q: "What is the Builder Intelligence Score?",
@@ -68,11 +68,23 @@ const FAQ_ITEMS = [
   },
   {
     q: "How do builders earn income?",
-    a: "Builders earn income from two sources in the conviction market: (1) a 1% fee on every lock, which flows directly to the builder's wallet, and (2) swap fees on their graduated token pair (57% of the 1% fee). The more people who lock on a builder, the more income they generate. This creates a sustainable revenue stream tied to community conviction, not one-time grants.",
+    a: "Builders earn income from two sources in the conviction market: (1) a 1% fee on every lock, which flows directly to the builder's wallet, and (2) Bankr swap fees on their graduated token pair (50% of the 1.2% fee). The more people who lock on a builder, the more income they generate. This creates a sustainable revenue stream tied to community conviction, not one-time grants.",
   },
   {
     q: "What is the Talent Radar?",
     a: "The Talent Radar is an AI-powered predictive model that analyzes builder trajectory across multiple dimensions — code output, onchain deployments, social growth, and consistency. It identifies high-potential builders before the broader market recognizes them, helping backers make more informed conviction decisions.",
+  },
+  {
+    q: "Does locking activity affect a builder's score?",
+    a: "Yes. Builders who attract a larger share of the global pool receive a bounded lock activity boost to their composite score. The boost is proportional to the builder's percentage of the total pool (capped at 10 points). This means popular builders get a slight scoring advantage, but the cap prevents whales from dominating. The boost applies to the conviction component (55% weight) and automatically decreases when SCOUT is unlocked.",
+  },
+  {
+    q: "Does holding $SCOUT help a builder's score?",
+    a: "Yes. Builders who hold $SCOUT themselves receive a bounded holdings boost to their composite score (capped at 5 points). The boost uses a logarithmic scale — holding 500 SCOUT gives +0.4, 1,000 gives +0.7, 5,000 gives +2.9, and 10,000+ gives the maximum +5.0. This rewards builders who have skin in the game without allowing massive holdings to dominate the score. The boost applies to the intelligence component (45% weight).",
+  },
+  {
+    q: "Was $SCOUT a fair launch?",
+    a: "$SCOUT was launched through Bankr as a community-driven fair launch with locked liquidity on Base. There were no private rounds, no pre-sales, no team allocations, and no insider advantages. Every participant had equal access from day one. The liquidity is permanently locked, ensuring the trading pool cannot be drained — reinforcing the trust and fairness that the conviction market is built on.",
   },
   {
     q: "How do I get started?",

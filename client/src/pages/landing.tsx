@@ -392,9 +392,9 @@ export default function Landing() {
                   <p className="text-[10px] text-muted-foreground mt-1">on every unlock</p>
                 </div>
                 <div data-testid="stat-fee-swap">
-                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Swap Fee</p>
-                  <span className="text-2xl font-bold text-foreground">1%</span>
-                  <p className="text-[10px] text-muted-foreground mt-1">57% to builders</p>
+                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Bankr Swap Fee</p>
+                  <span className="text-2xl font-bold text-foreground">1.2%</span>
+                  <p className="text-[10px] text-muted-foreground mt-1">50% to builders</p>
                 </div>
               </div>
             </div>

@@ -332,15 +332,15 @@ export function BankrAgentPanel() {
               </div>
               <div className="flex justify-between border-b border-foreground/5 pb-1">
                 <span>Builder Share</span>
-                <span className="font-mono text-foreground">57%</span>
+                <span className="font-mono text-foreground">50%</span>
               </div>
               <div className="flex justify-between border-b border-foreground/5 pb-1">
                 <span>Bankr</span>
-                <span className="font-mono text-foreground">36.1%</span>
+                <span className="font-mono text-foreground">43.1%</span>
               </div>
               <div className="flex justify-between border-b border-foreground/5 pb-1">
                 <span>Ecosystem</span>
-                <span className="font-mono text-foreground">1.9%</span>
+                <span className="font-mono text-foreground">6.9%</span>
               </div>
               <div className="flex justify-between">
                 <span>Protocol</span>
