@@ -11,7 +11,7 @@ import {
 import { Link } from "wouter";
 import {
   TrendingUp, TrendingDown, ArrowLeft, Search, Lock, Unlock,
-  BarChart3, Users, Trophy, Wallet, ChevronDown, ChevronUp,
+  BarChart3, Users, Trophy, Wallet, ChevronDown, ChevronUp, ArrowUpDown,
   Flame, Target, ArrowUpRight, ArrowDownRight, Zap,
   Download, Upload, ExternalLink, Clock, CheckCircle2, XCircle, Loader2,
 } from "lucide-react";
@@ -965,13 +965,15 @@ export default function TalentMarketPage() {
   const [showDeposit, setShowDeposit] = useState(false);
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [showTxHistory, setShowTxHistory] = useState(false);
+  const [sortField, setSortField] = useState<"score" | "price" | "locked" | "mcap" | "volume" | "backers" | "change">("score");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   const { data: balance } = useQuery<ScoutBalance>({
     queryKey: ["/api/market/balance"],
     enabled: isAuthenticated,
   });
 
-  const { data: leaderboard = [] } = useQuery<LeaderboardEntry[]>({
+  const { data: leaderboard = [], isError: leaderboardError } = useQuery<LeaderboardEntry[]>({
     queryKey: ["/api/market/leaderboard"],
     refetchInterval: 30000,
   });
@@ -1080,13 +1082,29 @@ export default function TalentMarketPage() {
   });
 
   const filteredLeaderboard = useMemo(() => {
-    if (!searchQuery) return leaderboard;
-    const q = searchQuery.toLowerCase();
-    return leaderboard.filter(e =>
-      e.builder.displayName.toLowerCase().includes(q) ||
-      e.builder.twitterHandle?.toLowerCase().includes(q)
-    );
-  }, [leaderboard, searchQuery]);
+    let list = leaderboard;
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(e =>
+        e.builder.displayName.toLowerCase().includes(q) ||
+        e.builder.twitterHandle?.toLowerCase().includes(q)
+      );
+    }
+    const sorted = [...list].sort((a, b) => {
+      let av = 0, bv = 0;
+      switch (sortField) {
+        case "score": av = a.stats.normalizedScore ?? 0; bv = b.stats.normalizedScore ?? 0; break;
+        case "price": av = a.stats.sharePrice ?? 0; bv = b.stats.sharePrice ?? 0; break;
+        case "locked": av = a.stats.totalScoutLocked ?? 0; bv = b.stats.totalScoutLocked ?? 0; break;
+        case "mcap": av = a.marketCap ?? 0; bv = b.marketCap ?? 0; break;
+        case "volume": av = a.volume24h ?? 0; bv = b.volume24h ?? 0; break;
+        case "backers": av = a.stats.backersCount ?? 0; bv = b.stats.backersCount ?? 0; break;
+        case "change": av = a.priceChange24h ?? 0; bv = b.priceChange24h ?? 0; break;
+      }
+      return sortDir === "desc" ? bv - av : av - bv;
+    });
+    return sorted;
+  }, [leaderboard, searchQuery, sortField, sortDir]);
 
   const totalPortfolioValue = positions.reduce((s, p) => s + p.currentValue, 0);
   const totalPnl = positions.reduce((s, p) => s + p.pnl, 0);
@@ -1111,6 +1129,32 @@ export default function TalentMarketPage() {
       locked: h.totalScoutLocked,
     }));
   }, [scoreHistory]);
+
+  const handleSort = (field: typeof sortField) => {
+    if (sortField === field) {
+      setSortDir(d => d === "desc" ? "asc" : "desc");
+    } else {
+      setSortField(field);
+      setSortDir("desc");
+    }
+  };
+
+  const SortHeader = ({ field, label, className = "" }: { field: typeof sortField; label: string; className?: string }) => (
+    <th
+      className={`py-2 px-2 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium cursor-pointer hover:text-muted-foreground transition-colors select-none ${className}`}
+      onClick={() => handleSort(field)}
+      data-testid={`sort-${field}`}
+    >
+      <span className="inline-flex items-center gap-0.5">
+        {label}
+        {sortField === field ? (
+          sortDir === "desc" ? <ChevronDown className="h-3 w-3" /> : <ChevronUp className="h-3 w-3" />
+        ) : (
+          <ArrowUpDown className="h-2.5 w-2.5 opacity-30" />
+        )}
+      </span>
+    </th>
+  );
 
   const tabs = [
     { id: "market" as const, label: "Market", icon: BarChart3 },
@@ -1356,13 +1400,103 @@ export default function TalentMarketPage() {
               </div>
             )}
 
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {filteredLeaderboard.map((entry, i) => (
-                <BuilderCard key={entry.builder.id} entry={entry} rank={i + 1} onLock={setLockTarget} />
-              ))}
+            <div className="overflow-x-auto">
+              <table className="w-full font-mono text-sm" data-testid="table-market-builders">
+                <thead>
+                  <tr className="border-b border-foreground/10">
+                    <th className="text-left py-2 pr-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium w-8">#</th>
+                    <th className="text-left py-2 pr-3 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium min-w-[140px]">Builder</th>
+                    <SortHeader field="score" label="Score" className="text-right" />
+                    <SortHeader field="price" label="Price" className="text-right" />
+                    <SortHeader field="change" label="24h" className="text-right hidden sm:table-cell" />
+                    <SortHeader field="locked" label="Locked" className="text-right hidden sm:table-cell" />
+                    <SortHeader field="mcap" label="Mkt Cap" className="text-right hidden md:table-cell" />
+                    <SortHeader field="volume" label="24h Vol" className="text-right hidden md:table-cell" />
+                    <SortHeader field="backers" label="Backers" className="text-right hidden lg:table-cell" />
+                    <th className="py-2 px-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium hidden lg:table-cell">7d</th>
+                    <th className="py-2 pl-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium w-20"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredLeaderboard.map((entry, i) => {
+                    const pc = entry.priceChange24h ?? 0;
+                    return (
+                      <tr
+                        key={entry.builder.id}
+                        className="border-b border-foreground/5 hover:bg-foreground/[0.03] transition-colors group"
+                        data-testid={`row-market-builder-${entry.builder.id}`}
+                      >
+                        <td className="py-2.5 pr-1 text-xs text-muted-foreground/40" data-testid={`text-rank-${entry.builder.id}`}>{i + 1}</td>
+                        <td className="py-2.5 pr-3">
+                          <Link href={`/builder/${entry.builder.id}`} className="flex items-center gap-2.5 hover:text-emerald-400 transition-colors" data-testid={`link-builder-profile-${entry.builder.id}`}>
+                            {entry.builder.imageUrl ? (
+                              <img src={entry.builder.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover border border-foreground/10 shrink-0" />
+                            ) : (
+                              <div className="h-8 w-8 rounded-full bg-emerald-500/20 flex items-center justify-center text-xs font-bold text-emerald-500 shrink-0">
+                                {entry.builder.displayName.charAt(0)}
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium truncate">{entry.builder.displayName}</p>
+                              <div className="flex items-center gap-1.5">
+                                {entry.builder.twitterHandle && (
+                                  <span className="text-[10px] text-muted-foreground/40">@{entry.builder.twitterHandle}</span>
+                                )}
+                                {entry.talentScore > 0 && (
+                                  <span className="text-[9px] px-1 py-0.5 bg-blue-500/10 rounded text-blue-400 font-medium" data-testid={`badge-talent-${entry.builder.id}`}>
+                                    TP {entry.talentScore}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </Link>
+                        </td>
+                        <td className="py-2.5 px-2 text-right">
+                          <span className="text-emerald-500 font-semibold" data-testid={`text-market-score-${entry.builder.id}`}>
+                            {entry.stats.normalizedScore.toFixed(1)}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2 text-right text-xs" data-testid={`text-market-price-${entry.builder.id}`}>{entry.stats.sharePrice.toFixed(4)}</td>
+                        <td className="py-2.5 px-2 text-right hidden sm:table-cell">
+                          <span className={`text-xs font-medium ${pc >= 0 ? "text-green-500" : "text-red-500"}`} data-testid={`text-price-change-${entry.builder.id}`}>
+                            {pc >= 0 ? "+" : ""}{pc.toFixed(1)}%
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2 text-right text-xs hidden sm:table-cell" data-testid={`text-market-locked-${entry.builder.id}`}>{formatNum(entry.stats.totalScoutLocked)}</td>
+                        <td className="py-2.5 px-2 text-right text-xs hidden md:table-cell" data-testid={`text-mcap-${entry.builder.id}`}>{formatNum(entry.marketCap)}</td>
+                        <td className="py-2.5 px-2 text-right text-xs hidden md:table-cell" data-testid={`text-vol24-${entry.builder.id}`}>{formatNum(entry.volume24h)}</td>
+                        <td className="py-2.5 px-2 text-right text-xs hidden lg:table-cell" data-testid={`text-market-backers-${entry.builder.id}`}>{entry.stats.backersCount}</td>
+                        <td className="py-2.5 px-2 text-right hidden lg:table-cell">
+                          {entry.sparkline7d && entry.sparkline7d.length > 1 && (
+                            <MiniSparkline data={entry.sparkline7d} color={pc >= 0 ? "#10b981" : "#ef4444"} />
+                          )}
+                        </td>
+                        <td className="py-2.5 pl-2 text-right">
+                          <button
+                            onClick={() => setLockTarget(entry)}
+                            className="px-2.5 py-1 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-500 text-xs rounded transition-colors inline-flex items-center gap-1 opacity-70 group-hover:opacity-100"
+                            data-testid={`button-lock-${entry.builder.id}`}
+                          >
+                            <Lock className="h-3 w-3" />
+                            Lock
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
 
-            {filteredLeaderboard.length === 0 && (
+            {leaderboardError && (
+              <div className="text-center py-12" data-testid="error-leaderboard">
+                <XCircle className="h-8 w-8 mx-auto text-red-400/40 mb-3" />
+                <p className="font-mono text-sm text-red-400/60">Failed to load market data</p>
+                <p className="font-mono text-xs text-muted-foreground/40 mt-1">Please try again later</p>
+              </div>
+            )}
+
+            {!leaderboardError && filteredLeaderboard.length === 0 && (
               <div className="text-center py-16">
                 <BarChart3 className="h-12 w-12 mx-auto text-muted-foreground/20 mb-4" />
                 <p className="font-mono text-sm text-muted-foreground/60">No builders in the market yet</p>

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
-import { Loader2, AlertCircle, Sun, Moon, TrendingUp, TrendingDown, Wallet, Flame, Lock } from "lucide-react";
+import { Loader2, AlertCircle, Sun, Moon, TrendingUp, TrendingDown, Wallet, Flame, Lock, Users, ArrowUpDown } from "lucide-react";
 import { useAccount, useDisconnect, useSignMessage } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
 
@@ -22,6 +22,52 @@ interface MarketOverview {
   totalPositions: number;
   topGainers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
   topLosers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
+}
+
+interface LeaderboardEntry {
+  stats: {
+    id: number;
+    builderId: number;
+    totalScoutLocked: number;
+    totalShares: number;
+    sharePrice: number;
+    normalizedScore: number;
+    backersCount: number;
+  };
+  builder: {
+    id: number;
+    displayName: string;
+    imageUrl: string | null;
+    score: number | null;
+    twitterHandle: string | null;
+    mainRole: string | null;
+    builderCode: string | null;
+  };
+  priceChange24h: number;
+  sparkline7d: number[];
+  talentScore: number;
+  marketCap: number;
+  volume24h: number;
+  builderFeeEarned: number;
+}
+
+function MiniSparkline({ data, color = "#10b981" }: { data: number[]; color?: string }) {
+  if (data.length < 2) return null;
+  const min = Math.min(...data);
+  const max = Math.max(...data);
+  const range = max - min || 1;
+  const w = 48;
+  const h = 16;
+  const points = data.map((v, i) => {
+    const x = (i / (data.length - 1)) * w;
+    const y = h - ((v - min) / range) * h;
+    return `${x},${y}`;
+  }).join(" ");
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="inline-block">
+      <polyline points={points} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 function formatTickerUsd(val: number | null | undefined): string {
@@ -84,6 +130,16 @@ export default function Landing() {
     queryKey: ["/api/market/overview"],
     queryFn: async () => {
       const res = await fetch("/api/market/overview");
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    refetchInterval: 120000,
+  });
+
+  const { data: topBuilders = [], isError: topBuildersError } = useQuery<LeaderboardEntry[]>({
+    queryKey: ["/api/market/leaderboard", "landing"],
+    queryFn: async () => {
+      const res = await fetch("/api/market/leaderboard?limit=8");
       if (!res.ok) throw new Error("Failed");
       return res.json();
     },
@@ -283,6 +339,95 @@ export default function Landing() {
             </div>
           </div>
         </section>
+
+        {/* Top Builders Leaderboard */}
+        {(topBuilders.length > 0 || topBuildersError) && (
+          <section className="border-t border-foreground/10" data-testid="section-top-builders">
+            <div className="max-w-5xl mx-auto px-6 py-12 md:py-16">
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-3">
+                  <Users className="h-4 w-4 text-emerald-500" />
+                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-top-builders">Top Builders</p>
+                </div>
+                <a
+                  href="/market"
+                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary hover:underline"
+                  data-testid="link-top-builders-market"
+                >
+                  View Full Market &rarr;
+                </a>
+              </div>
+              {topBuildersError && (
+                <div className="text-center py-8" data-testid="error-top-builders">
+                  <p className="font-mono text-sm text-red-400/60">Failed to load builders</p>
+                </div>
+              )}
+              <div className="overflow-x-auto">
+                <table className="w-full font-mono text-sm" data-testid="table-top-builders">
+                  <thead>
+                    <tr className="border-b border-foreground/10">
+                      <th className="text-left py-2 pr-2 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium w-8">#</th>
+                      <th className="text-left py-2 pr-4 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Builder</th>
+                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Score</th>
+                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Price</th>
+                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden sm:table-cell">24h</th>
+                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden md:table-cell">Locked</th>
+                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden md:table-cell">Backers</th>
+                      <th className="text-right py-2 pl-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden lg:table-cell">7d</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {topBuilders.map((entry, i) => {
+                      const pc = entry.priceChange24h ?? 0;
+                      return (
+                        <tr
+                          key={entry.builder.id}
+                          className="border-b border-foreground/5 hover:bg-foreground/[0.02] transition-colors"
+                          data-testid={`row-top-builder-${entry.builder.id}`}
+                        >
+                          <td className="py-2.5 pr-2 text-xs text-muted-foreground/40">{i + 1}</td>
+                          <td className="py-2.5 pr-4">
+                            <a href={`/builder/${entry.builder.id}`} className="flex items-center gap-2.5 hover:text-emerald-400 transition-colors" data-testid={`link-top-builder-${entry.builder.id}`}>
+                              {entry.builder.imageUrl ? (
+                                <img src={entry.builder.imageUrl} alt="" className="h-7 w-7 rounded-full object-cover border border-foreground/10 shrink-0" />
+                              ) : (
+                                <div className="h-7 w-7 rounded-full bg-emerald-500/20 flex items-center justify-center text-xs font-bold text-emerald-500 shrink-0">
+                                  {entry.builder.displayName.charAt(0)}
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium truncate">{entry.builder.displayName}</p>
+                                {entry.builder.twitterHandle && (
+                                  <p className="text-[10px] text-muted-foreground/40 truncate">@{entry.builder.twitterHandle}</p>
+                                )}
+                              </div>
+                            </a>
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <span className="text-emerald-500 font-semibold" data-testid={`text-top-score-${entry.builder.id}`}>{entry.stats.normalizedScore.toFixed(1)}</span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right text-xs" data-testid={`text-top-price-${entry.builder.id}`}>{entry.stats.sharePrice.toFixed(4)}</td>
+                          <td className="py-2.5 px-3 text-right hidden sm:table-cell">
+                            <span className={`text-xs font-medium ${pc >= 0 ? "text-green-500" : "text-red-500"}`} data-testid={`text-top-change-${entry.builder.id}`}>
+                              {pc >= 0 ? "+" : ""}{pc.toFixed(1)}%
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right text-xs hidden md:table-cell" data-testid={`text-top-locked-${entry.builder.id}`}>{formatScoutAmount(entry.stats.totalScoutLocked)}</td>
+                          <td className="py-2.5 px-3 text-right text-xs hidden md:table-cell" data-testid={`text-top-backers-${entry.builder.id}`}>{entry.stats.backersCount}</td>
+                          <td className="py-2.5 pl-3 text-right hidden lg:table-cell">
+                            {entry.sparkline7d && entry.sparkline7d.length > 1 && (
+                              <MiniSparkline data={entry.sparkline7d} color={pc >= 0 ? "#10b981" : "#ef4444"} />
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* How It Works */}
         <section id="how-it-works" className="border-t border-foreground/10" data-testid="section-how-it-works">
