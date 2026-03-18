@@ -1535,8 +1535,17 @@ export default function BuilderPortal() {
               <div className="min-w-0">
                 <p className="font-medium text-sm truncate">{profile.displayName}</p>
                 <div className="flex items-center gap-2 font-mono text-[10px] text-foreground font-medium" data-testid="sidebar-score-primary">
-                  <span>{marketStats?.backersCount ?? "0"}</span>
-                  <span className="text-muted-foreground/40 font-normal">Backers</span>
+                  {(marketStats?.backersCount ?? 0) === 0 && (statusData?.bqiScore ?? latestSnapshot?.bqiScore) != null ? (
+                    <>
+                      <span>{statusData?.bqiScore ?? latestSnapshot?.bqiScore}</span>
+                      <span className="text-muted-foreground/40 font-normal">BQI</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>{marketStats?.backersCount ?? "0"}</span>
+                      <span className="text-muted-foreground/40 font-normal">Backers</span>
+                    </>
+                  )}
                   {myMarketRank != null && myMarketRank > 0 && (
                     <>
                       <span className="text-foreground/20">|</span>
@@ -1998,7 +2007,7 @@ export default function BuilderPortal() {
                         )}
                       </div>
                       <div className="border border-border bg-background/50 p-2" data-testid="score-summary-talent">
-                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Talent Protocol</p>
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Talent</p>
                         <p className="font-mono text-lg font-semibold">{profile.score ?? "—"}</p>
                       </div>
                     </div>
@@ -2756,7 +2765,7 @@ export default function BuilderPortal() {
                       <div className="border border-border bg-background/50 p-3" data-testid="score-card-bqi">
                         <div className="flex items-center gap-2 mb-1">
                           <BarChart3 className="h-3.5 w-3.5 text-emerald-500/70" />
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">BQI Score</p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">BQI</p>
                         </div>
                         <div className="flex items-center gap-2">
                           {snapshotsLoading && !statusData ? (
@@ -2779,7 +2788,7 @@ export default function BuilderPortal() {
                       <div className="border border-border bg-background/50 p-3" data-testid="score-card-radar">
                         <div className="flex items-center gap-2 mb-1">
                           <Target className="h-3.5 w-3.5 text-emerald-500/70" />
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Radar Score</p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Radar</p>
                         </div>
                         {radarLoading ? (
                           <div className="h-7 w-12 bg-muted animate-pulse mt-1" />
@@ -2797,7 +2806,7 @@ export default function BuilderPortal() {
                       <div className="border border-border bg-background/50 p-3" data-testid="score-card-talent">
                         <div className="flex items-center gap-2 mb-1">
                           <Star className="h-3.5 w-3.5 text-emerald-500/70" />
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Talent Protocol</p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Talent</p>
                         </div>
                         <div className="flex items-center gap-2">
                           <p className="font-mono text-lg font-semibold" data-testid="text-talent-score">{profile.score ?? "—"}</p>
