@@ -537,12 +537,12 @@ export default function BuilderProfilePage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
           {marketChartData.length >= 2 && (
-            <div data-testid="section-market-performance">
+            <div data-testid="section-market-performance" className="flex flex-col">
               <div className="flex items-center gap-2 mb-3">
                 <Activity className="h-4 w-4 text-primary" />
                 <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Market Performance</h3>
               </div>
-              <div className={`${CHART_BG} p-4`}>
+              <div className={`${CHART_BG} p-4 flex-1`}>
                 <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-3">
                   Conviction Unit Price · Pool Allocation · Market Score (30d)
                 </p>
@@ -570,12 +570,12 @@ export default function BuilderProfilePage() {
           )}
 
           {radar && (
-            <div data-testid="section-radar">
+            <div data-testid="section-radar" className="flex flex-col">
               <div className="flex items-center gap-2 mb-3">
                 <Zap className="h-4 w-4 text-primary" />
                 <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Talent Radar</h3>
               </div>
-              <div className={`${CHART_BG} p-4 space-y-4`}>
+              <div className={`${CHART_BG} p-4 space-y-4 flex-1`}>
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-mono text-2xl font-bold" data-testid="text-radar-score-large">{radar.radarScore.toFixed(0)}</p>

@@ -1797,24 +1797,32 @@ export default function BuilderPortal() {
                   </section>
 
                   <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-builder-code">
-                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-                      <Code className="h-4 w-4" /> ERC-8021 Builder Code
-                    </h2>
-                    <p className="text-xs text-muted-foreground mt-1">Your unique builder code for swap fee attribution.</p>
-                    {profile.builderCode ? (
-                      <div className="mt-3 space-y-3">
-                        <div className="flex items-center gap-3">
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+                      <div>
+                        <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                          <Code className="h-4 w-4" /> ERC-8021 Builder Code
+                        </h2>
+                        <p className="text-xs text-muted-foreground mt-1">Your unique builder code for swap fee attribution.</p>
+                      </div>
+                      {profile.builderCode && (
+                        <div className="flex items-center gap-3 sm:mt-0">
                           <code className="font-mono text-sm bg-muted px-3 py-1.5" data-testid="text-builder-code">{profile.builderCode}</code>
                           <button onClick={() => copyText(profile.builderCode!, "code")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1" data-testid="button-copy-code">
                             {copiedField === "code" ? <><Check className="h-3 w-3 text-green-500" /> Copied</> : <><Copy className="h-3 w-3" /> Copy</>}
                           </button>
                         </div>
-                        {profile.codeWallet && (
-                          <p className="text-[10px] font-mono text-muted-foreground flex items-center gap-1">
-                            <Wallet className="h-3 w-3" />
-                            Linked to {profile.codeWallet.slice(0, 6)}...{profile.codeWallet.slice(-4)}
-                          </p>
-                        )}
+                      )}
+                    </div>
+                    {profile.builderCode ? (
+                      <div className="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div className="flex items-center gap-4">
+                          {profile.codeWallet && (
+                            <p className="text-[10px] font-mono text-muted-foreground flex items-center gap-1">
+                              <Wallet className="h-3 w-3" />
+                              Linked to {profile.codeWallet.slice(0, 6)}...{profile.codeWallet.slice(-4)}
+                            </p>
+                          )}
+                        </div>
                         {!showCodeWalletInput ? (
                           <button
                             onClick={() => setShowCodeWalletInput(true)}
