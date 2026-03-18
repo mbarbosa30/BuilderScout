@@ -14,7 +14,7 @@ function getCredNum(builder: Builder, key: string): number | null {
   const val = creds[key];
   if (val == null) return null;
   const num = typeof val === "number" ? val : parseFloat(String(val));
-  return isNaN(num) ? null : num;
+  return isNaN(num) ? null : Math.round(num);
 }
 
 function computeCredentialsHash(builder: Builder): string {
