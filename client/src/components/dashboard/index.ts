@@ -6,7 +6,7 @@ export { AddProjectForm } from "./add-project-form";
 export { GraduatedCard, AddWinnerCard } from "./graduated-card";
 export { ConfigPanel } from "./config-panel";
 export { TokenDashboard } from "./token-dashboard";
-export { DiscoverBuildersPanel } from "./intelligence-panel";
+export { DiscoverBuildersPanel, DiscoverBuildersPanel as IntelligencePanel } from "./intelligence-panel";
 export { AnalyticsIntelligencePanel } from "./analytics-panel";
 export { BankrAgentPanel } from "./bankr-panel";
 export { HowItWorksPanel } from "./how-it-works";
