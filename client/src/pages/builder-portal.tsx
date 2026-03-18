@@ -68,8 +68,8 @@ interface BuilderProfile {
   score: number | null;
   twitterHandle: string | null;
   githubHandle: string | null;
-  traction: any;
-  credentials: any;
+  traction: Record<string, unknown> | null;
+  credentials: Record<string, unknown> | null;
   discoveredAt: string;
   updatedAt: string;
 }
@@ -162,6 +162,31 @@ interface FeeHistory {
     dailyAvg: number;
     projected30d: number;
   };
+}
+
+interface TalentRadarData {
+  radarScore: number;
+  confidence: string;
+  confidencePercent: number;
+  highPotential: boolean;
+  topFactors: string[];
+  components: {
+    currentStrength: number;
+    trajectoryMomentum: number;
+    earlySignalScore: number;
+    consistencyScore: number;
+  };
+}
+
+interface BuilderSnapshot {
+  snapshotAt: string;
+  score: number | null;
+  bqiScore: number | null;
+  archetype: string | null;
+  githubContributions: number | null;
+  githubStars: number | null;
+  onchainContractTx: number | null;
+  farcasterFollowers: number | null;
 }
 
 interface PipelineStatus {
@@ -617,6 +642,33 @@ export default function BuilderPortal() {
     },
     enabled: user?.role === "builder",
   });
+
+  const profileId = profile?.id;
+  const { data: radarData } = useQuery<TalentRadarData>({
+    queryKey: ["/api/talent-radar", profileId],
+    queryFn: async () => {
+      if (!profileId) throw new Error("No profile ID");
+      const res = await fetch(`/api/talent-radar/${profileId}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch radar");
+      return res.json();
+    },
+    enabled: !!profileId,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: snapshots } = useQuery<BuilderSnapshot[]>({
+    queryKey: ["/api/builders", profileId, "snapshots"],
+    queryFn: async () => {
+      if (!profileId) throw new Error("No profile ID");
+      const res = await fetch(`/api/builders/${profileId}/snapshots?days=90`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch snapshots");
+      return res.json();
+    },
+    enabled: !!profileId,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const latestSnapshot = snapshots?.length ? snapshots[snapshots.length - 1] : null;
 
   const refreshMutation = useMutation({
     mutationFn: async () => {
@@ -1139,11 +1191,42 @@ export default function BuilderPortal() {
     setTimeout(() => setCopiedField(null), 2000);
   }
 
-  const credentialItems = profile?.credentials
-    ? Object.entries(profile.credentials as Record<string, any>)
-        .filter(([_, v]) => v != null && v !== 0 && v !== "")
-        .slice(0, 8)
-    : [];
+  const credentials = profile?.credentials ?? null;
+
+  function getCredentialNum(obj: Record<string, unknown>, ...keys: string[]): number | null {
+    for (const key of keys) {
+      const val = obj[key];
+      if (typeof val === "number" && isFinite(val)) return val;
+    }
+    return null;
+  }
+
+  const githubCredentials = (() => {
+    if (!credentials) return null;
+    const contributions = getCredentialNum(credentials, "githubTotalContributions", "github7dContributions");
+    const stars = getCredentialNum(credentials, "githubStars");
+    const repos = getCredentialNum(credentials, "githubRepositories");
+    const cryptoCommits = getCredentialNum(credentials, "githubCryptoRepoCommits", "githubBaseEcoCommits");
+    if (contributions == null && stars == null && repos == null && cryptoCommits == null) return null;
+    return { contributions, stars, repos, cryptoCommits };
+  })();
+
+  const onchainCredentials = (() => {
+    if (!credentials) return null;
+    const transactions = getCredentialNum(credentials, "onchainTotalContractTx", "baseTotalContractTx");
+    const contractsDeployed = getCredentialNum(credentials, "onchainMainnetContractsDeployed", "baseMainnetContractsDeployed");
+    const activeContracts = getCredentialNum(credentials, "onchainActiveContracts", "baseActiveContracts");
+    if (transactions == null && contractsDeployed == null && activeContracts == null) return null;
+    return { transactions, contractsDeployed, activeContracts };
+  })();
+
+  const socialCredentials = (() => {
+    if (!credentials) return null;
+    const followers = getCredentialNum(credentials, "farcasterFollowers");
+    const casts = getCredentialNum(credentials, "farcasterCasts");
+    if (followers == null && casts == null) return null;
+    return { followers, casts };
+  })();
 
   const unreadCount = notificationsData?.unreadCount || 0;
 
@@ -1535,19 +1618,192 @@ export default function BuilderPortal() {
                     )}
                   </section>
 
-                  {credentialItems.length > 0 && (
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-score-cards">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
+                      <Activity className="h-4 w-4" /> Intelligence Scores
+                    </h2>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="border border-border bg-background/50 p-3" data-testid="score-card-talent">
+                        <div className="flex items-center gap-2 mb-1">
+                          <Star className="h-3.5 w-3.5 text-emerald-500/70" />
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Talent Score</p>
+                        </div>
+                        <p className="font-mono text-lg font-semibold" data-testid="text-talent-score">{profile.score ?? "—"}</p>
+                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Talent Protocol</p>
+                      </div>
+                      <div className="border border-border bg-background/50 p-3" data-testid="score-card-bqi">
+                        <div className="flex items-center gap-2 mb-1">
+                          <BarChart3 className="h-3.5 w-3.5 text-emerald-500/70" />
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">BQI Score</p>
+                        </div>
+                        <p className="font-mono text-lg font-semibold" data-testid="text-bqi-score">{latestSnapshot?.bqiScore ?? "—"}</p>
+                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">{latestSnapshot?.archetype ?? "Builder Quality Index"}</p>
+                      </div>
+                      <div className="border border-border bg-background/50 p-3" data-testid="score-card-radar">
+                        <div className="flex items-center gap-2 mb-1">
+                          <Target className="h-3.5 w-3.5 text-emerald-500/70" />
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Radar Score</p>
+                        </div>
+                        <p className="font-mono text-lg font-semibold" data-testid="text-radar-score">{radarData?.radarScore ?? "—"}</p>
+                        {radarData && (
+                          <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
+                            {radarData.confidence} · {radarData.highPotential ? "High Potential" : "Standard"}
+                          </p>
+                        )}
+                      </div>
+                      <div className="border border-border bg-background/50 p-3" data-testid="score-card-market">
+                        <div className="flex items-center gap-2 mb-1">
+                          <TrendingUp className="h-3.5 w-3.5 text-emerald-500/70" />
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Market Score</p>
+                        </div>
+                        <p className="font-mono text-lg font-semibold" data-testid="text-market-score">
+                          {tokenData?.priceUsd ? `$${parseFloat(tokenData.priceUsd).toFixed(4)}` : "—"}
+                        </p>
+                        {tokenData?.priceChange24h != null && (
+                          <p className={`font-mono text-[10px] mt-0.5 flex items-center gap-0.5 ${tokenData.priceChange24h >= 0 ? "text-green-500" : "text-red-500"}`}>
+                            {tokenData.priceChange24h >= 0 ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}
+                            {tokenData.priceChange24h.toFixed(1)}% 24h
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+
+                  {(githubCredentials || onchainCredentials || socialCredentials) && (
                     <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-credentials">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
-                        <Star className="h-4 w-4" /> Talent Credentials
+                        <Star className="h-4 w-4" /> Builder Credentials
                       </h2>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        {credentialItems.map(([key, value]) => (
-                          <div key={key} className="border border-border p-3" data-testid={`credential-${key}`}>
-                            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-1">{key.replace(/_/g, " ")}</p>
-                            <p className="font-mono text-sm font-medium">{typeof value === "number" ? value.toLocaleString() : (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value) ? new Date(value).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : String(value))}</p>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {githubCredentials && (
+                          <>
+                            <div className="border border-border bg-background/50 p-3" data-testid="credential-github-contributions">
+                              <div className="flex items-center gap-2 mb-1">
+                                <Code className="h-3.5 w-3.5 text-emerald-500/70" />
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Contributions</p>
+                              </div>
+                              <p className="font-mono text-lg font-semibold">{githubCredentials.contributions?.toLocaleString() ?? "—"}</p>
+                              <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">GitHub total</p>
+                            </div>
+                            <div className="border border-border bg-background/50 p-3" data-testid="credential-github-stars">
+                              <div className="flex items-center gap-2 mb-1">
+                                <Star className="h-3.5 w-3.5 text-emerald-500/70" />
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Stars</p>
+                              </div>
+                              <p className="font-mono text-lg font-semibold">{githubCredentials.stars?.toLocaleString() ?? "—"}</p>
+                              <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">GitHub repos</p>
+                            </div>
+                            <div className="border border-border bg-background/50 p-3" data-testid="credential-github-repos">
+                              <div className="flex items-center gap-2 mb-1">
+                                <FolderOpen className="h-3.5 w-3.5 text-emerald-500/70" />
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Public Repos</p>
+                              </div>
+                              <p className="font-mono text-lg font-semibold">{githubCredentials.repos?.toLocaleString() ?? "—"}</p>
+                            </div>
+                            {githubCredentials.cryptoCommits != null && (
+                              <div className="border border-border bg-background/50 p-3" data-testid="credential-crypto-commits">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <Globe className="h-3.5 w-3.5 text-emerald-500/70" />
+                                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Crypto Commits</p>
+                                </div>
+                                <p className="font-mono text-lg font-semibold">{githubCredentials.cryptoCommits.toLocaleString()}</p>
+                                <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Web3 repos</p>
+                              </div>
+                            )}
+                          </>
+                        )}
+                        {onchainCredentials && (
+                          <>
+                            <div className="border border-border bg-background/50 p-3" data-testid="credential-onchain-tx">
+                              <div className="flex items-center gap-2 mb-1">
+                                <Activity className="h-3.5 w-3.5 text-emerald-500/70" />
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Contract Tx</p>
+                              </div>
+                              <p className="font-mono text-lg font-semibold">{onchainCredentials.transactions?.toLocaleString() ?? "—"}</p>
+                              <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Onchain total</p>
+                            </div>
+                            {onchainCredentials.contractsDeployed != null && (
+                              <div className="border border-border bg-background/50 p-3" data-testid="credential-contracts-deployed">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <Rocket className="h-3.5 w-3.5 text-emerald-500/70" />
+                                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Deployed</p>
+                                </div>
+                                <p className="font-mono text-lg font-semibold">{onchainCredentials.contractsDeployed.toLocaleString()}</p>
+                                <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Mainnet contracts</p>
+                              </div>
+                            )}
+                          </>
+                        )}
+                        {socialCredentials && (
+                          <>
+                            {socialCredentials.followers != null && (
+                              <div className="border border-border bg-background/50 p-3" data-testid="credential-farcaster-followers">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <Users className="h-3.5 w-3.5 text-emerald-500/70" />
+                                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">FC Followers</p>
+                                </div>
+                                <p className="font-mono text-lg font-semibold">{socialCredentials.followers.toLocaleString()}</p>
+                                <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Farcaster</p>
+                              </div>
+                            )}
+                            {socialCredentials.casts != null && (
+                              <div className="border border-border bg-background/50 p-3" data-testid="credential-farcaster-casts">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <MessageCircle className="h-3.5 w-3.5 text-emerald-500/70" />
+                                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Casts</p>
+                                </div>
+                                <p className="font-mono text-lg font-semibold">{socialCredentials.casts.toLocaleString()}</p>
+                                <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Farcaster</p>
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </section>
+                  )}
+
+                  {radarData && radarData.components && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-talent-radar">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-1 flex items-center gap-2">
+                        <Target className="h-4 w-4" /> Talent Radar
+                        {radarData.highPotential && (
+                          <span className="font-mono text-[9px] uppercase tracking-[0.1em] bg-green-500/10 text-green-500 px-1.5 py-0.5" data-testid="badge-high-potential">High Potential</span>
+                        )}
+                      </h2>
+                      <p className="text-[10px] text-muted-foreground/60 font-mono mb-4" data-testid="text-radar-confidence">
+                        Predictive model · {radarData.confidence ?? "unknown"} confidence ({radarData.confidencePercent ?? 0}%)
+                      </p>
+                      <div className="space-y-3">
+                        {[
+                          { label: "Current Strength", value: radarData.components.currentStrength ?? 0 },
+                          { label: "Trajectory Momentum", value: radarData.components.trajectoryMomentum ?? 0 },
+                          { label: "Early Signal", value: radarData.components.earlySignalScore ?? 0 },
+                          { label: "Consistency", value: radarData.components.consistencyScore ?? 0 },
+                        ].map((item) => (
+                          <div key={item.label} data-testid={`radar-component-${item.label.toLowerCase().replace(/\s+/g, "-")}`}>
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">{item.label}</span>
+                              <span className="font-mono text-xs font-medium" data-testid={`text-radar-value-${item.label.toLowerCase().replace(/\s+/g, "-")}`}>{Number(item.value).toFixed(1)}</span>
+                            </div>
+                            <div className="h-1.5 bg-muted">
+                              <div
+                                className="h-full bg-emerald-500 transition-all duration-500"
+                                style={{ width: `${Math.min(100, Number(item.value))}%` }}
+                              />
+                            </div>
                           </div>
                         ))}
                       </div>
+                      {Array.isArray(radarData.topFactors) && radarData.topFactors.length > 0 && (
+                        <div className="mt-4 pt-3 border-t border-foreground/10">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-2">Top Factors</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {radarData.topFactors.map((factor, idx) => (
+                              <span key={factor} className="font-mono text-[10px] px-2 py-0.5 bg-emerald-500/10 text-emerald-500" data-testid={`text-radar-factor-${idx}`}>{factor}</span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </section>
                   )}
 
