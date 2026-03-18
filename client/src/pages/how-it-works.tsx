@@ -26,7 +26,7 @@ export default function HowItWorksPage() {
   });
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
       <PublicNav currentPage="How It Works" />
 
       <main className="pt-14">

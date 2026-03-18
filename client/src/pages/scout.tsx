@@ -631,18 +631,18 @@ export default function ScoutPage() {
   const hasHealthData = analytics && (analytics.liquidityDepth != null || analytics.volumeLiquidityRatio != null || analytics.buyPressure.h24 != null);
 
   return (
-    <div className="min-h-screen bg-background relative flex flex-col" style={{ zIndex: 1 }}>
+    <div className="min-h-screen bg-background relative flex flex-col overflow-x-hidden" style={{ zIndex: 1 }}>
       <PublicNav currentPage="$SCOUT" />
       <ScoutSwapDialog open={swapOpen} onClose={() => setSwapOpen(false)} />
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pt-20 sm:pt-22">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pt-20 sm:pt-22 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Flame className="h-5 w-5 text-primary shrink-0" />
             <h1 className="font-mono text-sm uppercase tracking-[0.2em] font-semibold shrink-0">$SCOUT Analytics</h1>
             <DataFreshness dataUpdatedAt={dataUpdatedAt} />
           </div>
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
             <button
               onClick={() => setSwapOpen(true)}
               className="px-2 sm:px-3 py-1.5 bg-primary hover:bg-primary/90 text-white text-[10px] sm:text-xs font-mono uppercase tracking-[0.1em] rounded transition-colors"
@@ -694,14 +694,14 @@ export default function ScoutPage() {
           </div>
         ) : (
           <div className="space-y-6" data-testid="panel-scout-token">
-            <div className="flex items-start justify-between">
-              <div>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
                 <h2 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">$SCOUT Analytics</h2>
                 <p className="text-sm text-muted-foreground mt-1">
                   Builder index token on Base. {scoutData.pairCount} active pools. Data from DexScreener, refreshes every 60s.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={() => copyAddress(scoutData.tokenAddress)}
                   className="text-xs font-mono text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"

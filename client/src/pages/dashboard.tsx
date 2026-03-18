@@ -89,7 +89,7 @@ export default function Dashboard() {
   ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex">
+    <div className="min-h-screen bg-background text-foreground flex overflow-x-hidden">
       {isMobileMenuOpen && (
         <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} />
       )}
@@ -228,7 +228,7 @@ export default function Dashboard() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-auto">
+        <main className="flex-1 overflow-auto overflow-x-hidden">
           <div className="p-4 md:p-6 lg:p-8">
             <div className="max-w-6xl mx-auto h-full flex flex-col">
               {activeTab === "feed" && (

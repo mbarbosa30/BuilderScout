@@ -193,8 +193,8 @@ function StatCard({ label, value, sub, icon: Icon, trend }: {
         {Icon && <Icon className="h-4 w-4 text-primary" />}
         <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">{label}</p>
       </div>
-      <div className="flex items-baseline gap-2">
-        <p className="font-mono text-xl font-semibold">{value}</p>
+      <div className="flex items-baseline gap-2 min-w-0">
+        <p className="font-mono text-xl font-semibold truncate">{value}</p>
         {trend != null && (
           <span className={`font-mono text-xs font-medium flex items-center gap-0.5 ${trend >= 0 ? "text-green-500" : "text-red-500"}`}>
             {trend >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
@@ -1117,7 +1117,7 @@ export default function TalentMarketPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-background relative z-10 flex flex-col pt-14">
+    <div className="min-h-screen bg-background relative z-10 flex flex-col pt-14 overflow-x-hidden">
       <PublicNav currentPage="Market" />
       <div className="max-w-5xl mx-auto px-4 py-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
@@ -1149,8 +1149,8 @@ export default function TalentMarketPage() {
             )}
           </div>
           {isAuthenticated && balance && (
-            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-              <div className="font-mono text-xs sm:text-sm">
+            <div className="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
+              <div className="font-mono text-xs sm:text-sm min-w-0 truncate">
                 <span className="text-muted-foreground/60">Balance:</span>{" "}
                 <span className="font-semibold text-primary" data-testid="text-scout-balance">{formatNum(balance.balance)} SCOUT</span>
                 {(balance.campaignBalance ?? 0) > 0 && (
@@ -1190,7 +1190,7 @@ export default function TalentMarketPage() {
             trend={totalPortfolioValue > 0 ? (totalPnl / totalPortfolioValue) * 100 : null}
           />
         </div>
-        <div className="grid grid-cols-3 gap-4 mb-5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
           <StatCard label="24h Volume" value={`${formatNum(overview?.volume24h || 0)} SCOUT`} icon={BarChart3} />
           <StatCard label="Builder Fees" value={`${formatNum(overview?.totalBuilderFees || 0)} SCOUT`} icon={Wallet} />
           <StatCard label="SCOUT Burned" value={`${formatNum(overview?.totalBurned || 0)} SCOUT`} icon={Flame} />
@@ -1393,7 +1393,7 @@ export default function TalentMarketPage() {
                       </Link>
                       <span className="text-primary font-mono font-semibold text-sm shrink-0">{entry.stats.normalizedScore.toFixed(1)}</span>
                     </div>
-                    <div className="flex items-center justify-between pl-[30px] font-mono text-[11px]">
+                    <div className="flex items-center justify-between pl-[30px] font-mono text-[11px] flex-wrap gap-y-1 min-w-0">
                       <span className="text-muted-foreground/60">{entry.stats.sharePrice.toFixed(3)}</span>
                       <span className={`font-medium ${pc >= 0 ? "text-green-500" : "text-red-500"}`}>{pc >= 0 ? "+" : ""}{pc.toFixed(1)}%</span>
                       <span className="text-muted-foreground/60">{formatNum(entry.stats.totalScoutLocked)} locked</span>

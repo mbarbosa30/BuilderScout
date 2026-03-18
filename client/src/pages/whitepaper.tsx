@@ -74,7 +74,7 @@ export default function WhitepaperPage() {
   });
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
       <PublicNav currentPage="Whitepaper" />
 
       <main className="pt-14">
@@ -112,7 +112,7 @@ export default function WhitepaperPage() {
               </nav>
             </aside>
 
-            <div className="flex-1 space-y-16">
+            <div className="flex-1 min-w-0 space-y-16">
               <SectionAnchor id="overview" icon={<Coins className="h-4 w-4" />} title="Overview">
                 <p className="text-foreground font-medium">
                   $SCOUT is a builders conviction market index token deployed on Base (ERC-20), launched through a community-driven fair launch via Bankr with locked liquidity.

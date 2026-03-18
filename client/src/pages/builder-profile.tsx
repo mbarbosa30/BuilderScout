@@ -400,7 +400,7 @@ export default function BuilderProfilePage() {
   const archetypeColor = ARCHETYPE_COLORS[archetype] || "#94a3b8";
 
   return (
-    <div className="min-h-screen bg-background relative z-10 flex flex-col">
+    <div className="min-h-screen bg-background relative z-10 flex flex-col overflow-x-hidden">
       <PublicNav />
       <div className="flex-1 max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-6 pt-14 w-full">
         <button
@@ -428,7 +428,7 @@ export default function BuilderProfilePage() {
             )}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="font-mono text-xl font-bold" data-testid="text-builder-name">{builder.displayName}</h1>
+                <h1 className="font-mono text-xl font-bold truncate" data-testid="text-builder-name">{builder.displayName}</h1>
                 {builder.humanCheckmark && (
                   <span className="flex items-center gap-1 text-emerald-500 font-mono text-[10px] uppercase">
                     <Shield className="h-3.5 w-3.5" /> Verified
@@ -652,12 +652,12 @@ export default function BuilderProfilePage() {
 
         {marketStats && (
           <div className="mb-6" data-testid="section-market">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Lock className="h-4 w-4 text-primary" />
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <Lock className="h-4 w-4 text-primary shrink-0" />
                 <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Conviction Market</h3>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={() => setShowLock(true)}
                   className="px-3 py-1.5 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-500 font-mono text-xs rounded transition-colors flex items-center gap-1"
@@ -761,21 +761,21 @@ export default function BuilderProfilePage() {
 
                 return (
                   <div key={token.tokenAddress} className={`${CHART_BG} p-4`} data-testid={`card-token-${token.tokenAddress}`}>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center gap-3">
-                        <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <p className="font-mono text-sm font-medium" data-testid={`text-token-symbol-${token.tokenAddress}`}>
+                            <p className="font-mono text-sm font-medium truncate" data-testid={`text-token-symbol-${token.tokenAddress}`}>
                               {token.tokenSymbol ? `$${token.tokenSymbol}` : token.name || "Token"}
                             </p>
-                            <span className="font-mono text-[10px] text-muted-foreground/40 px-1.5 py-0.5 bg-foreground/5">{token.source}</span>
+                            <span className="font-mono text-[10px] text-muted-foreground/40 px-1.5 py-0.5 bg-foreground/5 shrink-0">{token.source}</span>
                           </div>
                           <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
                             {token.tokenAddress.slice(0, 8)}...{token.tokenAddress.slice(-6)}
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 shrink-0">
                         <div className="text-right">
                           <p className="font-mono text-lg font-semibold" data-testid={`text-token-price-${token.tokenAddress}`}>{formatPrice(token.priceUsd)}</p>
                           <div className="flex items-center gap-2 justify-end">
@@ -997,9 +997,9 @@ export default function BuilderProfilePage() {
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowLock(false)} />
           <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0">
-              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-                <Lock className="h-4 w-4 text-emerald-500" />
-                Lock SCOUT on {builder.displayName}
+              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2 min-w-0">
+                <Lock className="h-4 w-4 text-emerald-500 shrink-0" />
+                <span className="truncate">Lock SCOUT on {builder.displayName}</span>
               </h3>
               <button onClick={() => setShowLock(false)} className="text-muted-foreground hover:text-foreground" data-testid="button-close-profile-lock">×</button>
             </div>
@@ -1091,9 +1091,9 @@ export default function BuilderProfilePage() {
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowUnlock(false)} />
           <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0">
-              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-                <Unlock className="h-4 w-4 text-amber-500" />
-                Unlock from {builder.displayName}
+              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2 min-w-0">
+                <Unlock className="h-4 w-4 text-amber-500 shrink-0" />
+                <span className="truncate">Unlock from {builder.displayName}</span>
               </h3>
               <button onClick={() => setShowUnlock(false)} className="text-muted-foreground hover:text-foreground" data-testid="button-close-profile-unlock">×</button>
             </div>
