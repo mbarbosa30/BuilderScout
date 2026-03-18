@@ -45,6 +45,14 @@ interface BuilderProfileData {
     priceChange24h: number | null;
     marketCap: number | null;
   }>;
+  tokenSnapshots: Record<string, Array<{
+    snapshotAt: string;
+    priceUsd: string | null;
+    marketCap: number | null;
+    volume24h: number | null;
+    liquidity: number | null;
+    priceChange24h: number | null;
+  }>>;
   marketStats: {
     totalScoutLocked: number;
     totalShares: number;
@@ -636,61 +644,129 @@ export default function BuilderProfilePage() {
         {tokens.length > 0 && (
           <div className="mb-6" data-testid="section-tokens">
             <div className="flex items-center gap-2 mb-3">
-              <BarChart3 className="h-4 w-4 text-primary" />
-              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Tokens ({tokens.length})</h3>
+              <Flame className="h-4 w-4 text-primary" />
+              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Token Performance Vitals ({tokens.length})</h3>
             </div>
-            <div className="space-y-2">
-              {tokens.map((token) => (
-                <div key={token.tokenAddress} className={`${CHART_BG} p-4`} data-testid={`card-token-${token.tokenAddress}`}>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <p className="font-mono text-sm font-medium" data-testid={`text-token-symbol-${token.tokenAddress}`}>
-                            {token.tokenSymbol ? `$${token.tokenSymbol}` : token.name || "Token"}
-                          </p>
-                          <span className="font-mono text-[10px] text-muted-foreground/40 px-1.5 py-0.5 bg-foreground/5">{token.source}</span>
-                        </div>
-                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
-                          {token.tokenAddress.slice(0, 8)}...{token.tokenAddress.slice(-6)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-6 text-right">
-                      <div>
-                        <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Price</p>
-                        <p className="font-mono text-sm font-medium">{formatPrice(token.priceUsd)}</p>
-                      </div>
-                      <div>
-                        <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Volume 24h</p>
-                        <p className="font-mono text-sm">{formatUsd(token.volume24h)}</p>
-                      </div>
-                      <div>
-                        <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Liquidity</p>
-                        <p className="font-mono text-sm">{formatUsd(token.liquidity)}</p>
-                      </div>
-                      {token.priceChange24h != null && (
+            <div className="space-y-4">
+              {tokens.map((token) => {
+                const snapshots = data.tokenSnapshots?.[token.tokenAddress.toLowerCase()] || [];
+                const chartData = snapshots.map((s) => ({
+                  date: formatShortDate(s.snapshotAt),
+                  price: s.priceUsd != null ? parseFloat(s.priceUsd) : null,
+                  volume: s.volume24h,
+                  liquidity: s.liquidity,
+                  marketCap: s.marketCap,
+                })).filter((d) => d.price != null);
+
+                const firstSnap = snapshots.length > 1 ? snapshots[0] : null;
+                const lastSnap = snapshots.length > 1 ? snapshots[snapshots.length - 1] : null;
+                const priceStart = firstSnap?.priceUsd != null ? parseFloat(firstSnap.priceUsd) : null;
+                const priceEnd = lastSnap?.priceUsd != null ? parseFloat(lastSnap.priceUsd) : null;
+                const sevenDayChange = priceStart != null && priceEnd != null && priceStart > 0
+                  ? ((priceEnd - priceStart) / priceStart) * 100
+                  : null;
+
+                const peakPrice = chartData.length > 0 ? Math.max(...chartData.map((d) => d.price ?? 0)) : null;
+                const lowPrice = chartData.length > 0 ? Math.min(...chartData.filter(d => (d.price ?? 0) > 0).map((d) => d.price ?? 0)) : null;
+
+                return (
+                  <div key={token.tokenAddress} className={`${CHART_BG} p-4`} data-testid={`card-token-${token.tokenAddress}`}>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-3">
                         <div>
-                          <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">24h</p>
-                          <p className={`font-mono text-sm font-medium flex items-center gap-0.5 ${token.priceChange24h >= 0 ? "text-green-500" : "text-red-500"}`}>
-                            {token.priceChange24h >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                            {token.priceChange24h >= 0 ? "+" : ""}{token.priceChange24h.toFixed(1)}%
+                          <div className="flex items-center gap-2">
+                            <p className="font-mono text-sm font-medium" data-testid={`text-token-symbol-${token.tokenAddress}`}>
+                              {token.tokenSymbol ? `$${token.tokenSymbol}` : token.name || "Token"}
+                            </p>
+                            <span className="font-mono text-[10px] text-muted-foreground/40 px-1.5 py-0.5 bg-foreground/5">{token.source}</span>
+                          </div>
+                          <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
+                            {token.tokenAddress.slice(0, 8)}...{token.tokenAddress.slice(-6)}
                           </p>
                         </div>
-                      )}
-                      <a
-                        href={`https://dexscreener.com/base/${token.tokenAddress}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-muted-foreground hover:text-foreground transition-colors"
-                        data-testid={`link-dexscreener-${token.tokenAddress}`}
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <div className="text-right">
+                          <p className="font-mono text-lg font-semibold" data-testid={`text-token-price-${token.tokenAddress}`}>{formatPrice(token.priceUsd)}</p>
+                          <div className="flex items-center gap-2 justify-end">
+                            {token.priceChange24h != null && (
+                              <span className={`font-mono text-[10px] font-medium flex items-center gap-0.5 ${token.priceChange24h >= 0 ? "text-green-500" : "text-red-500"}`} data-testid={`text-token-change24h-${token.tokenAddress}`}>
+                                {token.priceChange24h >= 0 ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}
+                                {token.priceChange24h >= 0 ? "+" : ""}{token.priceChange24h.toFixed(1)}% 24h
+                              </span>
+                            )}
+                            {sevenDayChange != null && (
+                              <span className={`font-mono text-[10px] font-medium flex items-center gap-0.5 ${sevenDayChange >= 0 ? "text-emerald-400" : "text-red-400"}`} data-testid={`text-token-change7d-${token.tokenAddress}`}>
+                                {sevenDayChange >= 0 ? "+" : ""}{sevenDayChange.toFixed(1)}% 7d
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <a
+                          href={`https://dexscreener.com/base/${token.tokenAddress}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-muted-foreground hover:text-foreground transition-colors"
+                          data-testid={`link-dexscreener-${token.tokenAddress}`}
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
                     </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-3">
+                      <div className="bg-foreground/[0.03] p-2.5 border border-foreground/5">
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">Market Cap</p>
+                        <p className="font-mono text-sm font-semibold" data-testid={`text-token-mcap-${token.tokenAddress}`}>{formatUsd(token.marketCap)}</p>
+                      </div>
+                      <div className="bg-foreground/[0.03] p-2.5 border border-foreground/5">
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">Volume 24h</p>
+                        <p className="font-mono text-sm font-semibold" data-testid={`text-token-vol-${token.tokenAddress}`}>{formatUsd(token.volume24h)}</p>
+                      </div>
+                      <div className="bg-foreground/[0.03] p-2.5 border border-foreground/5">
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">Liquidity</p>
+                        <p className="font-mono text-sm font-semibold" data-testid={`text-token-liq-${token.tokenAddress}`}>{formatUsd(token.liquidity)}</p>
+                      </div>
+                      <div className="bg-foreground/[0.03] p-2.5 border border-foreground/5">
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">7d High</p>
+                        <p className="font-mono text-sm font-semibold text-green-500/80">{peakPrice != null ? formatPrice(peakPrice) : "—"}</p>
+                      </div>
+                      <div className="bg-foreground/[0.03] p-2.5 border border-foreground/5">
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/50">7d Low</p>
+                        <p className="font-mono text-sm font-semibold text-red-500/80">{lowPrice != null ? formatPrice(lowPrice) : "—"}</p>
+                      </div>
+                    </div>
+
+                    {chartData.length >= 2 && (
+                      <div data-testid={`chart-token-price-${token.tokenAddress}`}>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/50 mb-2">7-Day Price History</p>
+                        <ResponsiveContainer width="100%" height={140}>
+                          <AreaChart data={chartData}>
+                            <defs>
+                              <linearGradient id={`priceGrad-${token.tokenAddress.slice(-6)}`} x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor={sevenDayChange != null && sevenDayChange >= 0 ? "#10b981" : "#ef4444"} stopOpacity={0.2} />
+                                <stop offset="95%" stopColor={sevenDayChange != null && sevenDayChange >= 0 ? "#10b981" : "#ef4444"} stopOpacity={0} />
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
+                            <XAxis dataKey="date" tick={{ fontSize: 9, fontFamily: "monospace", fill: "rgba(255,255,255,0.25)" }} />
+                            <YAxis tick={{ fontSize: 9, fontFamily: "monospace", fill: "rgba(255,255,255,0.25)" }} tickFormatter={(v) => formatPrice(v).replace("$", "")} domain={["auto", "auto"]} />
+                            <Tooltip content={<CustomTooltip />} />
+                            <Area
+                              type="monotone"
+                              dataKey="price"
+                              stroke={sevenDayChange != null && sevenDayChange >= 0 ? "#10b981" : "#ef4444"}
+                              strokeWidth={1.5}
+                              fill={`url(#priceGrad-${token.tokenAddress.slice(-6)})`}
+                              name="Price (USD)"
+                            />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

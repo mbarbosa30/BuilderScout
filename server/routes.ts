@@ -3164,6 +3164,8 @@ export async function registerRoutes(
 
       const handle = builder.twitterHandle?.replace(/^@/, "").toLowerCase() || "";
 
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
       const [tokens, snapshots, marketData, allScouts, allWinners] = await Promise.all([
         storage.getBuilderLinkedTokens(builderId),
         storage.getBuilderSnapshots(builderId),
@@ -3248,6 +3250,35 @@ export async function registerRoutes(
         }
       }
 
+      const tokenSnapshotMap: Record<string, Array<{
+        snapshotAt: string;
+        priceUsd: string | null;
+        marketCap: number | null;
+        volume24h: number | null;
+        liquidity: number | null;
+        priceChange24h: number | null;
+      }>> = {};
+
+      const snapshotFetches = await Promise.allSettled(
+        tokens.map(async (t) => {
+          const snaps = await storage.getTokenSnapshots(t.tokenAddress, sevenDaysAgo);
+          return { tokenAddress: t.tokenAddress.toLowerCase(), snaps };
+        })
+      );
+
+      for (const result of snapshotFetches) {
+        if (result.status === "fulfilled") {
+          tokenSnapshotMap[result.value.tokenAddress] = result.value.snaps.map((s) => ({
+            snapshotAt: s.snapshotAt.toISOString(),
+            priceUsd: s.priceUsd,
+            marketCap: s.marketCap,
+            volume24h: s.volume24h,
+            liquidity: s.liquidity,
+            priceChange24h: s.priceChange24h,
+          }));
+        }
+      }
+
       let radarAssessment: TalentRadarAssessment | null = null;
       try {
         const allBuilders = await storage.getBuilders({ limit: 500 });
@@ -3283,6 +3314,7 @@ export async function registerRoutes(
           updatedAt: builder.updatedAt,
         },
         tokens: tokenMarketData,
+        tokenSnapshots: tokenSnapshotMap,
         marketStats: marketData?.stats ?? null,
         snapshots: snapshots.slice(-30).map((s) => ({
           snapshotAt: s.snapshotAt,
