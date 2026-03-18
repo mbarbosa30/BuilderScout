@@ -637,7 +637,7 @@ export default function ScoutPage() {
       <PublicNav currentPage="$SCOUT" />
       <ScoutSwapDialog open={swapOpen} onClose={() => setSwapOpen(false)} />
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pt-20 sm:pt-22 min-w-0">
+      <main className="max-w-5xl mx-auto px-4 py-6 pt-20 sm:pt-22 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Flame className="h-4 w-4 text-primary shrink-0" />

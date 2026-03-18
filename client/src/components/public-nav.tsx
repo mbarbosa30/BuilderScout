@@ -68,7 +68,7 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
 
   const { data: scoutSummary } = useQuery<ScoutSummary>({
     queryKey: ["/api/scout-token/summary"],
-    refetchInterval: 60_000,
+    refetchInterval: 300_000,
     staleTime: 30_000,
     retry: 1,
   });
