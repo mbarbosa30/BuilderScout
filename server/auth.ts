@@ -981,10 +981,10 @@ function registerBuilderRoutes(app: Express) {
   });
 
   const profileUpdateSchema = z.object({
-    displayName: z.string().min(1).max(100).optional(),
-    bio: z.string().max(500).optional(),
-    twitterHandle: z.string().max(50).optional(),
-    githubHandle: z.string().max(50).optional(),
+    displayName: z.string().min(1).max(100).transform(s => s.trim()).optional(),
+    bio: z.string().max(500).transform(s => s.trim()).optional(),
+    twitterHandle: z.string().max(50).transform(s => s.trim().replace(/^@/, "")).optional(),
+    githubHandle: z.string().max(50).transform(s => s.trim().replace(/^@/, "")).optional(),
   }).refine(data => Object.values(data).some(v => v !== undefined), {
     message: "At least one field must be provided",
   });
@@ -1002,11 +1002,14 @@ function registerBuilderRoutes(app: Express) {
         return res.status(404).json({ error: "Builder profile not found" });
       }
 
-      const updates: Record<string, string> = {};
-      if (parsed.data.displayName !== undefined) updates.displayName = parsed.data.displayName;
-      if (parsed.data.bio !== undefined) updates.bio = parsed.data.bio;
-      if (parsed.data.twitterHandle !== undefined) updates.twitterHandle = parsed.data.twitterHandle;
-      if (parsed.data.githubHandle !== undefined) updates.githubHandle = parsed.data.githubHandle;
+      const updates: Record<string, string | null> = {};
+      if (parsed.data.displayName !== undefined) {
+        if (!parsed.data.displayName) return res.status(400).json({ error: "Display name cannot be empty" });
+        updates.displayName = parsed.data.displayName;
+      }
+      if (parsed.data.bio !== undefined) updates.bio = parsed.data.bio || null;
+      if (parsed.data.twitterHandle !== undefined) updates.twitterHandle = parsed.data.twitterHandle || null;
+      if (parsed.data.githubHandle !== undefined) updates.githubHandle = parsed.data.githubHandle || null;
 
       await db.update(builders).set(updates).where(eq(builders.id, user.builderId));
       const [updated] = await db.select().from(builders).where(eq(builders.id, user.builderId));
