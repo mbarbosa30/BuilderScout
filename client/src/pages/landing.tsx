@@ -317,7 +317,7 @@ export default function Landing() {
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6 sm:mb-8" data-testid="text-badge">Builders Infrastructure &middot; DeFi Primitive</p>
               <h1 className="text-[clamp(1.75rem,6vw,4.25rem)] font-bold tracking-[-0.04em] leading-[1.15] mb-6 sm:mb-8" data-testid="text-headline">
                 Builders Capital.<br />
-                <span className="text-primary">Powered by Conviction.</span>
+                <span className="font-medium italic text-primary">Powered by Conviction.</span>
               </h1>
               <p className="text-sm sm:text-lg text-muted-foreground max-w-2xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
                 Lock $SCOUT on builders you believe in. When they improve, your position grows.
