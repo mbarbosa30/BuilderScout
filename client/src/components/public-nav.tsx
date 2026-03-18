@@ -8,7 +8,6 @@ import { useAuth } from "@/hooks/use-auth";
 const NAV_LINKS = [
   { href: "/market", label: "Market" },
   { href: "/how-it-works", label: "How It Works" },
-  { href: "/faq", label: "FAQ" },
   { href: "/whitepaper", label: "Whitepaper" },
   { href: "/scout", label: "$SCOUT" },
 ];
