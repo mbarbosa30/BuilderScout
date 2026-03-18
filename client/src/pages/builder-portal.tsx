@@ -1821,65 +1821,6 @@ export default function BuilderPortal() {
                     </div>
                   </section>
 
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-agents">
-                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
-                      <Bot className="h-4 w-4" /> AI Agents
-                    </h2>
-                    {selfclawData && selfclawData.agents.length > 0 ? (
-                      <div className="space-y-3">
-                        {selfclawData.agents.map((agent) => (
-                          <div key={agent.publicKey} className="border border-border p-4" data-testid={`agent-card-${agent.agentName}`}>
-                            <div className="flex items-center justify-between mb-3">
-                              <div className="flex items-center gap-2">
-                                <Bot className="h-4 w-4 text-green-500" />
-                                <span className="font-mono text-sm font-medium">{agent.agentName}</span>
-                                {agent.verified && (
-                                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] bg-green-500/10 text-green-500 px-1.5 py-0.5" data-testid={`badge-verified-${agent.agentName}`}>Verified</span>
-                                )}
-                              </div>
-                              {agent.poc && (
-                                <div className="text-right">
-                                  <span className="font-mono text-lg font-bold" data-testid={`text-poc-score-${agent.agentName}`}>{agent.poc.totalScore}</span>
-                                  <span className="font-mono text-xs text-muted-foreground ml-1">/ 100</span>
-                                  <span className={`font-mono text-xs font-bold ml-2 ${agent.poc.grade === "A" ? "text-green-500" : agent.poc.grade === "B" ? "text-blue-500" : agent.poc.grade === "C" ? "text-yellow-500" : "text-muted-foreground"}`} data-testid={`text-poc-grade-${agent.agentName}`}>
-                                    {agent.poc.grade}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                            {agent.poc && (
-                              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                                {Object.entries(agent.poc.breakdown).map(([category, value]) => (
-                                  <div key={category} className="text-center" data-testid={`poc-${category}-${agent.agentName}`}>
-                                    <div className="h-1.5 bg-muted mb-1.5">
-                                      <div
-                                        className="h-full bg-green-500 transition-all"
-                                        style={{ width: `${Math.min(100, (value / (category === "verification" ? 25 : category === "commerce" || category === "reputation" ? 20 : category === "build" ? 15 : 10)) * 100)}%` }}
-                                      />
-                                    </div>
-                                    <p className="font-mono text-[9px] uppercase tracking-[0.05em] text-muted-foreground">{category.slice(0, 5)}</p>
-                                    <p className="font-mono text-xs font-medium">{value}</p>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                        <p className="font-mono text-[10px] text-muted-foreground">
-                          Powered by <a href="https://selfclaw.ai" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">selfclaw.ai</a> — Proof of Contribution scores
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="py-4 text-center space-y-2" data-testid="empty-agents">
-                        <Bot className="h-8 w-8 text-muted-foreground/30 mx-auto" />
-                        <p className="text-sm font-medium">No AI agents registered</p>
-                        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                          Register your agent at <a href="https://selfclaw.ai" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">selfclaw.ai</a> to display your Proof of Contribution score here.
-                        </p>
-                      </div>
-                    )}
-                  </section>
-
                   {pipelineStatus && (
                     <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-pipeline">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
@@ -1919,181 +1860,6 @@ export default function BuilderPortal() {
                       </div>
                     </section>
                   )}
-
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-deep-review">
-                    <div className="flex items-center justify-between mb-4">
-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-                        <FileSearch className="h-4 w-4" /> AI Deep Review
-                      </h2>
-                      {(() => {
-                        const canRequest = !builderReview || (Date.now() - new Date(builderReview.reviewedAt).getTime()) >= 7 * 24 * 60 * 60 * 1000;
-                        const daysRemaining = builderReview ? Math.ceil(7 - (Date.now() - new Date(builderReview.reviewedAt).getTime()) / (1000 * 60 * 60 * 24)) : 0;
-                        return (
-                          <div className="flex items-center gap-2">
-                            {!canRequest && daysRemaining > 0 && (
-                              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground flex items-center gap-1">
-                                <Clock className="h-3 w-3" /> Next in {daysRemaining}d
-                              </span>
-                            )}
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => requestReviewMutation.mutate()}
-                              disabled={requestReviewMutation.isPending || !canRequest}
-                              className="font-mono text-[10px] uppercase tracking-[0.1em]"
-                              data-testid="button-request-review"
-                            >
-                              {requestReviewMutation.isPending ? (
-                                <><Loader2 className="h-3 w-3 animate-spin mr-1" /> Analyzing...</>
-                              ) : builderReview ? (
-                                "New Review"
-                              ) : (
-                                "Request Review"
-                              )}
-                            </Button>
-                          </div>
-                        );
-                      })()}
-                    </div>
-
-                    {!builderReview && !reviewLoading && !requestReviewMutation.isPending && (
-                      <div className="text-center py-8">
-                        <FileSearch className="h-8 w-8 text-muted-foreground mx-auto mb-3 opacity-50" />
-                        <p className="text-sm text-muted-foreground mb-1">No review yet</p>
-                        <p className="text-xs text-muted-foreground">
-                          Get a comprehensive AI analysis of your X posts, GitHub repos, and builder profile.
-                        </p>
-                      </div>
-                    )}
-
-                    {requestReviewMutation.isPending && (
-                      <div className="text-center py-8">
-                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground mx-auto mb-3" />
-                        <p className="text-sm text-muted-foreground">Analyzing your profile, X posts, and GitHub repos...</p>
-                        <p className="text-xs text-muted-foreground mt-1">This may take 10-15 seconds.</p>
-                      </div>
-                    )}
-
-                    {builderReview && !requestReviewMutation.isPending && (
-                      <>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-                          {[
-                            { label: "Overall", score: builderReview.overallScore },
-                            { label: "X / Twitter", score: builderReview.twitterScore },
-                            { label: "GitHub", score: builderReview.githubScore },
-                            { label: "Profile", score: builderReview.builderProfileScore },
-                          ].map(({ label, score }) => {
-                            const color = score == null ? "text-muted-foreground" : score >= 80 ? "text-green-500" : score >= 60 ? "text-yellow-500" : score >= 40 ? "text-orange-500" : "text-red-500";
-                            const bg = score == null ? "border-border" : score >= 80 ? "border-green-500/30 bg-green-500/[0.03]" : score >= 60 ? "border-yellow-500/30 bg-yellow-500/[0.03]" : score >= 40 ? "border-orange-500/30 bg-orange-500/[0.03]" : "border-red-500/30 bg-red-500/[0.03]";
-                            return (
-                              <div key={label} className={`border p-3 ${bg}`} data-testid={`stat-review-${label.toLowerCase().replace(/[^a-z]/g, "")}`}>
-                                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">{label}</p>
-                                <p className={`font-mono text-xl font-bold ${color}`}>{score != null ? score : "N/A"}</p>
-                              </div>
-                            );
-                          })}
-                        </div>
-                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-3 flex items-center gap-1">
-                          <Clock className="h-3 w-3" /> Reviewed {new Date(builderReview.reviewedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                        </p>
-                        <div className="border border-border p-4 text-sm leading-relaxed prose prose-sm prose-invert max-w-none [&_h3]:font-mono [&_h3]:text-xs [&_h3]:uppercase [&_h3]:tracking-[0.15em] [&_h3]:font-medium [&_h3]:mt-4 [&_h3]:mb-2 [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-1 [&_li]:text-muted-foreground [&_strong]:text-foreground [&_p]:text-muted-foreground" data-testid="text-review-content">
-                          {builderReview.reviewText.split("\n").map((line, i) => {
-                            if (line.startsWith("### ")) return <h3 key={i}>{line.slice(4)}</h3>;
-                            if (line.startsWith("- ")) {
-                              const parts = line.slice(2).split(/\*\*(.*?)\*\*/g);
-                              return <ul key={i}><li>{parts.map((part, j) => j % 2 === 1 ? <strong key={j}>{part}</strong> : part)}</li></ul>;
-                            }
-                            if (line.trim() === "") return <br key={i} />;
-                            const parts = line.split(/\*\*(.*?)\*\*/g);
-                            return <p key={i}>{parts.map((part, j) => j % 2 === 1 ? <strong key={j}>{part}</strong> : part)}</p>;
-                          })}
-                        </div>
-                      </>
-                    )}
-                  </section>
-
-                  {analytics && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-analytics">
-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
-                        <BarChart3 className="h-4 w-4" /> Your Activity
-                      </h2>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div className="border border-border p-3" data-testid="stat-total-posts">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Posts</p>
-                          <p className="font-mono text-xl font-bold">{analytics.totalPosts}</p>
-                        </div>
-                        <div className="border border-border p-3" data-testid="stat-total-likes">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Likes Received</p>
-                          <p className="font-mono text-xl font-bold">{analytics.totalLikes}</p>
-                        </div>
-                        <div className="border border-border p-3" data-testid="stat-total-comments">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Comments</p>
-                          <p className="font-mono text-xl font-bold">{analytics.totalComments}</p>
-                        </div>
-                        <div className="border border-border p-3" data-testid="stat-total-projects">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Projects</p>
-                          <p className="font-mono text-xl font-bold">{analytics.totalProjects}</p>
-                        </div>
-                      </div>
-                    </section>
-                  )}
-
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-market-leaders">
-                    <div className="flex items-center justify-between mb-4">
-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-                        <LineChart className="h-4 w-4" /> Market Leaders
-                      </h2>
-                      <button onClick={() => setActiveTab("market")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-500 hover:text-emerald-400 flex items-center gap-1 transition-colors" data-testid="link-view-market">
-                        View Market <ArrowRight className="h-3 w-3" />
-                      </button>
-                    </div>
-                    {marketLeaderboardLoading ? (
-                      <div className="space-y-2">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                          <div key={i} className="h-8 bg-foreground/5 animate-pulse" />
-                        ))}
-                      </div>
-                    ) : marketLeaderboard.length === 0 ? (
-                      <p className="text-xs text-muted-foreground font-mono" data-testid="text-no-market-data">No market data available yet.</p>
-                    ) : (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-xs font-mono">
-                          <thead>
-                            <tr className="border-b border-foreground/10">
-                              <th className="text-left py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium w-8">#</th>
-                              <th className="text-left py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Builder</th>
-                              <th className="text-right py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Price</th>
-                              <th className="text-right py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium hidden sm:table-cell">Locked</th>
-                              <th className="text-right py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Score</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {marketLeaderboard.slice(0, 10).map((entry, idx) => (
-                              <tr key={entry.stats.builderId} className="border-b border-foreground/5 hover:bg-foreground/[0.02] cursor-pointer transition-colors" onClick={() => window.open(`/builder/${entry.stats.builderId}`, "_blank")} data-testid={`row-market-leader-${entry.stats.builderId}`}>
-                                <td className="py-2 text-muted-foreground">{idx + 1}</td>
-                                <td className="py-2">
-                                  <div className="flex items-center gap-2">
-                                    {entry.builder.imageUrl ? (
-                                      <img src={entry.builder.imageUrl} alt="" className="h-5 w-5 rounded-full object-cover" />
-                                    ) : (
-                                      <div className="h-5 w-5 rounded-full bg-emerald-500/20 flex items-center justify-center text-[8px] font-bold text-emerald-500">{entry.builder.displayName.charAt(0)}</div>
-                                    )}
-                                    <div className="min-w-0">
-                                      <span className="truncate max-w-[120px] block">{entry.builder.displayName}</span>
-                                      {entry.builder.builderCode && <span className="text-[9px] text-muted-foreground/60 tracking-wider" data-testid={`text-leader-code-${entry.stats.builderId}`}>{entry.builder.builderCode}</span>}
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className="py-2 text-right text-emerald-500">{entry.stats.sharePrice.toFixed(3)}</td>
-                                <td className="py-2 text-right hidden sm:table-cell">{Math.round(entry.stats.totalScoutLocked).toLocaleString()}</td>
-                                <td className="py-2 text-right">{entry.stats.normalizedScore.toFixed(2)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </section>
 
                 </>
               )}
@@ -2648,6 +2414,183 @@ export default function BuilderPortal() {
                           </div>
                         </div>
                       )}
+                    </section>
+                  )}
+
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-agents">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
+                      <Bot className="h-4 w-4" /> AI Agents
+                    </h2>
+                    {selfclawData && selfclawData.agents.length > 0 ? (
+                      <div className="space-y-3">
+                        {selfclawData.agents.map((agent) => (
+                          <div key={agent.publicKey} className="border border-border p-4" data-testid={`agent-card-${agent.agentName}`}>
+                            <div className="flex items-center justify-between mb-3">
+                              <div className="flex items-center gap-2">
+                                <Bot className="h-4 w-4 text-green-500" />
+                                <span className="font-mono text-sm font-medium">{agent.agentName}</span>
+                                {agent.verified && (
+                                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] bg-green-500/10 text-green-500 px-1.5 py-0.5" data-testid={`badge-verified-${agent.agentName}`}>Verified</span>
+                                )}
+                              </div>
+                              {agent.poc && (
+                                <div className="text-right">
+                                  <span className="font-mono text-lg font-bold" data-testid={`text-poc-score-${agent.agentName}`}>{agent.poc.totalScore}</span>
+                                  <span className="font-mono text-xs text-muted-foreground ml-1">/ 100</span>
+                                  <span className={`font-mono text-xs font-bold ml-2 ${agent.poc.grade === "A" ? "text-green-500" : agent.poc.grade === "B" ? "text-blue-500" : agent.poc.grade === "C" ? "text-yellow-500" : "text-muted-foreground"}`} data-testid={`text-poc-grade-${agent.agentName}`}>
+                                    {agent.poc.grade}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                            {agent.poc && (
+                              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                                {Object.entries(agent.poc.breakdown).map(([category, value]) => (
+                                  <div key={category} className="text-center" data-testid={`poc-${category}-${agent.agentName}`}>
+                                    <div className="h-1.5 bg-muted mb-1.5">
+                                      <div
+                                        className="h-full bg-green-500 transition-all"
+                                        style={{ width: `${Math.min(100, (value / (category === "verification" ? 25 : category === "commerce" || category === "reputation" ? 20 : category === "build" ? 15 : 10)) * 100)}%` }}
+                                      />
+                                    </div>
+                                    <p className="font-mono text-[9px] uppercase tracking-[0.05em] text-muted-foreground">{category.slice(0, 5)}</p>
+                                    <p className="font-mono text-xs font-medium">{value}</p>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                        <p className="font-mono text-[10px] text-muted-foreground">
+                          Powered by <a href="https://selfclaw.ai" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">selfclaw.ai</a> — Proof of Contribution scores
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="py-4 text-center space-y-2" data-testid="empty-agents">
+                        <Bot className="h-8 w-8 text-muted-foreground/30 mx-auto" />
+                        <p className="text-sm font-medium">No AI agents registered</p>
+                        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                          Register your agent at <a href="https://selfclaw.ai" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">selfclaw.ai</a> to display your Proof of Contribution score here.
+                        </p>
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-deep-review">
+                    <div className="flex items-center justify-between mb-4">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                        <FileSearch className="h-4 w-4" /> AI Deep Review
+                      </h2>
+                      {(() => {
+                        const canRequest = !builderReview || (Date.now() - new Date(builderReview.reviewedAt).getTime()) >= 7 * 24 * 60 * 60 * 1000;
+                        const daysRemaining = builderReview ? Math.ceil(7 - (Date.now() - new Date(builderReview.reviewedAt).getTime()) / (1000 * 60 * 60 * 24)) : 0;
+                        return (
+                          <div className="flex items-center gap-2">
+                            {!canRequest && daysRemaining > 0 && (
+                              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground flex items-center gap-1">
+                                <Clock className="h-3 w-3" /> Next in {daysRemaining}d
+                              </span>
+                            )}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => requestReviewMutation.mutate()}
+                              disabled={requestReviewMutation.isPending || !canRequest}
+                              className="font-mono text-[10px] uppercase tracking-[0.1em]"
+                              data-testid="button-request-review"
+                            >
+                              {requestReviewMutation.isPending ? (
+                                <><Loader2 className="h-3 w-3 animate-spin mr-1" /> Analyzing...</>
+                              ) : builderReview ? (
+                                "New Review"
+                              ) : (
+                                "Request Review"
+                              )}
+                            </Button>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    {!builderReview && !reviewLoading && !requestReviewMutation.isPending && (
+                      <div className="text-center py-8">
+                        <FileSearch className="h-8 w-8 text-muted-foreground mx-auto mb-3 opacity-50" />
+                        <p className="text-sm text-muted-foreground mb-1">No review yet</p>
+                        <p className="text-xs text-muted-foreground">
+                          Get a comprehensive AI analysis of your X posts, GitHub repos, and builder profile.
+                        </p>
+                      </div>
+                    )}
+
+                    {requestReviewMutation.isPending && (
+                      <div className="text-center py-8">
+                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground mx-auto mb-3" />
+                        <p className="text-sm text-muted-foreground">Analyzing your profile, X posts, and GitHub repos...</p>
+                        <p className="text-xs text-muted-foreground mt-1">This may take 10-15 seconds.</p>
+                      </div>
+                    )}
+
+                    {builderReview && !requestReviewMutation.isPending && (
+                      <>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                          {[
+                            { label: "Overall", score: builderReview.overallScore },
+                            { label: "X / Twitter", score: builderReview.twitterScore },
+                            { label: "GitHub", score: builderReview.githubScore },
+                            { label: "Profile", score: builderReview.builderProfileScore },
+                          ].map(({ label, score }) => {
+                            const color = score == null ? "text-muted-foreground" : score >= 80 ? "text-green-500" : score >= 60 ? "text-yellow-500" : score >= 40 ? "text-orange-500" : "text-red-500";
+                            const bg = score == null ? "border-border" : score >= 80 ? "border-green-500/30 bg-green-500/[0.03]" : score >= 60 ? "border-yellow-500/30 bg-yellow-500/[0.03]" : score >= 40 ? "border-orange-500/30 bg-orange-500/[0.03]" : "border-red-500/30 bg-red-500/[0.03]";
+                            return (
+                              <div key={label} className={`border p-3 ${bg}`} data-testid={`stat-review-${label.toLowerCase().replace(/[^a-z]/g, "")}`}>
+                                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">{label}</p>
+                                <p className={`font-mono text-xl font-bold ${color}`}>{score != null ? score : "N/A"}</p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-3 flex items-center gap-1">
+                          <Clock className="h-3 w-3" /> Reviewed {new Date(builderReview.reviewedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                        </p>
+                        <div className="border border-border p-4 text-sm leading-relaxed prose prose-sm prose-invert max-w-none [&_h3]:font-mono [&_h3]:text-xs [&_h3]:uppercase [&_h3]:tracking-[0.15em] [&_h3]:font-medium [&_h3]:mt-4 [&_h3]:mb-2 [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-1 [&_li]:text-muted-foreground [&_strong]:text-foreground [&_p]:text-muted-foreground" data-testid="text-review-content">
+                          {builderReview.reviewText.split("\n").map((line, i) => {
+                            if (line.startsWith("### ")) return <h3 key={i}>{line.slice(4)}</h3>;
+                            if (line.startsWith("- ")) {
+                              const parts = line.slice(2).split(/\*\*(.*?)\*\*/g);
+                              return <ul key={i}><li>{parts.map((part, j) => j % 2 === 1 ? <strong key={j}>{part}</strong> : part)}</li></ul>;
+                            }
+                            if (line.trim() === "") return <br key={i} />;
+                            const parts = line.split(/\*\*(.*?)\*\*/g);
+                            return <p key={i}>{parts.map((part, j) => j % 2 === 1 ? <strong key={j}>{part}</strong> : part)}</p>;
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </section>
+
+                  {analytics && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-analytics">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                        <BarChart3 className="h-4 w-4" /> Your Activity
+                      </h2>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div className="border border-border p-3" data-testid="stat-total-posts">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Posts</p>
+                          <p className="font-mono text-xl font-bold">{analytics.totalPosts}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-total-likes">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Likes Received</p>
+                          <p className="font-mono text-xl font-bold">{analytics.totalLikes}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-total-comments">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Comments</p>
+                          <p className="font-mono text-xl font-bold">{analytics.totalComments}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-total-projects">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Projects</p>
+                          <p className="font-mono text-xl font-bold">{analytics.totalProjects}</p>
+                        </div>
+                      </div>
                     </section>
                   )}
                 </>
