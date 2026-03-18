@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -286,6 +287,7 @@ export default function Landing() {
   const isSubmitting = isLoggingIn || isRegistering;
   const isAuthenticatedBuilder = isAuthenticated && user?.role === "builder";
 
+  const [, navigate] = useLocation();
   const queryClient = useQueryClient();
   const { address, isConnected } = useAccount();
   const { open: openAppKit } = useAppKit();
@@ -313,7 +315,14 @@ export default function Landing() {
         const err = await verifyRes.json();
         throw new Error(err.message || "Wallet verification failed");
       }
+      const verifiedUser = await verifyRes.json();
+      queryClient.setQueryData(["/api/auth/user"], verifiedUser);
       await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      if (verifiedUser?.needsOnboarding) {
+        navigate("/onboarding");
+      } else {
+        navigate("/portal");
+      }
     } catch (err: unknown) {
       setWalletError(err instanceof Error ? err.message : "Signing failed");
     } finally {
