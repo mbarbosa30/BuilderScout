@@ -293,11 +293,11 @@ export default function Landing() {
         {/* Hero Section */}
         <section className="relative" data-testid="section-hero">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-16 sm:py-28 md:py-40">
-            <div className="max-w-3xl">
+            <div className="max-w-4xl">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6 sm:mb-8" data-testid="text-badge">Builders Infrastructure &middot; DeFi Primitive</p>
-              <h1 className="text-3xl sm:text-5xl md:text-[4.5rem] font-bold tracking-[-0.03em] leading-[1.05] mb-6 sm:mb-8" data-testid="text-headline">
-                The Builder<br />
-                <span className="font-mono text-primary">Conviction Market.</span>
+              <h1 className="text-[clamp(1.5rem,5.5vw,4.25rem)] font-bold tracking-[-0.04em] leading-[1.2] mb-6 sm:mb-8 whitespace-nowrap" data-testid="text-headline">
+                The Prediction Market<br />
+                <span className="font-mono text-primary">for Human Potential.</span>
               </h1>
               <p className="text-base sm:text-lg text-muted-foreground max-w-3xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
                 Lock $SCOUT on builders you believe in. When they ship, grow, and improve — your position grows too. Fees fund builders directly, every unlock burns supply.
