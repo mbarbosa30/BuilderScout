@@ -673,7 +673,7 @@ export default function ScoutPage() {
             <div className="flex items-start justify-between gap-2 mb-1">
               <div className="min-w-0 flex-1">
                 <p className="font-mono text-[11px] text-muted-foreground/60">
-                  Builder index token on Base. {scoutData.pairCount} active pools. Data from DexScreener, refreshes every 60s.
+                  Builder index token on Base. {scoutData.pairCount} active pools. Data from DexScreener.
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
