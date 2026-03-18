@@ -592,7 +592,7 @@ export default function BuilderPortal() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"dashboard" | "projects" | "market" | "community" | "assistant" | "settings">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "projects" | "market" | "community" | "assistant" | "settings" | "earnings" | "scores">("dashboard");
   const [marketSort, setMarketSort] = useState<{ col: string; dir: "asc" | "desc" }>({ col: "score", dir: "desc" });
   const [portalLockTarget, setPortalLockTarget] = useState<{ builderId: number; name: string; sharePrice: number; normalizedScore: number } | null>(null);
   const [portalLockAmount, setPortalLockAmount] = useState("");
@@ -751,7 +751,7 @@ export default function BuilderPortal() {
       if (!res.ok) return [];
       return res.json();
     },
-    enabled: activeTab === "market" || activeTab === "dashboard",
+    enabled: activeTab === "market" || activeTab === "dashboard" || activeTab === "scores",
     staleTime: 60_000,
   });
 
@@ -762,7 +762,7 @@ export default function BuilderPortal() {
       if (!res.ok) throw new Error("Failed");
       return res.json();
     },
-    enabled: activeTab === "market" || activeTab === "dashboard",
+    enabled: activeTab === "market" || activeTab === "dashboard" || activeTab === "scores",
     staleTime: 60_000,
   });
 
@@ -901,7 +901,7 @@ export default function BuilderPortal() {
       }));
       return results;
     },
-    enabled: projectTokenAddresses.length > 0 && (activeTab === "projects" || activeTab === "dashboard"),
+    enabled: projectTokenAddresses.length > 0 && (activeTab === "projects" || activeTab === "dashboard" || activeTab === "earnings"),
     refetchInterval: 60000,
   });
 
@@ -1391,8 +1391,10 @@ export default function BuilderPortal() {
 
   const unreadCount = notificationsData?.unreadCount || 0;
 
-  const navItems: Array<{ key: "dashboard" | "projects" | "market" | "community" | "assistant" | "settings"; label: string; icon: typeof User; badge?: number }> = [
+  const navItems: Array<{ key: "dashboard" | "projects" | "market" | "community" | "assistant" | "settings" | "earnings" | "scores"; label: string; icon: typeof User; badge?: number }> = [
     { key: "dashboard", label: "Dashboard", icon: User },
+    { key: "scores", label: "Scores", icon: Activity },
+    { key: "earnings", label: "Earnings", icon: DollarSign },
     { key: "projects", label: "Projects", icon: FolderOpen },
     { key: "market", label: "Market", icon: LineChart },
     { key: "community", label: "Community", icon: Users, badge: unreadCount },
@@ -1780,6 +1782,663 @@ export default function BuilderPortal() {
                     )}
                   </section>
 
+                  <section className="border border-border bg-card p-3 sm:p-4" data-testid="section-score-summary">
+                    <div className="flex items-center justify-between mb-3">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                        <Activity className="h-4 w-4" /> Scores
+                      </h2>
+                      <button onClick={() => setActiveTab("scores")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-500 hover:text-emerald-400 flex items-center gap-1 transition-colors" data-testid="link-view-scores">
+                        View Details <ArrowRight className="h-3 w-3" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div className="border border-border bg-background/50 p-2" data-testid="score-summary-talent">
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Talent</p>
+                        <p className="font-mono text-lg font-semibold">{profile.score ?? "—"}</p>
+                      </div>
+                      <div className="border border-border bg-background/50 p-2" data-testid="score-summary-bqi">
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">BQI</p>
+                        {snapshotsLoading ? (
+                          <div className="h-7 w-10 bg-muted animate-pulse mt-0.5" />
+                        ) : (
+                          <p className="font-mono text-lg font-semibold">{latestSnapshot?.bqiScore ?? "—"}</p>
+                        )}
+                      </div>
+                      <div className="border border-border bg-background/50 p-2" data-testid="score-summary-radar">
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Radar</p>
+                        {radarLoading ? (
+                          <div className="h-7 w-10 bg-muted animate-pulse mt-0.5" />
+                        ) : (
+                          <p className="font-mono text-lg font-semibold">{radarData?.radarScore ?? "—"}</p>
+                        )}
+                      </div>
+                      <div className="border border-border bg-background/50 p-2" data-testid="score-summary-market">
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Market</p>
+                        <p className="font-mono text-lg font-semibold">
+                          {marketStats?.normalizedScore != null ? marketStats.normalizedScore.toFixed(1) : "—"}
+                        </p>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-agents">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
+                      <Bot className="h-4 w-4" /> AI Agents
+                    </h2>
+                    {selfclawData && selfclawData.agents.length > 0 ? (
+                      <div className="space-y-3">
+                        {selfclawData.agents.map((agent) => (
+                          <div key={agent.publicKey} className="border border-border p-4" data-testid={`agent-card-${agent.agentName}`}>
+                            <div className="flex items-center justify-between mb-3">
+                              <div className="flex items-center gap-2">
+                                <Bot className="h-4 w-4 text-green-500" />
+                                <span className="font-mono text-sm font-medium">{agent.agentName}</span>
+                                {agent.verified && (
+                                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] bg-green-500/10 text-green-500 px-1.5 py-0.5" data-testid={`badge-verified-${agent.agentName}`}>Verified</span>
+                                )}
+                              </div>
+                              {agent.poc && (
+                                <div className="text-right">
+                                  <span className="font-mono text-lg font-bold" data-testid={`text-poc-score-${agent.agentName}`}>{agent.poc.totalScore}</span>
+                                  <span className="font-mono text-xs text-muted-foreground ml-1">/ 100</span>
+                                  <span className={`font-mono text-xs font-bold ml-2 ${agent.poc.grade === "A" ? "text-green-500" : agent.poc.grade === "B" ? "text-blue-500" : agent.poc.grade === "C" ? "text-yellow-500" : "text-muted-foreground"}`} data-testid={`text-poc-grade-${agent.agentName}`}>
+                                    {agent.poc.grade}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                            {agent.poc && (
+                              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                                {Object.entries(agent.poc.breakdown).map(([category, value]) => (
+                                  <div key={category} className="text-center" data-testid={`poc-${category}-${agent.agentName}`}>
+                                    <div className="h-1.5 bg-muted mb-1.5">
+                                      <div
+                                        className="h-full bg-green-500 transition-all"
+                                        style={{ width: `${Math.min(100, (value / (category === "verification" ? 25 : category === "commerce" || category === "reputation" ? 20 : category === "build" ? 15 : 10)) * 100)}%` }}
+                                      />
+                                    </div>
+                                    <p className="font-mono text-[9px] uppercase tracking-[0.05em] text-muted-foreground">{category.slice(0, 5)}</p>
+                                    <p className="font-mono text-xs font-medium">{value}</p>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                        <p className="font-mono text-[10px] text-muted-foreground">
+                          Powered by <a href="https://selfclaw.ai" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">selfclaw.ai</a> — Proof of Contribution scores
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="py-4 text-center space-y-2" data-testid="empty-agents">
+                        <Bot className="h-8 w-8 text-muted-foreground/30 mx-auto" />
+                        <p className="text-sm font-medium">No AI agents registered</p>
+                        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                          Register your agent at <a href="https://selfclaw.ai" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">selfclaw.ai</a> to display your Proof of Contribution score here.
+                        </p>
+                      </div>
+                    )}
+                  </section>
+
+                  {pipelineStatus && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-pipeline">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                        <Activity className="h-4 w-4" /> Builder Pipeline
+                      </h2>
+                      <PipelineIndicator status={pipelineStatus} />
+                    </section>
+                  )}
+
+                  {(feeEarnings || feeHistory) && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-fee-summary">
+                      <div className="flex items-center justify-between mb-3">
+                        <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                          <DollarSign className="h-4 w-4" /> Fee Earnings
+                        </h2>
+                        <button onClick={() => setActiveTab("earnings")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-500 hover:text-emerald-400 flex items-center gap-1 transition-colors" data-testid="link-earnings-detail">
+                          View Details <ArrowRight className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="border border-border p-3" data-testid="stat-daily-fees-compact">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Daily Fees</p>
+                          <p className="font-mono text-lg font-bold">{formatUsd(feeEarnings?.dailyFees)}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-projected-compact">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30d Projection</p>
+                          <div className="flex items-center gap-1">
+                            <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.projected30d)}</p>
+                            {feeHistory && feeHistory.summary.projected30d > feeHistory.summary.total30d && (
+                              <TrendingUp className="h-3 w-3 text-green-500" />
+                            )}
+                            {feeHistory && feeHistory.summary.projected30d < feeHistory.summary.total30d && (
+                              <TrendingDown className="h-3 w-3 text-red-500" />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                  )}
+
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-deep-review">
+                    <div className="flex items-center justify-between mb-4">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                        <FileSearch className="h-4 w-4" /> AI Deep Review
+                      </h2>
+                      {(() => {
+                        const canRequest = !builderReview || (Date.now() - new Date(builderReview.reviewedAt).getTime()) >= 7 * 24 * 60 * 60 * 1000;
+                        const daysRemaining = builderReview ? Math.ceil(7 - (Date.now() - new Date(builderReview.reviewedAt).getTime()) / (1000 * 60 * 60 * 24)) : 0;
+                        return (
+                          <div className="flex items-center gap-2">
+                            {!canRequest && daysRemaining > 0 && (
+                              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground flex items-center gap-1">
+                                <Clock className="h-3 w-3" /> Next in {daysRemaining}d
+                              </span>
+                            )}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => requestReviewMutation.mutate()}
+                              disabled={requestReviewMutation.isPending || !canRequest}
+                              className="font-mono text-[10px] uppercase tracking-[0.1em]"
+                              data-testid="button-request-review"
+                            >
+                              {requestReviewMutation.isPending ? (
+                                <><Loader2 className="h-3 w-3 animate-spin mr-1" /> Analyzing...</>
+                              ) : builderReview ? (
+                                "New Review"
+                              ) : (
+                                "Request Review"
+                              )}
+                            </Button>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    {!builderReview && !reviewLoading && !requestReviewMutation.isPending && (
+                      <div className="text-center py-8">
+                        <FileSearch className="h-8 w-8 text-muted-foreground mx-auto mb-3 opacity-50" />
+                        <p className="text-sm text-muted-foreground mb-1">No review yet</p>
+                        <p className="text-xs text-muted-foreground">
+                          Get a comprehensive AI analysis of your X posts, GitHub repos, and builder profile.
+                        </p>
+                      </div>
+                    )}
+
+                    {requestReviewMutation.isPending && (
+                      <div className="text-center py-8">
+                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground mx-auto mb-3" />
+                        <p className="text-sm text-muted-foreground">Analyzing your profile, X posts, and GitHub repos...</p>
+                        <p className="text-xs text-muted-foreground mt-1">This may take 10-15 seconds.</p>
+                      </div>
+                    )}
+
+                    {builderReview && !requestReviewMutation.isPending && (
+                      <>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                          {[
+                            { label: "Overall", score: builderReview.overallScore },
+                            { label: "X / Twitter", score: builderReview.twitterScore },
+                            { label: "GitHub", score: builderReview.githubScore },
+                            { label: "Profile", score: builderReview.builderProfileScore },
+                          ].map(({ label, score }) => {
+                            const color = score == null ? "text-muted-foreground" : score >= 80 ? "text-green-500" : score >= 60 ? "text-yellow-500" : score >= 40 ? "text-orange-500" : "text-red-500";
+                            const bg = score == null ? "border-border" : score >= 80 ? "border-green-500/30 bg-green-500/[0.03]" : score >= 60 ? "border-yellow-500/30 bg-yellow-500/[0.03]" : score >= 40 ? "border-orange-500/30 bg-orange-500/[0.03]" : "border-red-500/30 bg-red-500/[0.03]";
+                            return (
+                              <div key={label} className={`border p-3 ${bg}`} data-testid={`stat-review-${label.toLowerCase().replace(/[^a-z]/g, "")}`}>
+                                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">{label}</p>
+                                <p className={`font-mono text-xl font-bold ${color}`}>{score != null ? score : "N/A"}</p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-3 flex items-center gap-1">
+                          <Clock className="h-3 w-3" /> Reviewed {new Date(builderReview.reviewedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                        </p>
+                        <div className="border border-border p-4 text-sm leading-relaxed prose prose-sm prose-invert max-w-none [&_h3]:font-mono [&_h3]:text-xs [&_h3]:uppercase [&_h3]:tracking-[0.15em] [&_h3]:font-medium [&_h3]:mt-4 [&_h3]:mb-2 [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-1 [&_li]:text-muted-foreground [&_strong]:text-foreground [&_p]:text-muted-foreground" data-testid="text-review-content">
+                          {builderReview.reviewText.split("\n").map((line, i) => {
+                            if (line.startsWith("### ")) return <h3 key={i}>{line.slice(4)}</h3>;
+                            if (line.startsWith("- ")) {
+                              const parts = line.slice(2).split(/\*\*(.*?)\*\*/g);
+                              return <ul key={i}><li>{parts.map((part, j) => j % 2 === 1 ? <strong key={j}>{part}</strong> : part)}</li></ul>;
+                            }
+                            if (line.trim() === "") return <br key={i} />;
+                            const parts = line.split(/\*\*(.*?)\*\*/g);
+                            return <p key={i}>{parts.map((part, j) => j % 2 === 1 ? <strong key={j}>{part}</strong> : part)}</p>;
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </section>
+
+                  {analytics && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-analytics">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                        <BarChart3 className="h-4 w-4" /> Your Activity
+                      </h2>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div className="border border-border p-3" data-testid="stat-total-posts">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Posts</p>
+                          <p className="font-mono text-xl font-bold">{analytics.totalPosts}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-total-likes">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Likes Received</p>
+                          <p className="font-mono text-xl font-bold">{analytics.totalLikes}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-total-comments">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Comments</p>
+                          <p className="font-mono text-xl font-bold">{analytics.totalComments}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-total-projects">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Projects</p>
+                          <p className="font-mono text-xl font-bold">{analytics.totalProjects}</p>
+                        </div>
+                      </div>
+                    </section>
+                  )}
+
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-market-leaders">
+                    <div className="flex items-center justify-between mb-4">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                        <LineChart className="h-4 w-4" /> Market Leaders
+                      </h2>
+                      <button onClick={() => setActiveTab("market")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-500 hover:text-emerald-400 flex items-center gap-1 transition-colors" data-testid="link-view-market">
+                        View Market <ArrowRight className="h-3 w-3" />
+                      </button>
+                    </div>
+                    {marketLeaderboardLoading ? (
+                      <div className="space-y-2">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                          <div key={i} className="h-8 bg-foreground/5 animate-pulse" />
+                        ))}
+                      </div>
+                    ) : marketLeaderboard.length === 0 ? (
+                      <p className="text-xs text-muted-foreground font-mono" data-testid="text-no-market-data">No market data available yet.</p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs font-mono">
+                          <thead>
+                            <tr className="border-b border-foreground/10">
+                              <th className="text-left py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium w-8">#</th>
+                              <th className="text-left py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Builder</th>
+                              <th className="text-right py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Price</th>
+                              <th className="text-right py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium hidden sm:table-cell">Locked</th>
+                              <th className="text-right py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Score</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {marketLeaderboard.slice(0, 10).map((entry, idx) => (
+                              <tr key={entry.stats.builderId} className="border-b border-foreground/5 hover:bg-foreground/[0.02] cursor-pointer transition-colors" onClick={() => window.open(`/builder/${entry.stats.builderId}`, "_blank")} data-testid={`row-market-leader-${entry.stats.builderId}`}>
+                                <td className="py-2 text-muted-foreground">{idx + 1}</td>
+                                <td className="py-2">
+                                  <div className="flex items-center gap-2">
+                                    {entry.builder.imageUrl ? (
+                                      <img src={entry.builder.imageUrl} alt="" className="h-5 w-5 rounded-full object-cover" />
+                                    ) : (
+                                      <div className="h-5 w-5 rounded-full bg-emerald-500/20 flex items-center justify-center text-[8px] font-bold text-emerald-500">{entry.builder.displayName.charAt(0)}</div>
+                                    )}
+                                    <div className="min-w-0">
+                                      <span className="truncate max-w-[120px] block">{entry.builder.displayName}</span>
+                                      {entry.builder.builderCode && <span className="text-[9px] text-muted-foreground/60 tracking-wider" data-testid={`text-leader-code-${entry.stats.builderId}`}>{entry.builder.builderCode}</span>}
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="py-2 text-right text-emerald-500">{entry.stats.sharePrice.toFixed(3)}</td>
+                                <td className="py-2 text-right hidden sm:table-cell">{Math.round(entry.stats.totalScoutLocked).toLocaleString()}</td>
+                                <td className="py-2 text-right">{entry.stats.normalizedScore.toFixed(2)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+
+                </>
+              )}
+
+              {activeTab === "projects" && (
+                <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-projects">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                        <FolderOpen className="h-4 w-4" /> My Projects
+                      </h2>
+                      <p className="text-xs text-muted-foreground mt-1">Manage your projects and launch tokens.</p>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => setShowProjectForm(!showProjectForm)} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-add-project">
+                      {showProjectForm ? <X className="h-3.5 w-3.5 mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
+                      {showProjectForm ? "Cancel" : "Add Project"}
+                    </Button>
+                  </div>
+
+                  {showProjectForm && (
+                    <div className="border border-border p-4 mb-4 space-y-3" data-testid="form-new-project">
+                      <input value={projectForm.name} onChange={(e) => setProjectForm({ ...projectForm, name: e.target.value })} placeholder="Project name *" className="w-full h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-name" />
+                      <textarea value={projectForm.description} onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })} placeholder="Description" rows={2} className="w-full px-3 py-2 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30 resize-none" data-testid="input-project-description" />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <input value={projectForm.websiteUrl} onChange={(e) => setProjectForm({ ...projectForm, websiteUrl: e.target.value })} placeholder="Website URL" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-website" />
+                        <input value={projectForm.githubUrl} onChange={(e) => setProjectForm({ ...projectForm, githubUrl: e.target.value })} placeholder="GitHub URL" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-github" />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <input value={projectForm.tokenAddress} onChange={(e) => setProjectForm({ ...projectForm, tokenAddress: e.target.value })} placeholder="Token Address (0x...)" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-token-address" />
+                        <input value={projectForm.tokenSymbol} onChange={(e) => setProjectForm({ ...projectForm, tokenSymbol: e.target.value })} placeholder="Token Symbol" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-token-symbol" />
+                      </div>
+                      <Button size="sm" onClick={() => projectForm.name.trim() && createProjectMutation.mutate(projectForm)} disabled={!projectForm.name.trim() || createProjectMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-create-project">
+                        {createProjectMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
+                        Create Project
+                      </Button>
+                    </div>
+                  )}
+
+                  {projectsLoading ? (
+                    <div className="h-20 bg-muted/30 animate-pulse" />
+                  ) : projects.length === 0 ? (
+                    <div className="py-6 px-4 text-center space-y-3" data-testid="empty-projects">
+                      <Rocket className="h-8 w-8 text-muted-foreground/30 mx-auto" />
+                      <div>
+                        <p className="text-sm font-medium">No projects yet</p>
+                        <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
+                          Projects are how you launch tokens on Base. Create a project, add your details, then launch via Bankr.
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-2 max-w-sm mx-auto">
+                          Tip: Set up your account at{" "}
+                          <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">bankr.bot</a>
+                          {" "}first — use the same X account linked to your Talent profile for proper attribution.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {projects.map((project) => (
+                        <div key={project.id} className="border border-border p-4" data-testid={`project-card-${project.id}`}>
+                          <div className="flex items-start justify-between mb-2">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <h3 className="font-medium text-sm" data-testid={`text-project-name-${project.id}`}>{project.name}</h3>
+                                <span className={`font-mono text-[10px] px-1.5 py-0.5 ${
+                                  project.status === "launched" ? "bg-green-500/10 text-green-500" :
+                                  project.status === "live" ? "bg-blue-500/10 text-blue-500" :
+                                  "bg-muted text-muted-foreground"
+                                }`} data-testid={`badge-status-${project.id}`}>{project.status}</span>
+                              </div>
+                              {project.description && <p className="text-xs text-muted-foreground mt-1">{project.description}</p>}
+                            </div>
+                            <button onClick={() => deleteProjectMutation.mutate(project.id)} className="text-muted-foreground hover:text-red-500 transition-colors" data-testid={`button-delete-project-${project.id}`}>
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap gap-3 text-[10px] font-mono text-muted-foreground mt-2">
+                            {project.websiteUrl && (
+                              <a href={project.websiteUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground transition-colors">
+                                <Globe className="h-3 w-3" /> Website <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            )}
+                            {project.githubUrl && (
+                              <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground transition-colors">
+                                GitHub <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            )}
+                            {project.tokenAddress && (
+                              <span className="flex items-center gap-1">Token: {truncateAddress(project.tokenAddress)} {project.tokenSymbol && `($${project.tokenSymbol})`}</span>
+                            )}
+                          </div>
+                          {project.tokenAddress && (() => {
+                            const td = projectTokenData?.[project.tokenAddress!.toLowerCase()];
+                            return (
+                              <div className="mt-3 border-t border-foreground/5 pt-3 space-y-3" data-testid={`token-data-${project.id}`}>
+                                {td && (
+                                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                    <div>
+                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Price</p>
+                                      <p className="font-mono text-xs font-medium">{td.priceUsd ? `$${Number(td.priceUsd).toFixed(6)}` : "—"}</p>
+                                    </div>
+                                    <div>
+                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">24h Volume</p>
+                                      <p className="font-mono text-xs font-medium">{formatUsd(td.volume24h)}</p>
+                                    </div>
+                                    <div>
+                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Liquidity</p>
+                                      <p className="font-mono text-xs font-medium">{formatUsd(td.liquidity)}</p>
+                                    </div>
+                                    <div>
+                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">24h Change</p>
+                                      <p className={`font-mono text-xs font-medium ${(td.priceChange24h ?? 0) >= 0 ? "text-green-500" : "text-red-500"}`}>
+                                        {td.priceChange24h != null ? `${td.priceChange24h >= 0 ? "+" : ""}${td.priceChange24h.toFixed(2)}%` : "—"}
+                                      </p>
+                                    </div>
+                                  </div>
+                                )}
+                                <div className="flex items-center gap-3">
+                                  <a
+                                    href={`https://app.uniswap.org/swap?outputCurrency=${project.tokenAddress}&chain=base`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 font-mono text-[10px] px-2 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
+                                    data-testid={`link-swap-project-${project.id}`}
+                                  >
+                                    Swap on Uniswap <ExternalLink className="h-2.5 w-2.5" />
+                                  </a>
+                                  {td?.url && (
+                                    <a href={td.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[10px] text-green-500 hover:text-green-400 transition-colors" data-testid={`link-dex-${project.id}`}>
+                                      DexScreener <ExternalLink className="h-2.5 w-2.5" />
+                                    </a>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })()}
+                          {!project.tokenAddress && (
+                            <div className="flex flex-wrap items-center gap-2 mt-3 border-t border-foreground/5 pt-3">
+                              {linkingTokenId === project.id ? (
+                                <div className="flex items-center gap-2 flex-1 min-w-0">
+                                  <input value={linkTokenAddress} onChange={(e) => setLinkTokenAddress(e.target.value)} placeholder="0x... token address" className="flex-1 min-w-0 h-8 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid={`input-link-token-${project.id}`} />
+                                  <Button variant="outline" size="sm" onClick={() => linkTokenAddress.trim() && linkTokenMutation.mutate({ id: project.id, tokenAddress: linkTokenAddress.trim() })} disabled={!linkTokenAddress.trim() || linkTokenMutation.isPending} className="font-mono text-[10px]" data-testid={`button-confirm-link-${project.id}`}>Save</Button>
+                                  <button onClick={() => { setLinkingTokenId(null); setLinkTokenAddress(""); }} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+                                </div>
+                              ) : (
+                                <>
+                                  <Button variant="outline" size="sm" onClick={() => setLinkingTokenId(project.id)} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-link-token-${project.id}`}>
+                                    <Link className="h-3 w-3 mr-1.5" /> Link Token
+                                  </Button>
+                                  <Button variant="outline" size="sm" onClick={() => simulateMutation.mutate({ id: project.id })} disabled={simulateMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-simulate-${project.id}`}>
+                                    {simulateMutation.isPending && simulatingId === null ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Rocket className="h-3 w-3 mr-1.5" />}
+                                    Launch Token
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          )}
+                          {project.tokenAddress && (project.status === "launched" || project.status === "live") && (
+                            <div className="mt-3 border border-green-500/20 bg-green-500/[0.03] p-3 space-y-2" data-testid={`post-launch-guide-${project.id}`}>
+                              <p className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium flex items-center gap-1.5">
+                                <Info className="h-3 w-3 text-green-500" /> Post-Launch Checklist
+                              </p>
+                              <ol className="space-y-1.5 text-[11px] text-muted-foreground list-none">
+                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">1.</span> Update token info on <a href="https://dexscreener.com" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">DexScreener</a> (logo, socials, description)</li>
+                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">2.</span> Create a project X account — add CA <code className="text-[10px] bg-muted px-1">{project.tokenAddress.slice(0, 6)}...{project.tokenAddress.slice(-4)}</code> in bio</li>
+                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">3.</span> Set up Telegram group + free mod bot from <a href="https://teli.gent" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">teli.gent</a> — add CA in group description</li>
+                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">4.</span> Submit to <a href="https://www.coingecko.com/en/coins/new" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">CoinGecko</a> for listing</li>
+                              </ol>
+                            </div>
+                          )}
+                          {simulatingId === project.id && simulationResult && (
+                            <div className="mt-3 border border-border p-3 bg-muted/30 space-y-2" data-testid={`simulation-result-${project.id}`}>
+                              <p className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium">Launch Preview</p>
+                              <pre className="font-mono text-xs text-muted-foreground whitespace-pre-wrap overflow-x-auto">{JSON.stringify(simulationResult, null, 2)}</pre>
+                              <div className="flex items-center gap-2 pt-2">
+                                <Button size="sm" onClick={() => launchMutation.mutate({ id: project.id })} disabled={launchMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-confirm-launch-${project.id}`}>
+                                  {launchMutation.isPending ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Rocket className="h-3 w-3 mr-1.5" />} Confirm Launch
+                                </Button>
+                                <button onClick={() => { setSimulatingId(null); setSimulationResult(null); }} className="font-mono text-[10px] text-muted-foreground hover:text-foreground">Cancel</button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {activeTab === "earnings" && (
+                <>
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-earnings-summary">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
+                      <DollarSign className="h-4 w-4" /> Fee Earnings
+                    </h2>
+                    <p className="text-xs text-muted-foreground mb-4">Swap fee revenue from your tokens' trading volume. Fees = Volume × 1.2% Bankr swap fee × 50% builder share.</p>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                      <div className="border border-border p-3" data-testid="stat-daily-fees">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Daily Fees</p>
+                        <p className="font-mono text-lg font-bold">{formatUsd(feeEarnings?.dailyFees)}</p>
+                      </div>
+                      <div className="border border-border p-3" data-testid="stat-7d-fees">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">7-Day Total</p>
+                        <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total7d)}</p>
+                      </div>
+                      <div className="border border-border p-3" data-testid="stat-30d-fees">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30-Day Total</p>
+                        <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total30d)}</p>
+                      </div>
+                      <div className="border border-border p-3" data-testid="stat-projected-fees">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30d Projection</p>
+                        <div className="flex items-center gap-1">
+                          <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.projected30d)}</p>
+                          {feeHistory && feeHistory.summary.projected30d > feeHistory.summary.total30d && (
+                            <TrendingUp className="h-3 w-3 text-green-500" />
+                          )}
+                          {feeHistory && feeHistory.summary.projected30d < feeHistory.summary.total30d && (
+                            <TrendingDown className="h-3 w-3 text-red-500" />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {feeHistory && feeHistory.daily.length > 1 && (
+                      <div className="mb-5">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Fee Revenue (30d)</p>
+                        <div className="border border-border p-3">
+                          <FeeAreaChart data={feeHistory.daily} dataKey="estimatedFees" color="rgb(34,197,94)" label="Fees" />
+                        </div>
+                      </div>
+                    )}
+
+                    {feeHistory && feeHistory.daily.length > 1 && (
+                      <div className="mb-5">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Trading Volume (30d)</p>
+                        <div className="border border-border p-3">
+                          <FeeAreaChart data={feeHistory.daily} dataKey="totalVolume" color="rgb(59,130,246)" label="Volume" />
+                        </div>
+                      </div>
+                    )}
+
+                    {(!feeEarnings || feeEarnings.tokens.length === 0) && (!feeHistory || feeHistory.daily.length === 0) && (
+                      <div className="text-center py-6 text-xs text-muted-foreground font-mono">
+                        No fee data yet. Launch a token and trading volume will generate fees here.
+                      </div>
+                    )}
+                  </section>
+
+                  {feeEarnings && feeEarnings.tokens.length > 0 && (
+                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-token-breakdown">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                        <BarChart3 className="h-4 w-4" /> Per-Token Breakdown
+                      </h2>
+                      <div className="space-y-3">
+                        {feeEarnings.tokens.map((t) => {
+                          const tokenHist = feeHistory?.perToken.find(pt => pt.address.toLowerCase() === t.address.toLowerCase());
+                          const token30d = tokenHist ? tokenHist.daily.reduce((sum, d) => sum + d.fees, 0) : 0;
+                          const td = projectTokenData?.[t.address.toLowerCase()];
+                          return (
+                            <div key={t.address} className="border border-border p-4" data-testid={`fee-token-${t.symbol}`}>
+                              <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-mono text-sm font-medium">${t.symbol}</span>
+                                  <a href={`https://basescan.org/token/${t.address}`} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5">
+                                    {t.address.slice(0, 6)}...{t.address.slice(-4)} <ExternalLink className="h-2.5 w-2.5" />
+                                  </a>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <a
+                                    href={`https://app.uniswap.org/swap?outputCurrency=${t.address}&chain=base`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="font-mono text-[9px] uppercase tracking-[0.1em] px-1.5 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
+                                    data-testid={`link-swap-fee-token-${t.symbol}`}
+                                  >
+                                    Swap on Uniswap
+                                  </a>
+                                  {td?.url && (
+                                    <a href={td.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5">
+                                      DexScreener <ExternalLink className="h-2.5 w-2.5" />
+                                    </a>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
+                                <div>
+                                  <p className="font-mono text-[10px] text-muted-foreground">24h Volume</p>
+                                  <p className="font-mono text-xs font-medium">{formatUsd(t.volume24h)}</p>
+                                </div>
+                                <div>
+                                  <p className="font-mono text-[10px] text-muted-foreground">24h Fees</p>
+                                  <p className="font-mono text-xs font-medium text-green-500">{formatUsd(t.estimatedFees)}</p>
+                                </div>
+                                <div>
+                                  <p className="font-mono text-[10px] text-muted-foreground">30d Fees</p>
+                                  <p className="font-mono text-xs font-medium text-green-500">{formatUsd(token30d)}</p>
+                                </div>
+                                <div>
+                                  <p className="font-mono text-[10px] text-muted-foreground">Daily Avg</p>
+                                  <p className="font-mono text-xs font-medium">{formatUsd(tokenHist ? token30d / Math.max(tokenHist.daily.length, 1) : 0)}</p>
+                                </div>
+                              </div>
+                              {tokenHist && tokenHist.daily.length >= 2 && (
+                                <div className="h-[50px]">
+                                  <MiniSparkline data={tokenHist.daily.map(d => d.fees)} color="rgb(34,197,94)" />
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-fee-economics">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-3">
+                      <Info className="h-4 w-4" /> Fee Economics
+                    </h2>
+                    <div className="space-y-2">
+                      {[
+                        { label: "Bankr Swap Fee", value: "1.2%", desc: "Charged on every trade of your token" },
+                        { label: "Builder Share", value: "50%", desc: "Of swap fees go directly to you" },
+                        { label: "Bankr Share", value: "43.1%", desc: "Protocol and infrastructure" },
+                        { label: "LP Rewards", value: "6.9%", desc: "Liquidity provider incentives" },
+                      ].map((item) => (
+                        <div key={item.label} className="flex items-center justify-between py-1.5 border-b border-foreground/5 last:border-0">
+                          <div>
+                            <span className="text-xs font-medium">{item.label}</span>
+                            <span className="text-[10px] text-muted-foreground ml-2">{item.desc}</span>
+                          </div>
+                          <span className="font-mono text-xs font-bold text-green-500">{item.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {profile?.builderCode && (
+                      <p className="text-[10px] text-muted-foreground mt-3">
+                        Fees are attributed onchain via your builder code ({profile.builderCode}). The more your community trades, the more you earn.
+                      </p>
+                    )}
+                  </section>
+                </>
+              )}
+
+              {activeTab === "scores" && (
+                <>
                   <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-score-cards">
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
                       <Activity className="h-4 w-4" /> Intelligence Scores
@@ -1991,739 +2650,6 @@ export default function BuilderPortal() {
                       )}
                     </section>
                   )}
-
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-agents">
-                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
-                      <Bot className="h-4 w-4" /> AI Agents
-                    </h2>
-                    {selfclawData && selfclawData.agents.length > 0 ? (
-                      <div className="space-y-3">
-                        {selfclawData.agents.map((agent) => (
-                          <div key={agent.publicKey} className="border border-border p-4" data-testid={`agent-card-${agent.agentName}`}>
-                            <div className="flex items-center justify-between mb-3">
-                              <div className="flex items-center gap-2">
-                                <Bot className="h-4 w-4 text-green-500" />
-                                <span className="font-mono text-sm font-medium">{agent.agentName}</span>
-                                {agent.verified && (
-                                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] bg-green-500/10 text-green-500 px-1.5 py-0.5" data-testid={`badge-verified-${agent.agentName}`}>Verified</span>
-                                )}
-                              </div>
-                              {agent.poc && (
-                                <div className="text-right">
-                                  <span className="font-mono text-lg font-bold" data-testid={`text-poc-score-${agent.agentName}`}>{agent.poc.totalScore}</span>
-                                  <span className="font-mono text-xs text-muted-foreground ml-1">/ 100</span>
-                                  <span className={`font-mono text-xs font-bold ml-2 ${agent.poc.grade === "A" ? "text-green-500" : agent.poc.grade === "B" ? "text-blue-500" : agent.poc.grade === "C" ? "text-yellow-500" : "text-muted-foreground"}`} data-testid={`text-poc-grade-${agent.agentName}`}>
-                                    {agent.poc.grade}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                            {agent.poc && (
-                              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                                {Object.entries(agent.poc.breakdown).map(([category, value]) => (
-                                  <div key={category} className="text-center" data-testid={`poc-${category}-${agent.agentName}`}>
-                                    <div className="h-1.5 bg-muted mb-1.5">
-                                      <div
-                                        className="h-full bg-green-500 transition-all"
-                                        style={{ width: `${Math.min(100, (value / (category === "verification" ? 25 : category === "commerce" || category === "reputation" ? 20 : category === "build" ? 15 : 10)) * 100)}%` }}
-                                      />
-                                    </div>
-                                    <p className="font-mono text-[9px] uppercase tracking-[0.05em] text-muted-foreground">{category.slice(0, 5)}</p>
-                                    <p className="font-mono text-xs font-medium">{value}</p>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                        <p className="font-mono text-[10px] text-muted-foreground">
-                          Powered by <a href="https://selfclaw.ai" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">selfclaw.ai</a> — Proof of Contribution scores
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="py-4 text-center space-y-2" data-testid="empty-agents">
-                        <Bot className="h-8 w-8 text-muted-foreground/30 mx-auto" />
-                        <p className="text-sm font-medium">No AI agents registered</p>
-                        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                          Register your agent at <a href="https://selfclaw.ai" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">selfclaw.ai</a> to display your Proof of Contribution score here.
-                        </p>
-                      </div>
-                    )}
-                  </section>
-
-                  {tokenData && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-token">
-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4">Your Token</h2>
-                      <div className="flex items-center justify-between mb-3">
-                        <div>
-                          <p className="font-bold text-lg" data-testid="text-token-name">{tokenData.name}</p>
-                          <p className="font-mono text-xs text-muted-foreground" data-testid="text-token-ticker">${tokenData.ticker}</p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <a
-                            href={`https://app.uniswap.org/swap?outputCurrency=${tokenData.tokenAddress}&chain=base`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="font-mono text-[10px] uppercase tracking-[0.1em] px-2 py-1 border border-primary/30 text-primary hover:bg-primary/10 transition-colors flex items-center gap-1"
-                            data-testid="link-token-swap"
-                          >
-                            Swap on Uniswap <ExternalLink className="h-2.5 w-2.5" />
-                          </a>
-                          {tokenData.url && (
-                            <a href={tokenData.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1" data-testid="link-token-dex">
-                              DexScreener <ExternalLink className="h-3 w-3" />
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                      {tokenData.priceUsd && (
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-foreground/10 pt-3">
-                          <div>
-                            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Price</p>
-                            <p className="font-mono text-sm font-medium" data-testid="text-token-price">${parseFloat(tokenData.priceUsd).toFixed(6)}</p>
-                          </div>
-                          <div>
-                            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
-                            <p className="font-mono text-sm font-medium" data-testid="text-token-volume">{formatUsd(tokenData.volume24h)}</p>
-                          </div>
-                          <div>
-                            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
-                            <p className="font-mono text-sm font-medium" data-testid="text-token-liquidity">{formatUsd(tokenData.liquidity)}</p>
-                          </div>
-                          <div>
-                            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Change</p>
-                            {tokenData.priceChange24h != null ? (
-                              <p className={`font-mono text-sm font-medium flex items-center gap-1 ${tokenData.priceChange24h >= 0 ? "text-green-500" : "text-red-500"}`} data-testid="text-token-change">
-                                {tokenData.priceChange24h >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                                {tokenData.priceChange24h >= 0 ? "+" : ""}{tokenData.priceChange24h.toFixed(1)}%
-                              </p>
-                            ) : (
-                              <p className="font-mono text-sm text-muted-foreground">—</p>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                      {tokenHistory.length >= 2 && (
-                        <div className="border-t border-foreground/10 pt-3 mt-3">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">7-Day Price Trend</p>
-                          <SparklineChart data={tokenHistory} height={80} />
-                        </div>
-                      )}
-                    </section>
-                  )}
-
-                  {pipelineStatus && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-pipeline">
-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
-                        <Activity className="h-4 w-4" /> Builder Pipeline
-                      </h2>
-                      <PipelineIndicator status={pipelineStatus} />
-                    </section>
-                  )}
-
-                  {(feeEarnings || feeHistory) && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-fee-summary">
-                      <div className="flex items-center justify-between mb-3">
-                        <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-                          <DollarSign className="h-4 w-4" /> Fee Earnings
-                        </h2>
-                        <a href="#section-earnings-summary" className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors" data-testid="link-earnings-detail">
-                          View Details <ArrowRight className="h-3 w-3" />
-                        </a>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="border border-border p-3" data-testid="stat-daily-fees-compact">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Daily Fees</p>
-                          <p className="font-mono text-lg font-bold">{formatUsd(feeEarnings?.dailyFees)}</p>
-                        </div>
-                        <div className="border border-border p-3" data-testid="stat-projected-compact">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30d Projection</p>
-                          <div className="flex items-center gap-1">
-                            <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.projected30d)}</p>
-                            {feeHistory && feeHistory.summary.projected30d > feeHistory.summary.total30d && (
-                              <TrendingUp className="h-3 w-3 text-green-500" />
-                            )}
-                            {feeHistory && feeHistory.summary.projected30d < feeHistory.summary.total30d && (
-                              <TrendingDown className="h-3 w-3 text-red-500" />
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </section>
-                  )}
-
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-deep-review">
-                    <div className="flex items-center justify-between mb-4">
-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-                        <FileSearch className="h-4 w-4" /> AI Deep Review
-                      </h2>
-                      {(() => {
-                        const canRequest = !builderReview || (Date.now() - new Date(builderReview.reviewedAt).getTime()) >= 7 * 24 * 60 * 60 * 1000;
-                        const daysRemaining = builderReview ? Math.ceil(7 - (Date.now() - new Date(builderReview.reviewedAt).getTime()) / (1000 * 60 * 60 * 24)) : 0;
-                        return (
-                          <div className="flex items-center gap-2">
-                            {!canRequest && daysRemaining > 0 && (
-                              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground flex items-center gap-1">
-                                <Clock className="h-3 w-3" /> Next in {daysRemaining}d
-                              </span>
-                            )}
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => requestReviewMutation.mutate()}
-                              disabled={requestReviewMutation.isPending || !canRequest}
-                              className="font-mono text-[10px] uppercase tracking-[0.1em]"
-                              data-testid="button-request-review"
-                            >
-                              {requestReviewMutation.isPending ? (
-                                <><Loader2 className="h-3 w-3 animate-spin mr-1" /> Analyzing...</>
-                              ) : builderReview ? (
-                                "New Review"
-                              ) : (
-                                "Request Review"
-                              )}
-                            </Button>
-                          </div>
-                        );
-                      })()}
-                    </div>
-
-                    {!builderReview && !reviewLoading && !requestReviewMutation.isPending && (
-                      <div className="text-center py-8">
-                        <FileSearch className="h-8 w-8 text-muted-foreground mx-auto mb-3 opacity-50" />
-                        <p className="text-sm text-muted-foreground mb-1">No review yet</p>
-                        <p className="text-xs text-muted-foreground">
-                          Get a comprehensive AI analysis of your X posts, GitHub repos, and builder profile.
-                        </p>
-                      </div>
-                    )}
-
-                    {requestReviewMutation.isPending && (
-                      <div className="text-center py-8">
-                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground mx-auto mb-3" />
-                        <p className="text-sm text-muted-foreground">Analyzing your profile, X posts, and GitHub repos...</p>
-                        <p className="text-xs text-muted-foreground mt-1">This may take 10-15 seconds.</p>
-                      </div>
-                    )}
-
-                    {builderReview && !requestReviewMutation.isPending && (
-                      <>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-                          {[
-                            { label: "Overall", score: builderReview.overallScore },
-                            { label: "X / Twitter", score: builderReview.twitterScore },
-                            { label: "GitHub", score: builderReview.githubScore },
-                            { label: "Profile", score: builderReview.builderProfileScore },
-                          ].map(({ label, score }) => {
-                            const color = score == null ? "text-muted-foreground" : score >= 80 ? "text-green-500" : score >= 60 ? "text-yellow-500" : score >= 40 ? "text-orange-500" : "text-red-500";
-                            const bg = score == null ? "border-border" : score >= 80 ? "border-green-500/30 bg-green-500/[0.03]" : score >= 60 ? "border-yellow-500/30 bg-yellow-500/[0.03]" : score >= 40 ? "border-orange-500/30 bg-orange-500/[0.03]" : "border-red-500/30 bg-red-500/[0.03]";
-                            return (
-                              <div key={label} className={`border p-3 ${bg}`} data-testid={`stat-review-${label.toLowerCase().replace(/[^a-z]/g, "")}`}>
-                                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">{label}</p>
-                                <p className={`font-mono text-xl font-bold ${color}`}>{score != null ? score : "N/A"}</p>
-                              </div>
-                            );
-                          })}
-                        </div>
-                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-3 flex items-center gap-1">
-                          <Clock className="h-3 w-3" /> Reviewed {new Date(builderReview.reviewedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                        </p>
-                        <div className="border border-border p-4 text-sm leading-relaxed prose prose-sm prose-invert max-w-none [&_h3]:font-mono [&_h3]:text-xs [&_h3]:uppercase [&_h3]:tracking-[0.15em] [&_h3]:font-medium [&_h3]:mt-4 [&_h3]:mb-2 [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-1 [&_li]:text-muted-foreground [&_strong]:text-foreground [&_p]:text-muted-foreground" data-testid="text-review-content">
-                          {builderReview.reviewText.split("\n").map((line, i) => {
-                            if (line.startsWith("### ")) return <h3 key={i}>{line.slice(4)}</h3>;
-                            if (line.startsWith("- ")) {
-                              const parts = line.slice(2).split(/\*\*(.*?)\*\*/g);
-                              return <ul key={i}><li>{parts.map((part, j) => j % 2 === 1 ? <strong key={j}>{part}</strong> : part)}</li></ul>;
-                            }
-                            if (line.trim() === "") return <br key={i} />;
-                            const parts = line.split(/\*\*(.*?)\*\*/g);
-                            return <p key={i}>{parts.map((part, j) => j % 2 === 1 ? <strong key={j}>{part}</strong> : part)}</p>;
-                          })}
-                        </div>
-                      </>
-                    )}
-                  </section>
-
-                  {analytics && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-analytics">
-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
-                        <BarChart3 className="h-4 w-4" /> Your Activity
-                      </h2>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div className="border border-border p-3" data-testid="stat-total-posts">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Posts</p>
-                          <p className="font-mono text-xl font-bold">{analytics.totalPosts}</p>
-                        </div>
-                        <div className="border border-border p-3" data-testid="stat-total-likes">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Likes Received</p>
-                          <p className="font-mono text-xl font-bold">{analytics.totalLikes}</p>
-                        </div>
-                        <div className="border border-border p-3" data-testid="stat-total-comments">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Comments</p>
-                          <p className="font-mono text-xl font-bold">{analytics.totalComments}</p>
-                        </div>
-                        <div className="border border-border p-3" data-testid="stat-total-projects">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Projects</p>
-                          <p className="font-mono text-xl font-bold">{analytics.totalProjects}</p>
-                        </div>
-                      </div>
-                    </section>
-                  )}
-
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-market-leaders">
-                    <div className="flex items-center justify-between mb-4">
-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-                        <LineChart className="h-4 w-4" /> Market Leaders
-                      </h2>
-                      <button onClick={() => setActiveTab("market")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-500 hover:text-emerald-400 flex items-center gap-1 transition-colors" data-testid="link-view-market">
-                        View Market <ArrowRight className="h-3 w-3" />
-                      </button>
-                    </div>
-                    {marketLeaderboardLoading ? (
-                      <div className="space-y-2">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                          <div key={i} className="h-8 bg-foreground/5 animate-pulse" />
-                        ))}
-                      </div>
-                    ) : marketLeaderboard.length === 0 ? (
-                      <p className="text-xs text-muted-foreground font-mono" data-testid="text-no-market-data">No market data available yet.</p>
-                    ) : (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-xs font-mono">
-                          <thead>
-                            <tr className="border-b border-foreground/10">
-                              <th className="text-left py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium w-8">#</th>
-                              <th className="text-left py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Builder</th>
-                              <th className="text-right py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Price</th>
-                              <th className="text-right py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium hidden sm:table-cell">Locked</th>
-                              <th className="text-right py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Score</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {marketLeaderboard.slice(0, 10).map((entry, idx) => (
-                              <tr key={entry.stats.builderId} className="border-b border-foreground/5 hover:bg-foreground/[0.02] cursor-pointer transition-colors" onClick={() => window.open(`/builder/${entry.stats.builderId}`, "_blank")} data-testid={`row-market-leader-${entry.stats.builderId}`}>
-                                <td className="py-2 text-muted-foreground">{idx + 1}</td>
-                                <td className="py-2">
-                                  <div className="flex items-center gap-2">
-                                    {entry.builder.imageUrl ? (
-                                      <img src={entry.builder.imageUrl} alt="" className="h-5 w-5 rounded-full object-cover" />
-                                    ) : (
-                                      <div className="h-5 w-5 rounded-full bg-emerald-500/20 flex items-center justify-center text-[8px] font-bold text-emerald-500">{entry.builder.displayName.charAt(0)}</div>
-                                    )}
-                                    <div className="min-w-0">
-                                      <span className="truncate max-w-[120px] block">{entry.builder.displayName}</span>
-                                      {entry.builder.builderCode && <span className="text-[9px] text-muted-foreground/60 tracking-wider" data-testid={`text-leader-code-${entry.stats.builderId}`}>{entry.builder.builderCode}</span>}
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className="py-2 text-right text-emerald-500">{entry.stats.sharePrice.toFixed(3)}</td>
-                                <td className="py-2 text-right hidden sm:table-cell">{Math.round(entry.stats.totalScoutLocked).toLocaleString()}</td>
-                                <td className="py-2 text-right">{entry.stats.normalizedScore.toFixed(2)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </section>
-
-                  <div className="border-t border-foreground/10 pt-4 mt-2">
-                    <h3 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
-                      <DollarSign className="h-4 w-4" /> Earnings
-                    </h3>
-                    <p className="text-xs text-muted-foreground mb-4">Swap fee revenue from your tokens' trading volume. Fees = Volume × 1.2% Bankr swap fee × 50% builder share.</p>
-                  </div>
-                </>
-              )}
-
-              {activeTab === "projects" && (
-                <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-projects">
-                  <div className="flex items-center justify-between mb-4">
-                    <div>
-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-                        <FolderOpen className="h-4 w-4" /> My Projects
-                      </h2>
-                      <p className="text-xs text-muted-foreground mt-1">Manage your projects and launch tokens.</p>
-                    </div>
-                    <Button variant="outline" size="sm" onClick={() => setShowProjectForm(!showProjectForm)} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-add-project">
-                      {showProjectForm ? <X className="h-3.5 w-3.5 mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
-                      {showProjectForm ? "Cancel" : "Add Project"}
-                    </Button>
-                  </div>
-
-                  {showProjectForm && (
-                    <div className="border border-border p-4 mb-4 space-y-3" data-testid="form-new-project">
-                      <input value={projectForm.name} onChange={(e) => setProjectForm({ ...projectForm, name: e.target.value })} placeholder="Project name *" className="w-full h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-name" />
-                      <textarea value={projectForm.description} onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })} placeholder="Description" rows={2} className="w-full px-3 py-2 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30 resize-none" data-testid="input-project-description" />
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <input value={projectForm.websiteUrl} onChange={(e) => setProjectForm({ ...projectForm, websiteUrl: e.target.value })} placeholder="Website URL" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-website" />
-                        <input value={projectForm.githubUrl} onChange={(e) => setProjectForm({ ...projectForm, githubUrl: e.target.value })} placeholder="GitHub URL" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-github" />
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <input value={projectForm.tokenAddress} onChange={(e) => setProjectForm({ ...projectForm, tokenAddress: e.target.value })} placeholder="Token Address (0x...)" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-token-address" />
-                        <input value={projectForm.tokenSymbol} onChange={(e) => setProjectForm({ ...projectForm, tokenSymbol: e.target.value })} placeholder="Token Symbol" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-token-symbol" />
-                      </div>
-                      <Button size="sm" onClick={() => projectForm.name.trim() && createProjectMutation.mutate(projectForm)} disabled={!projectForm.name.trim() || createProjectMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-create-project">
-                        {createProjectMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
-                        Create Project
-                      </Button>
-                    </div>
-                  )}
-
-                  {projectsLoading ? (
-                    <div className="h-20 bg-muted/30 animate-pulse" />
-                  ) : projects.length === 0 ? (
-                    <div className="py-6 px-4 text-center space-y-3" data-testid="empty-projects">
-                      <Rocket className="h-8 w-8 text-muted-foreground/30 mx-auto" />
-                      <div>
-                        <p className="text-sm font-medium">No projects yet</p>
-                        <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-                          Projects are how you launch tokens on Base. Create a project, add your details, then launch via Bankr.
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-2 max-w-sm mx-auto">
-                          Tip: Set up your account at{" "}
-                          <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">bankr.bot</a>
-                          {" "}first — use the same X account linked to your Talent profile for proper attribution.
-                        </p>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {projects.map((project) => (
-                        <div key={project.id} className="border border-border p-4" data-testid={`project-card-${project.id}`}>
-                          <div className="flex items-start justify-between mb-2">
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <h3 className="font-medium text-sm" data-testid={`text-project-name-${project.id}`}>{project.name}</h3>
-                                <span className={`font-mono text-[10px] px-1.5 py-0.5 ${
-                                  project.status === "launched" ? "bg-green-500/10 text-green-500" :
-                                  project.status === "live" ? "bg-blue-500/10 text-blue-500" :
-                                  "bg-muted text-muted-foreground"
-                                }`} data-testid={`badge-status-${project.id}`}>{project.status}</span>
-                              </div>
-                              {project.description && <p className="text-xs text-muted-foreground mt-1">{project.description}</p>}
-                            </div>
-                            <button onClick={() => deleteProjectMutation.mutate(project.id)} className="text-muted-foreground hover:text-red-500 transition-colors" data-testid={`button-delete-project-${project.id}`}>
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                          <div className="flex flex-wrap gap-3 text-[10px] font-mono text-muted-foreground mt-2">
-                            {project.websiteUrl && (
-                              <a href={project.websiteUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground transition-colors">
-                                <Globe className="h-3 w-3" /> Website <ExternalLink className="h-2.5 w-2.5" />
-                              </a>
-                            )}
-                            {project.githubUrl && (
-                              <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground transition-colors">
-                                GitHub <ExternalLink className="h-2.5 w-2.5" />
-                              </a>
-                            )}
-                            {project.tokenAddress && (
-                              <span className="flex items-center gap-1">Token: {truncateAddress(project.tokenAddress)} {project.tokenSymbol && `($${project.tokenSymbol})`}</span>
-                            )}
-                          </div>
-                          {project.tokenAddress && (() => {
-                            const td = projectTokenData?.[project.tokenAddress!.toLowerCase()];
-                            return (
-                              <div className="mt-3 border-t border-foreground/5 pt-3 space-y-3" data-testid={`token-data-${project.id}`}>
-                                {td && (
-                                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                    <div>
-                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Price</p>
-                                      <p className="font-mono text-xs font-medium">{td.priceUsd ? `$${Number(td.priceUsd).toFixed(6)}` : "—"}</p>
-                                    </div>
-                                    <div>
-                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">24h Volume</p>
-                                      <p className="font-mono text-xs font-medium">{formatUsd(td.volume24h)}</p>
-                                    </div>
-                                    <div>
-                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Liquidity</p>
-                                      <p className="font-mono text-xs font-medium">{formatUsd(td.liquidity)}</p>
-                                    </div>
-                                    <div>
-                                      <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">24h Change</p>
-                                      <p className={`font-mono text-xs font-medium ${(td.priceChange24h ?? 0) >= 0 ? "text-green-500" : "text-red-500"}`}>
-                                        {td.priceChange24h != null ? `${td.priceChange24h >= 0 ? "+" : ""}${td.priceChange24h.toFixed(2)}%` : "—"}
-                                      </p>
-                                    </div>
-                                  </div>
-                                )}
-                                <div className="flex items-center gap-3">
-                                  <a
-                                    href={`https://app.uniswap.org/swap?outputCurrency=${project.tokenAddress}&chain=base`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 font-mono text-[10px] px-2 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
-                                    data-testid={`link-swap-project-${project.id}`}
-                                  >
-                                    Swap on Uniswap <ExternalLink className="h-2.5 w-2.5" />
-                                  </a>
-                                  {td?.url && (
-                                    <a href={td.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-[10px] text-green-500 hover:text-green-400 transition-colors" data-testid={`link-dex-${project.id}`}>
-                                      DexScreener <ExternalLink className="h-2.5 w-2.5" />
-                                    </a>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })()}
-                          {!project.tokenAddress && (
-                            <div className="flex flex-wrap items-center gap-2 mt-3 border-t border-foreground/5 pt-3">
-                              {linkingTokenId === project.id ? (
-                                <div className="flex items-center gap-2 flex-1 min-w-0">
-                                  <input value={linkTokenAddress} onChange={(e) => setLinkTokenAddress(e.target.value)} placeholder="0x... token address" className="flex-1 min-w-0 h-8 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid={`input-link-token-${project.id}`} />
-                                  <Button variant="outline" size="sm" onClick={() => linkTokenAddress.trim() && linkTokenMutation.mutate({ id: project.id, tokenAddress: linkTokenAddress.trim() })} disabled={!linkTokenAddress.trim() || linkTokenMutation.isPending} className="font-mono text-[10px]" data-testid={`button-confirm-link-${project.id}`}>Save</Button>
-                                  <button onClick={() => { setLinkingTokenId(null); setLinkTokenAddress(""); }} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
-                                </div>
-                              ) : (
-                                <>
-                                  <Button variant="outline" size="sm" onClick={() => setLinkingTokenId(project.id)} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-link-token-${project.id}`}>
-                                    <Link className="h-3 w-3 mr-1.5" /> Link Token
-                                  </Button>
-                                  <Button variant="outline" size="sm" onClick={() => simulateMutation.mutate({ id: project.id })} disabled={simulateMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-simulate-${project.id}`}>
-                                    {simulateMutation.isPending && simulatingId === null ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Rocket className="h-3 w-3 mr-1.5" />}
-                                    Launch Token
-                                  </Button>
-                                </>
-                              )}
-                            </div>
-                          )}
-                          {project.tokenAddress && (project.status === "launched" || project.status === "live") && (
-                            <div className="mt-3 border border-green-500/20 bg-green-500/[0.03] p-3 space-y-2" data-testid={`post-launch-guide-${project.id}`}>
-                              <p className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium flex items-center gap-1.5">
-                                <Info className="h-3 w-3 text-green-500" /> Post-Launch Checklist
-                              </p>
-                              <ol className="space-y-1.5 text-[11px] text-muted-foreground list-none">
-                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">1.</span> Update token info on <a href="https://dexscreener.com" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">DexScreener</a> (logo, socials, description)</li>
-                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">2.</span> Create a project X account — add CA <code className="text-[10px] bg-muted px-1">{project.tokenAddress.slice(0, 6)}...{project.tokenAddress.slice(-4)}</code> in bio</li>
-                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">3.</span> Set up Telegram group + free mod bot from <a href="https://teli.gent" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">teli.gent</a> — add CA in group description</li>
-                                <li className="flex items-start gap-2"><span className="text-green-500 font-mono font-bold shrink-0">4.</span> Submit to <a href="https://www.coingecko.com/en/coins/new" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">CoinGecko</a> for listing</li>
-                              </ol>
-                            </div>
-                          )}
-                          {simulatingId === project.id && simulationResult && (
-                            <div className="mt-3 border border-border p-3 bg-muted/30 space-y-2" data-testid={`simulation-result-${project.id}`}>
-                              <p className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium">Launch Preview</p>
-                              <pre className="font-mono text-xs text-muted-foreground whitespace-pre-wrap overflow-x-auto">{JSON.stringify(simulationResult, null, 2)}</pre>
-                              <div className="flex items-center gap-2 pt-2">
-                                <Button size="sm" onClick={() => launchMutation.mutate({ id: project.id })} disabled={launchMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`button-confirm-launch-${project.id}`}>
-                                  {launchMutation.isPending ? <Loader2 className="h-3 w-3 mr-1.5 animate-spin" /> : <Rocket className="h-3 w-3 mr-1.5" />} Confirm Launch
-                                </Button>
-                                <button onClick={() => { setSimulatingId(null); setSimulationResult(null); }} className="font-mono text-[10px] text-muted-foreground hover:text-foreground">Cancel</button>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              )}
-
-              {activeTab === "dashboard" && (
-                <>
-                  <section id="section-earnings-summary" className="border border-border bg-card p-4 sm:p-6" data-testid="section-earnings-summary">
-                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
-                      <DollarSign className="h-4 w-4" /> Earnings
-                    </h2>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-                      <div className="border border-border p-3" data-testid="stat-daily-fees">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Daily Fees</p>
-                        <p className="font-mono text-lg font-bold">{formatUsd(feeEarnings?.dailyFees)}</p>
-                      </div>
-                      <div className="border border-border p-3" data-testid="stat-7d-fees">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">7-Day Total</p>
-                        <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total7d)}</p>
-                      </div>
-                      <div className="border border-border p-3" data-testid="stat-30d-fees">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30-Day Total</p>
-                        <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total30d)}</p>
-                      </div>
-                      <div className="border border-border p-3" data-testid="stat-projected-fees">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30d Projection</p>
-                        <div className="flex items-center gap-1">
-                          <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.projected30d)}</p>
-                          {feeHistory && feeHistory.summary.projected30d > feeHistory.summary.total30d && (
-                            <TrendingUp className="h-3 w-3 text-green-500" />
-                          )}
-                          {feeHistory && feeHistory.summary.projected30d < feeHistory.summary.total30d && (
-                            <TrendingDown className="h-3 w-3 text-red-500" />
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {feeHistory && feeHistory.daily.length > 1 && (
-                      <div className="mb-5">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Fee Revenue (30d)</p>
-                        <div className="border border-border p-3">
-                          <FeeAreaChart data={feeHistory.daily} dataKey="estimatedFees" color="rgb(34,197,94)" label="Fees" />
-                        </div>
-                      </div>
-                    )}
-
-                    {feeHistory && feeHistory.daily.length > 1 && (
-                      <div className="mb-5">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Trading Volume (30d)</p>
-                        <div className="border border-border p-3">
-                          <FeeAreaChart data={feeHistory.daily} dataKey="totalVolume" color="rgb(59,130,246)" label="Volume" />
-                        </div>
-                      </div>
-                    )}
-
-                    {(!feeEarnings || feeEarnings.tokens.length === 0) && (!feeHistory || feeHistory.daily.length === 0) && (
-                      <div className="text-center py-6 text-xs text-muted-foreground font-mono">
-                        No fee data yet. Launch a token and trading volume will generate fees here.
-                      </div>
-                    )}
-                  </section>
-
-                  {feeEarnings && feeEarnings.tokens.length > 0 && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-token-breakdown">
-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
-                        <BarChart3 className="h-4 w-4" /> Per-Token Breakdown
-                      </h2>
-                      <div className="space-y-3">
-                        {feeEarnings.tokens.map((t) => {
-                          const tokenHistory = feeHistory?.perToken.find(pt => pt.address.toLowerCase() === t.address.toLowerCase());
-                          const token30d = tokenHistory ? tokenHistory.daily.reduce((sum, d) => sum + d.fees, 0) : 0;
-                          const tokenData = projectTokenData?.[t.address.toLowerCase()];
-                          return (
-                            <div key={t.address} className="border border-border p-4" data-testid={`fee-token-${t.symbol}`}>
-                              <div className="flex items-center justify-between mb-2">
-                                <div className="flex items-center gap-2">
-                                  <span className="font-mono text-sm font-medium">${t.symbol}</span>
-                                  <a href={`https://basescan.org/token/${t.address}`} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5">
-                                    {t.address.slice(0, 6)}...{t.address.slice(-4)} <ExternalLink className="h-2.5 w-2.5" />
-                                  </a>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <a
-                                    href={`https://app.uniswap.org/swap?outputCurrency=${t.address}&chain=base`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="font-mono text-[9px] uppercase tracking-[0.1em] px-1.5 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
-                                    data-testid={`link-swap-fee-token-${t.symbol}`}
-                                  >
-                                    Swap on Uniswap
-                                  </a>
-                                  {tokenData?.url && (
-                                    <a href={tokenData.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5">
-                                      DexScreener <ExternalLink className="h-2.5 w-2.5" />
-                                    </a>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
-                                <div>
-                                  <p className="font-mono text-[10px] text-muted-foreground">24h Volume</p>
-                                  <p className="font-mono text-xs font-medium">{formatUsd(t.volume24h)}</p>
-                                </div>
-                                <div>
-                                  <p className="font-mono text-[10px] text-muted-foreground">24h Fees</p>
-                                  <p className="font-mono text-xs font-medium text-green-500">{formatUsd(t.estimatedFees)}</p>
-                                </div>
-                                <div>
-                                  <p className="font-mono text-[10px] text-muted-foreground">30d Fees</p>
-                                  <p className="font-mono text-xs font-medium text-green-500">{formatUsd(token30d)}</p>
-                                </div>
-                                <div>
-                                  <p className="font-mono text-[10px] text-muted-foreground">Daily Avg</p>
-                                  <p className="font-mono text-xs font-medium">{formatUsd(tokenHistory ? token30d / Math.max(tokenHistory.daily.length, 1) : 0)}</p>
-                                </div>
-                              </div>
-                              {tokenHistory && tokenHistory.daily.length >= 2 && (
-                                <div className="h-[50px]">
-                                  <MiniSparkline data={tokenHistory.daily.map(d => d.fees)} color="rgb(34,197,94)" />
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  )}
-
-                  {projects.length > 0 && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-token-market">
-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
-                        <Activity className="h-4 w-4" /> Token Market Data
-                      </h2>
-                      <div className="space-y-3">
-                        {projects.filter(p => p.tokenAddress).map((project) => {
-                          const data = projectTokenData?.[project.tokenAddress!.toLowerCase()];
-                          return (
-                            <div key={project.id} className="border border-border p-4" data-testid={`market-token-${project.id}`}>
-                              <div className="flex items-center justify-between mb-3">
-                                <div>
-                                  <span className="font-mono text-sm font-medium">{project.name}</span>
-                                  {project.tokenSymbol && <span className="font-mono text-[10px] text-muted-foreground ml-2">${project.tokenSymbol}</span>}
-                                </div>
-                                <span className={`font-mono text-[10px] uppercase px-2 py-0.5 ${project.status === "live" ? "bg-green-500/10 text-green-500" : "bg-muted text-muted-foreground"}`}>{project.status}</span>
-                              </div>
-                              {data ? (
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                  <div>
-                                    <p className="font-mono text-[10px] text-muted-foreground">Price</p>
-                                    <p className="font-mono text-xs font-medium">${Number(data.priceUsd || 0).toFixed(8)}</p>
-                                  </div>
-                                  <div>
-                                    <p className="font-mono text-[10px] text-muted-foreground">24h Volume</p>
-                                    <p className="font-mono text-xs font-medium">{formatUsd(data.volume24h)}</p>
-                                  </div>
-                                  <div>
-                                    <p className="font-mono text-[10px] text-muted-foreground">Liquidity</p>
-                                    <p className="font-mono text-xs font-medium">{formatUsd(data.liquidity)}</p>
-                                  </div>
-                                  <div>
-                                    <p className="font-mono text-[10px] text-muted-foreground">24h Change</p>
-                                    <p className={`font-mono text-xs font-medium ${(data.priceChange24h || 0) >= 0 ? "text-green-500" : "text-red-500"}`}>
-                                      {(data.priceChange24h || 0) >= 0 ? "+" : ""}{(data.priceChange24h || 0).toFixed(2)}%
-                                    </p>
-                                  </div>
-                                </div>
-                              ) : (
-                                <p className="text-xs text-muted-foreground font-mono">Loading market data...</p>
-                              )}
-                              {data?.url && (
-                                <a href={data.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-0.5 mt-2">
-                                  View on DexScreener <ExternalLink className="h-2.5 w-2.5" />
-                                </a>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  )}
-
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-fee-economics">
-                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-3">
-                      <Info className="h-4 w-4" /> Fee Economics
-                    </h2>
-                    <div className="space-y-2">
-                      {[
-                        { label: "Bankr Swap Fee", value: "1.2%", desc: "Charged on every trade of your token" },
-                        { label: "Builder Share", value: "50%", desc: "Of swap fees go directly to you" },
-                        { label: "Bankr Share", value: "43.1%", desc: "Protocol and infrastructure" },
-                        { label: "LP Rewards", value: "6.9%", desc: "Liquidity provider incentives" },
-                      ].map((item) => (
-                        <div key={item.label} className="flex items-center justify-between py-1.5 border-b border-foreground/5 last:border-0">
-                          <div>
-                            <span className="text-xs font-medium">{item.label}</span>
-                            <span className="text-[10px] text-muted-foreground ml-2">{item.desc}</span>
-                          </div>
-                          <span className="font-mono text-xs font-bold text-green-500">{item.value}</span>
-                        </div>
-                      ))}
-                    </div>
-                    {profile?.builderCode && (
-                      <p className="text-[10px] text-muted-foreground mt-3">
-                        Fees are attributed onchain via your builder code ({profile.builderCode}). The more your community trades, the more you earn.
-                      </p>
-                    )}
-                  </section>
                 </>
               )}
 
