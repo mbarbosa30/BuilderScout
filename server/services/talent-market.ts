@@ -72,6 +72,7 @@ export async function adminSeedBuilderPool(builderId: number, amount: number, ad
 
   const [builder] = await db.select().from(builders).where(eq(builders.id, builderId));
   if (!builder) throw new Error("Builder not found");
+  if (!builder.builderCode) throw new Error("Builder does not have a builder code");
 
   return await db.transaction(async (tx) => {
     let [stats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId)).for("update");
