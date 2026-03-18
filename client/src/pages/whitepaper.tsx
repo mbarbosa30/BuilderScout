@@ -58,7 +58,7 @@ function SectionAnchor({ id, icon, title, children }: { id: string; icon: React.
         </div>
         <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em]">{title}</h2>
       </div>
-      <div className="prose-content space-y-4 text-[15px] leading-relaxed text-muted-foreground">
+      <div className="prose-content space-y-4 text-base leading-relaxed text-muted-foreground">
         {children}
       </div>
     </section>
@@ -79,13 +79,13 @@ export default function WhitepaperPage() {
 
       <main className="pt-14">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16 md:py-24">
-          <a href="/" className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors mb-8" data-testid="link-wp-back">
+          <a href="/" className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors mb-8" data-testid="link-wp-back">
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to BuilderScout
           </a>
 
           <div className="mb-10 sm:mb-16">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-wp-badge">Whitepaper v1.1</p>
+            <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-wp-badge">Whitepaper v1.1</p>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-wp-title">
               $SCOUT<br />
               <span className="text-muted-foreground">Builders Conviction Market</span>
@@ -97,13 +97,13 @@ export default function WhitepaperPage() {
 
           <div className="flex flex-col lg:flex-row gap-8 lg:gap-16">
             <aside className="lg:w-56 shrink-0 lg:sticky lg:top-20 lg:self-start" data-testid="nav-wp-toc">
-              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Contents</p>
+              <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground mb-4">Contents</p>
               <nav className="flex flex-wrap gap-x-4 gap-y-1 lg:flex-col lg:gap-x-0 lg:space-y-1">
                 {SECTIONS.map((s) => (
                   <button
                     key={s.id}
                     onClick={() => scrollToSection(s.id)}
-                    className="text-left font-mono text-[11px] py-1.5 text-muted-foreground hover:text-foreground transition-colors"
+                    className="text-left font-mono text-xs py-1.5 text-muted-foreground hover:text-foreground transition-colors"
                     data-testid={`link-toc-${s.id}`}
                   >
                     {s.label}
@@ -125,19 +125,19 @@ export default function WhitepaperPage() {
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
                   <div className="border border-foreground/10 p-4" data-testid="stat-wp-chain">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Chain</p>
+                    <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Chain</p>
                     <p className="font-mono text-sm font-medium text-foreground">Base</p>
                   </div>
                   <div className="border border-foreground/10 p-4" data-testid="stat-wp-standard">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Standard</p>
+                    <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Standard</p>
                     <p className="font-mono text-sm font-medium text-foreground">ERC-20</p>
                   </div>
                   <div className="border border-foreground/10 p-4" data-testid="stat-wp-launch">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Launch</p>
+                    <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Launch</p>
                     <p className="font-mono text-sm font-medium text-primary">Fair Launch</p>
                   </div>
                   <div className="border border-foreground/10 p-4" data-testid="stat-wp-liquidity">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
+                    <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
                     <p className="font-mono text-sm font-medium text-emerald-500">Locked</p>
                   </div>
                 </div>
@@ -154,7 +154,7 @@ export default function WhitepaperPage() {
                   The liquidity for $SCOUT is locked, ensuring that the trading pool cannot be drained or rugged. This locked liquidity commitment aligns with the core philosophy of BuilderScout: genuine conviction over speculation. By removing the possibility of liquidity withdrawal, the market is fundamentally more trustworthy and transparent.
                 </p>
                 <div className="border border-foreground/10 p-6 space-y-4" data-testid="diagram-wp-fair-launch">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Fair Launch Properties</p>
+                  <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Fair Launch Properties</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono text-sm">
                     <div className="space-y-1">
                       <p className="text-primary font-medium">Equal Access</p>
@@ -217,7 +217,7 @@ export default function WhitepaperPage() {
                 </p>
 
                 <div className="border border-foreground/10 p-6 space-y-4 font-mono text-sm" data-testid="diagram-wp-global-pool">
-                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-2">Global Pool Mechanics</p>
+                  <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground mb-2">Global Pool Mechanics</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="space-y-1">
                       <p className="text-emerald-500 font-medium">Lock $SCOUT</p>
@@ -244,7 +244,7 @@ export default function WhitepaperPage() {
                 </p>
 
                 <div className="border border-foreground/10 p-6 space-y-5 font-mono text-sm" data-testid="diagram-wp-worked-example">
-                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Worked Example — Zero-Sum Value Transfer</p>
+                  <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Worked Example — Zero-Sum Value Transfer</p>
 
                   <div className="space-y-1 text-xs text-muted-foreground">
                     <p className="text-foreground font-medium mb-2">Setup: Two builders, two backers</p>
@@ -319,8 +319,8 @@ export default function WhitepaperPage() {
 
                 <div className="border border-foreground/10 p-6 space-y-6" data-testid="diagram-wp-lock-boost">
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-500 mb-3">Lock Activity Boost</p>
-                    <p className="text-sm text-muted-foreground mb-3">
+                    <p className="font-mono text-xs uppercase tracking-[0.2em] text-emerald-500 mb-3">Lock Activity Boost</p>
+                    <p className="text-base text-muted-foreground mb-3">
                       Builders who attract a larger share of the global pool receive a score boost, reflecting the community's collective conviction. The boost is proportional to the builder's share of the total pool, capped to prevent manipulation:
                     </p>
                     <Formula tex={"\\text{lockPct} = \\frac{\\text{builderScoutLocked}}{\\text{globalPool}} \\times 100"} />
@@ -331,17 +331,17 @@ export default function WhitepaperPage() {
                   </div>
 
                   <div className="border-t border-foreground/10 pt-6">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary mb-3">Builder SCOUT Holdings Boost</p>
-                    <p className="text-sm text-muted-foreground mb-3">
+                    <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary mb-3">Builder SCOUT Holdings Boost</p>
+                    <p className="text-base text-muted-foreground mb-3">
                       Builders who hold $SCOUT themselves demonstrate skin-in-the-game alignment with the ecosystem. The boost uses a logarithmic scale with a <span className="text-foreground font-medium">dynamic reference amount</span> — the total SCOUT currently locked on that builder. This means the bar rises naturally as a builder attracts more backing, requiring proportionally larger personal holdings to reach maximum boost:
                     </p>
                     <Formula tex={"\\text{ref} = \\max\\!\\left(1{,}000,\\;\\text{totalScoutLocked}\\right)"} />
                     <Formula tex={"\\text{holdingsBoost} = \\min\\!\\left(5,\\;\\log_2\\!\\left(1 + \\frac{\\text{holdings}}{\\text{ref}}\\right) \\times 5\\right)"} />
-                    <p className="text-sm text-muted-foreground mt-3 mb-3">
+                    <p className="text-base text-muted-foreground mt-3 mb-3">
                       The reference floor of 1,000 SCOUT ensures new builders with little backing can still earn a meaningful boost from modest holdings. As community conviction grows, the builder must maintain proportional skin-in-the-game.
                     </p>
                     <div className="mt-4 space-y-3">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60">Example: Builder with 50,000 SCOUT locked</p>
+                      <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground/60">Example: Builder with 50,000 SCOUT locked</p>
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs text-center">
                         <div className="border border-foreground/10 p-2">
                           <p className="text-muted-foreground/60">0 SCOUT</p>
@@ -364,7 +364,7 @@ export default function WhitepaperPage() {
                           <p className="font-medium text-primary">+5.0 max</p>
                         </div>
                       </div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 mt-3">Example: Builder with 5,000 SCOUT locked</p>
+                      <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground/60 mt-3">Example: Builder with 5,000 SCOUT locked</p>
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs text-center">
                         <div className="border border-foreground/10 p-2">
                           <p className="text-muted-foreground/60">0 SCOUT</p>
@@ -412,27 +412,27 @@ export default function WhitepaperPage() {
                   <div className="p-6 border-b md:border-b-0 md:border-r border-foreground/10">
                     <div className="flex items-center gap-2 mb-3">
                       <Lock className="h-4 w-4 text-emerald-500" />
-                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500">Builder Fee</span>
+                      <span className="font-mono text-xs uppercase tracking-[0.15em] text-emerald-500">Builder Fee</span>
                     </div>
                     <p className="text-3xl font-bold text-foreground mb-2">1%</p>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-base text-muted-foreground">
                       Applied on every lock (buy). Flows directly to the builder as income. Creates a sustainable revenue stream tied to community conviction.
                     </p>
                   </div>
                   <div className="p-6">
                     <div className="flex items-center gap-2 mb-3">
                       <Flame className="h-4 w-4 text-orange-500" />
-                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500">Burn Rate</span>
+                      <span className="font-mono text-xs uppercase tracking-[0.15em] text-orange-500">Burn Rate</span>
                     </div>
                     <p className="text-3xl font-bold text-foreground mb-2">1%</p>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-base text-muted-foreground">
                       Applied on every unlock (sell). Permanently removes $SCOUT from circulation. Supply only ever decreases — no inflation, no emissions.
                     </p>
                   </div>
                 </div>
 
                 <div className="border border-foreground/10 p-6 space-y-3" data-testid="diagram-wp-fee-flow">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Fee Flow Summary</p>
+                  <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Fee Flow Summary</p>
                   <div className="space-y-2 font-mono text-sm">
                     <div className="flex items-center gap-3">
                       <span className="w-2 h-2 bg-emerald-500 shrink-0" />
@@ -459,7 +459,7 @@ export default function WhitepaperPage() {
                   <div className="border border-foreground/10 p-6" data-testid="card-wp-demand">
                     <div className="flex items-center gap-2 mb-4">
                       <Lock className="h-4 w-4 text-emerald-500" />
-                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500">Demand Side</span>
+                      <span className="font-mono text-xs uppercase tracking-[0.15em] text-emerald-500">Demand Side</span>
                     </div>
                     <div className="space-y-3 text-sm">
                       <div className="flex items-start gap-2">
@@ -488,7 +488,7 @@ export default function WhitepaperPage() {
                   <div className="border border-foreground/10 p-6" data-testid="card-wp-supply">
                     <div className="flex items-center gap-2 mb-4">
                       <Flame className="h-4 w-4 text-orange-500" />
-                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500">Supply Side</span>
+                      <span className="font-mono text-xs uppercase tracking-[0.15em] text-orange-500">Supply Side</span>
                     </div>
                     <div className="space-y-3 text-sm">
                       <div className="flex items-start gap-2">
@@ -516,8 +516,8 @@ export default function WhitepaperPage() {
                 </div>
 
                 <div className="border border-foreground/10 p-6" data-testid="card-wp-net-effect">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Net Effect</p>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-3">Net Effect</p>
+                  <p className="text-base text-muted-foreground">
                     The flywheel creates an environment where the only way to support a builder is to add demand (locking), and the only way to exit reduces supply (burning). There are no emissions, no inflationary rewards, no yield farming. Every economic action either funds a builder or makes the token scarcer. The system converges toward genuine conviction — builders who ship consistently attract sustained backing, and holders who believe in the ecosystem benefit from natural deflation.
                   </p>
                 </div>
@@ -535,7 +535,7 @@ export default function WhitepaperPage() {
                 </p>
 
                 <div className="border border-foreground/10 p-6 space-y-4" data-testid="diagram-wp-income">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Builder Income Sources</p>
+                  <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Builder Income Sources</p>
                   <div className="space-y-3 font-mono text-sm">
                     <div className="flex items-start gap-3">
                       <span className="text-emerald-500 font-medium shrink-0">Conviction Fees</span>
@@ -564,30 +564,30 @@ export default function WhitepaperPage() {
                 <div className="space-y-6">
                   <div className="border border-foreground/10 p-5" data-testid="card-wp-talent-radar">
                     <h4 className="font-mono text-sm font-medium text-foreground mb-3">Talent Radar</h4>
-                    <p className="text-sm text-muted-foreground mb-3">
+                    <p className="text-base text-muted-foreground mb-3">
                       AI-powered predictive scoring that measures code output, onchain deployments, social growth, and consistency across multiple platforms. Identifies high-potential builders by analyzing trajectory patterns — not just current metrics but rate of change and momentum. Momentum is computed purely from observed growth (no free baseline). The Talent Radar score (0–100) is computed from four weighted components:
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
                       <div className="border border-foreground/5 p-3" data-testid="card-wp-radar-strength">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500 mb-1">Current Strength (30%)</p>
+                        <p className="font-mono text-xs uppercase tracking-[0.15em] text-emerald-500 mb-1">Current Strength (30%)</p>
                         <p className="text-xs text-muted-foreground">
                           Raw capability right now — GitHub contributions, stars, onchain contracts deployed, contract transactions, and Farcaster followers. Each metric is measured against growth targets calibrated to the builder's age in the system. Exceeding 200% of target means maximum credit.
                         </p>
                       </div>
                       <div className="border border-foreground/5 p-3" data-testid="card-wp-radar-trajectory">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-blue-500 mb-1">Trajectory Momentum (30%)</p>
+                        <p className="font-mono text-xs uppercase tracking-[0.15em] text-blue-500 mb-1">Trajectory Momentum (30%)</p>
                         <p className="text-xs text-muted-foreground">
                           Rate of change across metrics over time — are they accelerating or plateauing? Computed as the daily growth rate normalized against expected velocity. A builder whose GitHub contributions are growing 3x faster than average gets a high trajectory score even if absolute numbers are still modest.
                         </p>
                       </div>
                       <div className="border border-foreground/5 p-3" data-testid="card-wp-radar-early">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500 mb-1">Early Signal Score (25%)</p>
+                        <p className="font-mono text-xs uppercase tracking-[0.15em] text-orange-500 mb-1">Early Signal Score (25%)</p>
                         <p className="text-xs text-muted-foreground">
                           Detects builders showing promise before they have a track record. Penalizes based on days since first seen — the earlier a builder shows strong metrics, the higher this score. A builder hitting milestones in their first week scores higher than one reaching the same milestones after a month.
                         </p>
                       </div>
                       <div className="border border-foreground/5 p-3" data-testid="card-wp-radar-consistency">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-violet-500 mb-1">Consistency Score (15%)</p>
+                        <p className="font-mono text-xs uppercase tracking-[0.15em] text-violet-500 mb-1">Consistency Score (15%)</p>
                         <p className="text-xs text-muted-foreground">
                           Measures whether builders show metric changes across snapshots rather than sporadic jumps. A builder with steady growth across multiple snapshots scores higher than one with long inactive gaps. Default for new builders with fewer than 2 snapshots is 0.25 (low confidence).
                         </p>
@@ -600,7 +600,7 @@ export default function WhitepaperPage() {
 
                   <div className="border border-foreground/10 p-5" data-testid="card-wp-bqi">
                     <h4 className="font-mono text-sm font-medium text-foreground mb-3">Builder Quality Index (BQI)</h4>
-                    <p className="text-sm text-muted-foreground mb-3">
+                    <p className="text-base text-muted-foreground mb-3">
                       Multi-dimensional scoring (0–100) across five dimensions — Code (30%), Social (25%), Onchain (30%), Verification (5%), and Ecosystem Participation (10%). Includes Base ecosystem activity, recency signals (7-day contributions, monthly contract TX), and richer social metrics (Farcaster casts, GitHub followers). Classifies builders into archetypes based on their strongest dimensions with deterministic tie-breaking (Code &gt; Onchain &gt; Social):
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 font-mono text-xs">
@@ -647,7 +647,7 @@ export default function WhitepaperPage() {
 
                   <div className="border border-foreground/10 p-5" data-testid="card-wp-snapshots">
                     <h4 className="font-mono text-sm font-medium text-foreground mb-3">Snapshot Trajectories</h4>
-                    <p className="text-sm text-muted-foreground mb-3">
+                    <p className="text-base text-muted-foreground mb-3">
                       Longitudinal data collection captures builder metrics at regular intervals (every 24 hours), building a time-series profile for every builder. This powers trend detection that static scoring cannot provide:
                     </p>
                     <div className="space-y-2 mt-3 font-mono text-xs">
@@ -687,7 +687,7 @@ export default function WhitepaperPage() {
                 </p>
 
                 <div className="border border-foreground/10 p-6" data-testid="diagram-wp-index">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Index Mechanism</p>
+                  <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground mb-4">Index Mechanism</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-mono text-sm">
                     <div className="space-y-2">
                       <p className="text-foreground font-medium">Builder Graduation</p>
@@ -701,14 +701,14 @@ export default function WhitepaperPage() {
                 </div>
 
                 <div className="border border-primary/20 bg-primary/5 p-5" data-testid="card-wp-scout-ca">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary mb-2">$SCOUT Token Contract (Base)</p>
+                  <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary mb-2">$SCOUT Token Contract (Base)</p>
                   <div className="flex items-center gap-2 flex-wrap">
                     <code className="font-mono text-sm text-foreground break-all" data-testid="text-wp-scout-address">0x8fe435d4F6900BbBe6b48431B91833f69BeaCba3</code>
                     <a
                       href="https://basescan.org/token/0x8fe435d4F6900BbBe6b48431B91833f69BeaCba3"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary hover:text-primary/80 transition-colors shrink-0"
+                      className="font-mono text-xs uppercase tracking-[0.15em] text-primary hover:text-primary/80 transition-colors shrink-0"
                       data-testid="link-wp-scout-basescan"
                     >
                       View on BaseScan
@@ -732,7 +732,7 @@ export default function WhitepaperPage() {
                 </p>
 
                 <div className="border border-foreground/10 p-6 space-y-3" data-testid="diagram-wp-codes">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">ERC-8021 Builder Code</p>
+                  <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">ERC-8021 Builder Code</p>
                   <div className="font-mono text-sm space-y-2">
                     <div className="flex items-center gap-3">
                       <span className="text-primary">Unique ID</span>
@@ -766,7 +766,7 @@ export default function WhitepaperPage() {
                 </p>
 
                 <div className="border border-dashed border-foreground/10 p-6" data-testid="card-wp-roadmap">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-3">Future Development</p>
+                  <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground mb-3">Future Development</p>
                   <div className="space-y-2 text-sm text-muted-foreground">
                     <p>• Onchain governance contracts for fee parameter voting</p>
                     <p>• Builder eligibility DAO with conviction-weighted voting</p>

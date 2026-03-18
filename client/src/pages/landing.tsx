@@ -145,13 +145,13 @@ export function CampaignStrip() {
               <span className="font-mono text-xs font-medium text-emerald-500 uppercase tracking-[0.1em]" data-testid="badge-campaign">100K SCOUT Budget</span>
             </div>
             <span className="text-foreground/15 hidden sm:inline">|</span>
-            <div className="hidden sm:flex items-center gap-3 font-mono text-[11px] text-muted-foreground/70 min-w-0">
+            <div className="hidden sm:flex items-center gap-3 font-mono text-xs text-muted-foreground/70 min-w-0">
               <span data-testid="text-campaign-claimants">{campaign.claimantCount.toLocaleString()} claimed</span>
               <div className="flex items-center gap-2 flex-1 max-w-[140px]">
                 <div className="h-1 flex-1 bg-foreground/10 rounded-full overflow-hidden" data-testid="progress-campaign">
                   <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${claimedPct}%` }} />
                 </div>
-                <span className="text-[10px] text-muted-foreground/50" data-testid="text-campaign-pct">{claimedPct.toFixed(0)}%</span>
+                <span className="text-xs text-muted-foreground/50" data-testid="text-campaign-pct">{claimedPct.toFixed(0)}%</span>
               </div>
               <span data-testid="text-campaign-remaining">{formatScoutAmount(campaign.remaining)} left</span>
             </div>
@@ -164,13 +164,13 @@ export function CampaignStrip() {
             Claim Now <ArrowRight className="h-3 w-3" />
           </a>
         </div>
-        <div className="sm:hidden flex items-center gap-3 mt-2 font-mono text-[11px] text-muted-foreground/70">
+        <div className="sm:hidden flex items-center gap-3 mt-2 font-mono text-xs text-muted-foreground/70">
           <span data-testid="text-campaign-claimants-mobile">{campaign.claimantCount.toLocaleString()} claimed</span>
           <div className="flex items-center gap-2 flex-1">
             <div className="h-1 flex-1 bg-foreground/10 rounded-full overflow-hidden" data-testid="progress-campaign-mobile">
               <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${claimedPct}%` }} />
             </div>
-            <span className="text-[10px] text-muted-foreground/50">{claimedPct.toFixed(0)}%</span>
+            <span className="text-xs text-muted-foreground/50">{claimedPct.toFixed(0)}%</span>
           </div>
           <span data-testid="text-campaign-remaining-mobile">{formatScoutAmount(campaign.remaining)} left</span>
         </div>
@@ -326,8 +326,8 @@ export default function Landing() {
         <section className="relative" data-testid="section-hero">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-14 sm:py-20 md:py-28">
             <div className="max-w-4xl">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6 sm:mb-8" data-testid="text-badge">Builders Infrastructure &middot; DeFi Primitive</p>
-              <h1 className="text-[clamp(1.5rem,5.5vw,4.25rem)] font-bold tracking-[-0.04em] leading-[1.2] mb-6 sm:mb-8 whitespace-nowrap" data-testid="text-headline">
+              <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground mb-6 sm:mb-8" data-testid="text-badge">Builders Infrastructure &middot; DeFi Primitive</p>
+              <h1 className="text-[clamp(1.5rem,5.5vw,4.25rem)] font-bold tracking-[-0.04em] leading-[1.2] mb-6 sm:mb-8" data-testid="text-headline">
                 The Prediction Market<br />
                 <span className="font-mono text-primary">for Human Potential.</span>
               </h1>
@@ -349,17 +349,17 @@ export default function Landing() {
               <div className="flex flex-wrap items-center gap-4 sm:gap-0 font-mono text-sm border-t border-foreground/15 pt-6">
                 <div className="pr-4 sm:pr-8" data-testid="stat-conviction">
                   <span className="text-xl sm:text-2xl font-bold text-foreground">Conviction</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-2 sm:ml-3">Market</span>
+                  <span className="text-xs uppercase tracking-[0.15em] text-muted-foreground/70 ml-2 sm:ml-3">Market</span>
                 </div>
                 <span className="text-foreground/35 mx-0 hidden sm:inline">|</span>
                 <div className="px-0 sm:px-8" data-testid="stat-analytics">
                   <span className="text-xl sm:text-2xl font-bold text-foreground">Predictive</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-2 sm:ml-3">Analytics</span>
+                  <span className="text-xs uppercase tracking-[0.15em] text-muted-foreground/70 ml-2 sm:ml-3">Analytics</span>
                 </div>
                 <span className="text-foreground/35 mx-0 hidden sm:inline">|</span>
                 <div className="pl-0 sm:pl-8" data-testid="stat-scout">
                   <a href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f" target="_blank" rel="noopener noreferrer" className="text-xl sm:text-2xl font-bold text-primary hover:underline" data-testid="link-hero-scout-dex">$SCOUT</a>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-2 sm:ml-3">Builder Index</span>
+                  <span className="text-xs uppercase tracking-[0.15em] text-muted-foreground/70 ml-2 sm:ml-3">Builder Index</span>
                 </div>
               </div>
             </div>
@@ -369,25 +369,25 @@ export default function Landing() {
         {/* Market + Platform Traction Stats */}
         <section className="border-t border-foreground/15" data-testid="section-traction">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 md:py-14">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground/80 mb-6" data-testid="badge-traction">Live Market</p>
+            <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground/80 mb-6" data-testid="badge-traction">Live Market</p>
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-baseline gap-4 sm:gap-0 font-mono">
               <div className="sm:pr-10" data-testid="stat-total-locked">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">SCOUT Locked</p>
+                <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">SCOUT Locked</p>
                 <span className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{formatScoutAmount(marketOverview?.totalScoutLocked)}</span>
               </div>
               <span className="text-foreground/35 hidden sm:inline self-center">|</span>
               <div className="sm:px-10" data-testid="stat-active-builders">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Active Builders</p>
+                <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Active Builders</p>
                 <span className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{marketOverview?.totalBuilders ?? "—"}</span>
               </div>
               <span className="text-foreground/35 hidden sm:inline self-center">|</span>
               <div className="sm:px-10" data-testid="stat-positions">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Active Positions</p>
+                <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Active Positions</p>
                 <span className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{marketOverview?.totalPositions ?? "—"}</span>
               </div>
               <span className="text-foreground/35 hidden sm:inline self-center">|</span>
               <div className="sm:pl-10" data-testid="stat-builders-tracked">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders Tracked</p>
+                <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders Tracked</p>
                 <span className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{platformStats?.buildersTracked ?? "—"}</span>
               </div>
             </div>
@@ -401,11 +401,11 @@ export default function Landing() {
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
                   <Users className="h-4 w-4 text-emerald-500" />
-                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-top-builders">Top Builders</p>
+                  <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-top-builders">Top Builders</p>
                 </div>
                 <a
                   href="/market"
-                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary hover:underline"
+                  className="font-mono text-xs uppercase tracking-[0.1em] text-primary hover:underline"
                   data-testid="link-top-builders-market"
                 >
                   View Full Market &rarr;
@@ -439,12 +439,12 @@ export default function Landing() {
                         <div className="min-w-0 flex-1">
                           <p className="font-mono text-sm font-medium truncate">{entry.builder.displayName}</p>
                           {entry.builder.twitterHandle && (
-                            <p className="font-mono text-[10px] text-muted-foreground/40 truncate">@{entry.builder.twitterHandle}</p>
+                            <p className="font-mono text-xs text-muted-foreground/40 truncate">@{entry.builder.twitterHandle}</p>
                           )}
                         </div>
                         <span className="text-emerald-500 font-mono font-semibold text-sm" data-testid={`text-top-score-mobile-${entry.builder.id}`}>{entry.stats.normalizedScore.toFixed(1)}</span>
                       </div>
-                      <div className="flex items-center justify-between pl-8 font-mono text-[11px]">
+                      <div className="flex items-center justify-between pl-8 font-mono text-xs">
                         <span className="text-muted-foreground/60">Price: <span className="text-foreground" data-testid={`text-top-price-mobile-${entry.builder.id}`}>{entry.stats.sharePrice.toFixed(4)}</span></span>
                         <span className={`font-medium ${pc >= 0 ? "text-green-500" : "text-red-500"}`} data-testid={`text-top-change-mobile-${entry.builder.id}`}>
                           {pc >= 0 ? "+" : ""}{pc.toFixed(1)}%
@@ -461,14 +461,14 @@ export default function Landing() {
                 <table className="w-full font-mono text-sm" data-testid="table-top-builders">
                   <thead>
                     <tr className="border-b border-foreground/10">
-                      <th className="text-left py-2 pr-2 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium w-8">#</th>
-                      <th className="text-left py-2 pr-4 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Builder</th>
-                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Score</th>
-                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Price</th>
-                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">24h</th>
-                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden md:table-cell">Locked</th>
-                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden md:table-cell">Backers</th>
-                      <th className="text-right py-2 pl-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden lg:table-cell">7d</th>
+                      <th className="text-left py-2 pr-2 text-xs uppercase tracking-[0.15em] text-muted-foreground/60 font-medium w-8">#</th>
+                      <th className="text-left py-2 pr-4 text-xs uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Builder</th>
+                      <th className="text-right py-2 px-3 text-xs uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Score</th>
+                      <th className="text-right py-2 px-3 text-xs uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Price</th>
+                      <th className="text-right py-2 px-3 text-xs uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">24h</th>
+                      <th className="text-right py-2 px-3 text-xs uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden md:table-cell">Locked</th>
+                      <th className="text-right py-2 px-3 text-xs uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden md:table-cell">Backers</th>
+                      <th className="text-right py-2 pl-3 text-xs uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden lg:table-cell">7d</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -493,7 +493,7 @@ export default function Landing() {
                               <div className="min-w-0">
                                 <p className="text-sm font-medium truncate">{entry.builder.displayName}</p>
                                 {entry.builder.twitterHandle && (
-                                  <p className="text-[10px] text-muted-foreground/40 truncate">@{entry.builder.twitterHandle}</p>
+                                  <p className="text-xs text-muted-foreground/40 truncate">@{entry.builder.twitterHandle}</p>
                                 )}
                               </div>
                             </a>
@@ -527,7 +527,7 @@ export default function Landing() {
         {/* How It Works */}
         <section id="how-it-works" className="border-t border-foreground/15" data-testid="section-how-it-works">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-how-it-works">How It Works</p>
+            <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-how-it-works">How It Works</p>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-how-title">
               Back builders. Earn from their growth.
             </h2>
@@ -572,7 +572,7 @@ export default function Landing() {
                 </div>
               ))}
               <div className="border-t border-foreground/10 pt-6">
-                <a href="/how-it-works" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-hiw-full">
+                <a href="/how-it-works" className="font-mono text-xs uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-hiw-full">
                   Full walkthrough with worked examples →
                 </a>
               </div>
@@ -583,7 +583,7 @@ export default function Landing() {
         {/* Economic Flywheel */}
         <section className="border-t border-foreground/15" data-testid="section-flywheel">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-flywheel">Economics</p>
+            <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-flywheel">Economics</p>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-flywheel-title">
               Locking funds builders. Unlocking burns supply.
             </h2>
@@ -595,7 +595,7 @@ export default function Landing() {
               <div className="border-t border-foreground/10 py-6 sm:py-8 pr-0 sm:pr-8" data-testid="card-flywheel-demand">
                 <div className="flex items-center gap-2 mb-3">
                   <Lock className="h-4 w-4 text-emerald-500" />
-                  <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500">Lock — Fund Builders</span>
+                  <span className="font-mono text-xs uppercase tracking-[0.15em] text-emerald-500">Lock — Fund Builders</span>
                 </div>
                 <h3 className="text-sm font-semibold mb-2">Locking creates builder income</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
@@ -605,7 +605,7 @@ export default function Landing() {
               <div className="border-t border-foreground/10 py-6 sm:py-8 pr-0 sm:pr-8" data-testid="card-flywheel-supply">
                 <div className="flex items-center gap-2 mb-3">
                   <Flame className="h-4 w-4 text-orange-500" />
-                  <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500">Unlock — Burn Supply</span>
+                  <span className="font-mono text-xs uppercase tracking-[0.15em] text-orange-500">Unlock — Burn Supply</span>
                 </div>
                 <h3 className="text-sm font-semibold mb-2">Every unlock permanently reduces supply</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
@@ -617,14 +617,14 @@ export default function Landing() {
             <div className="border-t border-foreground/10 mt-0 pt-8">
               <div className="grid grid-cols-2 gap-8 text-center font-mono max-w-md mx-auto">
                 <div data-testid="stat-fee-builder">
-                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Builder Fee</p>
+                  <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Builder Fee</p>
                   <span className="text-2xl font-bold text-emerald-500">1%</span>
-                  <p className="text-[10px] text-muted-foreground mt-1">on every lock</p>
+                  <p className="text-xs text-muted-foreground mt-1">on every lock</p>
                 </div>
                 <div data-testid="stat-fee-burn">
-                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Burn Rate</p>
+                  <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Burn Rate</p>
                   <span className="text-2xl font-bold text-orange-500">1%</span>
-                  <p className="text-[10px] text-muted-foreground mt-1">on every unlock</p>
+                  <p className="text-xs text-muted-foreground mt-1">on every unlock</p>
                 </div>
               </div>
             </div>
@@ -634,7 +634,7 @@ export default function Landing() {
         {/* Capabilities */}
         <section id="features" className="border-t border-foreground/15" data-testid="section-features">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-features">Capabilities</p>
+            <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-features">Capabilities</p>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-10 sm:mb-16" data-testid="text-features-title">
               Intelligence meets conviction
             </h2>
@@ -683,7 +683,7 @@ export default function Landing() {
                 },
               ].map((feature, i) => (
                 <div key={i} className="border-t border-foreground/10 py-6 pr-0 sm:pr-8" data-testid={`card-feature-${i}`}>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">{feature.label}</span>
+                  <span className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground">{feature.label}</span>
                   <h3 className="text-sm font-semibold mt-1 mb-1.5">{feature.title}</h3>
                   <p className="text-sm text-muted-foreground leading-relaxed">{feature.description}</p>
                 </div>
@@ -696,18 +696,18 @@ export default function Landing() {
         <section className="border-t border-foreground/15" data-testid="section-scout-metrics">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 md:py-14">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-6">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-metrics">$SCOUT Live</p>
+              <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-metrics">$SCOUT Live</p>
               <div className="flex items-center gap-4">
                 <a
                   href="/market"
-                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+                  className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
                   data-testid="link-metrics-conviction-market"
                 >
                   Conviction Market &rarr;
                 </a>
                 <a
                   href="/scout"
-                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+                  className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
                   data-testid="link-metrics-scout-analytics"
                 >
                   Analytics &rarr;
@@ -716,7 +716,7 @@ export default function Landing() {
             </div>
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-baseline gap-4 sm:gap-0 font-mono">
               <div className="sm:pr-10" data-testid="stat-scout-price">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Price</p>
+                <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Price</p>
                 <div className="flex items-baseline gap-1 sm:gap-2 flex-wrap">
                   <span className="text-lg sm:text-2xl md:text-3xl font-bold text-foreground break-all">
                     {scoutSummary ? formatTickerPrice(scoutSummary.price) : "—"}
@@ -731,17 +731,17 @@ export default function Landing() {
               </div>
               <span className="text-foreground/35 hidden sm:inline self-center">|</span>
               <div className="sm:px-10" data-testid="stat-scout-volume">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
+                <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
                 <span className="text-lg sm:text-xl md:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.volume24h) : "—"}</span>
               </div>
               <span className="text-foreground/35 hidden sm:inline self-center">|</span>
               <div className="sm:px-10" data-testid="stat-scout-liquidity">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
+                <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
                 <span className="text-lg sm:text-xl md:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.liquidity) : "—"}</span>
               </div>
               <span className="text-foreground/35 hidden sm:inline self-center">|</span>
               <div className="sm:pl-10" data-testid="stat-scout-mcap">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Cap</p>
+                <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Cap</p>
                 <span className="text-lg sm:text-xl md:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.marketCap) : "—"}</span>
               </div>
             </div>
@@ -762,7 +762,7 @@ export default function Landing() {
               </div>
 
               <div className="mb-6 border border-border bg-card p-5" data-testid="section-get-started-guide">
-                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Recommended Path</p>
+                <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-4">Recommended Path</p>
                 <div className="space-y-4">
                   {[
                     { step: "1", title: "Build your Talent Protocol profile", desc: "Create your profile at talent.app and connect your wallet there. A strong profile improves your builder score and unlocks credentials.", url: "https://www.talent.app" },
@@ -776,7 +776,7 @@ export default function Landing() {
                         <p className="text-sm font-medium">
                           {item.title}
                           {item.url && (
-                            <a href={item.url} target="_blank" rel="noopener noreferrer" className="ml-1.5 text-emerald-500 hover:text-emerald-400 transition-colors font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`link-guide-step-${item.step}`}>
+                            <a href={item.url} target="_blank" rel="noopener noreferrer" className="ml-1.5 text-emerald-500 hover:text-emerald-400 transition-colors font-mono text-xs uppercase tracking-[0.1em]" data-testid={`link-guide-step-${item.step}`}>
                               Go →
                             </a>
                           )}
@@ -810,7 +810,7 @@ export default function Landing() {
                           {user?.walletAddress?.slice(0, 6)}...{user?.walletAddress?.slice(-4)}
                         </span>
                       </div>
-                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary" data-testid="text-authenticated-badge">Connected</span>
+                      <span className="font-mono text-xs uppercase tracking-[0.1em] text-primary" data-testid="text-authenticated-badge">Connected</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <a
@@ -839,7 +839,7 @@ export default function Landing() {
                       <Wallet className="h-4 w-4 mr-2" />
                       Connect Wallet
                     </Button>
-                    <p className="text-[11px] text-muted-foreground text-center leading-relaxed" data-testid="text-talent-recommendation">
+                    <p className="text-xs text-muted-foreground text-center leading-relaxed" data-testid="text-talent-recommendation">
                       We recommend setting up your{" "}
                       <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground transition-colors" data-testid="link-talent-protocol">
                         Talent Protocol
@@ -858,7 +858,7 @@ export default function Landing() {
                       </div>
                       <button
                         onClick={() => { disconnect(); setWalletError(""); }}
-                        className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+                        className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
                         data-testid="button-disconnect-wallet"
                       >
                         Disconnect
@@ -887,7 +887,7 @@ export default function Landing() {
                 <button
                   type="button"
                   onClick={() => setShowAdminLogin(!showAdminLogin)}
-                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+                  className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
                   data-testid="button-toggle-admin-login"
                 >
                   Admin access &rarr;
@@ -910,23 +910,23 @@ export default function Landing() {
                       {mode === "register" && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div className="space-y-1.5">
-                            <Label htmlFor="firstName" className="font-mono text-[10px] uppercase tracking-[0.1em]">First name</Label>
+                            <Label htmlFor="firstName" className="font-mono text-xs uppercase tracking-[0.1em]">First name</Label>
                             <Input id="firstName" type="text" placeholder="John" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-first-name" />
                           </div>
                           <div className="space-y-1.5">
-                            <Label htmlFor="lastName" className="font-mono text-[10px] uppercase tracking-[0.1em]">Last name</Label>
+                            <Label htmlFor="lastName" className="font-mono text-xs uppercase tracking-[0.1em]">Last name</Label>
                             <Input id="lastName" type="text" placeholder="Doe" value={lastName} onChange={(e) => setLastName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-last-name" />
                           </div>
                         </div>
                       )}
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="email" className="font-mono text-[10px] uppercase tracking-[0.1em]">Email</Label>
+                        <Label htmlFor="email" className="font-mono text-xs uppercase tracking-[0.1em]">Email</Label>
                         <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-9 font-mono text-sm" data-testid="input-email" />
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="password" className="font-mono text-[10px] uppercase tracking-[0.1em]">Password</Label>
+                        <Label htmlFor="password" className="font-mono text-xs uppercase tracking-[0.1em]">Password</Label>
                         <Input id="password" type="password" placeholder={mode === "register" ? "At least 6 characters" : "Enter your password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 6 : undefined} className="h-9" data-testid="input-password" />
                       </div>
 
@@ -937,7 +937,7 @@ export default function Landing() {
                     </form>
 
                     {!registrationOpen && (
-                      <p className="mt-5 text-center font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+                      <p className="mt-5 text-center font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground">
                         Registration is by invite only.
                       </p>
                     )}

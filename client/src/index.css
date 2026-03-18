@@ -82,6 +82,9 @@
   * {
     @apply border-border;
   }
+  html, body {
+    @apply overflow-x-hidden;
+  }
   body {
     @apply font-sans antialiased bg-background text-foreground;
   }
@@ -93,7 +96,7 @@
   }
 
   .label-mono {
-    @apply font-mono uppercase text-[10px] tracking-[0.15em] text-muted-foreground;
+    @apply font-mono uppercase text-xs tracking-[0.15em] text-muted-foreground;
   }
 
   .data-xl {
