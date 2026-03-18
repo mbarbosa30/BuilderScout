@@ -222,7 +222,7 @@ function LockDialog({ builder, onClose, onLock }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-lock-scout">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
       <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-border rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
@@ -276,7 +276,7 @@ function LockDialog({ builder, onClose, onLock }: {
               <button
                 key={v}
                 onClick={() => setAmount(String(v))}
-                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-border rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
+                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-border rounded font-mono text-xs hover:bg-foreground/10 transition-colors cursor-pointer"
                 data-testid={`button-preset-${v}`}
               >
                 {v}
@@ -286,7 +286,7 @@ function LockDialog({ builder, onClose, onLock }: {
           <button
             onClick={handleSubmit}
             disabled={!amount || parseFloat(amount) <= 0}
-            className="w-full py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
+            className="w-full py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors cursor-pointer"
             data-testid="button-confirm-lock"
           >
             Lock {amount || "0"} SCOUT
@@ -312,7 +312,7 @@ function UnlockDialog({ position, onClose, onUnlock }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-unlock-scout">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
       <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-border rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
@@ -378,7 +378,7 @@ function UnlockDialog({ position, onClose, onUnlock }: {
               <button
                 key={pct}
                 onClick={() => setShareAmount(String(position.position.shares * pct / 100))}
-                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-border rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
+                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-border rounded font-mono text-xs hover:bg-foreground/10 transition-colors cursor-pointer"
                 data-testid={`button-sell-pct-${pct}`}
               >
                 {pct}%
@@ -388,7 +388,7 @@ function UnlockDialog({ position, onClose, onUnlock }: {
           <button
             onClick={handleSubmit}
             disabled={!shareAmount || parseFloat(shareAmount) <= 0}
-            className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
+            className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors cursor-pointer"
             data-testid="button-confirm-unlock"
           >
             Sell {shareAmount || "0"} Conviction Units
@@ -602,7 +602,7 @@ function DepositDialog({ onClose, config }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-deposit-scout">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
       <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-border rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
@@ -742,7 +742,7 @@ function WithdrawDialog({ onClose, balance }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-withdraw-scout">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
       <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-border rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">

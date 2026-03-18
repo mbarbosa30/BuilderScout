@@ -108,6 +108,7 @@ interface CampaignConfig {
 }
 
 export function CampaignStrip() {
+  const { isAuthenticated } = useAuth();
   const { data: campaign, isLoading, isError } = useQuery<CampaignConfig>({
     queryKey: ["/api/campaign/config"],
     queryFn: async () => {
@@ -117,6 +118,18 @@ export function CampaignStrip() {
     },
     refetchInterval: 60000,
   });
+
+  const { data: balance } = useQuery<{ balance: number; campaignBalance: number }>({
+    queryKey: ["/api/market/balance"],
+    queryFn: async () => {
+      const res = await fetch("/api/market/balance", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: isAuthenticated,
+  });
+
+  const hasClaimed = (balance?.campaignBalance ?? 0) > 0;
 
   if (isLoading || isError || !campaign) return null;
 
@@ -136,44 +149,69 @@ export function CampaignStrip() {
   }
 
   return (
-    <div className="border-b border-emerald-500/20 bg-emerald-500/[0.04]" data-testid="section-campaign">
+    <div className={`border-b ${hasClaimed ? "border-primary/20 bg-primary/[0.04]" : "border-emerald-500/20 bg-emerald-500/[0.04]"}`} data-testid="section-campaign">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
           <div className="flex items-center gap-4 flex-1 min-w-0">
             <div className="flex items-center gap-2 shrink-0">
-              <Gift className="h-3.5 w-3.5 text-emerald-500" />
-              <span className="font-mono text-xs font-medium text-emerald-500 uppercase tracking-[0.1em]" data-testid="badge-campaign">100K SCOUT Budget</span>
+              <Gift className={`h-3.5 w-3.5 ${hasClaimed ? "text-primary" : "text-emerald-500"}`} />
+              <span className={`font-mono text-xs font-medium uppercase tracking-[0.1em] ${hasClaimed ? "text-primary" : "text-emerald-500"}`} data-testid="badge-campaign">
+                {hasClaimed ? "Budget Active" : "100K SCOUT Budget"}
+              </span>
             </div>
             <span className="text-foreground/15 hidden sm:inline">|</span>
             <div className="hidden sm:flex items-center gap-3 font-mono text-[11px] text-muted-foreground/70 min-w-0">
-              <span data-testid="text-campaign-claimants">{campaign.claimantCount.toLocaleString()} claimed</span>
-              <div className="flex items-center gap-2 flex-1 max-w-[140px]">
-                <div className="h-1 flex-1 bg-foreground/10 rounded-full overflow-hidden" data-testid="progress-campaign">
-                  <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${claimedPct}%` }} />
-                </div>
-                <span className="text-[10px] text-muted-foreground/50" data-testid="text-campaign-pct">{claimedPct.toFixed(0)}%</span>
+              {hasClaimed ? (
+                <span data-testid="text-campaign-balance">{formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT backing budget</span>
+              ) : (
+                <>
+                  <span data-testid="text-campaign-claimants">{campaign.claimantCount.toLocaleString()} claimed</span>
+                  <div className="flex items-center gap-2 flex-1 max-w-[140px]">
+                    <div className="h-1 flex-1 bg-foreground/10 rounded-full overflow-hidden" data-testid="progress-campaign">
+                      <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${claimedPct}%` }} />
+                    </div>
+                    <span className="text-[10px] text-muted-foreground/50" data-testid="text-campaign-pct">{claimedPct.toFixed(0)}%</span>
+                  </div>
+                  <span data-testid="text-campaign-remaining">{formatScoutAmount(campaign.remaining)} left</span>
+                </>
+              )}
+            </div>
+          </div>
+          {hasClaimed ? (
+            <a
+              href="/market"
+              className="inline-flex items-center gap-1.5 shrink-0 font-mono text-xs font-medium text-primary hover:text-primary/80 transition-colors uppercase tracking-[0.1em] cursor-pointer"
+              data-testid="button-campaign-cta"
+            >
+              Back Builders <ArrowRight className="h-3 w-3" />
+            </a>
+          ) : (
+            <a
+              href="/market"
+              className="inline-flex items-center gap-1.5 shrink-0 font-mono text-xs font-medium text-emerald-500 hover:text-emerald-400 transition-colors uppercase tracking-[0.1em] cursor-pointer"
+              data-testid="button-campaign-cta"
+            >
+              Claim Now <ArrowRight className="h-3 w-3" />
+            </a>
+          )}
+        </div>
+        {!hasClaimed && (
+          <div className="sm:hidden flex items-center gap-3 mt-2 font-mono text-[11px] text-muted-foreground/70">
+            <span data-testid="text-campaign-claimants-mobile">{campaign.claimantCount.toLocaleString()} claimed</span>
+            <div className="flex items-center gap-2 flex-1">
+              <div className="h-1 flex-1 bg-foreground/10 rounded-full overflow-hidden" data-testid="progress-campaign-mobile">
+                <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${claimedPct}%` }} />
               </div>
-              <span data-testid="text-campaign-remaining">{formatScoutAmount(campaign.remaining)} left</span>
+              <span className="text-[10px] text-muted-foreground/50">{claimedPct.toFixed(0)}%</span>
             </div>
+            <span data-testid="text-campaign-remaining-mobile">{formatScoutAmount(campaign.remaining)} left</span>
           </div>
-          <a
-            href="/market"
-            className="inline-flex items-center gap-1.5 shrink-0 font-mono text-xs font-medium text-emerald-500 hover:text-emerald-400 transition-colors uppercase tracking-[0.1em]"
-            data-testid="button-campaign-cta"
-          >
-            Claim Now <ArrowRight className="h-3 w-3" />
-          </a>
-        </div>
-        <div className="sm:hidden flex items-center gap-3 mt-2 font-mono text-[11px] text-muted-foreground/70">
-          <span data-testid="text-campaign-claimants-mobile">{campaign.claimantCount.toLocaleString()} claimed</span>
-          <div className="flex items-center gap-2 flex-1">
-            <div className="h-1 flex-1 bg-foreground/10 rounded-full overflow-hidden" data-testid="progress-campaign-mobile">
-              <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${claimedPct}%` }} />
-            </div>
-            <span className="text-[10px] text-muted-foreground/50">{claimedPct.toFixed(0)}%</span>
+        )}
+        {hasClaimed && (
+          <div className="sm:hidden mt-1 font-mono text-[11px] text-muted-foreground/70" data-testid="text-campaign-balance-mobile">
+            {formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT backing budget
           </div>
-          <span data-testid="text-campaign-remaining-mobile">{formatScoutAmount(campaign.remaining)} left</span>
-        </div>
+        )}
       </div>
     </div>
   );

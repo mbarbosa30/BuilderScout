@@ -1509,7 +1509,7 @@ export default function BuilderPortal() {
       <PublicNav currentPage="Portal" />
       <div className="pt-14 flex">
       {isMobileMenuOpen && (
-        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} />
+        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden cursor-pointer" onClick={() => setIsMobileMenuOpen(false)} />
       )}
 
       <aside className={`fixed lg:sticky top-14 left-0 z-50 lg:z-30 h-[calc(100vh-3.5rem)] flex flex-col bg-background border-r border-foreground/10 transition-all duration-200 ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} ${sidebarOpen ? "w-56" : "w-14"}`}>
@@ -2466,7 +2466,7 @@ export default function BuilderPortal() {
                                     <RefreshCw className={`h-3.5 w-3.5 ${refreshMetadataMutation.isPending ? "animate-spin" : ""}`} />
                                   </button>
                                 )}
-                                <button onClick={() => deleteProjectMutation.mutate(project.id)} className="text-muted-foreground hover:text-red-500 transition-colors" data-testid={`button-delete-project-${project.id}`}>
+                                <button onClick={() => deleteProjectMutation.mutate(project.id)} disabled={deleteProjectMutation.isPending} className="text-muted-foreground hover:text-red-500 transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none" data-testid={`button-delete-project-${project.id}`}>
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
                               </div>
@@ -4261,8 +4261,8 @@ export default function BuilderPortal() {
                           <p className="text-xs text-muted-foreground">Activity on your posts and projects.</p>
                         </div>
                         {(notificationsData?.unreadCount || 0) > 0 && (
-                          <Button variant="outline" size="sm" onClick={() => markNotificationsReadMutation.mutate()} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-mark-all-read">
-                            Mark all read
+                          <Button variant="outline" size="sm" onClick={() => markNotificationsReadMutation.mutate()} disabled={markNotificationsReadMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-mark-all-read">
+                            {markNotificationsReadMutation.isPending ? "Marking..." : "Mark all read"}
                           </Button>
                         )}
                       </div>
@@ -4305,7 +4305,7 @@ export default function BuilderPortal() {
 
       {portalLockTarget && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-portal-lock">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setPortalLockTarget(null)} />
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => setPortalLockTarget(null)} />
           <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0 gap-2">
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2 min-w-0">
@@ -4375,7 +4375,7 @@ export default function BuilderPortal() {
 
       {portalUnlockTarget && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-portal-unlock">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setPortalUnlockTarget(null)} />
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => setPortalUnlockTarget(null)} />
           <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0 gap-2">
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2 min-w-0">

@@ -91,7 +91,7 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-background text-foreground flex overflow-x-hidden">
       {isMobileMenuOpen && (
-        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} />
+        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden cursor-pointer" onClick={() => setIsMobileMenuOpen(false)} />
       )}
 
       <aside className={`fixed lg:sticky top-0 left-0 z-50 lg:z-30 h-screen flex flex-col bg-background border-r border-foreground/10 transition-all duration-200 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} ${sidebarOpen ? 'w-56' : 'w-14'}`}>

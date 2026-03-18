@@ -207,7 +207,7 @@ function ScoutSwapDialog({ open, onClose }: { open: boolean; onClose: () => void
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-swap-scout">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
       <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-border rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Buy $SCOUT</h3>

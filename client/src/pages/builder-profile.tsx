@@ -994,7 +994,7 @@ export default function BuilderProfilePage() {
 
       {showLock && marketStats && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-profile-lock">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowLock(false)} />
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => setShowLock(false)} />
           <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0">
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2 min-w-0">
@@ -1088,7 +1088,7 @@ export default function BuilderProfilePage() {
 
       {showUnlock && myPosition && marketStats && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-profile-unlock">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowUnlock(false)} />
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => setShowUnlock(false)} />
           <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0">
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2 min-w-0">
