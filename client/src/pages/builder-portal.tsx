@@ -1804,9 +1804,12 @@ export default function BuilderPortal() {
                           <span className="font-mono text-[9px] uppercase tracking-[0.1em] bg-green-500/10 text-green-500 px-1.5 py-0.5" data-testid="badge-high-potential">High Potential</span>
                         )}
                       </h2>
-                      <p className="text-[10px] text-muted-foreground/60 font-mono mb-4" data-testid="text-radar-confidence">
-                        Predictive model · {radarData.confidence ?? "unknown"} confidence ({radarData.confidencePercent ?? 0}%)
-                      </p>
+                      <div className="flex items-center gap-3 mb-4">
+                        <p className="font-mono text-2xl font-bold text-emerald-500" data-testid="text-radar-predictive-score">{radarData.radarScore}</p>
+                        <p className="text-[10px] text-muted-foreground/60 font-mono" data-testid="text-radar-confidence">
+                          Predictive model · {radarData.confidence ?? "unknown"} confidence ({radarData.confidencePercent ?? 0}%)
+                        </p>
+                      </div>
                       <div className="space-y-3">
                         {[
                           { label: "Current Strength", value: radarData.components.currentStrength ?? 0 },
