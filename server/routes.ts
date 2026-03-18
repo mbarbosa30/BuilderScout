@@ -3060,6 +3060,16 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/market/discover", async (req, res) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 30, 100);
+      const results = await talentMarket.getDiscoverBuilders(limit);
+      res.json(results);
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get discover builders") });
+    }
+  });
+
   app.get("/api/market/ecosystem-snapshots", async (req, res) => {
     try {
       const days = parseInt(req.query.days as string) || 30;

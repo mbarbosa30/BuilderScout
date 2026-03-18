@@ -17,6 +17,7 @@ import {
   BarChart3, Users, Trophy, Wallet, ChevronDown, ChevronUp, ArrowUpDown,
   Flame, Target, ArrowUpRight, ArrowDownRight, Zap,
   Download, Upload, ExternalLink, Clock, CheckCircle2, XCircle, Loader2,
+  Compass,
 } from "lucide-react";
 import { useAccount, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
 import { parseUnits, type Address } from "viem";
@@ -98,6 +99,21 @@ interface TopScout {
   totalPnl: number;
   totalPositions: number;
   totalValue: number;
+}
+
+interface DiscoverEntry {
+  builder: {
+    id: number;
+    displayName: string;
+    imageUrl: string | null;
+    score: number | null;
+    twitterHandle: string | null;
+    mainRole: string | null;
+    builderCode: string | null;
+  };
+  bqiScore: number | null;
+  archetype: string | null;
+  reputationScore: number;
 }
 
 interface ScoreHistoryEntry {
@@ -873,7 +889,7 @@ export default function TalentMarketPage() {
 
   const { user, isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"market" | "positions" | "scouts" | "ecosystem">("market");
+  const [activeTab, setActiveTab] = useState<"market" | "discover" | "positions" | "scouts" | "ecosystem">("market");
   const [searchQuery, setSearchQuery] = useState("");
   const [lockTarget, setLockTarget] = useState<LeaderboardEntry | null>(null);
   const [unlockTarget, setUnlockTarget] = useState<PositionEntry | null>(null);
@@ -913,6 +929,11 @@ export default function TalentMarketPage() {
   const { data: builderEarnings = [] } = useQuery<Array<{ builderId: number; totalFees: number; transactionCount: number }>>({
     queryKey: ["/api/market/builder-earnings"],
     refetchInterval: 60000,
+  });
+
+  const { data: discoverBuilders = [] } = useQuery<DiscoverEntry[]>({
+    queryKey: ["/api/market/discover"],
+    refetchInterval: 120000,
   });
 
   const { data: scoreHistory = [] } = useQuery<ScoreHistoryEntry[]>({
@@ -994,6 +1015,7 @@ export default function TalentMarketPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/market/overview"] });
       queryClient.invalidateQueries({ queryKey: ["/api/market/builder-earnings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/discover"] });
       setLockTarget(null);
     },
   });
@@ -1087,6 +1109,7 @@ export default function TalentMarketPage() {
 
   const tabs = [
     { id: "market" as const, label: "Market", icon: BarChart3 },
+    { id: "discover" as const, label: "Discover", icon: Compass },
     { id: "positions" as const, label: "My Positions", icon: Wallet },
     { id: "scouts" as const, label: "Top Scouts", icon: Trophy },
     { id: "ecosystem" as const, label: "Ecosystem", icon: Zap },
@@ -1161,7 +1184,7 @@ export default function TalentMarketPage() {
 
       <div className="max-w-7xl mx-auto px-4 py-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
-          <StatCard label="Global Pool" value={`${formatNum(overview?.totalScoutLocked || 0)} SCOUT`} icon={Lock} sub="Total SCOUT locked across all builders" />
+          <StatCard label="Global Pool" value={`${formatNum(overview?.totalScoutLocked || 0)} SCOUT`} icon={Lock} />
           <StatCard label="Active Builders" value={String(overview?.totalBuilders || 0)} icon={Users} />
           <StatCard label="Total Positions" value={String(overview?.totalPositions || 0)} icon={Target} />
           <StatCard
@@ -1172,9 +1195,9 @@ export default function TalentMarketPage() {
           />
         </div>
         <div className="grid grid-cols-3 gap-4 mb-5">
-          <StatCard label="24h Volume" value={`${formatNum(overview?.volume24h || 0)} SCOUT`} icon={BarChart3} sub="Global pool lock + unlock flow" />
-          <StatCard label="Builder Fees" value={`${formatNum(overview?.totalBuilderFees || 0)} SCOUT`} icon={Wallet} sub="Total earned by builders" />
-          <StatCard label="SCOUT Burned" value={`${formatNum(overview?.totalBurned || 0)} SCOUT`} icon={Flame} sub="Permanently removed" />
+          <StatCard label="24h Volume" value={`${formatNum(overview?.volume24h || 0)} SCOUT`} icon={BarChart3} />
+          <StatCard label="Builder Fees" value={`${formatNum(overview?.totalBuilderFees || 0)} SCOUT`} icon={Wallet} />
+          <StatCard label="SCOUT Burned" value={`${formatNum(overview?.totalBurned || 0)} SCOUT`} icon={Flame} />
         </div>
 
         {campaignConfig?.enabled && (
@@ -1492,6 +1515,93 @@ export default function TalentMarketPage() {
                 <BarChart3 className="h-12 w-12 mx-auto text-muted-foreground/20 mb-4" />
                 <p className="font-mono text-sm text-muted-foreground/60">No builders in the market yet</p>
                 <p className="font-mono text-xs text-muted-foreground/40 mt-1">Search for a builder and lock SCOUT to get started</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === "discover" && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 mb-2">
+              <Compass className="h-4 w-4 text-emerald-500" />
+              <p className="font-mono text-xs text-muted-foreground/60">
+                High-reputation builders with no market activity yet — be the first to back them
+              </p>
+            </div>
+            {discoverBuilders.length === 0 ? (
+              <div className="text-center py-16">
+                <Compass className="h-12 w-12 mx-auto text-muted-foreground/20 mb-4" />
+                <p className="font-mono text-sm text-muted-foreground/60">No undiscovered builders right now</p>
+                <p className="font-mono text-xs text-muted-foreground/40 mt-1">All scored builders are already in the market</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {discoverBuilders.map(entry => (
+                  <div
+                    key={entry.builder.id}
+                    className={`${CHART_BG} p-4 flex items-center justify-between gap-4`}
+                    data-testid={`discover-builder-${entry.builder.id}`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <Link href={`/builder/${entry.builder.id}`} data-testid={`link-discover-avatar-${entry.builder.id}`}>
+                        {entry.builder.imageUrl ? (
+                          <img src={entry.builder.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover hover:ring-2 hover:ring-emerald-500/50 transition-all" />
+                        ) : (
+                          <div className="h-10 w-10 rounded-full bg-emerald-500/20 flex items-center justify-center font-mono text-sm font-bold text-emerald-500 hover:ring-2 hover:ring-emerald-500/50 transition-all">
+                            {entry.builder.displayName.charAt(0)}
+                          </div>
+                        )}
+                      </Link>
+                      <div className="min-w-0">
+                        <Link href={`/builder/${entry.builder.id}`}>
+                          <p className="font-mono text-sm font-medium truncate hover:text-emerald-500 transition-colors" data-testid={`text-discover-name-${entry.builder.id}`}>
+                            {entry.builder.displayName}
+                          </p>
+                        </Link>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          {entry.builder.mainRole && (
+                            <span className="font-mono text-[10px] text-muted-foreground/50 truncate">{entry.builder.mainRole}</span>
+                          )}
+                          {entry.archetype && (
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500 rounded">{entry.archetype}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-4 shrink-0">
+                      <div className="text-right">
+                        <p className="font-mono text-xs text-muted-foreground/50">Reputation</p>
+                        <p className="font-mono text-sm font-semibold" data-testid={`text-discover-score-${entry.builder.id}`}>{entry.reputationScore}</p>
+                      </div>
+                      {entry.bqiScore != null && (
+                        <div className="text-right">
+                          <p className="font-mono text-xs text-muted-foreground/50">BQI</p>
+                          <p className="font-mono text-sm font-semibold" data-testid={`text-discover-bqi-${entry.builder.id}`}>{entry.bqiScore}</p>
+                        </div>
+                      )}
+                      <button
+                        onClick={() => {
+                          const fakeEntry: LeaderboardEntry = {
+                            stats: { id: 0, builderId: entry.builder.id, totalScoutLocked: 0, totalShares: 0, sharePrice: 1, normalizedScore: 0, backersCount: 0 },
+                            builder: entry.builder,
+                            priceChange24h: 0,
+                            sparkline7d: [],
+                            scoreHistory7d: [],
+                            talentScore: entry.builder.score ?? 0,
+                            marketCap: 0,
+                            volume24h: 0,
+                            builderFeeEarned: 0,
+                          };
+                          setLockTarget(fakeEntry);
+                        }}
+                        className="px-3 py-1.5 bg-emerald-500/10 text-emerald-500 font-mono text-xs rounded hover:bg-emerald-500/20 transition-colors flex items-center gap-1"
+                        data-testid={`btn-discover-lock-${entry.builder.id}`}
+                      >
+                        <Lock className="h-3 w-3" /> Lock
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>

@@ -530,12 +530,16 @@ export default function BuilderProfilePage() {
               </div>
             </div>
           )}
-          {marketStats && (
-            <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Market Score</p>
-              <p className="font-mono text-xl font-semibold text-emerald-500" data-testid="text-score-market">{marketStats.normalizedScore.toFixed(1)}</p>
-            </div>
-          )}
+          <div className={`${CHART_BG} p-3`}>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">
+              {marketStats && marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"}
+            </p>
+            <p className="font-mono text-xl font-semibold text-emerald-500" data-testid="text-score-market">
+              {marketStats && marketStats.normalizedScore > 0
+                ? marketStats.normalizedScore.toFixed(1)
+                : (latestSnapshot?.bqiScore ?? radar?.radarScore?.toFixed(0) ?? builder.score ?? "—")}
+            </p>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
@@ -686,8 +690,14 @@ export default function BuilderProfilePage() {
                 <p className="font-mono text-lg font-semibold" data-testid="text-market-backers">{marketStats.backersCount}</p>
               </div>
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Market Score</p>
-                <p className="font-mono text-lg font-semibold text-emerald-500" data-testid="text-market-score-value">{marketStats.normalizedScore.toFixed(1)}</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">
+                  {marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"}
+                </p>
+                <p className="font-mono text-lg font-semibold text-emerald-500" data-testid="text-market-score-value">
+                  {marketStats.normalizedScore > 0
+                    ? marketStats.normalizedScore.toFixed(1)
+                    : (latestSnapshot?.bqiScore ?? radar?.radarScore?.toFixed(0) ?? builder.score ?? "—")}
+                </p>
               </div>
             </div>
             {myPosition && (
@@ -1000,8 +1010,14 @@ export default function BuilderProfilePage() {
                   <p className="font-mono text-lg font-semibold">{marketStats.sharePrice.toFixed(4)}</p>
                 </div>
                 <div className={`${CHART_BG} p-3`}>
-                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Market Score</p>
-                  <p className="font-mono text-lg font-semibold">{marketStats.normalizedScore.toFixed(1)}</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">
+                    {marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"}
+                  </p>
+                  <p className="font-mono text-lg font-semibold">
+                    {marketStats.normalizedScore > 0
+                      ? marketStats.normalizedScore.toFixed(1)
+                      : (latestSnapshot?.bqiScore ?? radar?.radarScore?.toFixed(0) ?? builder.score ?? "—")}
+                  </p>
                 </div>
               </div>
               {balance && (

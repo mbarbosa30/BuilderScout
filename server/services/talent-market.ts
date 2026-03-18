@@ -832,6 +832,67 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
   });
 }
 
+export async function getDiscoverBuilders(limit = 30): Promise<Array<{
+  builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null };
+  bqiScore: number | null;
+  archetype: string | null;
+  reputationScore: number;
+}>> {
+  const latestSnapshotSq = db
+    .select({
+      builderId: builderSnapshots.builderId,
+      maxId: sql<number>`MAX(${builderSnapshots.id})`.as("max_id"),
+    })
+    .from(builderSnapshots)
+    .groupBy(builderSnapshots.builderId)
+    .as("latest_snap");
+
+  const lockedBuilderIds = db
+    .select({ builderId: builderMarketStats.builderId })
+    .from(builderMarketStats)
+    .where(sql`${builderMarketStats.totalScoutLocked} > 0`);
+
+  const rows = await db
+    .select({
+      builderId: builders.id,
+      displayName: builders.displayName,
+      imageUrl: builders.imageUrl,
+      score: builders.score,
+      twitterHandle: builders.twitterHandle,
+      mainRole: builders.mainRole,
+      builderCode: builders.builderCode,
+      bqiScore: builderSnapshots.bqiScore,
+      archetype: builderSnapshots.archetype,
+    })
+    .from(builders)
+    .leftJoin(latestSnapshotSq, eq(builders.id, latestSnapshotSq.builderId))
+    .leftJoin(builderSnapshots, eq(builderSnapshots.id, latestSnapshotSq.maxId))
+    .where(
+      and(
+        sql`${builders.id} NOT IN (${lockedBuilderIds})`,
+        sql`${builders.builderCode} IS NOT NULL`,
+        sql`COALESCE(${builderSnapshots.bqiScore}, ${builders.score}, 0) > 0`
+      )
+    )
+    .orderBy(sql`COALESCE(${builderSnapshots.bqiScore}, ${builders.score}, 0) DESC`)
+    .limit(limit);
+
+  return rows.map(r => ({
+    builder: {
+      id: r.builderId,
+      displayName: r.displayName,
+      imageUrl: r.imageUrl,
+      score: r.score,
+      twitterHandle: r.twitterHandle,
+      mainRole: r.mainRole,
+      builderCode: r.builderCode,
+    },
+    bqiScore: r.bqiScore,
+    archetype: r.archetype,
+    reputationScore: r.bqiScore ?? r.score ?? 0,
+  }));
+}
+
 export async function getTopScouts(limit = 50): Promise<Array<{
   userId: string;
   totalPnl: number;

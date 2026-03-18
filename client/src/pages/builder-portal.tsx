@@ -1728,8 +1728,14 @@ export default function BuilderPortal() {
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 border-t border-foreground/10 pt-4">
                       <div data-testid="stat-score">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Score</p>
-                        <p className="text-2xl font-bold font-mono">{marketStats?.normalizedScore != null ? marketStats.normalizedScore.toFixed(1) : "—"}</p>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">
+                          {marketStats?.normalizedScore && marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"}
+                        </p>
+                        <p className="text-2xl font-bold font-mono">
+                          {marketStats?.normalizedScore && marketStats.normalizedScore > 0
+                            ? marketStats.normalizedScore.toFixed(1)
+                            : (statusData?.bqiScore ?? latestSnapshot?.bqiScore ?? radarData?.radarScore ?? profile?.score ?? "—")}
+                        </p>
                       </div>
                       <div data-testid="stat-rank">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Rank</p>
@@ -1892,9 +1898,13 @@ export default function BuilderPortal() {
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <div className="border border-border bg-background/50 p-2" data-testid="score-summary-market">
-                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Market</p>
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">
+                          {marketStats?.normalizedScore && marketStats.normalizedScore > 0 ? "Market" : "Reputation"}
+                        </p>
                         <p className="font-mono text-lg font-semibold">
-                          {marketStats?.normalizedScore != null ? marketStats.normalizedScore.toFixed(1) : "—"}
+                          {marketStats?.normalizedScore && marketStats.normalizedScore > 0
+                            ? marketStats.normalizedScore.toFixed(1)
+                            : (statusData?.bqiScore ?? latestSnapshot?.bqiScore ?? radarData?.radarScore ?? profile?.score ?? "—")}
                         </p>
                       </div>
                       <div className="border border-border bg-background/50 p-2" data-testid="score-summary-bqi">
@@ -2590,12 +2600,18 @@ export default function BuilderPortal() {
                       <div className="border border-border bg-background/50 p-3" data-testid="score-card-market">
                         <div className="flex items-center gap-2 mb-1">
                           <TrendingUp className="h-3.5 w-3.5 text-emerald-500/70" />
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Market Score</p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">
+                            {marketStats?.normalizedScore && marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"}
+                          </p>
                         </div>
                         <p className="font-mono text-lg font-semibold" data-testid="text-market-score">
-                          {marketStats?.normalizedScore != null ? marketStats.normalizedScore.toFixed(1) : "—"}
+                          {marketStats?.normalizedScore && marketStats.normalizedScore > 0
+                            ? marketStats.normalizedScore.toFixed(1)
+                            : (statusData?.bqiScore ?? latestSnapshot?.bqiScore ?? radarData?.radarScore ?? profile?.score ?? "—")}
                         </p>
-                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Conviction Market</p>
+                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
+                          {marketStats?.normalizedScore && marketStats.normalizedScore > 0 ? "Conviction Market" : "Based on BQI & credentials"}
+                        </p>
                       </div>
                       <div className="border border-border bg-background/50 p-3" data-testid="score-card-bqi">
                         <div className="flex items-center gap-2 mb-1">
