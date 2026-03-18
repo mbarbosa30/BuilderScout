@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Sun, Moon, ArrowLeft, ChevronDown } from "lucide-react";
+import { Sun, Moon, ArrowLeft, ChevronDown, Menu, X } from "lucide-react";
 import { usePageMeta } from "@/hooks/use-page-meta";
 
 const FAQ_ITEMS = [
@@ -117,6 +117,7 @@ function FaqItem({ q, a, isOpen, onToggle }: { q: string; a: string; isOpen: boo
 
 export default function FaqPage() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   usePageMeta({
     title: "FAQ — BuilderScout Conviction Market",
@@ -128,7 +129,7 @@ export default function FaqPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10">
-        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <a href="/" className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="link-faq-home">BuilderScout</a>
             <span className="text-foreground/20 hidden sm:inline">|</span>
@@ -150,20 +151,35 @@ export default function FaqPage() {
               <Sun className="h-4 w-4 hidden dark:block" />
               <Moon className="h-4 w-4 block dark:hidden" />
             </button>
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors sm:hidden"
+              aria-label="Toggle menu"
+              data-testid="button-faq-mobile-menu"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
           </div>
         </div>
+        {mobileMenuOpen && (
+          <div className="sm:hidden border-t border-foreground/10 bg-background px-4 py-3 space-y-3" data-testid="nav-faq-mobile-menu">
+            <a href="/market" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">Market</a>
+            <a href="/how-it-works" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">How It Works</a>
+            <a href="/whitepaper" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">Whitepaper</a>
+          </div>
+        )}
       </nav>
 
       <main className="pt-14">
-        <div className="max-w-3xl mx-auto px-6 py-16 md:py-24">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-16 md:py-24">
           <a href="/" className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors mb-8" data-testid="link-faq-back">
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to BuilderScout
           </a>
 
-          <div className="mb-12">
+          <div className="mb-10 sm:mb-12">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-faq-badge">Frequently Asked Questions</p>
-            <h1 className="text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-faq-title">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-faq-title">
               Everything you need<br />
               <span className="text-muted-foreground">to know about $SCOUT</span>
             </h1>
@@ -185,10 +201,10 @@ export default function FaqPage() {
             <div className="border-t border-foreground/10" />
           </div>
 
-          <div className="border border-foreground/10 p-8 text-center" data-testid="card-faq-cta">
+          <div className="border border-foreground/10 p-6 sm:p-8 text-center" data-testid="card-faq-cta">
             <h3 className="text-lg font-semibold mb-2">Still have questions?</h3>
             <p className="text-sm text-muted-foreground mb-6">Read the full whitepaper or explore the market to see it in action.</p>
-            <div className="flex items-center justify-center gap-4">
+            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
               <a href="/whitepaper" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-whitepaper">Read Whitepaper</a>
               <span className="text-foreground/20">|</span>
               <a href="/how-it-works" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-hiw">How It Works</a>
@@ -200,11 +216,11 @@ export default function FaqPage() {
       </main>
 
       <footer className="border-t border-foreground/10 py-6" data-testid="footer-faq">
-        <div className="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
           <span>
             BuilderScout by <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-faq-footer-zeno">Zeno</a> &times; <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-faq-footer-talent">Talent</a> &mdash; {new Date().getFullYear()}
           </span>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
             <a href="/whitepaper" className="hover:text-foreground transition-colors" data-testid="link-faq-footer-whitepaper">Whitepaper</a>
             <a href="/how-it-works" className="hover:text-foreground transition-colors" data-testid="link-faq-footer-hiw">How It Works</a>
             <a href="/market" className="hover:text-foreground transition-colors" data-testid="link-faq-footer-market">Market</a>

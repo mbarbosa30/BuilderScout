@@ -1,13 +1,14 @@
-import { Sun, Moon, ArrowLeft, Lock, Flame, TrendingUp, TrendingDown, Users, BarChart3, ArrowRight, Coins, Radar, Brain, Camera } from "lucide-react";
+import { useState } from "react";
+import { Sun, Moon, ArrowLeft, Lock, Flame, TrendingUp, TrendingDown, Users, BarChart3, ArrowRight, Coins, Radar, Brain, Camera, Menu, X } from "lucide-react";
 import { usePageMeta } from "@/hooks/use-page-meta";
 
 function StepCard({ step, title, description, children }: { step: string; title: string; description: string; children?: React.ReactNode }) {
   return (
-    <div className="border-t border-foreground/10 py-10" data-testid={`card-hiw-step-${step}`}>
-      <div className="flex items-start gap-6 md:gap-10">
-        <span className="font-mono text-4xl md:text-5xl font-bold text-foreground/10 shrink-0 w-16">{step}</span>
-        <div className="flex-1">
-          <h3 className="text-xl font-semibold mb-3">{title}</h3>
+    <div className="border-t border-foreground/10 py-6 sm:py-10" data-testid={`card-hiw-step-${step}`}>
+      <div className="flex items-start gap-4 sm:gap-6 md:gap-10">
+        <span className="font-mono text-2xl sm:text-4xl md:text-5xl font-bold text-foreground/10 shrink-0 w-10 sm:w-16">{step}</span>
+        <div className="flex-1 min-w-0">
+          <h3 className="text-lg sm:text-xl font-semibold mb-3">{title}</h3>
           <p className="text-sm text-muted-foreground leading-relaxed max-w-xl mb-6">{description}</p>
           {children}
         </div>
@@ -17,6 +18,8 @@ function StepCard({ step, title, description, children }: { step: string; title:
 }
 
 export default function HowItWorksPage() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   usePageMeta({
     title: "How It Works — BuilderScout Conviction Market",
     description: "Step-by-step guide to the BuilderScout conviction market on Base. Discover builders, lock $SCOUT, zero-sum score rebalancing, conviction units, fee flows, and unlock mechanics explained.",
@@ -27,7 +30,7 @@ export default function HowItWorksPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10">
-        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <a href="/" className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="link-hiw-home">BuilderScout</a>
             <span className="text-foreground/20 hidden sm:inline">|</span>
@@ -49,20 +52,35 @@ export default function HowItWorksPage() {
               <Sun className="h-4 w-4 hidden dark:block" />
               <Moon className="h-4 w-4 block dark:hidden" />
             </button>
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors sm:hidden"
+              aria-label="Toggle menu"
+              data-testid="button-hiw-mobile-menu"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
           </div>
         </div>
+        {mobileMenuOpen && (
+          <div className="sm:hidden border-t border-foreground/10 bg-background px-4 py-3 space-y-3" data-testid="nav-hiw-mobile-menu">
+            <a href="/market" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">Market</a>
+            <a href="/faq" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">FAQ</a>
+            <a href="/whitepaper" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">Whitepaper</a>
+          </div>
+        )}
       </nav>
 
       <main className="pt-14">
-        <div className="max-w-4xl mx-auto px-6 py-16 md:py-24">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-16 md:py-24">
           <a href="/" className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors mb-8" data-testid="link-hiw-back">
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to BuilderScout
           </a>
 
-          <div className="mb-16">
+          <div className="mb-10 sm:mb-16">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-hiw-badge">How It Works</p>
-            <h1 className="text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-hiw-title">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-hiw-title">
               The conviction market,<br />
               <span className="text-muted-foreground">step by step</span>
             </h1>
@@ -258,7 +276,7 @@ export default function HowItWorksPage() {
                   Builders who attract more SCOUT locks relative to the global pool receive a score boost (max 10 points). Applied to the conviction component (55% weight). Decreases automatically when SCOUT is unlocked.
                 </p>
               </div>
-              <div className="border border-foreground/10 border-l-0 md:border-l p-6" data-testid="card-hiw-holdings-boost">
+              <div className="border border-foreground/10 border-t-0 md:border-t md:border-l-0 p-6" data-testid="card-hiw-holdings-boost">
                 <div className="flex items-center gap-2 mb-4">
                   <Coins className="h-4 w-4 text-primary" />
                   <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary">Holdings Boost</span>
@@ -287,7 +305,7 @@ export default function HowItWorksPage() {
                   1% of every lock goes directly to the builder's wallet. This creates a sustainable income stream — the more people back a builder, the more they earn. Builders are incentivized to keep shipping because their revenue depends on sustained conviction.
                 </p>
               </div>
-              <div className="border border-foreground/10 border-l-0 md:border-l p-6" data-testid="card-hiw-fee-unlock">
+              <div className="border border-foreground/10 border-t-0 md:border-t md:border-l-0 p-6" data-testid="card-hiw-fee-unlock">
                 <div className="flex items-center gap-2 mb-4">
                   <Flame className="h-4 w-4 text-orange-500" />
                   <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500">On Unlock (1%)</span>
@@ -365,10 +383,10 @@ export default function HowItWorksPage() {
           </section>
 
           {/* CTA */}
-          <div className="border border-foreground/10 p-8 text-center" data-testid="card-hiw-cta">
+          <div className="border border-foreground/10 p-6 sm:p-8 text-center" data-testid="card-hiw-cta">
             <h3 className="text-lg font-semibold mb-2">Ready to start?</h3>
             <p className="text-sm text-muted-foreground mb-6">Connect your wallet, explore builders, and lock $SCOUT on the ones you believe in.</p>
-            <div className="flex items-center justify-center gap-4">
+            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
               <a href="/market" className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-hiw-cta-market">
                 Enter Market <ArrowRight className="h-3.5 w-3.5" />
               </a>
@@ -382,11 +400,11 @@ export default function HowItWorksPage() {
       </main>
 
       <footer className="border-t border-foreground/10 py-6" data-testid="footer-hiw">
-        <div className="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
           <span>
             BuilderScout by <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-hiw-footer-zeno">Zeno</a> &times; <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-hiw-footer-talent">Talent</a> &mdash; {new Date().getFullYear()}
           </span>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
             <a href="/whitepaper" className="hover:text-foreground transition-colors" data-testid="link-hiw-footer-whitepaper">Whitepaper</a>
             <a href="/faq" className="hover:text-foreground transition-colors" data-testid="link-hiw-footer-faq">FAQ</a>
             <a href="/market" className="hover:text-foreground transition-colors" data-testid="link-hiw-footer-market">Market</a>

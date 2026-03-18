@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { Sun, Moon, ArrowLeft, Lock, Flame, TrendingUp, Users, BarChart3, Coins, Shield, GitBranch, Vote, Zap } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Sun, Moon, ArrowLeft, Lock, Flame, TrendingUp, Users, BarChart3, Coins, Shield, GitBranch, Vote, Zap, Menu, X } from "lucide-react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import { usePageMeta } from "@/hooks/use-page-meta";
@@ -65,6 +65,8 @@ function SectionAnchor({ id, icon, title, children }: { id: string; icon: React.
 }
 
 export default function WhitepaperPage() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   usePageMeta({
     title: "$SCOUT Whitepaper — BuilderScout Conviction Market",
     description: "$SCOUT is a builders conviction market index token on Base. Lock SCOUT on builders to fund their work — unlock burns reduce supply. A DeFi primitive by BuilderScout.",
@@ -75,7 +77,7 @@ export default function WhitepaperPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10">
-        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <a href="/" className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="link-wp-home">BuilderScout</a>
             <span className="text-foreground/20 hidden sm:inline">|</span>
@@ -98,37 +100,53 @@ export default function WhitepaperPage() {
               <Sun className="h-4 w-4 hidden dark:block" />
               <Moon className="h-4 w-4 block dark:hidden" />
             </button>
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors sm:hidden"
+              aria-label="Toggle menu"
+              data-testid="button-wp-mobile-menu"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
           </div>
         </div>
+        {mobileMenuOpen && (
+          <div className="sm:hidden border-t border-foreground/10 bg-background px-4 py-3 space-y-3" data-testid="nav-wp-mobile-menu">
+            <a href="/market" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">Market</a>
+            <a href="/how-it-works" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">How It Works</a>
+            <a href="/faq" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">FAQ</a>
+            <a href="/scout" onClick={() => setMobileMenuOpen(false)} className="block font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-2">$SCOUT</a>
+          </div>
+        )}
       </nav>
 
       <main className="pt-14">
-        <div className="max-w-5xl mx-auto px-6 py-16 md:py-24">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16 md:py-24">
           <a href="/" className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors mb-8" data-testid="link-wp-back">
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to BuilderScout
           </a>
 
-          <div className="mb-16">
+          <div className="mb-10 sm:mb-16">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-wp-badge">Whitepaper v1.1</p>
-            <h1 className="text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-wp-title">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-wp-title">
               $SCOUT<br />
               <span className="text-muted-foreground">Builders Conviction Market</span>
             </h1>
-            <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-wp-subtitle">
+            <p className="text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-wp-subtitle">
               A community-driven fair launch DeFi primitive where demand funds builders and supply burns benefit everyone. One token, collective builder success.
             </p>
           </div>
 
-          <div className="flex flex-col lg:flex-row gap-12 lg:gap-16">
+          <div className="flex flex-col lg:flex-row gap-8 lg:gap-16">
             <aside className="lg:w-56 shrink-0 lg:sticky lg:top-20 lg:self-start" data-testid="nav-wp-toc">
               <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Contents</p>
-              <nav className="space-y-1">
+              <nav className="flex flex-wrap gap-x-4 gap-y-1 lg:flex-col lg:gap-x-0 lg:space-y-1">
                 {SECTIONS.map((s) => (
                   <button
                     key={s.id}
                     onClick={() => scrollToSection(s.id)}
-                    className="block w-full text-left font-mono text-[11px] py-1.5 text-muted-foreground hover:text-foreground transition-colors"
+                    className="text-left font-mono text-[11px] py-1.5 text-muted-foreground hover:text-foreground transition-colors"
                     data-testid={`link-toc-${s.id}`}
                   >
                     {s.label}
@@ -807,11 +825,11 @@ export default function WhitepaperPage() {
       </main>
 
       <footer className="border-t border-foreground/10 py-6" data-testid="footer-wp">
-        <div className="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
           <span>
             BuilderScout by <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-zeno">Zeno</a> &times; <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-talent">Talent</a> &mdash; {new Date().getFullYear()}
           </span>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
             <a href="/how-it-works" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-hiw">How It Works</a>
             <a href="/faq" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-faq">FAQ</a>
             <a href="/market" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-market">Market</a>
