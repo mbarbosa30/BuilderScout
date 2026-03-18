@@ -45,10 +45,10 @@ function ScoutPricePill({ price, priceChange24h }: { price: string | null; price
       <span className="text-foreground/70">{formatScoutPrice(price)}</span>
       {priceChange24h !== null && (
         <span
-          className={`inline-flex items-center gap-0.5 ${isPositive ? "text-emerald-500" : isNegative ? "text-red-400" : "text-muted-foreground"}`}
+          className={`inline-flex items-center gap-0.5 text-[8px] ${isPositive ? "text-emerald-500" : isNegative ? "text-red-400" : "text-muted-foreground"}`}
           data-testid="nav-scout-price-change"
         >
-          {isPositive ? <TrendingUp className="h-2.5 w-2.5" /> : isNegative ? <TrendingDown className="h-2.5 w-2.5" /> : null}
+          {isPositive ? <TrendingUp className="h-2 w-2" /> : isNegative ? <TrendingDown className="h-2 w-2" /> : null}
           {Math.abs(priceChange24h).toFixed(1)}%
         </span>
       )}
