@@ -133,17 +133,42 @@ export function computeBuyPrice(totalScoutLocked: number, totalShares: number): 
   return round4(basePrice * (1 + PRICE_PREMIUM_FACTOR * Math.sqrt(totalScoutLocked + 1)));
 }
 
+const CONVICTION_WEIGHT = 0.7;
+const REPUTATION_WEIGHT = 0.3;
+const MAX_TALENT_SCORE = 100;
+
 async function recalculateNormalizedScores(txDb: Parameters<Parameters<typeof db.transaction>[0]>[0]): Promise<void> {
   const allStats = await txDb.select().from(builderMarketStats);
   const totalScoutInSystem = allStats.reduce((sum: number, s: BuilderMarketStats) => sum + s.totalScoutLocked, 0);
+
+  const builderIds = allStats.map(s => s.builderId);
+  const builderRows = builderIds.length > 0
+    ? await txDb.select({ id: builders.id, score: builders.score }).from(builders).where(
+        sql`${builders.id} IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})`
+      )
+    : [];
+  const talentScoreMap = new Map<number, number>();
+  for (const b of builderRows) {
+    talentScoreMap.set(b.id, b.score ?? 0);
+  }
+
+  const rawScores: Array<{ id: number; raw: number }> = [];
   for (const stat of allStats) {
-    const rawScore = totalScoutInSystem > 0
+    const convictionPct = totalScoutInSystem > 0
       ? (stat.totalScoutLocked / totalScoutInSystem) * 100
       : 0;
+    const reputationPct = ((talentScoreMap.get(stat.builderId) ?? 0) / MAX_TALENT_SCORE) * 100;
+    const blended = CONVICTION_WEIGHT * convictionPct + REPUTATION_WEIGHT * reputationPct;
+    rawScores.push({ id: stat.id, raw: blended });
+  }
+
+  const totalRaw = rawScores.reduce((s, r) => s + r.raw, 0);
+  for (const entry of rawScores) {
+    const normalized = totalRaw > 0 ? (entry.raw / totalRaw) * 100 : 0;
     await txDb.update(builderMarketStats).set({
-      normalizedScore: round4(rawScore),
+      normalizedScore: round4(normalized),
       updatedAt: new Date(),
-    }).where(eq(builderMarketStats.id, stat.id));
+    }).where(eq(builderMarketStats.id, entry.id));
   }
 }
 
@@ -634,4 +659,12 @@ export async function recordScoreSnapshot(): Promise<void> {
       backersCount: stat.backersCount,
     });
   }
+}
+
+export async function refreshAllNormalizedScores(): Promise<number> {
+  return await db.transaction(async (tx) => {
+    await recalculateNormalizedScores(tx);
+    const updated = await tx.select().from(builderMarketStats);
+    return updated.filter(s => s.totalScoutLocked > 0).length;
+  });
 }

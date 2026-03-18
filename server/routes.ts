@@ -2888,6 +2888,15 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/market/admin/refresh-scores", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const count = await talentMarket.refreshAllNormalizedScores();
+      res.json({ message: `Recalculated scores for ${count} active builders`, count });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to refresh scores") });
+    }
+  });
+
   app.post("/api/market/admin/adjust-balance", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const { userId, amount, reason } = req.body;
