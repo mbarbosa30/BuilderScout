@@ -107,7 +107,7 @@ interface CampaignConfig {
   remaining: number;
 }
 
-function CampaignStrip() {
+export function CampaignStrip() {
   const { data: campaign, isLoading, isError } = useQuery<CampaignConfig>({
     queryKey: ["/api/campaign/config"],
     queryFn: async () => {

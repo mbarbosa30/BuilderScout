@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/queryClient";
 import { formatPrice } from "@/lib/utils";
 import { PublicNav } from "@/components/public-nav";
+import { CampaignStrip } from "@/pages/landing";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -36,6 +37,8 @@ import {
   Link,
   X,
   Menu,
+  PanelLeftClose,
+  PanelLeft,
   User,
   Bell,
   Users,
@@ -645,6 +648,8 @@ export default function BuilderPortal() {
   const [assistantMode, setAssistantMode] = useState<"advisor" | "bankr">("advisor");
   const [communityView, setCommunityView] = useState<"feed" | "leaderboard" | "notifications">("feed");
   const [showAllBuilders, setShowAllBuilders] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [postContent, setPostContent] = useState("");
   const [showProjectForm, setShowProjectForm] = useState(false);
   const [projectForm, setProjectForm] = useState({ name: "", description: "", websiteUrl: "", githubUrl: "", tokenAddress: "", tokenSymbol: "" });
@@ -826,31 +831,14 @@ export default function BuilderPortal() {
     staleTime: 60_000,
   });
 
-  const { data: marketBalance } = useQuery<{ balance: number; campaignBalance?: number }>({
+  const { data: marketBalance } = useQuery<{ balance: number }>({
     queryKey: ["/api/market/balance"],
     queryFn: async () => {
       const res = await fetch("/api/market/balance", { credentials: "include" });
       if (!res.ok) return { balance: 0 };
       return res.json();
     },
-    enabled: activeTab === "market" || activeTab === "dashboard",
-  });
-
-  const { data: campaignConfig } = useQuery<{ enabled: boolean; totalAllocation: number; perUserAmount: number; totalClaimed: number; claimantCount: number; remaining: number }>({
-    queryKey: ["/api/campaign/config"],
-  });
-
-  const { data: campaignEligibility } = useQuery<{ eligible: boolean; reason: string }>({
-    queryKey: ["/api/campaign/eligibility"],
-  });
-
-  const campaignClaimMutation = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/campaign/claim"),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/campaign/eligibility"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/campaign/config"] });
-    },
+    enabled: activeTab === "market",
   });
 
   const { data: marketPositions = [], isLoading: positionsLoading } = useQuery<MarketPosition[]>({
@@ -1519,34 +1507,117 @@ export default function BuilderPortal() {
   return (
     <div className="min-h-screen bg-background text-foreground" data-testid="builder-portal">
       <PublicNav currentPage="Portal" />
-      <div className="pt-14">
-        <div className="sticky top-14 z-30 bg-background border-b border-border">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6">
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar" data-testid="nav-portal-tabs">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.key;
-                const badge = item.badge ?? 0;
-                return (
-                  <button
-                    key={item.key}
-                    onClick={() => { setActiveTab(item.key); if (item.key === "community") { setCommunityView("feed"); } }}
-                    className={`relative flex items-center gap-1.5 px-3 py-3 font-mono text-[11px] uppercase tracking-[0.08em] whitespace-nowrap transition-colors border-b-2 ${isActive ? "text-foreground border-primary" : "text-muted-foreground hover:text-foreground border-transparent"}`}
-                    data-testid={`nav-${item.key}`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">{item.label}</span>
-                    {badge > 0 && (
-                      <span className="h-4 min-w-4 flex items-center justify-center bg-red-500 text-white text-[8px] font-bold px-1 rounded-full" data-testid={`badge-${item.key}`}>{badge > 9 ? "9+" : badge}</span>
-                    )}
-                  </button>
-                );
-              })}
+      <div className="pt-14 flex">
+      {isMobileMenuOpen && (
+        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} />
+      )}
+
+      <aside className={`fixed lg:sticky top-14 left-0 z-50 lg:z-30 h-[calc(100vh-3.5rem)] flex flex-col bg-background border-r border-foreground/10 transition-all duration-200 ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} ${sidebarOpen ? "w-56" : "w-14"}`}>
+        <div className={`flex items-center h-12 border-b border-foreground/10 shrink-0 ${sidebarOpen ? "justify-between px-4" : "justify-center px-0"}`}>
+          {sidebarOpen && profile && (
+            <div className="flex items-center gap-3 min-w-0">
+              {profile.imageUrl ? (
+                <img src={profile.imageUrl} alt="" className="h-7 w-7 object-cover bg-muted shrink-0" />
+              ) : (
+                <div className="h-7 w-7 bg-muted flex items-center justify-center shrink-0">
+                  <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="font-medium text-xs truncate">{profile.displayName}</p>
+                <div className="flex items-center gap-2 font-mono text-[10px] text-foreground font-medium" data-testid="sidebar-score-primary">
+                  {(marketStats?.backersCount ?? 0) === 0 && (statusData?.bqiScore ?? latestSnapshot?.bqiScore) != null ? (
+                    <>
+                      <span>{statusData?.bqiScore ?? latestSnapshot?.bqiScore}</span>
+                      <span className="text-muted-foreground/40 font-normal">BQI</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>{marketStats?.backersCount ?? "0"}</span>
+                      <span className="text-muted-foreground/40 font-normal">Backers</span>
+                    </>
+                  )}
+                  {myMarketRank != null && myMarketRank > 0 && (
+                    <>
+                      <span className="text-foreground/20">|</span>
+                      <span className="text-muted-foreground font-normal">#{myMarketRank}</span>
+                    </>
+                  )}
+                  {profile.humanCheckmark && <Shield className="h-3 w-3 text-green-500" />}
+                </div>
+              </div>
             </div>
-          </div>
+          )}
+          <button
+            onClick={() => { setSidebarOpen(!sidebarOpen); }}
+            className="h-8 w-8 hidden lg:flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+            data-testid="button-toggle-sidebar"
+          >
+            {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
+          </button>
         </div>
 
-        <main className="p-4 md:p-6">
+        <nav className="flex-1 overflow-y-auto py-3" data-testid="nav-sidebar">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.key;
+            const badge = item.badge ?? 0;
+            return (
+              <button
+                key={item.key}
+                onClick={() => { setActiveTab(item.key); setIsMobileMenuOpen(false); if (item.key === "community") { setCommunityView("feed"); } }}
+                className={`w-full flex items-center gap-3 transition-colors ${sidebarOpen ? "px-4 py-2.5" : "px-0 py-2.5 justify-center"} ${isActive ? "text-foreground bg-foreground/[0.05] border-l-2 border-primary" : "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.02] border-l-2 border-transparent"}`}
+                data-testid={`nav-${item.key}`}
+              >
+                <div className="relative shrink-0">
+                  <Icon className="h-4 w-4" />
+                  {badge > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 h-3.5 min-w-3.5 flex items-center justify-center bg-red-500 text-white text-[8px] font-bold px-0.5" data-testid={`badge-${item.key}`}>{badge > 9 ? "9+" : badge}</span>
+                  )}
+                </div>
+                {sidebarOpen && (
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] flex-1 text-left">{item.label}</span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {sidebarOpen && (
+          <div className="border-t border-foreground/10 px-4 py-3 shrink-0">
+            {profile?.builderCode && (
+              <div className="flex items-center justify-between mb-2">
+                <code className="font-mono text-[10px] bg-muted px-2 py-0.5" data-testid="text-builder-code-sidebar">{profile.builderCode}</code>
+                <button
+                  onClick={() => copyText(profile.builderCode!, "code")}
+                  className="text-muted-foreground hover:text-foreground"
+                  data-testid="button-copy-code-sidebar"
+                >
+                  {copiedField === "code" ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
+                </button>
+              </div>
+            )}
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/50">Zeno × Talent</span>
+              <a href="/scout" className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/50 hover:text-foreground transition-colors" data-testid="link-scout-sidebar">$SCOUT</a>
+            </div>
+          </div>
+        )}
+      </aside>
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="sticky top-14 z-20 bg-background border-b border-foreground/10 h-12 flex items-center px-4 md:px-6 shrink-0">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" className="lg:hidden text-muted-foreground -ml-2" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} data-testid="button-open-menu" aria-label="Open menu">
+              <Menu className="h-5 w-5" />
+            </Button>
+            <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
+              {navItems.find(i => i.key === activeTab)?.label}
+            </span>
+          </div>
+        </header>
+
+        <main className="flex-1 overflow-y-auto p-4 md:p-6">
           {profileLoading ? (
             <div className="space-y-6 max-w-3xl mx-auto">
               <div className="h-32 bg-muted/30 animate-pulse" />
@@ -1561,41 +1632,7 @@ export default function BuilderPortal() {
 
               {activeTab === "dashboard" && (
                 <>
-                  {campaignConfig?.enabled && campaignEligibility?.reason !== "already_claimed" && campaignEligibility?.reason !== "wallet_already_claimed" && (
-                    <div className="border border-primary/20 bg-primary/5 p-4" data-testid="portal-campaign-banner">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-1">
-                            <Rocket className="h-4 w-4 text-primary" />
-                            <h3 className="font-mono text-sm font-semibold text-primary uppercase tracking-wide">SCOUT Backing Budget</h3>
-                          </div>
-                          <p className="text-xs text-muted-foreground">
-                            Claim <span className="font-semibold text-foreground">{Math.round(campaignConfig.perUserAmount).toLocaleString()} SCOUT</span> as your backing budget to lock on builders you believe in.
-                          </p>
-                        </div>
-                        <div className="flex-shrink-0">
-                          {campaignEligibility?.eligible ? (
-                            <button
-                              onClick={() => campaignClaimMutation.mutate()}
-                              disabled={campaignClaimMutation.isPending}
-                              className="px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground font-mono text-xs rounded transition-colors disabled:opacity-50"
-                              data-testid="button-portal-campaign-claim"
-                            >
-                              {campaignClaimMutation.isPending ? (
-                                <span className="flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Claiming...</span>
-                              ) : (
-                                "Activate Budget"
-                              )}
-                            </button>
-                          ) : (
-                            <a href="/market" className="px-4 py-2 border border-primary/30 text-primary font-mono text-xs rounded hover:bg-primary/10 transition-colors inline-flex items-center gap-1.5" data-testid="link-portal-campaign-market">
-                              View in Market <ArrowRight className="h-3 w-3" />
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                  <CampaignStrip />
 
                   {pipelineStatus && (() => {
                     const hasTalentProfile = pipelineStatus.scored || (profile.score != null && profile.score > 0);
@@ -4263,6 +4300,7 @@ export default function BuilderPortal() {
             </div>
           )}
         </main>
+      </div>
       </div>
 
       {portalLockTarget && (
