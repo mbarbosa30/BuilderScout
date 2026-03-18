@@ -13,6 +13,7 @@ import * as schema from "@shared/schema";
 const INITIAL_CLAIM_AMOUNT = 1000;
 const PRICE_PREMIUM_FACTOR = 0.01;
 const BUILDER_BUY_FEE_RATE = 0.01;
+const UNLOCK_BURN_FEE_RATE = 0.01;
 
 export function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
@@ -213,6 +214,8 @@ export async function unlockScout(userId: string, builderId: number, sharesToSel
   stats: BuilderMarketStats;
   transaction: MarketTransaction;
   scoutReturned: number;
+  burnAmount: number;
+  netReturned: number;
 }> {
   if (sharesToSell <= 0) throw new Error("Shares must be positive");
 
@@ -230,17 +233,19 @@ export async function unlockScout(userId: string, builderId: number, sharesToSel
     if (!stats) throw new Error("Builder market stats not found");
 
     const currentPrice = computeSharePrice(stats.totalScoutLocked, stats.totalShares);
-    const scoutReturned = round4(actualSharesToSell * currentPrice);
+    const grossReturned = round4(actualSharesToSell * currentPrice);
+    const burnAmount = round4(grossReturned * UNLOCK_BURN_FEE_RATE);
+    const netReturned = round4(grossReturned - burnAmount);
 
     const [bal] = await tx.select().from(scoutBalances).where(eq(scoutBalances.userId, userId)).for("update");
     if (!bal) throw new Error("No balance record found");
 
     await tx.update(scoutBalances).set({
-      balance: round4(bal.balance + scoutReturned),
+      balance: round4(bal.balance + netReturned),
       updatedAt: new Date(),
     }).where(eq(scoutBalances.userId, userId));
 
-    const newTotalScout = round4(Math.max(0, stats.totalScoutLocked - scoutReturned));
+    const newTotalScout = round4(Math.max(0, stats.totalScoutLocked - grossReturned));
     const newTotalShares = round4(Math.max(0, stats.totalShares - actualSharesToSell));
     const newPrice = round4(computeSharePrice(newTotalScout, newTotalShares));
 
@@ -273,16 +278,17 @@ export async function unlockScout(userId: string, builderId: number, sharesToSel
       userId,
       builderId,
       type: "unlock",
-      scoutAmount: scoutReturned,
+      scoutAmount: grossReturned,
       shares: actualSharesToSell,
       pricePerShare: currentPrice,
+      burnAmount,
     }).returning();
 
     await recalculateNormalizedScores(tx);
 
     const [updatedStats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId));
 
-    return { position, stats: updatedStats, transaction, scoutReturned };
+    return { position, stats: updatedStats, transaction, scoutReturned: grossReturned, burnAmount, netReturned };
   });
 }
 

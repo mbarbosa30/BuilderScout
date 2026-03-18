@@ -284,11 +284,27 @@ function UnlockDialog({ position, onClose, onUnlock }: {
               max={position.position.shares}
               step="any"
             />
-            {parseFloat(shareAmount) > 0 && (
-              <p className="font-mono text-xs text-muted-foreground/50 mt-1">
-                ≈ {(parseFloat(shareAmount) * position.currentPrice).toFixed(2)} SCOUT at current price
-              </p>
-            )}
+            {parseFloat(shareAmount) > 0 && (() => {
+              const gross = parseFloat(shareAmount) * position.currentPrice;
+              const burn = gross * 0.01;
+              const net = gross - burn;
+              return (
+                <div className="mt-2 space-y-1">
+                  <div className="flex justify-between font-mono text-xs text-muted-foreground/50">
+                    <span>Gross value</span>
+                    <span>{gross.toFixed(2)} SCOUT</span>
+                  </div>
+                  <div className="flex justify-between font-mono text-xs text-amber-500/70">
+                    <span className="flex items-center gap-1"><Flame className="h-3 w-3" /> Burn fee (1%)</span>
+                    <span data-testid="text-burn-fee">-{burn.toFixed(2)} SCOUT</span>
+                  </div>
+                  <div className="flex justify-between font-mono text-xs text-muted-foreground/70 pt-1 border-t border-foreground/5">
+                    <span>You receive</span>
+                    <span className="font-medium" data-testid="text-net-returned">{net.toFixed(2)} SCOUT</span>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
           <div className="flex gap-2">
             {[25, 50, 75, 100].map(pct => (
