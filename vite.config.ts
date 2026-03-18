@@ -29,7 +29,7 @@ export default defineConfig({
       "@shared": path.resolve(import.meta.dirname, "shared"),
       "@assets": path.resolve(import.meta.dirname, "attached_assets"),
     },
-    dedupe: ["react", "react-dom"],
+    dedupe: ["react", "react-dom", "wagmi", "@wagmi/core", "viem"],
   },
   css: {
     postcss: {
@@ -56,6 +56,9 @@ export default defineConfig({
         },
       },
     },
+  },
+  define: {
+    global: "globalThis",
   },
   server: {
     host: "0.0.0.0",

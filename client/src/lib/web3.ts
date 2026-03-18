@@ -1,4 +1,4 @@
-import { http, createConfig } from "wagmi";
+import { http } from "wagmi";
 import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
 import { createAppKit } from "@reown/appkit/react";
 import { base } from "@reown/appkit/networks";
@@ -15,11 +15,19 @@ const wagmiAdapter = new WagmiAdapter({
 
 export const wagmiConfig = wagmiAdapter.wagmiConfig;
 
+const metadata = {
+  name: "BuilderScout",
+  description: "Discover and trade builder tokens on Base",
+  url: typeof window !== "undefined" ? window.location.origin : "https://builderscout.replit.app",
+  icons: ["https://builderscout.replit.app/favicon.png"],
+};
+
 createAppKit({
   adapters: [wagmiAdapter],
   projectId,
   networks: [base],
   defaultNetwork: base,
+  metadata,
   features: {
     analytics: false,
   },
