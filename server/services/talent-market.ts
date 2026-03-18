@@ -1522,7 +1522,7 @@ async function sendScoutTokens(toAddress: string, amount: number): Promise<strin
 }
 
 const CAMPAIGN_PER_USER_AMOUNT = 100000;
-const CAMPAIGN_TOTAL_ALLOCATION = 10000000;
+const CAMPAIGN_TOTAL_ALLOCATION = 100000000;
 
 export async function getCampaignConfig() {
   const totalClaimedResult = await db.select({

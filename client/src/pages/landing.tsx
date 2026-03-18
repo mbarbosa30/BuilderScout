@@ -292,7 +292,7 @@ export default function Landing() {
       <main className="pt-14">
         {/* Hero Section */}
         <section className="relative" data-testid="section-hero">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-16 sm:py-28 md:py-40">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-14 sm:py-20 md:py-28">
             <div className="max-w-4xl">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6 sm:mb-8" data-testid="text-badge">Builders Infrastructure &middot; DeFi Primitive</p>
               <h1 className="text-[clamp(1.5rem,5.5vw,4.25rem)] font-bold tracking-[-0.04em] leading-[1.2] mb-6 sm:mb-8 whitespace-nowrap" data-testid="text-headline">
@@ -302,7 +302,7 @@ export default function Landing() {
               <p className="text-base sm:text-lg text-muted-foreground max-w-3xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
                 Lock $SCOUT on builders you believe in. When they ship, grow, and improve — your position grows too. Fees fund builders directly, every unlock burns supply.
               </p>
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4 mb-16 sm:mb-24">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4 mb-10 sm:mb-14">
                 <Button size="lg" onClick={() => scrollTo("auth")} className="h-12 px-8 font-mono text-sm uppercase tracking-[0.1em] w-full sm:w-auto" data-testid="button-hero-cta">
                   Get Started
                 </Button>
@@ -314,20 +314,20 @@ export default function Landing() {
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4 sm:gap-0 font-mono text-sm border-t border-foreground/10 pt-6">
+              <div className="flex flex-wrap items-center gap-4 sm:gap-0 font-mono text-sm border-t border-foreground/15 pt-6">
                 <div className="pr-4 sm:pr-8" data-testid="stat-conviction">
                   <span className="text-xl sm:text-2xl font-bold text-foreground">Conviction</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Market</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-2 sm:ml-3">Market</span>
                 </div>
-                <span className="text-foreground/20 mx-0 hidden sm:inline">|</span>
+                <span className="text-foreground/35 mx-0 hidden sm:inline">|</span>
                 <div className="px-0 sm:px-8" data-testid="stat-analytics">
                   <span className="text-xl sm:text-2xl font-bold text-foreground">Predictive</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Analytics</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-2 sm:ml-3">Analytics</span>
                 </div>
-                <span className="text-foreground/20 mx-0 hidden sm:inline">|</span>
+                <span className="text-foreground/35 mx-0 hidden sm:inline">|</span>
                 <div className="pl-0 sm:pl-8" data-testid="stat-scout">
                   <a href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f" target="_blank" rel="noopener noreferrer" className="text-xl sm:text-2xl font-bold text-primary hover:underline" data-testid="link-hero-scout-dex">$SCOUT</a>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Builder Index</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-2 sm:ml-3">Builder Index</span>
                 </div>
               </div>
             </div>
@@ -335,27 +335,27 @@ export default function Landing() {
         </section>
 
         {/* Market + Platform Traction Stats */}
-        <section className="border-t border-foreground/10" data-testid="section-traction">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 md:py-16">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6" data-testid="badge-traction">Live Market</p>
+        <section className="border-t border-foreground/15" data-testid="section-traction">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 md:py-14">
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground/80 mb-6" data-testid="badge-traction">Live Market</p>
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-baseline gap-4 sm:gap-0 font-mono">
               <div className="sm:pr-10" data-testid="stat-total-locked">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">SCOUT Locked</p>
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">SCOUT Locked</p>
                 <span className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{formatScoutAmount(marketOverview?.totalScoutLocked)}</span>
               </div>
-              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <span className="text-foreground/35 hidden sm:inline self-center">|</span>
               <div className="sm:px-10" data-testid="stat-active-builders">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Active Builders</p>
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Active Builders</p>
                 <span className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{marketOverview?.totalBuilders ?? "—"}</span>
               </div>
-              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <span className="text-foreground/35 hidden sm:inline self-center">|</span>
               <div className="sm:px-10" data-testid="stat-positions">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Active Positions</p>
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Active Positions</p>
                 <span className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{marketOverview?.totalPositions ?? "—"}</span>
               </div>
-              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <span className="text-foreground/35 hidden sm:inline self-center">|</span>
               <div className="sm:pl-10" data-testid="stat-builders-tracked">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Builders Tracked</p>
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders Tracked</p>
                 <span className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{platformStats?.buildersTracked ?? "—"}</span>
               </div>
             </div>
@@ -364,8 +364,8 @@ export default function Landing() {
 
         {/* Top Builders Leaderboard */}
         {(topBuilders.length > 0 || topBuildersError) && (
-          <section className="border-t border-foreground/10" data-testid="section-top-builders">
-            <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 md:py-16">
+          <section className="border-t border-foreground/15" data-testid="section-top-builders">
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 md:py-14">
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
                   <Users className="h-4 w-4 text-emerald-500" />
@@ -493,8 +493,8 @@ export default function Landing() {
         )}
 
         {/* How It Works */}
-        <section id="how-it-works" className="border-t border-foreground/10" data-testid="section-how-it-works">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-20 md:py-28">
+        <section id="how-it-works" className="border-t border-foreground/15" data-testid="section-how-it-works">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-how-it-works">How It Works</p>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-how-title">
               Back builders. Earn from their growth.
@@ -549,8 +549,8 @@ export default function Landing() {
         </section>
 
         {/* Economic Flywheel */}
-        <section className="border-t border-foreground/10" data-testid="section-flywheel">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-20 md:py-28">
+        <section className="border-t border-foreground/15" data-testid="section-flywheel">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-flywheel">Economics</p>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-flywheel-title">
               Locking funds builders. Unlocking burns supply.
@@ -600,8 +600,8 @@ export default function Landing() {
         </section>
 
         {/* Capabilities */}
-        <section id="features" className="border-t border-foreground/10" data-testid="section-features">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-20 md:py-28">
+        <section id="features" className="border-t border-foreground/15" data-testid="section-features">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-features">Capabilities</p>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-10 sm:mb-16" data-testid="text-features-title">
               Intelligence meets conviction
@@ -661,8 +661,8 @@ export default function Landing() {
         </section>
 
         {/* $SCOUT Live Metrics */}
-        <section className="border-t border-foreground/10" data-testid="section-scout-metrics">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 md:py-16">
+        <section className="border-t border-foreground/15" data-testid="section-scout-metrics">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 md:py-14">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-6">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-metrics">$SCOUT Live</p>
               <div className="flex items-center gap-4">
@@ -697,17 +697,17 @@ export default function Landing() {
                   )}
                 </div>
               </div>
-              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <span className="text-foreground/35 hidden sm:inline self-center">|</span>
               <div className="sm:px-10" data-testid="stat-scout-volume">
                 <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
                 <span className="text-lg sm:text-xl md:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.volume24h) : "—"}</span>
               </div>
-              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <span className="text-foreground/35 hidden sm:inline self-center">|</span>
               <div className="sm:px-10" data-testid="stat-scout-liquidity">
                 <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
                 <span className="text-lg sm:text-xl md:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.liquidity) : "—"}</span>
               </div>
-              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <span className="text-foreground/35 hidden sm:inline self-center">|</span>
               <div className="sm:pl-10" data-testid="stat-scout-mcap">
                 <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Cap</p>
                 <span className="text-lg sm:text-xl md:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.marketCap) : "—"}</span>
@@ -717,8 +717,8 @@ export default function Landing() {
         </section>
 
         {/* Auth Section */}
-        <section id="auth" className="border-t border-foreground/10" data-testid="section-auth">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-20 md:py-28">
+        <section id="auth" className="border-t border-foreground/15" data-testid="section-auth">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
             <div className="max-w-sm mx-auto">
               <div className="text-center mb-8">
                 <h2 className="text-2xl font-bold tracking-[-0.02em] mb-2" data-testid="text-auth-heading">
@@ -870,7 +870,7 @@ export default function Landing() {
         </section>
       </main>
 
-      <footer className="border-t border-foreground/10 py-6">
+      <footer className="border-t border-foreground/15 py-6">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
           <span>
             BuilderScout by <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-zeno">Zeno</a> &times; <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-talent">Talent</a> &mdash; {new Date().getFullYear()}
