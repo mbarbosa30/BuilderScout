@@ -1,0 +1,1 @@
+ALTER TABLE "builder_snapshots" ADD COLUMN "twitter_followers" integer;

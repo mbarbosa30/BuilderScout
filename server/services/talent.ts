@@ -3,6 +3,7 @@ import type { InsertBuilder } from "@shared/schema";
 import { builders } from "@shared/schema";
 import { db } from "../db";
 import { eq } from "drizzle-orm";
+import { getUserByUsername } from "./twitter";
 
 const TALENT_API_BASE = "https://api.talentprotocol.com";
 const TALENT_FETCH_TIMEOUT = 10000;
@@ -97,6 +98,7 @@ export interface BuilderCredentials {
   talentBuilderRewardsUsd: number | null;
   farcasterFollowers: number | null;
   farcasterCasts: number | null;
+  twitterFollowers: number | null;
   ensOwnership: number | null;
   linkedinVerified: number | null;
   onchainWalletBalance: number | null;
@@ -539,6 +541,7 @@ export async function getBuilderCredentials(talentId: string): Promise<BuilderCr
     talentBuilderRewardsUsd: parseNum("talent_builder_rewards_total_usd"),
     farcasterFollowers: parseNum("farcaster_followers"),
     farcasterCasts: parseNum("farcaster_casts"),
+    twitterFollowers: null,
     ensOwnership: hasBooleanCred("ens_ownership"),
     linkedinVerified: hasBooleanCred("linkedin_verification"),
     onchainWalletBalance: sumAcrossAccounts("onchain_wallet_balance"),
@@ -549,6 +552,26 @@ export async function getBuilderCredentials(talentId: string): Promise<BuilderCr
 
   console.log(`[Talent] Credentials for ${talentId}: ghContribs=${result.githubTotalContributions}, ghStars=${result.githubStars}, fcFollowers=${result.farcasterFollowers}, onchainTx=${result.onchainTotalContractTx}, contracts=${result.onchainMainnetContractsDeployed}, rewards=$${result.talentBuilderRewardsUsd}, score=${result.builderScore}`);
   return result;
+}
+
+export async function getBuilderCredentialsWithTwitter(talentId: string, twitterHandle: string | null, previousTwitterFollowers?: number | null): Promise<BuilderCredentials> {
+  const creds = await getBuilderCredentials(talentId);
+  if (twitterHandle) {
+    try {
+      const twUser = await getUserByUsername(twitterHandle);
+      if (twUser) {
+        creds.twitterFollowers = twUser.followersCount;
+      } else if (previousTwitterFollowers != null) {
+        creds.twitterFollowers = previousTwitterFollowers;
+      }
+    } catch (twErr) {
+      console.log(`[Talent] Twitter follower fetch failed for ${twitterHandle}: ${twErr instanceof Error ? twErr.message : String(twErr)}`);
+      if (previousTwitterFollowers != null) {
+        creds.twitterFollowers = previousTwitterFollowers;
+      }
+    }
+  }
+  return creds;
 }
 
 export async function getScorersMetadata(): Promise<{ slug: string; name: string; description: string; finalized: boolean }[]> {
@@ -711,7 +734,9 @@ export async function discoverTopBuilders(
         if (!builder) return;
 
         try {
-          const creds = await getBuilderCredentials(profile.id);
+          const prevTwFollowers = (builder.credentials as Record<string, unknown> | null)?.twitterFollowers as number | null | undefined;
+          const twHandle = builder.builderCode ? builder.twitterHandle : null;
+          const creds = await getBuilderCredentialsWithTwitter(profile.id, twHandle, prevTwFollowers ?? null);
           await storage.updateBuilderCredentials(builder.id, creds);
         } catch (err: unknown) {
           const msg = err instanceof Error ? err.message : String(err);
@@ -853,7 +878,9 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
       if (!builder) return;
 
       try {
-        const creds = await getBuilderCredentials(profile.id);
+        const prevTwFollowers = (builder.credentials as Record<string, unknown> | null)?.twitterFollowers as number | null | undefined;
+        const twHandle = builder.builderCode ? builder.twitterHandle : null;
+        const creds = await getBuilderCredentialsWithTwitter(profile.id, twHandle, prevTwFollowers ?? null);
         await storage.updateBuilderCredentials(builder.id, creds);
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -1013,7 +1040,8 @@ export async function lookupAndSaveBuilder(twitterHandle: string): Promise<any> 
 
   if (profile?.id && !profile.id.startsWith("manual_")) {
     try {
-      const creds = await getBuilderCredentials(profile.id);
+      const twHandle = saved.builderCode ? twitterHandleResolved : null;
+      const creds = await getBuilderCredentialsWithTwitter(profile.id, twHandle);
       await storage.updateBuilderCredentials(saved.id, creds);
       console.log(`[Talent] Credentials saved for @${cleanHandle}`);
     } catch (err: any) {

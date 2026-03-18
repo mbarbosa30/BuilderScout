@@ -667,7 +667,9 @@ export async function registerRoutes(
       if (!builder.talentId || builder.talentId.startsWith("manual_")) {
         return res.status(400).json({ error: "Builder has no Talent Protocol profile" });
       }
-      const result = await talent.getBuilderCredentials(builder.talentId);
+      const prevTwFollowers = (builder.credentials as Record<string, unknown> | null)?.twitterFollowers as number | null | undefined;
+      const twHandle = builder.builderCode ? builder.twitterHandle : null;
+      const result = await talent.getBuilderCredentialsWithTwitter(builder.talentId, twHandle, prevTwFollowers ?? null);
       if (!result || Object.keys(result).length === 0) {
         return res.status(502).json({ error: "No credential data returned from Talent Protocol" });
       }

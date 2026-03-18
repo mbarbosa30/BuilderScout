@@ -208,7 +208,10 @@ interface BuilderSnapshot {
   githubStars: number | null;
   onchainContractTx: number | null;
   farcasterFollowers: number | null;
+  twitterFollowers: number | null;
 }
+
+type TrendMetricKey = "bqiScore" | "score" | "githubContributions" | "githubStars" | "farcasterFollowers" | "twitterFollowers" | "onchainContractTx";
 
 interface BuilderStatusData {
   percentiles: Record<string, number>;
@@ -1490,8 +1493,9 @@ export default function BuilderPortal() {
     if (!credentials) return null;
     const followers = getCredentialNum(credentials, "farcasterFollowers");
     const casts = getCredentialNum(credentials, "farcasterCasts");
-    if (followers == null && casts == null) return null;
-    return { followers, casts };
+    const twitterFollowers = getCredentialNum(credentials, "twitterFollowers");
+    if (followers == null && casts == null && twitterFollowers == null) return null;
+    return { followers, casts, twitterFollowers };
   })();
 
   const unreadCount = notificationsData?.unreadCount || 0;
@@ -2948,6 +2952,21 @@ export default function BuilderPortal() {
                             </div>
                           </div>
                         )}
+                        {socialCredentials?.twitterFollowers != null && (
+                          <div className="border border-border bg-background/50 p-3" data-testid="credential-twitter-followers">
+                            <div className="flex items-center gap-2 mb-1">
+                              <Twitter className="h-3.5 w-3.5 text-emerald-500/70" />
+                              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">X Followers</p>
+                            </div>
+                            <p className="font-mono text-lg font-semibold">{socialCredentials.twitterFollowers.toLocaleString()}</p>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <p className="font-mono text-[10px] text-muted-foreground/40">X / Twitter</p>
+                              {statusData?.percentiles.twitterFollowers != null && (
+                                <span className="font-mono text-[9px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500" data-testid="percentile-twitter-followers">{statusData.percentiles.twitterFollowers}th pctl</span>
+                              )}
+                            </div>
+                          </div>
+                        )}
                         {socialCredentials?.casts != null && (
                           <div className="border border-border bg-background/50 p-3" data-testid="credential-farcaster-casts">
                             <div className="flex items-center gap-2 mb-1">
@@ -2973,9 +2992,10 @@ export default function BuilderPortal() {
                           { label: "Talent Protocol", key: "score" as const, color: "#3b82f6" },
                           { label: "Contributions", key: "githubContributions" as const, color: "#f59e0b" },
                           { label: "Stars", key: "githubStars" as const, color: "#8b5cf6" },
-                          { label: "Followers", key: "farcasterFollowers" as const, color: "#ec4899" },
+                          { label: "FC Followers", key: "farcasterFollowers" as const, color: "#ec4899" },
+                          { label: "X Followers", key: "twitterFollowers" as const, color: "#1d9bf0" },
                           { label: "Contract Tx", key: "onchainContractTx" as const, color: "#06b6d4" },
-                        ].map(({ label, key, color }) => {
+                        ].map(({ label, key, color }: { label: string; key: TrendMetricKey; color: string }) => {
                           const points = snapshots.filter(s => s[key] != null).map(s => ({ date: new Date(s.snapshotAt), value: s[key] as number }));
                           if (points.length < 2) return null;
                           const values = points.map(p => p.value);

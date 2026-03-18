@@ -73,6 +73,7 @@ export async function captureBuilderSnapshot(builder: Builder, allBuilders?: Bui
     onchainActiveContracts: getCredNum(builder, "onchainActiveContracts"),
     farcasterFollowers: getCredNum(builder, "farcasterFollowers"),
     farcasterCasts: getCredNum(builder, "farcasterCasts"),
+    twitterFollowers: getCredNum(builder, "twitterFollowers"),
     bqiScore: bqiData.bqi,
     archetype: bqiData.archetype,
     tractionLevel: getTractionLevel(builder),

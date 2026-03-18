@@ -376,7 +376,10 @@ export function registerAuthRoutes(app: Express) {
             } catch {}
             let freshCreds = (existingByTalent.credentials as Record<string, unknown>) || {};
             try {
-              const creds = await talent.getBuilderCredentials(talentProfile.id);
+              const effectiveTwitterHandle = existingByTalent.builderCode
+                ? (refreshUpdates.twitterHandle ?? existingByTalent.twitterHandle)
+                : null;
+              const creds = await talent.getBuilderCredentialsWithTwitter(talentProfile.id, effectiveTwitterHandle);
               if (creds) freshCreds = { ...freshCreds, ...creds };
             } catch {}
             try {
@@ -823,6 +826,7 @@ function registerBuilderRoutes(app: Express) {
         contractTx: Math.round(percentileRank(pop.contractTx, getCredNumZero(builder, "onchainTotalContractTx")) * 100),
         contractsDeployed: Math.round(percentileRank(pop.contracts, getCredNumZero(builder, "onchainMainnetContractsDeployed")) * 100),
         followers: Math.round(percentileRank(pop.fcFollowers, getCredNumZero(builder, "farcasterFollowers")) * 100),
+        twitterFollowers: Math.round(percentileRank(pop.twFollowers, getCredNumZero(builder, "twitterFollowers")) * 100),
       };
 
       const successHandles = new Set<string>();
@@ -1180,7 +1184,9 @@ function registerBuilderRoutes(app: Express) {
         )?.name || builder.githubHandle;
 
         try {
-          credentials = await talent.getBuilderCredentials(talentProfile.id);
+          const twHandle = builder.builderCode ? twitterHandle : null;
+          const prevTwFollowers = (builder.credentials as Record<string, unknown> | null)?.twitterFollowers as number | null | undefined;
+          credentials = await talent.getBuilderCredentialsWithTwitter(talentProfile.id, twHandle, prevTwFollowers ?? null);
         } catch {}
 
         updateFields.talentId = talentProfile.id;

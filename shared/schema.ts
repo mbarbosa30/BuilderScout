@@ -169,6 +169,7 @@ export const builderSnapshots = pgTable("builder_snapshots", {
   onchainActiveContracts: integer("onchain_active_contracts"),
   farcasterFollowers: integer("farcaster_followers"),
   farcasterCasts: integer("farcaster_casts"),
+  twitterFollowers: integer("twitter_followers"),
   bqiScore: integer("bqi_score"),
   archetype: text("archetype"),
   tractionLevel: text("traction_level"),

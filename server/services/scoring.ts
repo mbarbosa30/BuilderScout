@@ -24,6 +24,7 @@ export interface PopulationArrays {
   ghFollowers: number[];
   fcFollowers: number[];
   fcCasts: number[];
+  twFollowers: number[];
   contracts: number[];
   contractTx: number[];
   activeContracts: number[];
@@ -60,6 +61,7 @@ export function buildPopulationArrays(allBuilders: Builder[]): PopulationArrays 
     ghFollowers: allBuilders.map(b => getCredNumZero(b, "githubFollowers")),
     fcFollowers: allBuilders.map(b => getCredNumZero(b, "farcasterFollowers")),
     fcCasts: allBuilders.map(b => getCredNumZero(b, "farcasterCasts")),
+    twFollowers: allBuilders.map(b => getCredNumZero(b, "twitterFollowers")),
     contracts: allBuilders.map(b => getCredNumZero(b, "onchainMainnetContractsDeployed")),
     contractTx: allBuilders.map(b => getCredNumZero(b, "onchainTotalContractTx")),
     activeContracts: allBuilders.map(b => getCredNumZero(b, "onchainActiveContracts")),
@@ -89,9 +91,10 @@ export function computeBqi(builder: Builder, pop: PopulationArrays): BqiResult {
   );
 
   const socialScore = (
-    percentileRank(pop.fcFollowers, getCredNumZero(builder, "farcasterFollowers")) * 0.40 +
-    percentileRank(pop.fcCasts, getCredNumZero(builder, "farcasterCasts")) * 0.25 +
-    percentileRank(pop.ghFollowers, getCredNumZero(builder, "githubFollowers")) * 0.20 +
+    percentileRank(pop.fcFollowers, getCredNumZero(builder, "farcasterFollowers")) * 0.30 +
+    percentileRank(pop.fcCasts, getCredNumZero(builder, "farcasterCasts")) * 0.20 +
+    percentileRank(pop.ghFollowers, getCredNumZero(builder, "githubFollowers")) * 0.15 +
+    percentileRank(pop.twFollowers, getCredNumZero(builder, "twitterFollowers")) * 0.20 +
     (builder.twitterHandle ? 0.15 : 0)
   );
 
