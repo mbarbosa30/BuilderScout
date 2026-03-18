@@ -44,6 +44,7 @@ async function main() {
 
     await client.query("DELETE FROM market_score_history");
     await client.query("DELETE FROM market_positions");
+    await client.query("DELETE FROM market_transactions");
     await client.query("DELETE FROM builder_market_stats");
     console.log("Cleared existing market data.");
 

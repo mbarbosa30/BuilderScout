@@ -2900,6 +2900,9 @@ export async function registerRoutes(
   app.post("/api/market/admin/reseed-all", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const totalScout = Number(req.body.totalScout) || 500_000;
+      if (totalScout <= 0 || !Number.isFinite(totalScout)) {
+        return res.status(400).json({ error: "totalScout must be a positive number" });
+      }
       const result = await talentMarket.adminReseedAll(totalScout);
       res.json({ message: "Market reseeded successfully", ...result });
     } catch (err: unknown) {
