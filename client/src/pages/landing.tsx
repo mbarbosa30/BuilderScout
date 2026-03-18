@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
-import { Loader2, AlertCircle, Sun, Moon, TrendingUp, TrendingDown, Wallet } from "lucide-react";
+import { Loader2, AlertCircle, Sun, Moon, TrendingUp, TrendingDown, Wallet, Flame, Lock } from "lucide-react";
 import { useAccount, useConnect, useDisconnect, useSignMessage } from "wagmi";
 import { injected } from "wagmi/connectors";
 
@@ -14,6 +14,14 @@ interface ScoutSummary {
   volume24h: number;
   liquidity: number;
   marketCap: number | null;
+}
+
+interface MarketOverview {
+  totalScoutLocked: number;
+  totalBuilders: number;
+  totalPositions: number;
+  topGainers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
+  topLosers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
 }
 
 function formatTickerUsd(val: number | null | undefined): string {
@@ -29,6 +37,13 @@ function formatTickerPrice(val: string | null | undefined): string {
   if (num < 0.0001) return `$${num.toExponential(2)}`;
   if (num < 1) return `$${num.toFixed(6)}`;
   return `$${num.toFixed(2)}`;
+}
+
+function formatScoutAmount(val: number | null | undefined): string {
+  if (val == null) return "—";
+  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M`;
+  if (val >= 1_000) return `${(val / 1_000).toFixed(1)}K`;
+  return val.toFixed(0);
 }
 
 function scrollTo(id: string) {
@@ -63,6 +78,16 @@ export default function Landing() {
       return res.json();
     },
     refetchInterval: 300000,
+  });
+
+  const { data: marketOverview } = useQuery<MarketOverview>({
+    queryKey: ["/api/market/overview"],
+    queryFn: async () => {
+      const res = await fetch("/api/market/overview");
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    refetchInterval: 120000,
   });
 
   const [mode, setMode] = useState<"login" | "register">(registrationOpen ? "register" : "login");
@@ -108,8 +133,8 @@ export default function Landing() {
         throw new Error(err.message || "Wallet verification failed");
       }
       await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
-    } catch (err: any) {
-      setWalletError(err.message || "Signing failed");
+    } catch (err: unknown) {
+      setWalletError(err instanceof Error ? err.message : "Signing failed");
     } finally {
       setIsSigning(false);
     }
@@ -139,8 +164,8 @@ export default function Landing() {
       } else {
         await login({ email, password });
       }
-    } catch (err: any) {
-      setError(err.message || "Something went wrong");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
     }
   }
 
@@ -150,6 +175,7 @@ export default function Landing() {
         <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
           <span className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="text-logo">BuilderScout</span>
           <div className="flex items-center gap-4">
+            <a href="/market" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-nav-market">Market</a>
             <button onClick={() => scrollTo("how-it-works")} className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-how-it-works">How It Works</button>
             <Button
               size="sm"
@@ -188,40 +214,44 @@ export default function Landing() {
       </nav>
 
       <main className="pt-14">
+        {/* Hero Section */}
         <section className="relative" data-testid="section-hero">
           <div className="max-w-5xl mx-auto px-6 py-28 md:py-40">
             <div className="max-w-3xl">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-8" data-testid="text-badge">Builders Infrastructure DeFi Primitive</p>
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-8" data-testid="text-badge">Builders Conviction Market &middot; DeFi Primitive</p>
               <h1 className="text-5xl md:text-[4.5rem] font-bold tracking-[-0.03em] leading-[1.05] mb-8" data-testid="text-headline">
-                Scout builders.<br />
-                Bootstrap tokenomics.<br />
-                <span className="font-mono text-primary">Empower missions.</span>
+                Back builders.<br />
+                Shape the market.<br />
+                <span className="font-mono text-primary">Earn together.</span>
               </h1>
               <p className="text-lg text-muted-foreground max-w-3xl mb-12 leading-relaxed" data-testid="text-subheadline">
-                Scout intelligence infrastructure that identifies great builders and triggers community-driven fair token launches. Unlocking new income streams and powering a collective builder success index.
+                Lock $SCOUT on the builders you believe in. Demand generates fees that fund their work. Supply burns reduce circulation — everyone holding benefits. One token, collective builder success.
               </p>
               <div className="flex items-center gap-4 mb-24">
                 <Button size="lg" onClick={() => scrollTo("auth")} className="h-12 px-8 font-mono text-sm uppercase tracking-[0.1em]" data-testid="button-hero-cta">
                   Get Started
                 </Button>
-                <button onClick={() => scrollTo("how-it-works")} className="h-12 px-4 font-mono text-sm uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors" data-testid="button-hero-learn">
+                <a href="/market" className="h-12 px-4 font-mono text-sm uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors inline-flex items-center" data-testid="button-hero-market">
+                  Enter Market
+                </a>
+                <button onClick={() => scrollTo("how-it-works")} className="h-12 px-4 font-mono text-sm uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="button-hero-learn">
                   Learn More
                 </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-4 sm:gap-0 font-mono text-sm border-t border-foreground/10 pt-6">
-                <div className="pr-4 sm:pr-8" data-testid="stat-scanning">
-                  <span className="text-xl sm:text-2xl font-bold text-foreground">Potential</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Based</span>
+                <div className="pr-4 sm:pr-8" data-testid="stat-conviction">
+                  <span className="text-xl sm:text-2xl font-bold text-foreground">Conviction</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Market</span>
                 </div>
                 <span className="text-foreground/20 mx-0 hidden sm:inline">|</span>
-                <div className="px-0 sm:px-8" data-testid="stat-launches">
-                  <span className="text-xl sm:text-2xl font-bold text-foreground">Fair</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Launch</span>
+                <div className="px-0 sm:px-8" data-testid="stat-analytics">
+                  <span className="text-xl sm:text-2xl font-bold text-foreground">Predictive</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Analytics</span>
                 </div>
                 <span className="text-foreground/20 mx-0 hidden sm:inline">|</span>
                 <div className="pl-0 sm:pl-8" data-testid="stat-scout">
-                  <a href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f" target="_blank" rel="noopener noreferrer" className="text-xl sm:text-2xl font-bold text-primary hover:underline">$SCOUT</a>
+                  <a href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f" target="_blank" rel="noopener noreferrer" className="text-xl sm:text-2xl font-bold text-primary hover:underline" data-testid="link-hero-scout-dex">$SCOUT</a>
                   <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground ml-2 sm:ml-3">Builder Index</span>
                 </div>
               </div>
@@ -229,69 +259,71 @@ export default function Landing() {
           </div>
         </section>
 
+        {/* Market + Platform Traction Stats */}
         <section className="border-t border-foreground/10" data-testid="section-traction">
           <div className="max-w-5xl mx-auto px-6 py-12 md:py-16">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6" data-testid="badge-traction">Platform Traction</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6" data-testid="badge-traction">Live Market</p>
             <div className="flex flex-wrap items-baseline gap-6 sm:gap-0 font-mono">
-              <div className="pr-6 sm:pr-10" data-testid="stat-builders-tracked">
+              <div className="pr-6 sm:pr-10" data-testid="stat-total-locked">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">SCOUT Locked</p>
+                <span className="text-2xl sm:text-3xl font-bold text-foreground">{formatScoutAmount(marketOverview?.totalScoutLocked)}</span>
+              </div>
+              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <div className="px-0 sm:px-10" data-testid="stat-active-builders">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Active Builders</p>
+                <span className="text-2xl sm:text-3xl font-bold text-foreground">{marketOverview?.totalBuilders ?? "—"}</span>
+              </div>
+              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <div className="px-0 sm:px-10" data-testid="stat-positions">
+                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Active Positions</p>
+                <span className="text-2xl sm:text-3xl font-bold text-foreground">{marketOverview?.totalPositions ?? "—"}</span>
+              </div>
+              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
+              <div className="pl-0 sm:pl-10" data-testid="stat-builders-tracked">
                 <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Builders Tracked</p>
                 <span className="text-2xl sm:text-3xl font-bold text-foreground">{platformStats?.buildersTracked ?? "—"}</span>
-              </div>
-              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
-              <div className="px-0 sm:px-10" data-testid="stat-builder-codes">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Builder Codes</p>
-                <span className="text-2xl sm:text-3xl font-bold text-foreground">{platformStats?.builderCodes ?? "—"}</span>
-              </div>
-              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
-              <div className="px-0 sm:px-10" data-testid="stat-tokens-launched">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Tokens Launched</p>
-                <span className="text-2xl sm:text-3xl font-bold text-foreground">{platformStats?.tokensLaunched ?? "—"}</span>
-              </div>
-              <span className="text-foreground/20 hidden sm:inline self-center">|</span>
-              <div className="pl-0 sm:pl-10" data-testid="stat-verified-agents">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Verified Agents</p>
-                <span className="text-2xl sm:text-3xl font-bold text-foreground">{platformStats?.verifiedAgents ?? "—"}</span>
               </div>
             </div>
           </div>
         </section>
 
+        {/* How It Works */}
         <section id="how-it-works" className="border-t border-foreground/10" data-testid="section-how-it-works">
           <div className="max-w-5xl mx-auto px-6 py-20 md:py-28">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-how-it-works">Pipeline</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-how-it-works">The Loop</p>
             <h2 className="text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-how-title">
-              From builder to self-sustainable
+              From conviction to builder success
             </h2>
             <p className="text-muted-foreground max-w-lg mb-16" data-testid="text-how-description">
-              Five steps. Potential-based. Community-driven.
+              A market where backing builders creates their sustainability — and reduces supply for everyone.
             </p>
 
             <div className="space-y-0">
               {[
                 {
                   step: "01",
-                  title: "Scout",
+                  title: "Discover",
                   description: "BuilderScout surfaces builders on X who are shipping real projects. Reputation verified through Talent Protocol credentials and onchain activity — not follower counts.",
                 },
                 {
                   step: "02",
                   title: "Evaluate",
-                  description: "Deep review of code quality, builder reputation, community engagement, and project traction. Potential-based — only genuine builders qualify.",
+                  description: "Predictive analytics score each builder's trajectory. The Talent Radar measures code output, onchain deployments, social growth, and consistency — identifying high-potential builders before the crowd.",
                 },
                 {
                   step: "03",
-                  title: "Launch",
-                  description: "Community-driven fair token launch through Bankr. The builder gets a tradeable token and an ongoing income stream from trading fees from day one.",
+                  title: "Lock Conviction",
+                  description: "Lock $SCOUT on the builders you believe in. You receive shares priced by a bonding curve — early conviction is rewarded. A 1% fee on every lock flows directly to the builder as income.",
                 },
                 {
                   step: "04",
-                  title: "Support",
-                  description: "Community supports the builder by participating. The market reacts in real-time to innovation and growth. Trading fees flow continuously — builders become self-sustainable.",
+                  title: "Earn From Growth",
+                  description: "As more people share your conviction, the builder's share price rises. Trading fees flow continuously to the builder — turning market participation into sustainable income for the people actually building.",
                 },
                 {
                   step: "05",
-                  title: "Graduate",
-                  description: "Tokens that prove real traction graduate to Coinbase Token Manager for enterprise-grade vesting, community airdrops, and $SCOUT LP pairing — connecting every successful builder to the broader ecosystem.",
+                  title: "Unlock & Burn",
+                  description: "When you unlock, 1% of the returned $SCOUT is permanently burned — reducing total supply. Every exit makes remaining $SCOUT scarcer. Demand funds builders, supply reduction benefits holders.",
                 },
               ].map((item) => (
                 <div key={item.step} className="border-t border-foreground/10 py-8 flex items-start gap-8 md:gap-12" data-testid={`card-step-${item.step}`}>
@@ -306,54 +338,111 @@ export default function Landing() {
           </div>
         </section>
 
+        {/* Economic Flywheel */}
+        <section className="border-t border-foreground/10" data-testid="section-flywheel">
+          <div className="max-w-5xl mx-auto px-6 py-20 md:py-28">
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-flywheel">DeFi Primitive</p>
+            <h2 className="text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-flywheel-title">
+              Demand funds builders. Supply burns benefit everyone.
+            </h2>
+            <p className="text-muted-foreground max-w-2xl mb-16" data-testid="text-flywheel-description">
+              $SCOUT creates a natural flywheel where the only way to support a builder is to add demand, and the only way to exit reduces supply. No inflation. No emissions. Pure conviction economics.
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-0">
+              <div className="border-t border-foreground/10 py-8 pr-8" data-testid="card-flywheel-demand">
+                <div className="flex items-center gap-2 mb-3">
+                  <Lock className="h-4 w-4 text-emerald-500" />
+                  <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500">Demand Side — Lock</span>
+                </div>
+                <h3 className="text-sm font-semibold mb-2">Backing builders creates their income</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  When you lock $SCOUT on a builder, you pay a 1% fee that goes directly to the builder as income. The more people lock, the higher the share price — and the stronger the signal that the builder is valued. Builders are incentivized to keep shipping because their income depends on sustained conviction.
+                </p>
+              </div>
+              <div className="border-t border-foreground/10 py-8 pr-8" data-testid="card-flywheel-supply">
+                <div className="flex items-center gap-2 mb-3">
+                  <Flame className="h-4 w-4 text-orange-500" />
+                  <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500">Supply Side — Burn</span>
+                </div>
+                <h3 className="text-sm font-semibold mb-2">Every unlock permanently reduces supply</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  When you unlock and sell shares, 1% of the returned $SCOUT is permanently burned. This means every exit makes the remaining supply scarcer. Holders who maintain conviction benefit from reduced circulation. The net effect: only genuine, sustained conviction stays in the system.
+                </p>
+              </div>
+            </div>
+
+            <div className="border-t border-foreground/10 mt-0 pt-8">
+              <div className="grid grid-cols-3 gap-6 text-center font-mono">
+                <div data-testid="stat-fee-builder">
+                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Builder Fee</p>
+                  <span className="text-2xl font-bold text-emerald-500">1%</span>
+                  <p className="text-[10px] text-muted-foreground mt-1">on every lock</p>
+                </div>
+                <div data-testid="stat-fee-burn">
+                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Burn Rate</p>
+                  <span className="text-2xl font-bold text-orange-500">1%</span>
+                  <p className="text-[10px] text-muted-foreground mt-1">on every unlock</p>
+                </div>
+                <div data-testid="stat-fee-swap">
+                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Swap Fee</p>
+                  <span className="text-2xl font-bold text-foreground">1%</span>
+                  <p className="text-[10px] text-muted-foreground mt-1">57% to builders</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Capabilities */}
         <section id="features" className="border-t border-foreground/10" data-testid="section-features">
           <div className="max-w-5xl mx-auto px-6 py-20 md:py-28">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-features">Capabilities</p>
             <h2 className="text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-16" data-testid="text-features-title">
-              Built for builders
+              Intelligence meets conviction
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-0">
               {[
                 {
-                  label: "LAUNCHES",
-                  title: "Fair Community Launches",
-                  description: "Promising builders get community-driven fair token launches through Bankr. No presale, no insiders — just builders and their communities.",
+                  label: "CONVICTION",
+                  title: "Builder Conviction Market",
+                  description: "Lock $SCOUT on builders you believe in. Share prices reflect collective belief via bonding curves. The market becomes the signal — rewarding early conviction and sustained backing.",
                 },
                 {
-                  label: "PAIRING",
-                  title: "$SCOUT Ecosystem",
-                  description: "Successful launches are paired with $SCOUT, powering performance correlation and exposure to a builders treasury through an index.",
+                  label: "ANALYTICS",
+                  title: "Talent Radar Predictions",
+                  description: "AI-powered predictive scoring measures code output, onchain deployments, social growth, and consistency. Identify high-potential builders before the market catches up.",
+                },
+                {
+                  label: "TRENDS",
+                  title: "Builder Trend Measurement",
+                  description: "Sparklines, leaderboard dynamics, market divergence analysis, and heatmaps. Track momentum shifts in real-time across the entire builder ecosystem.",
+                },
+                {
+                  label: "BURNS",
+                  title: "Deflationary Supply",
+                  description: "1% of $SCOUT is permanently burned on every unlock. No inflation, no emissions — the supply only ever decreases. Long-term holders benefit from natural scarcity.",
+                },
+                {
+                  label: "FEES",
+                  title: "Builder Income Stream",
+                  description: "1% fee on every lock flows directly to the builder. Trading fees generate ongoing income — builders become self-sustainable through community conviction, not grants.",
+                },
+                {
+                  label: "INDEX",
+                  title: "$SCOUT Builder Index",
+                  description: "One token, exposure to the entire builder ecosystem. Graduated builder tokens are paired with $SCOUT in LP pools — connecting every success back to the collective.",
                 },
                 {
                   label: "REPUTATION",
                   title: "Potential-Based Scoring",
-                  description: "Real credentials, real code, real engagement. Talent Protocol reputation and onchain activity — not vanity metrics or follower counts.",
-                },
-                {
-                  label: "FEES",
-                  title: "Builder Sustainability",
-                  description: "Trading fees flow back to builders initiatives. Every trade supports the mission — turning innovation into community-driven income streams.",
-                },
-                {
-                  label: "AI",
-                  title: "Quality-Gated",
-                  description: "AI evaluation protects builders and community. Only genuine projects with real traction qualify — maintaining trust in the ecosystem.",
-                },
-                {
-                  label: "MARKET",
-                  title: "Real-Time Signal",
-                  description: "Price and volume reflect builder innovation, growth, and community engagement in real-time. The market becomes the feedback loop.",
+                  description: "Talent Protocol reputation, GitHub activity, onchain deployments, and Farcaster presence. Real credentials, real code — not vanity metrics or follower counts.",
                 },
                 {
                   label: "ONCHAIN",
                   title: "ERC-8021 Builder Codes",
-                  description: "Every transaction carries builder attribution via Base Builder Codes. Fully onchain identity — linking trading activity directly to the builders who earn it.",
-                },
-                {
-                  label: "LIFECYCLE",
-                  title: "Token Manager Integration",
-                  description: "Graduated tokens enter Coinbase Token Manager for enterprise-grade vesting schedules, community airdrops to thousands of supporters, and compliance-ready distribution.",
+                  description: "Every transaction carries builder attribution via Base Builder Codes. Fully onchain identity — linking trading activity directly to the builders who earn from it.",
                 },
               ].map((feature, i) => (
                 <div key={i} className="border-t border-foreground/10 py-6 pr-8" data-testid={`card-feature-${i}`}>
@@ -366,17 +455,27 @@ export default function Landing() {
           </div>
         </section>
 
+        {/* $SCOUT Live Metrics */}
         <section className="border-t border-foreground/10" data-testid="section-scout-metrics">
           <div className="max-w-5xl mx-auto px-6 py-12 md:py-16">
             <div className="flex items-center justify-between mb-6">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-metrics">$SCOUT Live</p>
-              <a
-                href="/scout"
-                className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
-                data-testid="link-metrics-scout-analytics"
-              >
-                Analytics &rarr;
-              </a>
+              <div className="flex items-center gap-4">
+                <a
+                  href="/market"
+                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+                  data-testid="link-metrics-conviction-market"
+                >
+                  Conviction Market &rarr;
+                </a>
+                <a
+                  href="/scout"
+                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+                  data-testid="link-metrics-scout-analytics"
+                >
+                  Analytics &rarr;
+                </a>
+              </div>
             </div>
             <div className="flex flex-wrap items-baseline gap-6 sm:gap-0 font-mono">
               <div className="pr-6 sm:pr-10" data-testid="stat-scout-price">
@@ -386,7 +485,7 @@ export default function Landing() {
                     {scoutSummary ? formatTickerPrice(scoutSummary.price) : "—"}
                   </span>
                   {scoutSummary?.priceChange24h != null && (
-                    <span className={`text-xs font-medium inline-flex items-center gap-0.5 ${scoutSummary.priceChange24h >= 0 ? "text-green-600" : "text-red-600"}`}>
+                    <span className={`text-xs font-medium inline-flex items-center gap-0.5 ${scoutSummary.priceChange24h >= 0 ? "text-green-600" : "text-red-600"}`} data-testid="text-scout-price-change">
                       {scoutSummary.priceChange24h >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
                       {scoutSummary.priceChange24h >= 0 ? "+" : ""}{scoutSummary.priceChange24h.toFixed(1)}%
                     </span>
@@ -412,6 +511,7 @@ export default function Landing() {
           </div>
         </section>
 
+        {/* Auth Section */}
         <section id="auth" className="border-t border-foreground/10" data-testid="section-auth">
           <div className="max-w-5xl mx-auto px-6 py-20 md:py-28">
             <div className="max-w-sm mx-auto">
@@ -453,7 +553,7 @@ export default function Landing() {
                     </Button>
                     <p className="text-[11px] text-muted-foreground text-center leading-relaxed" data-testid="text-talent-recommendation">
                       We recommend setting up your{" "}
-                      <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground transition-colors">
+                      <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground transition-colors" data-testid="link-talent-protocol">
                         Talent Protocol
                       </a>{" "}
                       profile first. Your builder score and credentials will be auto-linked on sign-in.
@@ -573,7 +673,7 @@ export default function Landing() {
       <footer className="border-t border-foreground/10 py-6">
         <div className="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
           <span>
-            BuilderScout by <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors">Zeno</a> &times; <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors">Talent</a> &mdash; {new Date().getFullYear()}
+            BuilderScout by <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-zeno">Zeno</a> &times; <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-talent">Talent</a> &mdash; {new Date().getFullYear()}
           </span>
           <div className="flex items-center gap-4">
             <a href="https://x.com/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-x">X</a>
