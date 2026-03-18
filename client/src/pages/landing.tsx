@@ -746,7 +746,7 @@ export default function Landing() {
         {/* Auth Section */}
         <section id="auth" className="border-t border-foreground/15" data-testid="section-auth">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
-            <div className="max-w-md mx-auto">
+            <div>
               <div className="text-center mb-8">
                 <h2 className="text-2xl font-bold tracking-[-0.02em] mb-2" data-testid="text-auth-heading">
                   Join as a Builder
@@ -758,15 +758,15 @@ export default function Landing() {
 
               <div className="mb-6 border border-border bg-card p-5" data-testid="section-get-started-guide">
                 <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Recommended Path</p>
-                <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   {[
-                    { step: "1", title: "Build your Talent Protocol profile", desc: "Create your profile at talent.app and connect your wallet there. A strong profile improves your builder score and unlocks credentials.", url: "https://www.talent.app" },
-                    { step: "2", title: "Connect here with that wallet", desc: "Sign in with the same wallet linked to your Talent profile. Your score, credentials, and builder code are auto-linked on sign-in." },
-                    { step: "3", title: "Create your builder code", desc: "Your ERC-8021 builder code is auto-generated when you sign in with a Talent-linked wallet. It enables onchain fee attribution for every trade." },
-                    { step: "4", title: "Add projects & link tokens", desc: "List the projects you're building and connect deployed tokens. This enriches your profile, enables analytics, and tracks trading fees and earnings." },
+                    { step: "1", title: "Build your Talent Protocol profile", desc: "Create your profile at talent.app and connect your wallet.", url: "https://www.talent.app" },
+                    { step: "2", title: "Connect here with that wallet", desc: "Sign in here with the same wallet. Your score and credentials link automatically." },
+                    { step: "3", title: "Create your builder code", desc: "Auto-generated on sign-in with a Talent-linked wallet." },
+                    { step: "4", title: "Add projects & link tokens", desc: "Add your projects and deployed tokens to enrich your profile." },
                   ].map((item) => (
-                    <div key={item.step} className="flex items-start gap-3" data-testid={`guide-step-${item.step}`}>
-                      <span className="font-mono text-sm font-bold text-emerald-500 shrink-0 w-5 text-center mt-0.5">{item.step}</span>
+                    <div key={item.step} className="border border-border/50 rounded-md p-3 flex flex-col gap-2" data-testid={`guide-step-${item.step}`}>
+                      <span className="font-mono text-sm font-bold text-emerald-500">{item.step}</span>
                       <div className="min-w-0">
                         <p className="text-sm font-medium">
                           {item.title}
@@ -776,7 +776,7 @@ export default function Landing() {
                             </a>
                           )}
                         </p>
-                        <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{item.desc}</p>
+                        <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{item.desc}</p>
                       </div>
                     </div>
                   ))}
