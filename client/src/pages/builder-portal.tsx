@@ -664,13 +664,13 @@ export default function BuilderPortal() {
 
   const profileId = profile?.id;
 
-  const { data: marketStats } = useQuery<{ normalizedScore: number } | null>({
+  const { data: marketStats } = useQuery<{ normalizedScore: number; backersCount: number; totalScoutLocked: number; sharePrice: number } | null>({
     queryKey: ["/api/public/builders", profileId, "profile", "marketStats"],
     queryFn: async () => {
       if (!profileId) throw new Error("No profile ID");
       const res = await fetch(`/api/public/builders/${profileId}/profile`);
       if (!res.ok) throw new Error("Failed to fetch public profile");
-      const json = await res.json() as { marketStats?: { normalizedScore: number } | null };
+      const json = await res.json() as { marketStats?: { normalizedScore: number; backersCount: number; totalScoutLocked: number; sharePrice: number } | null };
       return json.marketStats ?? null;
     },
     enabled: !!profileId,
@@ -761,9 +761,13 @@ export default function BuilderPortal() {
       if (!res.ok) return [];
       return res.json();
     },
-    enabled: activeTab === "market" || activeTab === "dashboard" || activeTab === "scores",
+    enabled: activeTab === "market" || activeTab === "dashboard" || activeTab === "scores" || activeTab === "profile",
     staleTime: 60_000,
   });
+
+  const myMarketRank = profileId && marketLeaderboard.length > 0
+    ? marketLeaderboard.findIndex(e => e.builder.id === profileId) + 1
+    : null;
 
   const { data: marketOverview } = useQuery<MarketOverview>({
     queryKey: ["/api/market/overview"],
@@ -1686,8 +1690,8 @@ export default function BuilderPortal() {
                         <p className="text-2xl font-bold font-mono">{marketStats?.normalizedScore != null ? marketStats.normalizedScore.toFixed(1) : "—"}</p>
                       </div>
                       <div data-testid="stat-rank">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Rank</p>
-                        <p className="text-2xl font-bold font-mono">{profile.rankPosition ? `#${profile.rankPosition}` : "—"}</p>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Rank</p>
+                        <p className="text-2xl font-bold font-mono">{myMarketRank && myMarketRank > 0 ? `#${myMarketRank}` : "—"}</p>
                       </div>
                       <div data-testid="stat-verified">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Wallet</p>
@@ -2121,14 +2125,18 @@ export default function BuilderPortal() {
                         </div>
                       )}
 
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-4 border-t border-foreground/10">
-                        <div className="border border-border p-3" data-testid="stat-profile-market-score">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Score</p>
-                          <p className="font-mono text-lg font-bold">{marketStats?.normalizedScore != null ? marketStats.normalizedScore.toFixed(1) : "—"}</p>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-foreground/10">
+                        <div className="border border-border p-3" data-testid="stat-profile-backers">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Backers</p>
+                          <p className="font-mono text-lg font-bold">{marketStats?.backersCount ?? "—"}</p>
+                        </div>
+                        <div className="border border-border p-3" data-testid="stat-profile-locked">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">SCOUT Locked</p>
+                          <p className="font-mono text-lg font-bold">{marketStats?.totalScoutLocked != null ? Math.round(marketStats.totalScoutLocked).toLocaleString() : "—"}</p>
                         </div>
                         <div className="border border-border p-3" data-testid="stat-profile-rank">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Rank</p>
-                          <p className="font-mono text-lg font-bold">{profile.rankPosition ? `#${profile.rankPosition}` : "—"}</p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Rank</p>
+                          <p className="font-mono text-lg font-bold">{myMarketRank && myMarketRank > 0 ? `#${myMarketRank}` : "—"}</p>
                         </div>
                         <div className="border border-border p-3" data-testid="stat-profile-verified">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Human Verified</p>
