@@ -638,7 +638,7 @@ export default function ScoutPage() {
       <ScoutSwapDialog open={swapOpen} onClose={() => setSwapOpen(false)} />
 
       <main className="max-w-5xl w-full mx-auto px-4 py-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Flame className="h-4 w-4 text-primary shrink-0" />
             <h1 className="font-mono text-xs uppercase tracking-[0.2em] font-semibold shrink-0">$SCOUT Analytics</h1>
