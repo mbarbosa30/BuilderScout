@@ -418,10 +418,10 @@ function HeatMapGrid({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
             title={`${entry.builder.displayName}: score ${entry.stats.normalizedScore.toFixed(1)} · ratio ${Math.max(0.01, entry.stats.normalizedScore / 100).toFixed(4)}`}
             data-testid={`heatmap-cell-${entry.builder.id}`}
           >
-            <span className="font-mono text-[9px] text-white/80 truncate px-1">
-              {entry.builder.displayName.slice(0, 8)}
+            <span className="font-mono text-[8px] sm:text-[9px] text-white/80 truncate px-0.5 sm:px-1">
+              {entry.builder.displayName.slice(0, 6)}
             </span>
-            <div className="absolute -top-8 left-1/2 -translate-x-1/2 hidden group-hover:block bg-background border border-foreground/10 px-2 py-1 rounded text-xs font-mono whitespace-nowrap z-10">
+            <div className="absolute -top-8 left-1/2 -translate-x-1/2 hidden group-hover:block bg-background border border-foreground/10 px-2 py-1 rounded text-xs font-mono whitespace-nowrap z-10 pointer-events-none">
               {entry.builder.displayName}: score {entry.stats.normalizedScore.toFixed(1)} · unit ratio {Math.max(0.01, entry.stats.normalizedScore / 100).toFixed(4)}
             </div>
           </div>
@@ -434,8 +434,8 @@ function HeatMapGrid({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
 function ScoutFlowView({ overview }: { overview: MarketOverview | undefined }) {
   if (!overview) return null;
   return (
-    <div className="grid grid-cols-2 gap-4">
-      <div className={`${CHART_BG} p-4`}>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className={`${CHART_BG} p-3 sm:p-4`}>
         <div className="flex items-center gap-2 mb-3">
           <ArrowUpRight className="h-4 w-4 text-green-500" />
           <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground/60">Top Gainers</p>
@@ -443,14 +443,14 @@ function ScoutFlowView({ overview }: { overview: MarketOverview | undefined }) {
         <div className="space-y-2">
           {overview.topGainers.map((g, i) => (
             <div key={g.builderId} className="flex items-center justify-between" data-testid={`text-gainer-${g.builderId}`}>
-              <span className="font-mono text-xs">{g.displayName}</span>
-              <span className="font-mono text-xs font-medium text-green-500">{g.normalizedScore.toFixed(1)}</span>
+              <span className="font-mono text-xs truncate mr-2">{g.displayName}</span>
+              <span className="font-mono text-xs font-medium text-green-500 shrink-0">{g.normalizedScore.toFixed(1)}</span>
             </div>
           ))}
           {overview.topGainers.length === 0 && <p className="font-mono text-xs text-muted-foreground/40">No data</p>}
         </div>
       </div>
-      <div className={`${CHART_BG} p-4`}>
+      <div className={`${CHART_BG} p-3 sm:p-4`}>
         <div className="flex items-center gap-2 mb-3">
           <ArrowDownRight className="h-4 w-4 text-red-500" />
           <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground/60">Lowest Ranked</p>
@@ -458,8 +458,8 @@ function ScoutFlowView({ overview }: { overview: MarketOverview | undefined }) {
         <div className="space-y-2">
           {overview.topLosers.map((g, i) => (
             <div key={g.builderId} className="flex items-center justify-between" data-testid={`text-loser-${g.builderId}`}>
-              <span className="font-mono text-xs">{g.displayName}</span>
-              <span className="font-mono text-xs font-medium text-red-500">{g.normalizedScore.toFixed(1)}</span>
+              <span className="font-mono text-xs truncate mr-2">{g.displayName}</span>
+              <span className="font-mono text-xs font-medium text-red-500 shrink-0">{g.normalizedScore.toFixed(1)}</span>
             </div>
           ))}
           {overview.topLosers.length === 0 && <p className="font-mono text-xs text-muted-foreground/40">No data</p>}
