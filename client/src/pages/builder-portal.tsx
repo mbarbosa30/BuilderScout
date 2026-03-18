@@ -552,7 +552,8 @@ function PipelineIndicator({ status }: { status: PipelineStatus }) {
 
   return (
     <div data-testid="pipeline-indicator">
-      <div className="flex items-center gap-0 w-full">
+      {/* Horizontal pipeline - desktop */}
+      <div className="hidden sm:flex items-center gap-0 w-full">
         {steps.map((step, i) => {
           const isComplete = status[step.key];
           const isActive = i === activeIndex && isComplete;
@@ -564,6 +565,24 @@ function PipelineIndicator({ status }: { status: PipelineStatus }) {
               </div>
               {i < steps.length - 1 && (
                 <div className={`h-[2px] w-full min-w-2 mt-[-14px] ${status[steps[i + 1].key] ? "bg-green-500" : "bg-muted-foreground/15"}`} />
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {/* Vertical pipeline - mobile */}
+      <div className="sm:hidden space-y-0">
+        {steps.map((step, i) => {
+          const isComplete = status[step.key];
+          const isActive = i === activeIndex && isComplete;
+          return (
+            <div key={step.key}>
+              <div className="flex items-center gap-3">
+                <div className={`h-3 w-3 shrink-0 border-2 transition-colors ${isComplete ? "bg-green-500 border-green-500" : "bg-transparent border-muted-foreground/30"} ${isActive ? "ring-2 ring-green-500/30" : ""}`} />
+                <span className={`font-mono text-[10px] uppercase tracking-[0.05em] ${isComplete ? "text-foreground" : "text-muted-foreground/50"}`}>{step.label}</span>
+              </div>
+              {i < steps.length - 1 && (
+                <div className={`w-[2px] h-4 ml-[5px] ${status[steps[i + 1].key] ? "bg-green-500" : "bg-muted-foreground/15"}`} />
               )}
             </div>
           );
@@ -2954,8 +2973,46 @@ export default function BuilderPortal() {
                         <p className="text-xs text-muted-foreground/60 mt-1">Builders need a builder code to appear in the conviction market.</p>
                       </div>
                     ) : (
-                      <div className="overflow-x-auto -mx-4 sm:mx-0">
-                        <table className="w-full text-xs font-mono min-w-[640px]" data-testid="table-market-stock">
+                      <div>
+                      <div className="sm:hidden space-y-2" data-testid="cards-market-mobile">
+                        {sortedLeaderboard.map((entry, idx) => {
+                          const priceChange = entry.priceChange24h ?? 0;
+                          const isPositive = priceChange >= 0;
+                          return (
+                            <button
+                              key={entry.stats.builderId}
+                              onClick={() => setPortalLockTarget({ builderId: entry.stats.builderId, name: entry.builder.displayName, sharePrice: entry.stats.sharePrice, normalizedScore: entry.stats.normalizedScore })}
+                              className="w-full text-left border border-foreground/10 p-3 hover:bg-foreground/[0.02] transition-colors"
+                              data-testid={`card-market-builder-mobile-${entry.stats.builderId}`}
+                            >
+                              <div className="flex items-center gap-2.5 mb-2">
+                                <span className="font-mono text-xs text-muted-foreground/40 w-5 shrink-0">{idx + 1}</span>
+                                {entry.builder.imageUrl ? (
+                                  <img src={entry.builder.imageUrl} alt="" className="h-7 w-7 rounded-full object-cover shrink-0" />
+                                ) : (
+                                  <div className="h-7 w-7 rounded-full bg-emerald-500/20 flex items-center justify-center text-[9px] font-bold text-emerald-500 shrink-0">{entry.builder.displayName.charAt(0)}</div>
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-mono text-sm font-medium truncate" data-testid={`text-builder-name-mobile-${entry.stats.builderId}`}>{entry.builder.displayName}</p>
+                                  {entry.builder.builderCode && <p className="text-[9px] text-muted-foreground/60 font-mono tracking-wider">{entry.builder.builderCode}</p>}
+                                </div>
+                                <span className="text-emerald-500 font-mono font-semibold text-sm">{entry.stats.normalizedScore.toFixed(1)}</span>
+                              </div>
+                              <div className="flex items-center justify-between pl-[30px] font-mono text-[11px]">
+                                <span className="text-muted-foreground/60">{entry.stats.sharePrice.toFixed(3)}</span>
+                                <span className={`font-medium ${isPositive ? "text-emerald-500" : "text-red-400"}`}>
+                                  {isPositive ? "+" : ""}{priceChange.toFixed(1)}%
+                                </span>
+                                <span className="text-muted-foreground/60">{Math.round(entry.stats.totalScoutLocked).toLocaleString()} locked</span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Desktop table layout */}
+                      <div className="hidden sm:block overflow-x-auto">
+                        <table className="w-full text-xs font-mono" data-testid="table-market-stock">
                           <thead>
                             <tr className="border-b border-foreground/10">
                               <th className="text-left py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium w-8">#</th>
@@ -3018,6 +3075,7 @@ export default function BuilderPortal() {
                             })}
                           </tbody>
                         </table>
+                      </div>
                       </div>
                     )}
                   </section>
@@ -3865,17 +3923,17 @@ export default function BuilderPortal() {
       </div>
 
       {portalLockTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="dialog-portal-lock">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-portal-lock">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setPortalLockTarget(null)} />
-          <div className="relative w-full max-w-md mx-4 bg-background border border-foreground/10 rounded-lg shadow-xl">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+          <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0">
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                 <Lock className="h-4 w-4 text-emerald-500" />
                 Lock SCOUT on {portalLockTarget.name}
               </h3>
               <button onClick={() => setPortalLockTarget(null)} className="text-muted-foreground hover:text-foreground" data-testid="button-close-portal-lock">×</button>
             </div>
-            <div className="p-4 space-y-4">
+            <div className="p-4 space-y-4 overflow-y-auto pb-[env(safe-area-inset-bottom,16px)]">
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-foreground/[0.02] border border-foreground/8 p-3">
                   <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Unit Price</p>
@@ -3935,29 +3993,29 @@ export default function BuilderPortal() {
       )}
 
       {portalUnlockTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="dialog-portal-unlock">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-portal-unlock">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setPortalUnlockTarget(null)} />
-          <div className="relative w-full max-w-md mx-4 bg-background border border-foreground/10 rounded-lg shadow-xl">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+          <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0">
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                 <Unlock className="h-4 w-4 text-amber-500" />
                 Unlock from {portalUnlockTarget.name}
               </h3>
               <button onClick={() => setPortalUnlockTarget(null)} className="text-muted-foreground hover:text-foreground" data-testid="button-close-portal-unlock">×</button>
             </div>
-            <div className="p-4 space-y-4">
-              <div className="grid grid-cols-3 gap-3">
-                <div className="bg-foreground/[0.02] border border-foreground/8 p-3">
-                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Your Units</p>
-                  <p className="font-mono text-sm font-semibold">{portalUnlockTarget.shares.toFixed(2)}</p>
+            <div className="p-4 space-y-4 overflow-y-auto pb-[env(safe-area-inset-bottom,16px)]">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                <div className="bg-foreground/[0.02] border border-foreground/8 p-2 sm:p-3">
+                  <p className="font-mono text-[9px] sm:text-[10px] text-muted-foreground/60 uppercase">Your Units</p>
+                  <p className="font-mono text-xs sm:text-sm font-semibold">{portalUnlockTarget.shares.toFixed(2)}</p>
                 </div>
-                <div className="bg-foreground/[0.02] border border-foreground/8 p-3">
-                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Value</p>
-                  <p className="font-mono text-sm font-semibold">{portalUnlockTarget.currentValue.toFixed(2)}</p>
+                <div className="bg-foreground/[0.02] border border-foreground/8 p-2 sm:p-3">
+                  <p className="font-mono text-[9px] sm:text-[10px] text-muted-foreground/60 uppercase">Value</p>
+                  <p className="font-mono text-xs sm:text-sm font-semibold">{portalUnlockTarget.currentValue.toFixed(2)}</p>
                 </div>
-                <div className="bg-foreground/[0.02] border border-foreground/8 p-3">
-                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">P&L</p>
-                  <p className={`font-mono text-sm font-semibold ${portalUnlockTarget.pnl >= 0 ? "text-green-500" : "text-red-500"}`}>
+                <div className="bg-foreground/[0.02] border border-foreground/8 p-2 sm:p-3">
+                  <p className="font-mono text-[9px] sm:text-[10px] text-muted-foreground/60 uppercase">P&L</p>
+                  <p className={`font-mono text-xs sm:text-sm font-semibold truncate ${portalUnlockTarget.pnl >= 0 ? "text-green-500" : "text-red-500"}`}>
                     {portalUnlockTarget.pnl >= 0 ? "+" : ""}{portalUnlockTarget.pnl.toFixed(2)}
                   </p>
                 </div>
