@@ -19,6 +19,7 @@ import { Loader2 } from "lucide-react";
 const BuilderPortal = React.lazy(() => import("@/pages/builder-portal"));
 const TalentMarketPage = React.lazy(() => import("@/pages/talent-market"));
 const BuilderProfilePage = React.lazy(() => import("@/pages/builder-profile"));
+const WhitepaperPage = React.lazy(() => import("@/pages/whitepaper"));
 
 const GRID_DARK = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M 48 0 L 0 0 0 48' fill='none' stroke='rgba(255,255,255,0.03)' stroke-width='1'/%3E%3C/svg%3E\")";
 const GRID_LIGHT = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M 48 0 L 0 0 0 48' fill='none' stroke='rgba(0,0,0,0.025)' stroke-width='1'/%3E%3C/svg%3E\")";
@@ -100,10 +101,17 @@ function Router() {
     </Suspense>
   );
 
+  const LazyWhitepaper = () => (
+    <Suspense fallback={<LazyFallback />}>
+      <WhitepaperPage />
+    </Suspense>
+  );
+
   if (isLoading) {
     return (
       <Switch>
         <Route path="/scout" component={LazyScout} />
+        <Route path="/whitepaper" component={LazyWhitepaper} />
         <Route path="/analytics"><Redirect to="/market" /></Route>
         <Route path="/market" component={LazyTalentMarket} />
         <Route path="/builder/:id" component={LazyBuilderProfile} />
@@ -121,6 +129,7 @@ function Router() {
     return (
       <Switch>
         <Route path="/scout" component={LazyScout} />
+        <Route path="/whitepaper" component={LazyWhitepaper} />
         <Route path="/analytics"><Redirect to="/market" /></Route>
         <Route path="/market" component={LazyTalentMarket} />
         <Route path="/builder/:id" component={LazyBuilderProfile} />
@@ -135,6 +144,7 @@ function Router() {
     return (
       <Switch>
         <Route path="/scout" component={LazyScout} />
+        <Route path="/whitepaper" component={LazyWhitepaper} />
         <Route path="/analytics"><Redirect to="/market" /></Route>
         <Route path="/market" component={LazyTalentMarket} />
         <Route path="/builder/:id" component={LazyBuilderProfile} />
@@ -154,6 +164,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/scout" component={LazyScout} />
+      <Route path="/whitepaper" component={LazyWhitepaper} />
       <Route path="/analytics"><Redirect to="/market" /></Route>
       <Route path="/market" component={LazyTalentMarket} />
       <Route path="/builder/:id" component={LazyBuilderProfile} />

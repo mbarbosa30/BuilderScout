@@ -1,0 +1,513 @@
+import { useEffect } from "react";
+import { Sun, Moon, ArrowLeft, Lock, Flame, TrendingUp, Users, BarChart3, Coins, Shield, GitBranch, Vote } from "lucide-react";
+
+const SECTIONS = [
+  { id: "overview", label: "Overview" },
+  { id: "problem", label: "The Problem" },
+  { id: "mechanism", label: "The Mechanism" },
+  { id: "tokenomics", label: "Tokenomics & Fees" },
+  { id: "flywheel", label: "Economic Flywheel" },
+  { id: "builder-alignment", label: "Builder Alignment" },
+  { id: "analytics", label: "Predictive Analytics" },
+  { id: "index", label: "$SCOUT as Index" },
+  { id: "builder-codes", label: "Builder Codes" },
+  { id: "governance", label: "Governance & Future" },
+] as const;
+
+function scrollToSection(id: string) {
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function SectionAnchor({ id, icon, title, children }: { id: string; icon: React.ReactNode; title: string; children: React.ReactNode }) {
+  return (
+    <section id={id} className="scroll-mt-24 pb-16 border-b border-foreground/10" data-testid={`section-wp-${id}`}>
+      <div className="flex items-center gap-3 mb-6">
+        <div className="h-8 w-8 flex items-center justify-center border border-foreground/10 text-primary">
+          {icon}
+        </div>
+        <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em]">{title}</h2>
+      </div>
+      <div className="prose-content space-y-4 text-[15px] leading-relaxed text-muted-foreground">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+export default function WhitepaperPage() {
+  useEffect(() => {
+    const prevTitle = document.title;
+    document.title = "$SCOUT Whitepaper — BuilderScout Conviction Market";
+    const metaDesc = document.querySelector('meta[name="description"]');
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    const ogDesc = document.querySelector('meta[property="og:description"]');
+    const twTitle = document.querySelector('meta[name="twitter:title"]');
+    const twDesc = document.querySelector('meta[name="twitter:description"]');
+
+    const prevDesc = metaDesc?.getAttribute("content") ?? "";
+    const prevOgTitle = ogTitle?.getAttribute("content") ?? "";
+    const prevOgDesc = ogDesc?.getAttribute("content") ?? "";
+    const prevTwTitle = twTitle?.getAttribute("content") ?? "";
+    const prevTwDesc = twDesc?.getAttribute("content") ?? "";
+
+    metaDesc?.setAttribute("content", "$SCOUT is a builders conviction market index token on Base. Lock SCOUT on builders to fund their work — unlock burns reduce supply. A DeFi primitive by BuilderScout.");
+    ogTitle?.setAttribute("content", "$SCOUT Whitepaper — Builders Conviction Market");
+    ogDesc?.setAttribute("content", "The complete economics of $SCOUT: conviction locking, builder fee flows, deflationary burn mechanics, and predictive analytics. A DeFi primitive on Base.");
+    twTitle?.setAttribute("content", "$SCOUT Whitepaper — Builders Conviction Market");
+    twDesc?.setAttribute("content", "The complete economics of $SCOUT: conviction locking, builder fee flows, deflationary burn mechanics, and predictive analytics.");
+
+    return () => {
+      document.title = prevTitle;
+      metaDesc?.setAttribute("content", prevDesc);
+      ogTitle?.setAttribute("content", prevOgTitle);
+      ogDesc?.setAttribute("content", prevOgDesc);
+      twTitle?.setAttribute("content", prevTwTitle);
+      twDesc?.setAttribute("content", prevTwDesc);
+    };
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10">
+        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <a href="/" className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="link-wp-home">BuilderScout</a>
+            <span className="text-foreground/20 hidden sm:inline">|</span>
+            <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hidden sm:inline" data-testid="text-wp-label">Whitepaper</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <a href="/market" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-wp-market">Market</a>
+            <a href="/scout" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-wp-scout">$SCOUT</a>
+            <button
+              onClick={() => {
+                const isDark = document.documentElement.classList.toggle("dark");
+                try { localStorage.setItem("theme", isDark ? "dark" : "light"); } catch {}
+              }}
+              className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+              aria-label="Toggle theme"
+              data-testid="button-wp-toggle-theme"
+            >
+              <Sun className="h-4 w-4 hidden dark:block" />
+              <Moon className="h-4 w-4 block dark:hidden" />
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <main className="pt-14">
+        <div className="max-w-5xl mx-auto px-6 py-16 md:py-24">
+          <a href="/" className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors mb-8" data-testid="link-wp-back">
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to BuilderScout
+          </a>
+
+          <div className="mb-16">
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-wp-badge">Whitepaper v1.0</p>
+            <h1 className="text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-wp-title">
+              $SCOUT<br />
+              <span className="text-muted-foreground">Builders Conviction Market</span>
+            </h1>
+            <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-wp-subtitle">
+              A DeFi primitive where demand funds builders and supply burns benefit everyone. One token, collective builder success.
+            </p>
+          </div>
+
+          <div className="flex flex-col lg:flex-row gap-12 lg:gap-16">
+            <aside className="lg:w-56 shrink-0 lg:sticky lg:top-20 lg:self-start" data-testid="nav-wp-toc">
+              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Contents</p>
+              <nav className="space-y-1">
+                {SECTIONS.map((s) => (
+                  <button
+                    key={s.id}
+                    onClick={() => scrollToSection(s.id)}
+                    className="block w-full text-left font-mono text-[11px] py-1.5 text-muted-foreground hover:text-foreground transition-colors"
+                    data-testid={`link-toc-${s.id}`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </nav>
+            </aside>
+
+            <div className="flex-1 space-y-16">
+              <SectionAnchor id="overview" icon={<Coins className="h-4 w-4" />} title="Overview">
+                <p className="text-foreground font-medium">
+                  $SCOUT is a builders conviction market index token deployed on Base (ERC-20).
+                </p>
+                <p>
+                  BuilderScout is a DeFi primitive that lets anyone express conviction in builders — the people shipping real products onchain. By locking $SCOUT on a builder, you signal belief in their work and directly generate income for them. When you unlock, a portion of $SCOUT is permanently burned, reducing total supply and benefiting all remaining holders.
+                </p>
+                <p>
+                  The result is a market where only genuine, sustained conviction survives. Builders earn sustainable income tied to quality — not speculation. Holders benefit from natural deflation. And the ecosystem gains a transparent, market-driven signal of builder value.
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
+                  <div className="border border-foreground/10 p-4" data-testid="stat-wp-chain">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Chain</p>
+                    <p className="font-mono text-sm font-medium text-foreground">Base</p>
+                  </div>
+                  <div className="border border-foreground/10 p-4" data-testid="stat-wp-standard">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Standard</p>
+                    <p className="font-mono text-sm font-medium text-foreground">ERC-20</p>
+                  </div>
+                  <div className="border border-foreground/10 p-4" data-testid="stat-wp-buy-fee">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Buy Fee</p>
+                    <p className="font-mono text-sm font-medium text-emerald-500">1%</p>
+                  </div>
+                  <div className="border border-foreground/10 p-4" data-testid="stat-wp-burn">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Burn Rate</p>
+                    <p className="font-mono text-sm font-medium text-orange-500">1%</p>
+                  </div>
+                </div>
+              </SectionAnchor>
+
+              <SectionAnchor id="problem" icon={<Users className="h-4 w-4" />} title="The Problem">
+                <p className="text-foreground font-medium">
+                  Builder sustainability is broken. Attention-based funding doesn't reward sustained effort.
+                </p>
+                <p>
+                  The crypto ecosystem has a builder problem. Talented developers, designers, and founders launch projects, gain initial attention, and then face the same challenge: how to sustain their work beyond the hype cycle. Grants are one-time. Token launches often reward speculators over builders. Social attention is fleeting.
+                </p>
+                <p>
+                  The current model is backwards — builders create value, but the economic flows rarely reach them. Speculation captures the upside while builders bear the cost of sustained development. There's no mechanism that connects ongoing community conviction with ongoing builder income.
+                </p>
+                <p>
+                  What's missing is a market primitive that aligns incentives: where backing a builder generates their income, where exiting reduces supply rather than creating sell pressure, and where the quality of work — not the volume of speculation — determines outcomes.
+                </p>
+              </SectionAnchor>
+
+              <SectionAnchor id="mechanism" icon={<TrendingUp className="h-4 w-4" />} title="The Mechanism: Conviction Market">
+                <p className="text-foreground font-medium">
+                  Lock $SCOUT on builders you believe in. Receive shares priced by a bonding curve. Share price reflects collective belief.
+                </p>
+                <p>
+                  Each builder in the BuilderScout ecosystem has their own conviction pool. When you lock $SCOUT on a builder, you receive shares in that builder's pool. The share price is determined by a bonding curve — meaning early backers get shares at lower prices, and as more $SCOUT is locked, the price rises.
+                </p>
+                <p>
+                  This creates a genuine market signal: the share price of each builder reflects the collective conviction of everyone backing them. It's not a popularity contest — it's capital-weighted belief in a builder's future output.
+                </p>
+                <div className="border border-foreground/10 p-6 space-y-4 font-mono text-sm" data-testid="diagram-wp-bonding">
+                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-2">Bonding Curve Mechanics</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="space-y-1">
+                      <p className="text-emerald-500 font-medium">Lock $SCOUT</p>
+                      <p className="text-muted-foreground text-xs">Deposit SCOUT into builder pool</p>
+                      <p className="text-muted-foreground text-xs">→ Receive shares at current price</p>
+                      <p className="text-muted-foreground text-xs">→ 1% fee goes to builder</p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-foreground font-medium">Share Price</p>
+                      <p className="text-muted-foreground text-xs">buyPrice = base × (1 + 0.01 × √(locked+1))</p>
+                      <p className="text-muted-foreground text-xs">→ More locks = higher premium</p>
+                      <p className="text-muted-foreground text-xs">→ Sqrt curve smooths growth</p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-orange-500 font-medium">Unlock Shares</p>
+                      <p className="text-muted-foreground text-xs">Sell shares back to pool</p>
+                      <p className="text-muted-foreground text-xs">→ Receive SCOUT at current price</p>
+                      <p className="text-muted-foreground text-xs">→ 1% of returned SCOUT burned</p>
+                    </div>
+                  </div>
+                </div>
+                <p>
+                  The bonding curve ensures that conviction is priced fairly and transparently. There's no order book manipulation, no market makers — just a mathematical relationship between locked capital and share price. The square root premium curve (0.01 × √locked) creates sublinear price growth that rewards early believers while keeping late entry accessible.
+                </p>
+              </SectionAnchor>
+
+              <SectionAnchor id="tokenomics" icon={<BarChart3 className="h-4 w-4" />} title="Tokenomics & Fee Structure">
+                <p className="text-foreground font-medium">
+                  Three fee mechanisms create a self-reinforcing economic loop.
+                </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-0 border border-foreground/10" data-testid="diagram-wp-fees">
+                  <div className="p-6 border-b md:border-b-0 md:border-r border-foreground/10">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Lock className="h-4 w-4 text-emerald-500" />
+                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500">Builder Fee</span>
+                    </div>
+                    <p className="text-3xl font-bold text-foreground mb-2">1%</p>
+                    <p className="text-sm text-muted-foreground">
+                      Applied on every lock (buy). Flows directly to the builder as income. Creates a sustainable revenue stream tied to community conviction.
+                    </p>
+                  </div>
+                  <div className="p-6 border-b md:border-b-0 md:border-r border-foreground/10">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Flame className="h-4 w-4 text-orange-500" />
+                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500">Burn Rate</span>
+                    </div>
+                    <p className="text-3xl font-bold text-foreground mb-2">1%</p>
+                    <p className="text-sm text-muted-foreground">
+                      Applied on every unlock (sell). Permanently removes $SCOUT from circulation. Supply only ever decreases — no inflation, no emissions.
+                    </p>
+                  </div>
+                  <div className="p-6">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Coins className="h-4 w-4 text-primary" />
+                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary">Swap Fee</span>
+                    </div>
+                    <p className="text-3xl font-bold text-foreground mb-2">1%</p>
+                    <p className="text-sm text-muted-foreground">
+                      Applied on DEX swaps of graduated builder tokens paired with $SCOUT. 57% of swap fees flow to the builder. Ongoing income from market activity.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="border border-foreground/10 p-6 space-y-3" data-testid="diagram-wp-fee-flow">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Fee Flow Summary</p>
+                  <div className="space-y-2 font-mono text-sm">
+                    <div className="flex items-center gap-3">
+                      <span className="w-2 h-2 bg-emerald-500 shrink-0" />
+                      <span className="text-muted-foreground">Lock SCOUT on builder</span>
+                      <span className="text-foreground/20 flex-1 border-b border-dashed border-foreground/10" />
+                      <span className="text-emerald-500">1% → Builder wallet</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="w-2 h-2 bg-orange-500 shrink-0" />
+                      <span className="text-muted-foreground">Unlock shares</span>
+                      <span className="text-foreground/20 flex-1 border-b border-dashed border-foreground/10" />
+                      <span className="text-orange-500">1% → Burned forever</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="w-2 h-2 bg-primary shrink-0" />
+                      <span className="text-muted-foreground">DEX swap (graduated token)</span>
+                      <span className="text-foreground/20 flex-1 border-b border-dashed border-foreground/10" />
+                      <span className="text-primary">1% fee → 57% to builder</span>
+                    </div>
+                  </div>
+                </div>
+              </SectionAnchor>
+
+              <SectionAnchor id="flywheel" icon={<TrendingUp className="h-4 w-4" />} title="Economic Flywheel">
+                <p className="text-foreground font-medium">
+                  A self-reinforcing loop where demand funds builders and supply reduction benefits holders.
+                </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="border border-foreground/10 p-6" data-testid="card-wp-demand">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Lock className="h-4 w-4 text-emerald-500" />
+                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500">Demand Side</span>
+                    </div>
+                    <div className="space-y-3 text-sm">
+                      <div className="flex items-start gap-2">
+                        <span className="text-emerald-500 font-mono mt-0.5">1.</span>
+                        <p className="text-muted-foreground">Users lock $SCOUT on builders they believe in</p>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="text-emerald-500 font-mono mt-0.5">2.</span>
+                        <p className="text-muted-foreground">1% fee flows directly to the builder as income</p>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="text-emerald-500 font-mono mt-0.5">3.</span>
+                        <p className="text-muted-foreground">Builder is incentivized to keep shipping quality work</p>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="text-emerald-500 font-mono mt-0.5">4.</span>
+                        <p className="text-muted-foreground">Quality attracts more conviction — share price rises</p>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="text-emerald-500 font-mono mt-0.5">5.</span>
+                        <p className="text-muted-foreground">More locking increases builder income — virtuous cycle</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="border border-foreground/10 p-6" data-testid="card-wp-supply">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Flame className="h-4 w-4 text-orange-500" />
+                      <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500">Supply Side</span>
+                    </div>
+                    <div className="space-y-3 text-sm">
+                      <div className="flex items-start gap-2">
+                        <span className="text-orange-500 font-mono mt-0.5">1.</span>
+                        <p className="text-muted-foreground">User unlocks conviction — sells shares back to pool</p>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="text-orange-500 font-mono mt-0.5">2.</span>
+                        <p className="text-muted-foreground">1% of returned $SCOUT is permanently burned</p>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="text-orange-500 font-mono mt-0.5">3.</span>
+                        <p className="text-muted-foreground">Total $SCOUT supply decreases — never increases</p>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="text-orange-500 font-mono mt-0.5">4.</span>
+                        <p className="text-muted-foreground">Remaining holders benefit from reduced circulation</p>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="text-orange-500 font-mono mt-0.5">5.</span>
+                        <p className="text-muted-foreground">Only genuine conviction stays — weak hands are naturally filtered</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border border-foreground/10 p-6" data-testid="card-wp-net-effect">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Net Effect</p>
+                  <p className="text-sm text-muted-foreground">
+                    The flywheel creates an environment where the only way to support a builder is to add demand (locking), and the only way to exit reduces supply (burning). There are no emissions, no inflationary rewards, no yield farming. Every economic action either funds a builder or makes the token scarcer. The system converges toward genuine conviction — builders who ship consistently attract sustained backing, and holders who believe in the ecosystem benefit from natural deflation.
+                  </p>
+                </div>
+              </SectionAnchor>
+
+              <SectionAnchor id="builder-alignment" icon={<Users className="h-4 w-4" />} title="Builder Incentive Alignment">
+                <p className="text-foreground font-medium">
+                  Fees flow to builders based on conviction, not speculation. This creates sustainable income tied to quality.
+                </p>
+                <p>
+                  Traditional token models pay builders through allocations that they sell into the market — misaligning incentives. BuilderScout flips this: builders earn income continuously from the conviction of their backers. The more people lock $SCOUT on a builder, the more income that builder generates.
+                </p>
+                <p>
+                  This means a builder's income is directly proportional to the community's sustained belief in their work. If a builder stops shipping, conviction drops, fewer people lock, and income decreases. If they ship consistently, conviction grows, more people lock, and income increases. The market becomes the performance review.
+                </p>
+
+                <div className="border border-foreground/10 p-6 space-y-4" data-testid="diagram-wp-income">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Builder Income Sources</p>
+                  <div className="space-y-3 font-mono text-sm">
+                    <div className="flex items-start gap-3">
+                      <span className="text-emerald-500 font-medium shrink-0">Conviction Fees</span>
+                      <p className="text-muted-foreground">1% of every $SCOUT locked on you goes directly to your wallet. Scales with community belief.</p>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <span className="text-primary font-medium shrink-0">Swap Fees</span>
+                      <p className="text-muted-foreground">57% of the 1% swap fee on your graduated token pair flows to you. Ongoing income from DEX activity.</p>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <span className="text-foreground font-medium shrink-0">Share Price</span>
+                      <p className="text-muted-foreground">As your share price rises, your pool's notional value increases — signaling market-recognized builder quality.</p>
+                    </div>
+                  </div>
+                </div>
+              </SectionAnchor>
+
+              <SectionAnchor id="analytics" icon={<BarChart3 className="h-4 w-4" />} title="Predictive Analytics Layer">
+                <p className="text-foreground font-medium">
+                  Data-driven intelligence that helps backers make informed conviction decisions.
+                </p>
+                <p>
+                  BuilderScout doesn't just provide a market — it provides the intelligence layer to navigate it. The platform combines multiple data sources into predictive models that surface high-potential builders before the market recognizes them.
+                </p>
+
+                <div className="space-y-4">
+                  <div className="border border-foreground/10 p-5" data-testid="card-wp-talent-radar">
+                    <h4 className="font-mono text-sm font-medium text-foreground mb-2">Talent Radar</h4>
+                    <p className="text-sm text-muted-foreground">
+                      AI-powered predictive scoring that measures code output, onchain deployments, social growth, and consistency across multiple platforms. Identifies high-potential builders by analyzing trajectory patterns — not just current metrics but rate of change and momentum.
+                    </p>
+                  </div>
+                  <div className="border border-foreground/10 p-5" data-testid="card-wp-bqi">
+                    <h4 className="font-mono text-sm font-medium text-foreground mb-2">Builder Quality Index (BQI)</h4>
+                    <p className="text-sm text-muted-foreground">
+                      Multi-dimensional scoring that classifies builders into archetypes — Shipping Machine, Community Builder, Deep Researcher, Full Stack, and more. Each archetype reflects a different builder profile, helping backers understand what kind of builder they're supporting.
+                    </p>
+                  </div>
+                  <div className="border border-foreground/10 p-5" data-testid="card-wp-snapshots">
+                    <h4 className="font-mono text-sm font-medium text-foreground mb-2">Snapshot Trajectories</h4>
+                    <p className="text-sm text-muted-foreground">
+                      Longitudinal data collection captures builder metrics over time. Traction sparklines, score history, and momentum indicators let backers see trends — not just snapshots. A builder trending upward across multiple metrics is a stronger conviction candidate than one with a single high score.
+                    </p>
+                  </div>
+                </div>
+              </SectionAnchor>
+
+              <SectionAnchor id="index" icon={<Coins className="h-4 w-4" />} title="$SCOUT as Builder Index">
+                <p className="text-foreground font-medium">
+                  One token. Exposure to the entire builder ecosystem. Every graduated builder success flows back to $SCOUT.
+                </p>
+                <p>
+                  $SCOUT functions as an index token for the builder ecosystem. When builders graduate from the conviction market and launch their own tokens, those tokens are paired with $SCOUT in Uniswap v4 LP pools. This creates a direct economic link between every graduated builder's success and the $SCOUT token itself.
+                </p>
+                <p>
+                  Holding $SCOUT gives you indirect exposure to the collective output of all builders in the ecosystem. As builders succeed and their tokens gain traction, trading volume generates fees that flow back through the $SCOUT economy. The more builders that graduate successfully, the more valuable the index becomes.
+                </p>
+
+                <div className="border border-foreground/10 p-6" data-testid="diagram-wp-index">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Index Mechanism</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-mono text-sm">
+                    <div className="space-y-2">
+                      <p className="text-foreground font-medium">Builder Graduation</p>
+                      <p className="text-muted-foreground text-xs">Builder reaches conviction threshold → launches their own token → paired with $SCOUT in LP pool</p>
+                    </div>
+                    <div className="space-y-2">
+                      <p className="text-foreground font-medium">Fee Feedback Loop</p>
+                      <p className="text-muted-foreground text-xs">Trading on builder token ↔ $SCOUT pair → 1% swap fee → 57% to builder, 43% to LP → $SCOUT demand</p>
+                    </div>
+                  </div>
+                </div>
+              </SectionAnchor>
+
+              <SectionAnchor id="builder-codes" icon={<GitBranch className="h-4 w-4" />} title="Builder Codes (ERC-8021)">
+                <p className="text-foreground font-medium">
+                  Onchain attribution that links every transaction to the builder who earns it.
+                </p>
+                <p>
+                  Builder Codes are onchain identifiers following the ERC-8021 standard. Every builder in the ecosystem is assigned a unique Builder Code that is embedded in all transactions related to their work — conviction locks, fee distributions, token launches, and swap fees.
+                </p>
+                <p>
+                  This creates a transparent, verifiable record of builder contributions and earnings. Anyone can audit the flow of fees from conviction locks to builder wallets. Builder Codes also serve as portable reputation — a builder's onchain track record is permanent and composable with other protocols.
+                </p>
+
+                <div className="border border-foreground/10 p-6 space-y-3" data-testid="diagram-wp-codes">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">ERC-8021 Builder Code</p>
+                  <div className="font-mono text-sm space-y-2">
+                    <div className="flex items-center gap-3">
+                      <span className="text-primary">Unique ID</span>
+                      <span className="text-muted-foreground">→ Assigned per builder, recorded onchain</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-primary">Attribution</span>
+                      <span className="text-muted-foreground">→ Embedded in conviction & fee transactions</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-primary">Composable</span>
+                      <span className="text-muted-foreground">→ Portable reputation across protocols</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-primary">Transparent</span>
+                      <span className="text-muted-foreground">→ Auditable fee flow from lock to builder</span>
+                    </div>
+                  </div>
+                </div>
+              </SectionAnchor>
+
+              <SectionAnchor id="governance" icon={<Vote className="h-4 w-4" />} title="Governance & Future">
+                <p className="text-foreground font-medium">
+                  The path to community-driven governance and protocol evolution.
+                </p>
+                <p>
+                  BuilderScout is designed to progressively decentralize. The current implementation establishes the core economic primitives — conviction locking, fee flows, and burn mechanics — with a centralized admin for bootstrapping and parameter tuning.
+                </p>
+                <p>
+                  Future governance mechanisms will enable $SCOUT holders and active backers to participate in protocol decisions: adjusting fee parameters, approving new builder eligibility criteria, modifying the bonding curve shape, and directing ecosystem development funding. The conviction market itself provides a natural governance signal — builders with the most locked conviction have the strongest community mandate.
+                </p>
+
+                <div className="border border-dashed border-foreground/10 p-6" data-testid="card-wp-roadmap">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-3">Future Development</p>
+                  <div className="space-y-2 text-sm text-muted-foreground">
+                    <p>• Onchain governance contracts for fee parameter voting</p>
+                    <p>• Builder eligibility DAO with conviction-weighted voting</p>
+                    <p>• Cross-chain expansion of builder conviction pools</p>
+                    <p>• Protocol revenue sharing with long-term $SCOUT stakers</p>
+                    <p>• Integration with additional builder reputation sources</p>
+                  </div>
+                </div>
+              </SectionAnchor>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <footer className="border-t border-foreground/10 py-6" data-testid="footer-wp">
+        <div className="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+          <span>
+            BuilderScout by <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-zeno">Zeno</a> &times; <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-talent">Talent</a> &mdash; {new Date().getFullYear()}
+          </span>
+          <div className="flex items-center gap-4">
+            <a href="/market" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-market">Market</a>
+            <a href="/scout" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-scout">$SCOUT</a>
+            <a href="https://x.com/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-x">X</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
