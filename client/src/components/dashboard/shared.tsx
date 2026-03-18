@@ -53,7 +53,7 @@ export function AirdropStatusBadge({ status }: { status: string }) {
   return <span className={`font-mono text-[10px] uppercase tracking-[0.1em] px-2 py-0.5 ${c.className}`}>{c.label}</span>;
 }
 
-export function PipelineStep({ step, title, icon: Icon, children }: { step: number; title: string; icon: any; children: React.ReactNode }) {
+export function PipelineStep({ step, title, icon: Icon, children }: { step: number; title: string; icon: React.ComponentType<{ className?: string }>; children: React.ReactNode }) {
   return (
     <div className="border-t border-foreground/10 py-6" data-testid={`pipeline-step-${step}`}>
       <div className="flex items-start gap-6">

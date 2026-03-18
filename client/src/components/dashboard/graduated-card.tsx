@@ -124,7 +124,7 @@ export function GraduatedCard({ winner, onToggleRef }: { winner: Winner; onToggl
   );
 }
 
-export function AddWinnerCard({ onAdd, isPending }: { onAdd: (data: any) => void; isPending: boolean }) {
+export function AddWinnerCard({ onAdd, isPending }: { onAdd: (data: Record<string, unknown>) => void; isPending: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   const [name, setName] = useState("");
   const [author, setAuthor] = useState("");

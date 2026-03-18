@@ -97,8 +97,10 @@ export interface BuilderRecord {
   score: number | null;
   twitterHandle: string | null;
   githubHandle: string | null;
-  traction: Record<string, any> | null;
-  credentials: Record<string, any> | null;
+  traction: Record<string, number | string | null> | null;
+  credentials: Record<string, number | string | null> | null;
+  walletVerified?: boolean;
+  builderCode?: string | null;
   discoveredAt: string;
   updatedAt: string;
 }
@@ -485,7 +487,7 @@ export function BuilderTractionDialog({ builderId, builderName, githubHandle, op
                   <div>
                     <h4 className="text-xs font-semibold text-foreground mb-2">npm Packages</h4>
                     <div className="space-y-1.5">
-                      {data.npmDownloads.packages.map((pkg: any) => (
+                      {data.npmDownloads.packages.map((pkg: { name: string; downloads: number }) => (
                         <div key={pkg.name} className="flex items-center justify-between rounded-md border border-border/50 px-3 py-1.5">
                           <span className="text-xs font-mono text-muted-foreground">{pkg.name}</span>
                           <span className="text-xs font-bold font-mono text-foreground">{formatNumber(pkg.downloads)}/mo</span>
@@ -502,7 +504,7 @@ export function BuilderTractionDialog({ builderId, builderName, githubHandle, op
                   <div>
                     <h4 className="text-xs font-semibold text-foreground mb-2">Web Traffic</h4>
                     <div className="space-y-1.5">
-                      {data.webTraffic.projects.map((proj: any) => (
+                      {data.webTraffic.projects.map((proj: { domain: string; trancoRank?: number; waybackAvailable?: boolean }) => (
                         <div key={proj.domain} className="flex items-center justify-between rounded-md border border-border/50 px-3 py-1.5">
                           <span className="text-xs text-muted-foreground">{proj.domain}</span>
                           <div className="flex items-center gap-3">
@@ -522,7 +524,7 @@ export function BuilderTractionDialog({ builderId, builderName, githubHandle, op
                   <div>
                     <h4 className="text-xs font-semibold text-foreground mb-2">Projects (non-fork)</h4>
                     <div className="space-y-1.5">
-                      {data.projects.map((proj: any) => (
+                      {data.projects.map((proj: { name: string; url: string; homepage?: string; stars: number; npmDownloads: number | null; trancoRank?: number }) => (
                         <div key={proj.name} className="flex items-center justify-between rounded-md border border-border/50 px-3 py-1.5">
                           <div className="flex items-center gap-2 min-w-0">
                             <a href={proj.url} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-primary hover:underline truncate">{proj.name}</a>
@@ -613,7 +615,7 @@ export function DiscoverBuildersPanel() {
       if (!res.ok) throw new Error("Sync failed");
       return res.json();
     },
-    onSuccess: (data: any) => {
+    onSuccess: (data: Record<string, unknown>) => {
       toast({
         title: "Sync Complete",
         description: `Fetched ${data.fetched} builders (${data.created} new, ${data.updated} updated). Total: ${data.total}.`,
@@ -635,7 +637,7 @@ export function DiscoverBuildersPanel() {
       if (!res.ok) throw new Error("Failed to clear builders");
       return res.json();
     },
-    onSuccess: (data: any) => {
+    onSuccess: (data: Record<string, unknown>) => {
       toast({
         title: "Builders Cleared",
         description: `Removed ${data.deleted} builders. You can now sync fresh data.`,
@@ -662,7 +664,7 @@ export function DiscoverBuildersPanel() {
       }
       return res.json();
     },
-    onSuccess: (data: any) => {
+    onSuccess: (data: Record<string, unknown>) => {
       const parts = [data.displayName || data.twitterHandle];
       if (data.score) parts.push(`Score: ${data.score}`);
       if (data.githubHandle) parts.push(`GitHub: ${data.githubHandle}`);
@@ -902,7 +904,10 @@ export function DiscoverBuildersPanel() {
           </div>
           <div>
             {[...builders].sort((a, b) => {
-              const getCred = (builder: any, key: string) => (builder.credentials as any)?.[key] ?? 0;
+              const getCred = (builder: BuilderRecord, key: string) => {
+                const creds = builder.credentials as Record<string, number> | null;
+                return creds?.[key] ?? 0;
+              };
               switch (builderSortBy) {
                 case "score":
                   return (b.score ?? 0) - (a.score ?? 0);
@@ -952,7 +957,7 @@ export function DiscoverBuildersPanel() {
                   )}
 
                   {(() => {
-                    const creds = builder.credentials as any;
+                    const creds = builder.credentials as Record<string, number> | null;
                     if (!creds) return null;
                     const items: { label: string; value: string; color: string }[] = [];
                     if (creds.githubTotalContributions != null && creds.githubTotalContributions > 0) {
@@ -988,14 +993,14 @@ export function DiscoverBuildersPanel() {
                         {builder.mainWallet.slice(0, 6)}...{builder.mainWallet.slice(-4)}
                       </span>
                     )}
-                    {(builder as any).walletVerified && (
+                    {builder.walletVerified && (
                       <span className="font-mono text-[10px] text-emerald-400 flex items-center gap-0.5">
                         <Shield className="h-2.5 w-2.5" /> verified
                       </span>
                     )}
-                    {(builder as any).builderCode && (
+                    {builder.builderCode && (
                       <span className="font-mono text-[10px] text-primary/80">
-                        {(builder as any).builderCode}
+                        {builder.builderCode}
                       </span>
                     )}
                   </div>
@@ -1218,11 +1223,11 @@ export function BuilderCodeManageDialog({ builder, open, onOpenChange }: { build
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { address, isConnected } = useAccount();
-  const [codeInput, setCodeInput] = useState((builder as any).builderCode || "");
+  const [codeInput, setCodeInput] = useState(builder.builderCode || "");
   const [verifyStatus, setVerifyStatus] = useState<"idle" | "signing" | "verifying" | "success" | "error">("idle");
   const [talentResult, setTalentResult] = useState<any>(null);
 
-  const isVerified = (builder as any).walletVerified;
+  const isVerified = builder.walletVerified;
 
   const setCodeMutation = useMutation({
     mutationFn: async (builderCode: string) => {
@@ -1279,9 +1284,10 @@ export function BuilderCodeManageDialog({ builder, open, onOpenChange }: { build
       setTalentResult(data.talentCorrelation);
       toast({ title: "Wallet Verified", description: `${address.slice(0, 6)}...${address.slice(-4)} verified for ${builder.displayName || builder.name}` });
       queryClient.invalidateQueries({ queryKey: ["/api/builders"] });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setVerifyStatus("error");
-      toast({ title: "Verification Failed", description: err.message || "Could not verify wallet", variant: "destructive" });
+      const message = err instanceof Error ? err.message : "Could not verify wallet";
+      toast({ title: "Verification Failed", description: message, variant: "destructive" });
     }
   };
 
@@ -1618,7 +1624,7 @@ export function BuilderActivityDialog({ builderId, builderName, open, onOpenChan
   const [typeFilter, setTypeFilter] = useState<string>("");
 
   const { data, isLoading, error } = useQuery<{
-    events: Array<{ id: string; type: string; date: string; account?: any; data?: Record<string, any> }>;
+    events: Array<{ id: string; type: string; date: string; account?: Record<string, unknown>; data?: Record<string, unknown> }>;
     pagination: { current_page: number; last_page: number; total: number };
   }>({
     queryKey: ["/api/builders", builderId, "events", eventsPage, typeFilter],
@@ -1704,14 +1710,14 @@ export function BuilderActivityDialog({ builderId, builderName, open, onOpenChan
                       </div>
                       {event.account && (
                         <div className="mt-1 text-[10px] text-muted-foreground">
-                          {event.account.source && <span className="capitalize">{event.account.source}</span>}
-                          {event.account.identifier && (
+                          {event.account.source ? <span className="capitalize">{String(event.account.source)}</span> : null}
+                          {event.account.identifier ? (
                             <span className="ml-1 font-mono">
-                              {event.account.identifier.length > 20
-                                ? `${event.account.identifier.slice(0, 8)}...${event.account.identifier.slice(-6)}`
-                                : event.account.identifier}
+                              {String(event.account.identifier).length > 20
+                                ? `${String(event.account.identifier).slice(0, 8)}...${String(event.account.identifier).slice(-6)}`
+                                : String(event.account.identifier)}
                             </span>
-                          )}
+                          ) : null}
                         </div>
                       )}
                       {event.data && Object.keys(event.data).length > 0 && (

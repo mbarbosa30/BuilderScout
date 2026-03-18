@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-export function AddProjectForm({ onAdd, isPending, onCancel }: { onAdd: (data: any) => void; isPending: boolean; onCancel: () => void }) {
+export function AddProjectForm({ onAdd, isPending, onCancel }: { onAdd: (data: Record<string, unknown>) => void; isPending: boolean; onCancel: () => void }) {
   const [author, setAuthor] = useState("");
   const [project, setProject] = useState("");
   const [ticker, setTicker] = useState("");

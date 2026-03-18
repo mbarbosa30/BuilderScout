@@ -531,7 +531,7 @@ export function TokenDashboard() {
   });
 
   const updateScout = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+    mutationFn: async ({ id, data }: { id: number; data: Record<string, unknown> }) => {
       const res = await apiRequest("PATCH", `/api/scouts/${id}`, data);
       return res.json();
     },

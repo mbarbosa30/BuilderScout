@@ -12,7 +12,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 
-export function ConfigPanel({ configData, updateConfig, isAdmin }: { configData: Record<string, string>; updateConfig: any; isAdmin?: boolean }) {
+interface ConfigPanelProps {
+  configData: Record<string, string>;
+  updateConfig: { mutate: (data: Record<string, string>) => void; isPending: boolean };
+  isAdmin?: boolean;
+}
+
+export function ConfigPanel({ configData, updateConfig, isAdmin }: ConfigPanelProps) {
   const [threshold, setThreshold] = useState(parseInt(configData.minThreshold || "85"));
   const [maxLaunches, setMaxLaunches] = useState(parseInt(configData.maxDailyLaunches || "5"));
   const [frequency, setFrequency] = useState(configData.scoutFrequency || "6h");
@@ -508,11 +514,11 @@ function BankrSignalsSection() {
       const res = await apiRequest("POST", "/api/bankr/signals-register");
       return res.json();
     },
-    onSuccess: (data: any) => {
+    onSuccess: (data: { message?: string }) => {
       queryClient.invalidateQueries({ queryKey: ["/api/bankr/signals-status"] });
-      toast({ title: "Registered as signal provider", description: data.message });
+      toast({ title: "Registered as signal provider", description: data.message ?? "Success" });
     },
-    onError: (err: any) => {
+    onError: (err: Error) => {
       toast({ title: "Registration failed", description: err.message, variant: "destructive" });
     },
   });
@@ -621,7 +627,7 @@ function UserManagement() {
       setEmail(""); setPassword(""); setFirstName(""); setLastName(""); setMakeAdmin(false); setShowForm(false);
       toast({ title: "User created" });
     },
-    onError: (err: any) => {
+    onError: (err: Error) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     },
   });
@@ -635,7 +641,7 @@ function UserManagement() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
       toast({ title: "User updated" });
     },
-    onError: (err: any) => {
+    onError: (err: Error) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     },
   });
@@ -648,7 +654,7 @@ function UserManagement() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
       toast({ title: "User deleted" });
     },
-    onError: (err: any) => {
+    onError: (err: Error) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     },
   });

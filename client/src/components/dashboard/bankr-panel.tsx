@@ -7,6 +7,12 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 
+interface BankrWallet { chain: string; address: string }
+interface BankrSocial { platform: string; username: string }
+interface BankrTokenBalance { token?: { baseToken?: { symbol?: string; name?: string }; balance?: number | string; balanceUSD?: string } }
+interface BankrChainData { nativeUsd?: string; nativeBalance?: string; tokenBalances?: BankrTokenBalance[] }
+interface BankrBalanceItem { symbol?: string; token?: string; balance?: string; chain?: string }
+
 export function BankrAgentPanel() {
   const { toast } = useToast();
   const [promptText, setPromptText] = useState("");
@@ -55,8 +61,9 @@ export function BankrAgentPanel() {
         pollJob(data.jobId);
       }
     },
-    onError: (err: any) => {
-      toast({ title: "Prompt failed", description: err.message, variant: "destructive" });
+    onError: (err: unknown) => {
+      const message = err instanceof Error ? err.message : "Prompt failed";
+      toast({ title: "Prompt failed", description: message, variant: "destructive" });
     },
   });
 
@@ -148,7 +155,7 @@ export function BankrAgentPanel() {
                   <div>
                     <p className="text-xs text-muted-foreground mb-2">Wallets</p>
                     <div className="space-y-1">
-                      {wallets.map((w: any, i: number) => (
+                      {wallets.map((w: BankrWallet, i: number) => (
                         <div key={i} className="flex items-center gap-2 text-sm" data-testid={`bankr-wallet-${i}`}>
                           <Wallet className="w-3 h-3 text-muted-foreground" />
                           <span className="font-mono text-xs">{w.chain}</span>
@@ -175,7 +182,7 @@ export function BankrAgentPanel() {
                   <div>
                     <p className="text-xs text-muted-foreground mb-2">Linked Accounts</p>
                     <div className="space-y-1">
-                      {socials.map((s: any, i: number) => (
+                      {socials.map((s: BankrSocial, i: number) => (
                         <div key={i} className="flex items-center gap-2 text-sm" data-testid={`bankr-social-${i}`}>
                           <User className="w-3 h-3 text-muted-foreground" />
                           <span className="font-mono text-xs uppercase">{s.platform}</span>
@@ -208,7 +215,7 @@ export function BankrAgentPanel() {
             ) : (
               <div className="space-y-3">
                 {typeof balances === "object" && !Array.isArray(balances) ? (
-                  Object.entries(balances).map(([chain, chainData]: [string, any]) => (
+                  Object.entries(balances as Record<string, BankrChainData>).map(([chain, chainData]) => (
                     <div key={chain} className="border border-foreground/10 p-3">
                       <div className="flex items-center justify-between mb-2">
                         <span className="font-mono text-xs uppercase tracking-[0.1em] font-medium">{chain}</span>
@@ -223,7 +230,7 @@ export function BankrAgentPanel() {
                       )}
                       {chainData?.tokenBalances && Array.isArray(chainData.tokenBalances) && chainData.tokenBalances.length > 0 && (
                         <div className="space-y-1">
-                          {chainData.tokenBalances.slice(0, 10).map((tb: any, i: number) => (
+                          {chainData.tokenBalances.slice(0, 10).map((tb: BankrTokenBalance, i: number) => (
                             <div key={i} className="flex items-center justify-between text-xs">
                               <span className="text-muted-foreground truncate max-w-[200px]">
                                 {tb.token?.baseToken?.symbol || tb.token?.baseToken?.name || "Unknown"}
@@ -244,7 +251,7 @@ export function BankrAgentPanel() {
                     </div>
                   ))
                 ) : Array.isArray(balances) && balances.length > 0 ? (
-                  balances.map((b: any, i: number) => (
+                  balances.map((b: BankrBalanceItem, i: number) => (
                     <div key={i} className="flex items-center justify-between text-sm border-b border-foreground/5 pb-1">
                       <span className="font-mono text-xs">{b.symbol || b.token}</span>
                       <span className="font-mono text-xs text-muted-foreground">{b.balance} ({b.chain})</span>
