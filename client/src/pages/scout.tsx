@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import { useAccount, useConnect } from "wagmi";
 import { injected } from "wagmi/connectors";
 import {
@@ -518,6 +519,13 @@ function DataFreshness({ dataUpdatedAt }: { dataUpdatedAt: number | undefined })
 }
 
 export default function ScoutPage() {
+  usePageMeta({
+    title: "$SCOUT Token — Builder Index on Base | BuilderScout",
+    description: "$SCOUT is the builder conviction market index token on Base (ERC-20). Fair launch via Bankr with locked liquidity. Track price, volume, liquidity, portfolio, and builder project tokens. Deflationary — 1% burn on every unlock.",
+    ogTitle: "$SCOUT Token — Builder Index on Base",
+    ogDescription: "The $SCOUT builder index token on Base. Fair launch, locked liquidity, deflationary burn mechanics. Real-time price, volume, and portfolio tracking.",
+  });
+
   const { toast } = useToast();
   const [historyDays, setHistoryDays] = useState(7);
   const [bbEnabled, setBbEnabled] = useState(false);
