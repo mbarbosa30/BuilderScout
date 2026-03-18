@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp, BookOpen, Code, Users, Link, Shield, Brain, Target, Sparkles, TrendingUp, BarChart3 } from "lucide-react";
+import { ChevronDown, ChevronUp, BookOpen, Code, Users, Link, Shield, Brain, Target, Sparkles, TrendingUp, BarChart3, Lock, Wallet } from "lucide-react";
 import { ANALYTICS_CHART_BG } from "@/lib/dashboard-utils";
 
 interface WeightSegment {
@@ -437,10 +437,10 @@ function CompositeScoreSection() {
     <AccordionSection title="Composite Market Score" icon={BarChart3} color="#6366f1" testId="methodology-composite">
       <div className="pt-3 space-y-4">
         <p className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed">
-          The Composite Market Score blends on-chain conviction data with off-chain builder intelligence to produce a single normalized score that drives pool redistribution.
+          The Composite Market Score blends on-chain conviction data with off-chain builder intelligence to produce a single normalized score that drives pool redistribution. Lock activity and builder SCOUT holdings provide additional bounded boosts.
         </p>
 
-        <FormulaBlock formula="compositeScore = convictionUnitShare × 55% + builderIntelligenceScore × 45%" testId="formula-composite" />
+        <FormulaBlock formula="compositeScore = (convictionUnitShare + lockActivityBoost) × 55% + (BIS + holdingsBoost) × 45%" testId="formula-composite" />
 
         <WeightBar segments={[
           { label: "Conviction Share", weight: 0.55, color: "#10b981" },
@@ -450,7 +450,7 @@ function CompositeScoreSection() {
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-emerald-400/80 font-medium mb-1.5">Conviction Unit Share (55%)</p>
           <p className="font-mono text-[10px] text-muted-foreground/60 leading-relaxed">
-            The proportion of all conviction units allocated to this builder, normalized to 0–100. Reflects market sentiment and community backing.
+            The proportion of all conviction units allocated to this builder, normalized to 0–100. Reflects market sentiment and community backing. Receives an additional lock activity boost (see below).
           </p>
         </div>
 
@@ -463,6 +463,81 @@ function CompositeScoreSection() {
             { metric: "Snapshot BQI", weight: "15%", description: "Latest BQI from builder snapshot history" },
             { metric: "Talent Radar", weight: "30%", description: "Predictive score based on growth trajectory" },
             { metric: "Growth Trend", weight: "15%", description: "BQI improvement over last 3 snapshots" },
+          ]} />
+          <p className="font-mono text-[10px] text-muted-foreground/60 leading-relaxed mt-1.5">
+            The BIS component also receives a builder SCOUT holdings boost (see below).
+          </p>
+        </div>
+      </div>
+    </AccordionSection>
+  );
+}
+
+function LockActivitySection() {
+  return (
+    <AccordionSection title="Lock Activity Boost" icon={Lock} color="#22c55e" testId="methodology-lock-activity">
+      <div className="pt-3 space-y-4">
+        <p className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed">
+          Builders who attract more locked SCOUT receive a proportional score boost. This rewards community backing directly in the scoring formula, creating a positive feedback loop between conviction and builder visibility.
+        </p>
+
+        <FormulaBlock formula="lockPct = (builderScoutLocked / globalPool) × 100" testId="formula-lock-pct" />
+        <FormulaBlock formula="lockActivityBoost = min(10, lockPct × 0.1)" testId="formula-lock-boost" />
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">How It Works</p>
+          <div className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed space-y-1">
+            <p><span className="text-foreground/80 font-medium">Proportional</span> — A builder with 20% of the global pool locked gets a boost of min(10, 20 × 0.1) = 2.0</p>
+            <p><span className="text-foreground/80 font-medium">Capped at 10</span> — Even if a builder has 100% of the pool, the boost maxes out at 10 points</p>
+            <p><span className="text-foreground/80 font-medium">Added to conviction share</span> — The boost is added to the conviction unit share before the 55% weight is applied</p>
+            <p><span className="text-foreground/80 font-medium">Reversible</span> — When SCOUT is unlocked, the builder's pool share drops and the boost decreases automatically</p>
+          </div>
+        </div>
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">Example</p>
+          <div className="bg-foreground/[0.04] border border-foreground/8 px-3 py-2 rounded-sm font-mono text-[10px] text-muted-foreground/60 space-y-0.5">
+            <p>Global pool: 100,000 SCOUT</p>
+            <p>Builder A locked: 5,000 SCOUT (5% of pool)</p>
+            <p>Lock boost: min(10, 5 × 0.1) = 0.5 points</p>
+            <p>Builder B locked: 50,000 SCOUT (50% of pool)</p>
+            <p>Lock boost: min(10, 50 × 0.1) = 5.0 points</p>
+          </div>
+        </div>
+      </div>
+    </AccordionSection>
+  );
+}
+
+function HoldingsInfluenceSection() {
+  return (
+    <AccordionSection title="Builder Holdings Boost" icon={Wallet} color="#f59e0b" testId="methodology-holdings">
+      <div className="pt-3 space-y-4">
+        <p className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed">
+          Builders who hold SCOUT in their own wallet receive a small score bonus. This rewards skin-in-the-game commitment and aligns builder incentives with the platform's success.
+        </p>
+
+        <FormulaBlock formula="holdingsBoost = min(5, log₂(1 + holdings / 10,000) × 5)" testId="formula-holdings-boost" />
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">How It Works</p>
+          <div className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed space-y-1">
+            <p><span className="text-foreground/80 font-medium">Logarithmic scale</span> — Diminishing returns prevent whales from dominating through holdings alone</p>
+            <p><span className="text-foreground/80 font-medium">Reference: 10,000 SCOUT</span> — Holding 10,000 SCOUT gives a boost of ~5 × log₂(2) = 5.0 (the max)</p>
+            <p><span className="text-foreground/80 font-medium">Capped at 5</span> — Even massive holdings can't exceed a 5-point bonus</p>
+            <p><span className="text-foreground/80 font-medium">Added to BIS</span> — The boost is added to the builder intelligence score before the 45% weight is applied</p>
+            <p><span className="text-foreground/80 font-medium">Zero holdings = zero boost</span> — Only builders who actually hold SCOUT benefit</p>
+          </div>
+        </div>
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">Holdings Boost Table</p>
+          <MetricTable testId="table-holdings-boost" rows={[
+            { metric: "0 SCOUT", weight: "0.0", description: "No boost" },
+            { metric: "500 SCOUT", weight: "1.2", description: "Small commitment" },
+            { metric: "1,000 SCOUT", weight: "1.8", description: "Moderate commitment" },
+            { metric: "5,000 SCOUT", weight: "3.8", description: "Strong commitment" },
+            { metric: "10,000+ SCOUT", weight: "5.0", description: "Maximum boost (capped)" },
           ]} />
         </div>
       </div>
@@ -481,6 +556,8 @@ export function ScoringMethodology() {
       </div>
       <ConvictionMarketSection />
       <CompositeScoreSection />
+      <LockActivitySection />
+      <HoldingsInfluenceSection />
       <BqiSection />
       <TalentRadarSection />
       <DeepReviewSection />

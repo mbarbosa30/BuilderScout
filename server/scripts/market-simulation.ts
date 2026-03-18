@@ -535,6 +535,76 @@ function scenario8_timestepSimulation(): boolean {
   return result;
 }
 
+const LOCK_ACTIVITY_MAX_BOOST = 10;
+const HOLDINGS_REFERENCE_AMOUNT = 10000;
+const HOLDINGS_MAX_BOOST = 5;
+
+function computeLockActivityBoost(builder: SimBuilder, globalPool: number): number {
+  if (globalPool <= 0) return 0;
+  const lockPct = (builder.totalScoutLocked / globalPool) * 100;
+  return Math.min(LOCK_ACTIVITY_MAX_BOOST, lockPct * 0.1);
+}
+
+function computeHoldingsBoost(holdings: number): number {
+  return Math.min(
+    HOLDINGS_MAX_BOOST,
+    (Math.log(1 + holdings / HOLDINGS_REFERENCE_AMOUNT) / Math.log(2)) * HOLDINGS_MAX_BOOST
+  );
+}
+
+function scenario9_lockInfluenceBounded(): boolean {
+  console.log("\n=== SCENARIO 9: Lock Activity & Holdings Influence Bounded ===");
+  invariantFailures = 0;
+  const state = createState([
+    { id: 1, name: "Popular", score: 40 },
+    { id: 2, name: "Underdog", score: 30 },
+    { id: 3, name: "Moderate", score: 30 },
+  ]);
+
+  lockScout(state, "whale", 1, 5000);
+  lockScout(state, "small1", 2, 100);
+  lockScout(state, "small2", 3, 100);
+
+  const globalPool = getGlobalPool(state);
+  const boostPopular = computeLockActivityBoost(state.builders[0], globalPool);
+  const boostUnderdog = computeLockActivityBoost(state.builders[1], globalPool);
+
+  const holdingsWhale = computeHoldingsBoost(50000);
+  const holdingsZero = computeHoldingsBoost(0);
+  const holdingsSmall = computeHoldingsBoost(500);
+
+  const boostCapped = boostPopular <= LOCK_ACTIVITY_MAX_BOOST;
+  const holdingsCapped = holdingsWhale <= HOLDINGS_MAX_BOOST;
+  const holdingsZeroIsZero = holdingsZero === 0;
+  const holdingsSmallBounded = holdingsSmall < HOLDINGS_MAX_BOOST;
+  const proportionalCheck = boostPopular > boostUnderdog;
+
+  console.log(`  Popular lock boost: ${boostPopular.toFixed(4)} (cap=${LOCK_ACTIVITY_MAX_BOOST})`);
+  console.log(`  Underdog lock boost: ${boostUnderdog.toFixed(4)}`);
+  console.log(`  Holdings boost (50k): ${holdingsWhale.toFixed(4)} (cap=${HOLDINGS_MAX_BOOST})`);
+  console.log(`  Holdings boost (0): ${holdingsZero.toFixed(4)}`);
+  console.log(`  Holdings boost (500): ${holdingsSmall.toFixed(4)}`);
+  console.log(`  Lock boost capped: ${boostCapped ? "PASS" : "FAIL"}`);
+  console.log(`  Holdings capped: ${holdingsCapped ? "PASS" : "FAIL"}`);
+  console.log(`  Zero holdings = 0 boost: ${holdingsZeroIsZero ? "PASS" : "FAIL"}`);
+  console.log(`  Proportional (popular > underdog): ${proportionalCheck ? "PASS" : "FAIL"}`);
+
+  const posW = state.positions.find(p => p.userId === "whale" && p.builderId === 1)!;
+  unlockScout(state, "whale", 1, posW.shares);
+  const posS1 = state.positions.find(p => p.userId === "small1" && p.builderId === 2)!;
+  unlockScout(state, "small1", 2, posS1.shares);
+  const posS2 = state.positions.find(p => p.userId === "small2" && p.builderId === 3)!;
+  unlockScout(state, "small2", 3, posS2.shares);
+
+  const poolEmpty = getGlobalPool(state) < INVARIANT_TOLERANCE;
+  console.log(`  Pool drained: ${poolEmpty ? "PASS" : "FAIL"}, Invariant fails: ${invariantFailures}`);
+
+  const result = invariantFailures === 0 && boostCapped && holdingsCapped &&
+    holdingsZeroIsZero && holdingsSmallBounded && proportionalCheck && poolEmpty;
+  console.log(`  SCENARIO 9: ${result ? "✓ PASS" : "✗ FAIL"}`);
+  return result;
+}
+
 function runAll() {
   console.log("╔══════════════════════════════════════════════════════════════╗");
   console.log("║  BuilderScout Conviction Market Economic Simulation         ║");
@@ -556,6 +626,7 @@ function runAll() {
   results.push(scenario6_singleBuilder());
   results.push(scenario7_scoreDropsToZero());
   results.push(scenario8_timestepSimulation());
+  results.push(scenario9_lockInfluenceBounded());
 
   console.log("\n" + "═".repeat(64));
   const names = [
@@ -563,6 +634,7 @@ function runAll() {
     "3. Zero-Sum", "4. Mass Exit Stress",
     "5. Score Convergence", "6. Single Builder",
     "7. Near-Zero Score", "8. Timestep (5×10×100)",
+    "9. Lock & Holdings Influence",
   ];
   for (let i = 0; i < results.length; i++) console.log(`  ${names[i]}: ${results[i] ? "✓ PASS" : "✗ FAIL"}`);
   const allPass = results.every(r => r);

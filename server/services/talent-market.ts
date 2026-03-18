@@ -223,6 +223,10 @@ const BIS_SNAPSHOT_BQI_WEIGHT = 0.15;
 const BIS_RADAR_WEIGHT = 0.30;
 const BIS_GROWTH_WEIGHT = 0.15;
 
+const LOCK_ACTIVITY_MAX_BOOST = 10;
+const HOLDINGS_REFERENCE_AMOUNT = 10000;
+const HOLDINGS_MAX_BOOST = 5;
+
 async function computeBuilderIntelligenceScores(
   builderIds: number[],
   txDb: Parameters<Parameters<typeof db.transaction>[0]>[0],
@@ -329,9 +333,23 @@ async function computeBuilderIntelligenceScores(
 async function recalculateNormalizedScores(txDb: Parameters<Parameters<typeof db.transaction>[0]>[0]): Promise<void> {
   const allStats = await txDb.select().from(builderMarketStats);
   const totalConvictionUnits = allStats.reduce((sum: number, s: BuilderMarketStats) => sum + s.totalShares, 0);
+  const globalPool = allStats.reduce((s: number, stat: BuilderMarketStats) => s + stat.totalScoutLocked, 0);
 
   const builderIds = allStats.map(s => s.builderId);
   const bisMap = await computeBuilderIntelligenceScores(builderIds, txDb);
+
+  const holdingsMap = new Map<number, number>();
+  if (builderIds.length > 0) {
+    const builderUserIds = builderIds.map(id => `builder_${id}`);
+    const balRows = await txDb.select().from(scoutBalances)
+      .where(sql`${scoutBalances.userId} IN (${sql.join(builderUserIds.map(uid => sql`${uid}`), sql`, `)})`);
+    for (const row of balRows) {
+      const match = row.userId.match(/^builder_(\d+)$/);
+      if (match) {
+        holdingsMap.set(parseInt(match[1], 10), row.balance);
+      }
+    }
+  }
 
   const allBis = Array.from(bisMap.values());
   const maxBis = Math.max(...allBis, 1);
@@ -341,8 +359,24 @@ async function recalculateNormalizedScores(txDb: Parameters<Parameters<typeof db
     const convictionPct = totalConvictionUnits > 0
       ? (stat.totalShares / totalConvictionUnits) * 100
       : 0;
+
+    let lockActivityBoost = 0;
+    if (globalPool > 0) {
+      const lockPct = (stat.totalScoutLocked / globalPool) * 100;
+      lockActivityBoost = Math.min(LOCK_ACTIVITY_MAX_BOOST, lockPct * 0.1);
+    }
+
     const bisPct = ((bisMap.get(stat.builderId) ?? 0) / maxBis) * 100;
-    const blended = CONVICTION_WEIGHT * convictionPct + INTELLIGENCE_WEIGHT * bisPct;
+
+    const builderHoldings = holdingsMap.get(stat.builderId) ?? 0;
+    const holdingsBoost = Math.min(
+      HOLDINGS_MAX_BOOST,
+      (Math.log(1 + builderHoldings / HOLDINGS_REFERENCE_AMOUNT) / Math.log(2)) * HOLDINGS_MAX_BOOST
+    );
+
+    const blended =
+      CONVICTION_WEIGHT * (convictionPct + lockActivityBoost) +
+      INTELLIGENCE_WEIGHT * (bisPct + holdingsBoost);
     rawScores.push({ id: stat.id, raw: blended });
   }
 
@@ -356,8 +390,8 @@ async function recalculateNormalizedScores(txDb: Parameters<Parameters<typeof db
   }
 
   const updatedStats = await txDb.select().from(builderMarketStats);
-  const globalPool = updatedStats.reduce((s, stat) => s + stat.totalScoutLocked, 0);
-  await redistributePool(updatedStats, globalPool, txDb);
+  const newGlobalPool = updatedStats.reduce((s, stat) => s + stat.totalScoutLocked, 0);
+  await redistributePool(updatedStats, newGlobalPool, txDb);
 }
 
 export async function lockScout(userId: string, builderId: number, amount: number): Promise<{
