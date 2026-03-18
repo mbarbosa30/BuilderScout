@@ -3031,6 +3031,80 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/market/config", async (_req, res) => {
+    res.json({
+      poolWallet: talentMarket.getPoolWalletAddress(),
+      scoutToken: talentMarket.getScoutTokenAddress(),
+      chainId: 8453,
+    });
+  });
+
+  app.post("/api/market/deposit", isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const { txHash, walletAddress } = req.body;
+      if (!txHash || typeof txHash !== "string") return res.status(400).json({ error: "txHash is required" });
+      if (!walletAddress || typeof walletAddress !== "string") return res.status(400).json({ error: "walletAddress is required" });
+      if (!/^0x[a-fA-F0-9]{64}$/.test(txHash)) return res.status(400).json({ error: "Invalid transaction hash format" });
+      if (!/^0x[a-fA-F0-9]{40}$/.test(walletAddress)) return res.status(400).json({ error: "Invalid wallet address format" });
+      const result = await talentMarket.depositScout(userId, txHash, walletAddress);
+      res.json(result);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Deposit failed";
+      const status = message.includes("already") ? 409 : 400;
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post("/api/market/withdraw", isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const { amount, walletAddress } = req.body;
+      const numAmount = Number(amount);
+      if (!Number.isFinite(numAmount) || numAmount <= 0) return res.status(400).json({ error: "Amount must be a positive number" });
+      if (!walletAddress || typeof walletAddress !== "string") return res.status(400).json({ error: "walletAddress is required" });
+      if (!/^0x[a-fA-F0-9]{40}$/.test(walletAddress)) return res.status(400).json({ error: "Invalid wallet address format" });
+      const result = await talentMarket.requestWithdrawal(userId, numAmount, walletAddress);
+      res.json(result);
+    } catch (err: unknown) {
+      res.status(400).json({ error: (err instanceof Error ? err.message : "Withdrawal failed") });
+    }
+  });
+
+  app.get("/api/market/transactions", isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const transactions = await talentMarket.getUserTransactions(userId);
+      res.json(transactions);
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get transactions") });
+    }
+  });
+
+  app.get("/api/market/admin/pending-withdrawals", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const withdrawals = await talentMarket.getPendingWithdrawals();
+      res.json(withdrawals);
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get pending withdrawals") });
+    }
+  });
+
+  app.post("/api/market/admin/process-withdrawal", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const { transactionId, txHash } = req.body;
+      const numId = Number(transactionId);
+      if (!Number.isFinite(numId)) return res.status(400).json({ error: "transactionId is required" });
+      if (!txHash || typeof txHash !== "string") return res.status(400).json({ error: "txHash is required" });
+      if (!/^0x[a-fA-F0-9]{64}$/.test(txHash)) return res.status(400).json({ error: "Invalid transaction hash format" });
+      const adminUserId = req.session.userId!;
+      const result = await talentMarket.adminProcessWithdrawal(numId, txHash, adminUserId);
+      res.json(result);
+    } catch (err: unknown) {
+      res.status(400).json({ error: (err instanceof Error ? err.message : "Failed to process withdrawal") });
+    }
+  });
+
   app.get(["/api/public/builders/:id/profile", "/api/builders/:id/profile"], async (req, res) => {
     try {
       const builderId = parseInt(req.params.id);

@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/queryClient";
@@ -13,7 +13,10 @@ import {
   TrendingUp, TrendingDown, ArrowLeft, Search, Lock, Unlock,
   BarChart3, Users, Trophy, Wallet, ChevronDown, ChevronUp,
   Flame, Target, ArrowUpRight, ArrowDownRight, Zap,
+  Download, Upload, ExternalLink, Clock, CheckCircle2, XCircle, Loader2,
 } from "lucide-react";
+import { useAccount, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
+import { parseUnits, type Address } from "viem";
 
 interface BuilderMarketStats {
   id: number;
@@ -111,6 +114,25 @@ interface BuilderForSearch {
   twitterHandle: string | null;
   mainRole: string | null;
   builderCode: string | null;
+}
+
+interface ScoutTransactionEntry {
+  id: number;
+  userId: string;
+  type: string;
+  amount: number;
+  txHash: string | null;
+  status: string;
+  walletAddress: string;
+  errorMessage: string | null;
+  processedAt: string | null;
+  createdAt: string;
+}
+
+interface MarketConfig {
+  poolWallet: string;
+  scoutToken: string;
+  chainId: number;
 }
 
 function formatNum(v: number): string {
@@ -568,6 +590,333 @@ function DivergenceTable({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
   );
 }
 
+const ERC20_ABI = [
+  {
+    name: "transfer",
+    type: "function",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "to", type: "address" },
+      { name: "amount", type: "uint256" },
+    ],
+    outputs: [{ name: "", type: "bool" }],
+  },
+] as const;
+
+function DepositDialog({ onClose, config }: {
+  onClose: () => void;
+  config: MarketConfig;
+}) {
+  const queryClient = useQueryClient();
+  const { address } = useAccount();
+  const [amount, setAmount] = useState("");
+  const [step, setStep] = useState<"input" | "sending" | "verifying" | "done" | "error">("input");
+  const [errorMsg, setErrorMsg] = useState("");
+
+  const { writeContract, data: txHash, isPending: isSending, error: sendError } = useWriteContract();
+
+  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
+    hash: txHash,
+  });
+
+  const verifyMutation = useMutation({
+    mutationFn: (data: { txHash: string; walletAddress: string }) =>
+      apiRequest("POST", "/api/market/deposit", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/transactions"] });
+      setStep("done");
+    },
+    onError: (err: Error) => {
+      setErrorMsg(err.message);
+      setStep("error");
+    },
+  });
+
+  const handleSend = () => {
+    const num = parseFloat(amount);
+    if (!num || num <= 0 || !address) return;
+    setStep("sending");
+    writeContract({
+      address: config.scoutToken as Address,
+      abi: ERC20_ABI,
+      functionName: "transfer",
+      args: [config.poolWallet as Address, parseUnits(amount, 18)],
+    });
+  };
+
+  useEffect(() => {
+    if (sendError && step === "sending") {
+      setStep("error");
+      setErrorMsg(sendError.message.split("\n")[0]);
+    }
+  }, [sendError, step]);
+
+  useEffect(() => {
+    if (isConfirmed && txHash && step === "sending" && address) {
+      setStep("verifying");
+      verifyMutation.mutate({ txHash, walletAddress: address });
+    }
+  }, [isConfirmed, txHash, step]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="dialog-deposit-scout">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-md mx-4 bg-background border border-foreground/10 rounded-lg shadow-xl">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+          <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+            <Download className="h-4 w-4 text-emerald-500" />
+            Deposit SCOUT
+          </h3>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground" data-testid="button-close-deposit">×</button>
+        </div>
+        <div className="p-4 space-y-4">
+          {step === "input" && (
+            <>
+              <p className="font-mono text-xs text-muted-foreground/70">
+                Transfer SCOUT tokens from your wallet to the conviction market pool.
+                Your internal balance will be credited after onchain confirmation.
+              </p>
+              <div className={`${CHART_BG} p-3`}>
+                <p className="font-mono text-[10px] text-muted-foreground/50 uppercase mb-1">Pool Wallet</p>
+                <p className="font-mono text-xs break-all" data-testid="text-pool-wallet">{config.poolWallet}</p>
+              </div>
+              <div>
+                <label className="font-mono text-xs text-muted-foreground/70 uppercase tracking-wide">Amount (SCOUT)</label>
+                <input
+                  type="number"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="1000"
+                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-emerald-500"
+                  data-testid="input-deposit-amount"
+                  min="0"
+                  step="any"
+                />
+              </div>
+              {!address && (
+                <p className="font-mono text-xs text-amber-500">Connect your wallet first to deposit</p>
+              )}
+              <button
+                onClick={handleSend}
+                disabled={!amount || parseFloat(amount) <= 0 || !address}
+                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
+                data-testid="button-confirm-deposit"
+              >
+                Deposit {amount || "0"} SCOUT
+              </button>
+            </>
+          )}
+          {step === "sending" && (
+            <div className="text-center py-8">
+              <Loader2 className="h-8 w-8 mx-auto text-emerald-500 animate-spin mb-3" />
+              <p className="font-mono text-sm">
+                {isSending ? "Confirm in your wallet..." : isConfirming ? "Waiting for onchain confirmation..." : "Processing..."}
+              </p>
+              <p className="font-mono text-xs text-muted-foreground/50 mt-1">Do not close this window</p>
+            </div>
+          )}
+          {step === "verifying" && (
+            <div className="text-center py-8">
+              <Loader2 className="h-8 w-8 mx-auto text-emerald-500 animate-spin mb-3" />
+              <p className="font-mono text-sm">Verifying deposit onchain...</p>
+              <p className="font-mono text-xs text-muted-foreground/50 mt-1">Crediting your balance</p>
+            </div>
+          )}
+          {step === "done" && (
+            <div className="text-center py-8">
+              <CheckCircle2 className="h-8 w-8 mx-auto text-emerald-500 mb-3" />
+              <p className="font-mono text-sm font-medium">Deposit confirmed!</p>
+              <p className="font-mono text-xs text-muted-foreground/50 mt-1">Your SCOUT balance has been credited</p>
+              {txHash && (
+                <a
+                  href={`https://basescan.org/tx/${txHash}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-mono text-xs text-emerald-500 hover:underline mt-3"
+                  data-testid="link-deposit-tx"
+                >
+                  View on BaseScan <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+              <button
+                onClick={onClose}
+                className="w-full mt-4 py-2 bg-foreground/5 hover:bg-foreground/10 font-mono text-sm rounded transition-colors"
+                data-testid="button-deposit-done"
+              >
+                Done
+              </button>
+            </div>
+          )}
+          {step === "error" && (
+            <div className="text-center py-8">
+              <XCircle className="h-8 w-8 mx-auto text-red-500 mb-3" />
+              <p className="font-mono text-sm font-medium text-red-400">Deposit failed</p>
+              <p className="font-mono text-xs text-muted-foreground/50 mt-1 max-w-xs mx-auto">{errorMsg}</p>
+              <button
+                onClick={() => { setStep("input"); setErrorMsg(""); }}
+                className="mt-4 px-4 py-2 bg-foreground/5 hover:bg-foreground/10 font-mono text-sm rounded transition-colors"
+                data-testid="button-deposit-retry"
+              >
+                Try Again
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WithdrawDialog({ onClose, balance }: {
+  onClose: () => void;
+  balance: ScoutBalance;
+}) {
+  const queryClient = useQueryClient();
+  const { address } = useAccount();
+  const [amount, setAmount] = useState("");
+  const [step, setStep] = useState<"input" | "done" | "error">("input");
+  const [errorMsg, setErrorMsg] = useState("");
+
+  const withdrawMutation = useMutation({
+    mutationFn: (data: { amount: number; walletAddress: string }) =>
+      apiRequest("POST", "/api/market/withdraw", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/transactions"] });
+      setStep("done");
+    },
+    onError: (err: Error) => {
+      setErrorMsg(err.message);
+      setStep("error");
+    },
+  });
+
+  const handleSubmit = () => {
+    const num = parseFloat(amount);
+    if (!num || num <= 0 || !address) return;
+    withdrawMutation.mutate({ amount: num, walletAddress: address });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="dialog-withdraw-scout">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-md mx-4 bg-background border border-foreground/10 rounded-lg shadow-xl">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+          <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+            <Upload className="h-4 w-4 text-amber-500" />
+            Withdraw SCOUT
+          </h3>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground" data-testid="button-close-withdraw">×</button>
+        </div>
+        <div className="p-4 space-y-4">
+          {step === "input" && (
+            <>
+              <p className="font-mono text-xs text-muted-foreground/70">
+                Request a withdrawal of SCOUT tokens to your wallet. Withdrawals are processed manually and may take up to 24 hours.
+              </p>
+              <div className={`${CHART_BG} p-3`}>
+                <p className="font-mono text-[10px] text-muted-foreground/50 uppercase mb-1">Available Balance</p>
+                <p className="font-mono text-lg font-semibold text-emerald-500" data-testid="text-withdraw-balance">{formatNum(balance.balance)} SCOUT</p>
+              </div>
+              <div>
+                <label className="font-mono text-xs text-muted-foreground/70 uppercase tracking-wide">Amount (SCOUT)</label>
+                <input
+                  type="number"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="500"
+                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-amber-500"
+                  data-testid="input-withdraw-amount"
+                  min="0"
+                  max={balance.balance}
+                  step="any"
+                />
+                <button
+                  onClick={() => setAmount(String(balance.balance))}
+                  className="font-mono text-[10px] text-amber-500 hover:underline mt-1"
+                  data-testid="button-withdraw-max"
+                >
+                  Max: {formatNum(balance.balance)} SCOUT
+                </button>
+              </div>
+              {!address && (
+                <p className="font-mono text-xs text-amber-500">Connect your wallet first to withdraw</p>
+              )}
+              {address && (
+                <div className={`${CHART_BG} p-3`}>
+                  <p className="font-mono text-[10px] text-muted-foreground/50 uppercase mb-1">Withdraw to</p>
+                  <p className="font-mono text-xs break-all">{address}</p>
+                </div>
+              )}
+              <button
+                onClick={handleSubmit}
+                disabled={!amount || parseFloat(amount) <= 0 || parseFloat(amount) > balance.balance || !address || withdrawMutation.isPending}
+                className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
+                data-testid="button-confirm-withdraw"
+              >
+                {withdrawMutation.isPending ? "Processing..." : `Withdraw ${amount || "0"} SCOUT`}
+              </button>
+            </>
+          )}
+          {step === "done" && (
+            <div className="text-center py-8">
+              <Clock className="h-8 w-8 mx-auto text-amber-500 mb-3" />
+              <p className="font-mono text-sm font-medium">Withdrawal requested</p>
+              <p className="font-mono text-xs text-muted-foreground/50 mt-1">
+                Your withdrawal of {amount} SCOUT is pending. It will be processed within 24 hours.
+              </p>
+              <button
+                onClick={onClose}
+                className="w-full mt-4 py-2 bg-foreground/5 hover:bg-foreground/10 font-mono text-sm rounded transition-colors"
+                data-testid="button-withdraw-done"
+              >
+                Done
+              </button>
+            </div>
+          )}
+          {step === "error" && (
+            <div className="text-center py-8">
+              <XCircle className="h-8 w-8 mx-auto text-red-500 mb-3" />
+              <p className="font-mono text-sm font-medium text-red-400">Withdrawal failed</p>
+              <p className="font-mono text-xs text-muted-foreground/50 mt-1 max-w-xs mx-auto">{errorMsg}</p>
+              <button
+                onClick={() => { setStep("input"); setErrorMsg(""); }}
+                className="mt-4 px-4 py-2 bg-foreground/5 hover:bg-foreground/10 font-mono text-sm rounded transition-colors"
+                data-testid="button-withdraw-retry"
+              >
+                Try Again
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TransactionStatusBadge({ status }: { status: string }) {
+  const styles: Record<string, string> = {
+    pending: "text-amber-500 bg-amber-500/10",
+    confirmed: "text-emerald-500 bg-emerald-500/10",
+    completed: "text-emerald-500 bg-emerald-500/10",
+    failed: "text-red-500 bg-red-500/10",
+  };
+  const icons: Record<string, typeof Clock> = {
+    pending: Clock,
+    confirmed: CheckCircle2,
+    completed: CheckCircle2,
+    failed: XCircle,
+  };
+  const Icon = icons[status] || Clock;
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[10px] uppercase ${styles[status] || "text-muted-foreground bg-foreground/5"}`}>
+      <Icon className="h-3 w-3" />
+      {status}
+    </span>
+  );
+}
+
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (!active || !payload?.length) return null;
   return (
@@ -592,6 +941,9 @@ export default function TalentMarketPage() {
   const [lockTarget, setLockTarget] = useState<LeaderboardEntry | null>(null);
   const [unlockTarget, setUnlockTarget] = useState<PositionEntry | null>(null);
   const [selectedBuilder, setSelectedBuilder] = useState<number | null>(null);
+  const [showDeposit, setShowDeposit] = useState(false);
+  const [showWithdraw, setShowWithdraw] = useState(false);
+  const [showTxHistory, setShowTxHistory] = useState(false);
 
   const { data: balance } = useQuery<ScoutBalance>({
     queryKey: ["/api/market/balance"],
@@ -645,6 +997,15 @@ export default function TalentMarketPage() {
       return res.json();
     },
     enabled: searchQuery.length >= 2,
+  });
+
+  const { data: marketConfig } = useQuery<MarketConfig>({
+    queryKey: ["/api/market/config"],
+  });
+
+  const { data: transactions = [] } = useQuery<ScoutTransactionEntry[]>({
+    queryKey: ["/api/market/transactions"],
+    enabled: isAuthenticated,
   });
 
   const claimMutation = useMutation({
@@ -733,21 +1094,38 @@ export default function TalentMarketPage() {
             </div>
           </div>
           {isAuthenticated && balance && (
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
               <div className="font-mono text-sm">
                 <span className="text-muted-foreground/60">Balance:</span>{" "}
                 <span className="font-semibold text-emerald-500" data-testid="text-scout-balance">{formatNum(balance.balance)} SCOUT</span>
               </div>
-              {!balance.lastClaimedAt && (
+              <div className="flex items-center gap-1.5">
+                {!balance.lastClaimedAt && (
+                  <button
+                    onClick={() => claimMutation.mutate()}
+                    disabled={claimMutation.isPending}
+                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs rounded transition-colors"
+                    data-testid="button-claim-scout"
+                  >
+                    {claimMutation.isPending ? "Claiming..." : "Claim 1,000 SCOUT"}
+                  </button>
+                )}
                 <button
-                  onClick={() => claimMutation.mutate()}
-                  disabled={claimMutation.isPending}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs rounded transition-colors"
-                  data-testid="button-claim-scout"
+                  onClick={() => setShowDeposit(true)}
+                  className="px-3 py-1.5 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-500 font-mono text-xs rounded transition-colors flex items-center gap-1"
+                  data-testid="button-open-deposit"
                 >
-                  {claimMutation.isPending ? "Claiming..." : "Claim 1,000 SCOUT"}
+                  <Download className="h-3 w-3" /> Deposit
                 </button>
-              )}
+                <button
+                  onClick={() => setShowWithdraw(true)}
+                  disabled={balance.balance <= 0}
+                  className="px-3 py-1.5 bg-amber-600/10 hover:bg-amber-600/20 text-amber-500 font-mono text-xs rounded transition-colors flex items-center gap-1 disabled:opacity-40"
+                  data-testid="button-open-withdraw"
+                >
+                  <Upload className="h-3 w-3" /> Withdraw
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -946,6 +1324,63 @@ export default function TalentMarketPage() {
                     </div>
                   )}
                 </div>
+
+                <div className={`${CHART_BG} p-4`}>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-4 w-4 text-blue-500" />
+                      <p className="font-mono text-xs uppercase tracking-wide font-medium">Deposit & Withdrawal History</p>
+                    </div>
+                    {transactions.length > 3 && (
+                      <button
+                        onClick={() => setShowTxHistory(!showTxHistory)}
+                        className="font-mono text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+                        data-testid="button-toggle-tx-history"
+                      >
+                        {showTxHistory ? "Show less" : `Show all (${transactions.length})`}
+                        {showTxHistory ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                      </button>
+                    )}
+                  </div>
+                  {transactions.length > 0 ? (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-5 gap-2 font-mono text-[10px] text-muted-foreground/50 uppercase pb-2 border-b border-foreground/5">
+                        <span>Type</span>
+                        <span className="text-right">Amount</span>
+                        <span>Status</span>
+                        <span>Date</span>
+                        <span className="text-right">Tx</span>
+                      </div>
+                      {(showTxHistory ? transactions : transactions.slice(0, 3)).map(tx => (
+                        <div key={tx.id} className="grid grid-cols-5 gap-2 items-center py-1.5" data-testid={`row-transaction-${tx.id}`}>
+                          <span className={`font-mono text-xs font-medium ${tx.type === "deposit" ? "text-emerald-500" : "text-amber-500"}`}>
+                            {tx.type === "deposit" ? "↓ Deposit" : "↑ Withdraw"}
+                          </span>
+                          <span className="font-mono text-xs text-right">{formatNum(tx.amount)} SCOUT</span>
+                          <TransactionStatusBadge status={tx.status} />
+                          <span className="font-mono text-[10px] text-muted-foreground/60">{formatDate(tx.createdAt)}</span>
+                          <span className="text-right">
+                            {tx.txHash ? (
+                              <a
+                                href={`https://basescan.org/tx/${tx.txHash}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-mono text-[10px] text-blue-400 hover:underline inline-flex items-center gap-0.5"
+                                data-testid={`link-tx-${tx.id}`}
+                              >
+                                {tx.txHash.slice(0, 8)}… <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            ) : (
+                              <span className="font-mono text-[10px] text-muted-foreground/30">—</span>
+                            )}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="font-mono text-xs text-muted-foreground/40 text-center py-6">No deposit or withdrawal history yet</p>
+                  )}
+                </div>
               </>
             )}
           </div>
@@ -1121,6 +1556,8 @@ export default function TalentMarketPage() {
 
       <LockDialog builder={lockTarget} onClose={() => setLockTarget(null)} onLock={(id, amt) => lockMutation.mutate({ builderId: id, amount: amt })} />
       <UnlockDialog position={unlockTarget} onClose={() => setUnlockTarget(null)} onUnlock={(id, shares) => unlockMutation.mutate({ builderId: id, shares })} />
+      {showDeposit && marketConfig && <DepositDialog onClose={() => setShowDeposit(false)} config={marketConfig} />}
+      {showWithdraw && balance && <WithdrawDialog onClose={() => setShowWithdraw(false)} balance={balance} />}
     </div>
   );
 }

@@ -379,3 +379,25 @@ export const marketTransactions = pgTable("market_transactions", {
 export const insertMarketTransactionSchema = createInsertSchema(marketTransactions).omit({ id: true, createdAt: true });
 export type InsertMarketTransaction = z.infer<typeof insertMarketTransactionSchema>;
 export type MarketTransaction = typeof marketTransactions.$inferSelect;
+
+export const scoutTransactions = pgTable("scout_transactions", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull(),
+  type: text("type").notNull(),
+  amount: real("amount").notNull(),
+  txHash: varchar("tx_hash"),
+  status: text("status").notNull().default("pending"),
+  walletAddress: varchar("wallet_address").notNull(),
+  errorMessage: text("error_message"),
+  processedBy: varchar("processed_by"),
+  processedAt: timestamp("processed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_scout_transactions_user").on(table.userId),
+  index("idx_scout_transactions_status").on(table.status),
+  index("idx_scout_transactions_tx_hash").on(table.txHash),
+]);
+
+export const insertScoutTransactionSchema = createInsertSchema(scoutTransactions).omit({ id: true, createdAt: true, processedAt: true });
+export type InsertScoutTransaction = z.infer<typeof insertScoutTransactionSchema>;
+export type ScoutTransaction = typeof scoutTransactions.$inferSelect;
