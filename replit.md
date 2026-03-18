@@ -43,7 +43,7 @@ The project is a full-stack TypeScript application.
 - **Tokenization & Management**: Auto-generation of ERC-8021 Builder Codes, builder project management, and admin tools for token-builder linking.
 - **Builder Portal**: Authenticated dashboard for builders with profile management, project overview, earnings, AI advisor, and activity analytics.
 - **Performance & Analytics**: Builder Leaderboard, Builder Quality Index (BQI) with archetype classification, Builder Pipeline Status, and a dedicated Builder Intelligence Dashboard for detailed analytics.
-- **Financial & Market Features**: Earnings tab with fee analytics, Conviction Market for market-driven builder scoring, and Platform Pools Monitoring for tracking Uniswap v4 LP positions.
+- **Financial & Market Features**: Earnings tab with fee analytics, Conviction Market with composite scoring (55% SCOUT conviction share + 45% Builder Intelligence Score blending BQI, TalentRadar, Talent Protocol score, and snapshot growth), and Platform Pools Monitoring for tracking Uniswap v4 LP positions.
 - **Growth & Prediction**: Builder Snapshot Infrastructure for longitudinal data, and a Talent Radar Predictive Model for identifying high-potential builders with AI-powered explanations.
 
 ### Fee Configuration

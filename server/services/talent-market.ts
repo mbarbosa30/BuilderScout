@@ -3,12 +3,16 @@ import pg from "pg";
 import {
   scoutBalances, marketPositions, builderMarketStats,
   marketScoreHistory, marketTransactions, builders,
+  builderSnapshots,
   type ScoutBalance, type MarketPosition, type BuilderMarketStats,
   type MarketScoreHistory, type MarketTransaction,
+  type Builder, type BuilderSnapshot,
 } from "@shared/schema";
 import { eq, desc, asc, and, gte, sql, count as drizzleCount } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "@shared/schema";
+import { computeBqi, buildPopulationArrays } from "./scoring";
+import { computeTalentRadarBatch } from "./talentRadar";
 
 const INITIAL_CLAIM_AMOUNT = 1000;
 const PRICE_PREMIUM_FACTOR = 0.01;
@@ -133,32 +137,147 @@ export function computeBuyPrice(totalScoutLocked: number, totalShares: number): 
   return round4(basePrice * (1 + PRICE_PREMIUM_FACTOR * Math.sqrt(totalScoutLocked + 1)));
 }
 
-const CONVICTION_WEIGHT = 0.7;
-const REPUTATION_WEIGHT = 0.3;
-const MAX_TALENT_SCORE = 100;
+/**
+ * ═══════════════════════════════════════════════════════════════
+ * COMPOSITE BUILDER SCORING ENGINE
+ * ═══════════════════════════════════════════════════════════════
+ *
+ * The normalizedScore for each builder in the conviction market is a
+ * composite of market conviction (SCOUT locked) and an internal
+ * "Builder Intelligence Score" (BIS) that aggregates every data signal
+ * available in the system.
+ *
+ * BIS = weighted blend of:
+ *   - Talent Protocol score       (base reputation, 0-100)
+ *   - BQI (Builder Quality Index) (code/social/onchain/verification, 0-100)
+ *   - Talent Radar score          (momentum + trajectory + early signals, 0-100)
+ *   - Snapshot growth factor      (metrics trending up/down over snapshots)
+ *
+ * Final normalizedScore = CONVICTION_WEIGHT × convictionShare
+ *                       + INTELLIGENCE_WEIGHT × BIS percentile
+ *
+ * When all builders have the same SCOUT locked, their different BIS
+ * scores differentiate them. As real user positions come in, the market
+ * conviction side naturally dominates.
+ *
+ * All weights are tunable constants at the top of this block.
+ * ═══════════════════════════════════════════════════════════════
+ */
+
+const CONVICTION_WEIGHT = 0.55;
+const INTELLIGENCE_WEIGHT = 0.45;
+
+const BIS_TALENT_WEIGHT = 0.20;
+const BIS_BQI_WEIGHT = 0.35;
+const BIS_RADAR_WEIGHT = 0.30;
+const BIS_GROWTH_WEIGHT = 0.15;
+
+async function computeBuilderIntelligenceScores(
+  builderIds: number[],
+  txDb: Parameters<Parameters<typeof db.transaction>[0]>[0],
+): Promise<Map<number, number>> {
+  const bisMap = new Map<number, number>();
+  if (builderIds.length === 0) return bisMap;
+
+  const allBuilderRows = await txDb.select().from(builders);
+  const marketBuilderRows = allBuilderRows.filter(b =>
+    builderIds.includes(b.id)
+  );
+
+  if (marketBuilderRows.length === 0) return bisMap;
+
+  const pop = buildPopulationArrays(allBuilderRows);
+
+  const allSnapshots = await txDb
+    .select()
+    .from(builderSnapshots)
+    .where(
+      sql`${builderSnapshots.builderId} IN (${sql.join(
+        builderIds.map(id => sql`${id}`),
+        sql`, `
+      )})`
+    )
+    .orderBy(asc(builderSnapshots.snapshotAt));
+
+  const radarResults = computeTalentRadarBatch(
+    marketBuilderRows,
+    allSnapshots,
+  );
+  const radarMap = new Map<number, number>();
+  for (const r of radarResults) {
+    radarMap.set(r.builderId, r.radarScore);
+  }
+
+  const snapshotsByBuilder = new Map<number, BuilderSnapshot[]>();
+  for (const snap of allSnapshots) {
+    const existing = snapshotsByBuilder.get(snap.builderId) ?? [];
+    existing.push(snap);
+    snapshotsByBuilder.set(snap.builderId, existing);
+  }
+
+  for (const builder of marketBuilderRows) {
+    const talentScore = (builder.score ?? 0) / 100;
+
+    const bqiResult = computeBqi(builder, pop);
+    const bqiScore = bqiResult.bqi / 100;
+
+    const radarScore = (radarMap.get(builder.id) ?? 0) / 100;
+
+    let growthFactor = 0.5;
+    const snaps = snapshotsByBuilder.get(builder.id) ?? [];
+    if (snaps.length >= 2) {
+      const sorted = [...snaps].sort(
+        (a, b) => new Date(a.snapshotAt).getTime() - new Date(b.snapshotAt).getTime()
+      );
+      const first = sorted[0];
+      const last = sorted[sorted.length - 1];
+
+      let improvements = 0;
+      let totalChecks = 0;
+      const checkGrowth = (firstVal: number | null, lastVal: number | null) => {
+        totalChecks++;
+        if ((lastVal ?? 0) > (firstVal ?? 0)) improvements++;
+      };
+      checkGrowth(first.githubContributions, last.githubContributions);
+      checkGrowth(first.githubStars, last.githubStars);
+      checkGrowth(first.farcasterFollowers, last.farcasterFollowers);
+      checkGrowth(first.onchainContractTx, last.onchainContractTx);
+      checkGrowth(first.onchainContractsDeployed, last.onchainContractsDeployed);
+      checkGrowth(first.score, last.score);
+
+      growthFactor = totalChecks > 0 ? improvements / totalChecks : 0.5;
+    }
+
+    const bis = Math.min(100, Math.max(0, Math.round(
+      (BIS_TALENT_WEIGHT * talentScore +
+       BIS_BQI_WEIGHT * bqiScore +
+       BIS_RADAR_WEIGHT * radarScore +
+       BIS_GROWTH_WEIGHT * growthFactor) * 100
+    )));
+
+    bisMap.set(builder.id, bis);
+  }
+
+  return bisMap;
+}
 
 async function recalculateNormalizedScores(txDb: Parameters<Parameters<typeof db.transaction>[0]>[0]): Promise<void> {
   const allStats = await txDb.select().from(builderMarketStats);
   const totalScoutInSystem = allStats.reduce((sum: number, s: BuilderMarketStats) => sum + s.totalScoutLocked, 0);
 
   const builderIds = allStats.map(s => s.builderId);
-  const builderRows = builderIds.length > 0
-    ? await txDb.select({ id: builders.id, score: builders.score }).from(builders).where(
-        sql`${builders.id} IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})`
-      )
-    : [];
-  const talentScoreMap = new Map<number, number>();
-  for (const b of builderRows) {
-    talentScoreMap.set(b.id, b.score ?? 0);
-  }
+  const bisMap = await computeBuilderIntelligenceScores(builderIds, txDb);
+
+  const allBis = Array.from(bisMap.values());
+  const maxBis = Math.max(...allBis, 1);
 
   const rawScores: Array<{ id: number; raw: number }> = [];
   for (const stat of allStats) {
     const convictionPct = totalScoutInSystem > 0
       ? (stat.totalScoutLocked / totalScoutInSystem) * 100
       : 0;
-    const reputationPct = ((talentScoreMap.get(stat.builderId) ?? 0) / MAX_TALENT_SCORE) * 100;
-    const blended = CONVICTION_WEIGHT * convictionPct + REPUTATION_WEIGHT * reputationPct;
+    const bisPct = ((bisMap.get(stat.builderId) ?? 0) / maxBis) * 100;
+    const blended = CONVICTION_WEIGHT * convictionPct + INTELLIGENCE_WEIGHT * bisPct;
     rawScores.push({ id: stat.id, raw: blended });
   }
 
@@ -531,7 +650,8 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
       .where(
         and(
           sql`${marketTransactions.builderId} IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})`,
-          sql`${marketTransactions.createdAt} >= ${since24h}`
+          sql`${marketTransactions.createdAt} >= ${since24h}`,
+          sql`${marketTransactions.type} IN ('lock', 'unlock')`
         )
       )
       .groupBy(marketTransactions.builderId);
@@ -645,7 +765,12 @@ export async function getMarketOverview(): Promise<{
   const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const [volRow] = await db.select({
     volume: sql<number>`COALESCE(SUM(${marketTransactions.scoutAmount}), 0)`,
-  }).from(marketTransactions).where(sql`${marketTransactions.createdAt} >= ${since24h}`);
+  }).from(marketTransactions).where(
+    and(
+      sql`${marketTransactions.createdAt} >= ${since24h}`,
+      sql`${marketTransactions.type} IN ('lock', 'unlock')`
+    )
+  );
 
   const withBuilders = [];
   for (const stat of activeStats) {
