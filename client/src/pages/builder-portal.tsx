@@ -657,7 +657,7 @@ export default function BuilderPortal() {
   const [codeWalletInput, setCodeWalletInput] = useState("");
   const [simulatingId, setSimulatingId] = useState<number | null>(null);
   const [dismissedWelcome, setDismissedWelcome] = useState(false);
-  const [onboardingCollapsed, setOnboardingCollapsed] = useState(false);
+  const [onboardingCollapsed, setOnboardingCollapsed] = useState<boolean | null>(null);
   const [simulationResult, setSimulationResult] = useState<any>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [aiMessages, setAiMessages] = useState<AiMessage[]>([]);
@@ -1697,7 +1697,9 @@ export default function BuilderPortal() {
                       },
                     ];
 
-                    if (allComplete && onboardingCollapsed) {
+                    const isCollapsed = allComplete && (onboardingCollapsed === null || onboardingCollapsed === true);
+
+                    if (allComplete && isCollapsed) {
                       return (
                         <section className="border border-green-500/20 bg-green-500/[0.02] p-3 sm:p-4" data-testid="section-onboarding-complete">
                           <button

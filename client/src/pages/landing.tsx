@@ -766,8 +766,8 @@ export default function Landing() {
                   {[
                     { step: "1", title: "Build your Talent Protocol profile", desc: "Create your profile at talent.app and connect your wallet there. A strong profile improves your builder score and unlocks credentials.", url: "https://www.talent.app" },
                     { step: "2", title: "Connect here with that wallet", desc: "Sign in with the same wallet linked to your Talent profile. Your score, credentials, and builder code are auto-linked on sign-in." },
-                    { step: "3", title: "Add your projects", desc: "List the projects you're building — website URLs, GitHub repos, and token addresses. This enriches your profile and enables analytics." },
-                    { step: "4", title: "Link your tokens", desc: "Connect your deployed tokens to track trading fees, volume, and earnings. Graduated tokens pair with $SCOUT for ongoing income." },
+                    { step: "3", title: "Create your builder code", desc: "Your ERC-8021 builder code is auto-generated when you sign in with a Talent-linked wallet. It enables onchain fee attribution for every trade." },
+                    { step: "4", title: "Add projects & link tokens", desc: "List the projects you're building and connect deployed tokens. This enriches your profile, enables analytics, and tracks trading fees and earnings." },
                   ].map((item) => (
                     <div key={item.step} className="flex items-start gap-3" data-testid={`guide-step-${item.step}`}>
                       <span className="font-mono text-sm font-bold text-emerald-500 shrink-0 w-5 text-center mt-0.5">{item.step}</span>
