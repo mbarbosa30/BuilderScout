@@ -220,14 +220,14 @@ export default function Landing() {
         <section className="relative" data-testid="section-hero">
           <div className="max-w-5xl mx-auto px-6 py-28 md:py-40">
             <div className="max-w-3xl">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-8" data-testid="text-badge">Global Pool Conviction Market &middot; DeFi Primitive</p>
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-8" data-testid="text-badge">Builders Infrastructure &middot; DeFi Primitive</p>
               <h1 className="text-5xl md:text-[4.5rem] font-bold tracking-[-0.03em] leading-[1.05] mb-8" data-testid="text-headline">
-                Back builders early.<br />
-                Profit when they grow.<br />
-                <span className="font-mono text-primary">Zero-sum conviction.</span>
+                Discover builders.<br />
+                Back the best.<br />
+                <span className="font-mono text-primary">Earn as they grow.</span>
               </h1>
               <p className="text-lg text-muted-foreground max-w-3xl mb-12 leading-relaxed" data-testid="text-subheadline">
-                Lock $SCOUT in a single global pool. Get conviction units priced by builder scores. When builders improve, early backers profit — when they decline, value shifts away. Fees fund builders, burns reduce supply.
+                Lock $SCOUT on builders you believe in. When they ship, grow, and improve — your position grows too. Fees fund builders directly, every unlock burns supply.
               </p>
               <div className="flex items-center gap-4 mb-24">
                 <Button size="lg" onClick={() => scrollTo("auth")} className="h-12 px-8 font-mono text-sm uppercase tracking-[0.1em]" data-testid="button-hero-cta">
@@ -292,12 +292,12 @@ export default function Landing() {
         {/* How It Works */}
         <section id="how-it-works" className="border-t border-foreground/10" data-testid="section-how-it-works">
           <div className="max-w-5xl mx-auto px-6 py-20 md:py-28">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-how-it-works">The Loop</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-how-it-works">How It Works</p>
             <h2 className="text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-how-title">
-              One pool, score-based pricing, zero-sum gains
+              Back builders. Earn from their growth.
             </h2>
             <p className="text-muted-foreground max-w-lg mb-16" data-testid="text-how-description">
-              A global conviction market where early backers of improving builders profit and late or wrong backers lose proportionally.
+              Find promising builders, lock $SCOUT on them, and watch your position grow as they ship and improve.
             </p>
 
             <div className="space-y-0">
@@ -305,27 +305,27 @@ export default function Landing() {
                 {
                   step: "01",
                   title: "Discover",
-                  description: "BuilderScout surfaces builders who are shipping real projects. Reputation verified through Talent Protocol credentials, onchain activity, and AI-powered Talent Radar predictions — not follower counts.",
+                  description: "BuilderScout surfaces builders who are shipping real projects. Reputation verified through Talent Protocol credentials, onchain activity, and AI-powered predictions — not follower counts.",
                 },
                 {
                   step: "02",
                   title: "Evaluate",
-                  description: "Each builder has a normalized score reflecting code output, onchain deployments, social growth, and consistency. The score ratio (score/100) determines the price of conviction units — higher-scored builders cost more per unit.",
+                  description: "Each builder has a score reflecting code output, onchain deployments, social growth, and consistency. Higher-scored builders have proven more — backing them early at lower scores gives you more upside.",
                 },
                 {
                   step: "03",
-                  title: "Lock into the Global Pool",
-                  description: "Lock $SCOUT on a builder. A 1% fee goes to the builder as income. The rest enters the single global pool, and you receive conviction units at the builder's score ratio. Early locking at lower scores means more units per $SCOUT.",
+                  title: "Lock $SCOUT",
+                  description: "Lock $SCOUT on a builder you believe in. A 1% fee goes directly to the builder as income. The rest backs your position — the earlier you lock, the more you benefit from their growth.",
                 },
                 {
                   step: "04",
-                  title: "Score Changes = Value Shifts",
-                  description: "When builder scores update, the pool redistributes proportionally. Improving builders gain pool share — your conviction units are worth more. Declining builders lose pool share. It's zero-sum: one builder's gain is another's loss.",
+                  title: "Grow Together",
+                  description: "When builder scores improve, your position is worth more. The market rewards those who spotted talent early. Builders who decline lose value — conviction has to be earned.",
                 },
                 {
                   step: "05",
                   title: "Unlock & Burn",
-                  description: "Unlock your conviction units to receive $SCOUT at the current share price. 1% of the returned amount is permanently burned — reducing total supply. Every exit makes remaining $SCOUT scarcer.",
+                  description: "Unlock anytime to receive $SCOUT at the current value. 1% is permanently burned on every unlock — reducing total supply and making remaining $SCOUT scarcer over time.",
                 },
               ].map((item) => (
                 <div key={item.step} className="border-t border-foreground/10 py-8 flex items-start gap-8 md:gap-12" data-testid={`card-step-${item.step}`}>
@@ -348,12 +348,12 @@ export default function Landing() {
         {/* Economic Flywheel */}
         <section className="border-t border-foreground/10" data-testid="section-flywheel">
           <div className="max-w-5xl mx-auto px-6 py-20 md:py-28">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-flywheel">DeFi Primitive</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-flywheel">Economics</p>
             <h2 className="text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-flywheel-title">
-              Zero-sum pool. Builder income. Deflationary burns.
+              Locking funds builders. Unlocking burns supply.
             </h2>
             <p className="text-muted-foreground max-w-2xl mb-16" data-testid="text-flywheel-description">
-              One global pool, score-ratio pricing, and automatic redistribution. Locking funds builders. Unlocking burns supply. Score changes shift value between backers — early and correct conviction is rewarded.
+              Every lock sends income directly to the builder. Every unlock permanently removes $SCOUT from supply. The more the ecosystem grows, the more builders earn and the scarcer $SCOUT becomes.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-0">
@@ -362,9 +362,9 @@ export default function Landing() {
                   <Lock className="h-4 w-4 text-emerald-500" />
                   <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500">Lock — Fund Builders</span>
                 </div>
-                <h3 className="text-sm font-semibold mb-2">Locking creates builder income and conviction units</h3>
+                <h3 className="text-sm font-semibold mb-2">Locking creates builder income</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Lock $SCOUT on a builder. 1% goes directly to the builder. The rest enters the global pool and you receive conviction units priced by the builder's score ratio. When the builder's score improves, the pool redistributes in your favor — zero-sum value flows from declining builders to improving ones.
+                  Lock $SCOUT on a builder you believe in. 1% goes directly to them as income. The rest backs your position. When the builder improves, your position grows — early backers benefit the most.
                 </p>
               </div>
               <div className="border-t border-foreground/10 py-8 pr-8" data-testid="card-flywheel-supply">
@@ -374,7 +374,7 @@ export default function Landing() {
                 </div>
                 <h3 className="text-sm font-semibold mb-2">Every unlock permanently reduces supply</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  When you unlock conviction units, you receive $SCOUT at the current share price (reflecting all score redistributions). 1% of the return is permanently burned. No new $SCOUT is ever minted — supply only decreases. Long-term holders benefit from natural deflation across every unlock in the system.
+                  When you unlock, you receive $SCOUT at the current value. 1% is permanently burned. No new $SCOUT is ever minted — supply only decreases. Long-term holders benefit from natural deflation.
                 </p>
               </div>
             </div>
@@ -413,43 +413,43 @@ export default function Landing() {
               {[
                 {
                   label: "CONVICTION",
-                  title: "Global Pool Conviction Market",
-                  description: "Lock $SCOUT in a single global pool. Conviction units are priced by builder score ratios. Score changes redistribute value — early backers of improving builders profit, late backers of declining builders lose.",
+                  title: "Conviction Market",
+                  description: "Lock $SCOUT on builders you believe in. As they grow and improve, your position grows too. The market rewards those who spot talent early.",
                 },
                 {
                   label: "ANALYTICS",
                   title: "Talent Radar Predictions",
-                  description: "AI-powered predictive scoring measures code output, onchain deployments, social growth, and consistency. Identify high-potential builders before the market catches up.",
+                  description: "AI-powered scoring tracks code output, onchain deployments, social growth, and consistency. Identify high-potential builders before the crowd.",
                 },
                 {
                   label: "TRENDS",
-                  title: "Builder Trend Measurement",
-                  description: "Sparklines, leaderboard dynamics, market divergence analysis, and heatmaps. Track momentum shifts in real-time across the entire builder ecosystem.",
+                  title: "Builder Trends",
+                  description: "Sparklines, leaderboards, and heatmaps. Track momentum shifts in real-time across the entire builder ecosystem.",
                 },
                 {
                   label: "BURNS",
                   title: "Deflationary Supply",
-                  description: "1% of $SCOUT is permanently burned on every unlock. No inflation, no emissions — the supply only ever decreases. Long-term holders benefit from natural scarcity.",
+                  description: "1% of $SCOUT is permanently burned on every unlock. No inflation, no emissions — supply only ever decreases.",
                 },
                 {
                   label: "FEES",
-                  title: "Builder Income Stream",
-                  description: "1% fee on every lock flows directly to the builder. Trading fees generate ongoing income — builders become self-sustainable through community conviction, not grants.",
+                  title: "Builder Income",
+                  description: "1% fee on every lock flows directly to the builder. Trading fees generate ongoing income — builders sustain themselves through community backing.",
                 },
                 {
                   label: "INDEX",
                   title: "$SCOUT Builder Index",
-                  description: "One token, exposure to the entire builder ecosystem. Graduated builder tokens are paired with $SCOUT in LP pools — connecting every success back to the collective.",
+                  description: "One token, exposure to the entire builder ecosystem. Builder tokens are paired with $SCOUT — connecting every success back to the collective.",
                 },
                 {
                   label: "REPUTATION",
-                  title: "Potential-Based Scoring",
-                  description: "Talent Protocol reputation, GitHub activity, onchain deployments, and Farcaster presence. Real credentials, real code — not vanity metrics or follower counts.",
+                  title: "Real Credentials",
+                  description: "Talent Protocol reputation, GitHub activity, onchain deployments, and Farcaster presence. Real code, real credentials — not vanity metrics.",
                 },
                 {
                   label: "ONCHAIN",
                   title: "ERC-8021 Builder Codes",
-                  description: "Every transaction carries builder attribution via Base Builder Codes. Fully onchain identity — linking trading activity directly to the builders who earn from it.",
+                  description: "Every transaction carries builder attribution via Base Builder Codes. Fully onchain identity linking trading activity to the builders who earn from it.",
                 },
               ].map((feature, i) => (
                 <div key={i} className="border-t border-foreground/10 py-6 pr-8" data-testid={`card-feature-${i}`}>
