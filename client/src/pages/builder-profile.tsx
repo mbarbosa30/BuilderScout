@@ -143,7 +143,18 @@ function computeTokenHealth(token: BuilderProfileData["tokens"][0], snapshots: B
   let liquidityScore = 0;
   let stabilityScore = 0;
 
-  if (token.volume24h != null && token.volume24h > 0) {
+  const volumes = snapshots.map((s) => s.volume24h).filter((v): v is number => v != null && v > 0);
+  if (volumes.length >= 2) {
+    const recentHalf = volumes.slice(Math.floor(volumes.length / 2));
+    const olderHalf = volumes.slice(0, Math.floor(volumes.length / 2));
+    const recentAvg = recentHalf.reduce((a, b) => a + b, 0) / recentHalf.length;
+    const olderAvg = olderHalf.reduce((a, b) => a + b, 0) / olderHalf.length;
+    const trendRatio = olderAvg > 0 ? recentAvg / olderAvg : 1;
+
+    const baseVolScore = recentAvg >= 50000 ? 100 : recentAvg >= 10000 ? 75 : recentAvg >= 1000 ? 50 : 25;
+    const trendBonus = trendRatio >= 1.2 ? 10 : trendRatio >= 0.8 ? 0 : -10;
+    volumeScore = Math.max(0, Math.min(100, baseVolScore + trendBonus));
+  } else if (token.volume24h != null && token.volume24h > 0) {
     if (token.volume24h >= 50000) volumeScore = 100;
     else if (token.volume24h >= 10000) volumeScore = 75;
     else if (token.volume24h >= 1000) volumeScore = 50;
