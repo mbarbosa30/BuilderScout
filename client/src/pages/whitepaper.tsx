@@ -77,6 +77,8 @@ export default function WhitepaperPage() {
           </div>
           <div className="flex items-center gap-4">
             <a href="/market" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-wp-market">Market</a>
+            <a href="/how-it-works" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-wp-hiw">How It Works</a>
+            <a href="/faq" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-wp-faq">FAQ</a>
             <a href="/scout" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="link-wp-scout">$SCOUT</a>
             <button
               onClick={() => {
@@ -567,6 +569,8 @@ export default function WhitepaperPage() {
             BuilderScout by <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-zeno">Zeno</a> &times; <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-talent">Talent</a> &mdash; {new Date().getFullYear()}
           </span>
           <div className="flex items-center gap-4">
+            <a href="/how-it-works" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-hiw">How It Works</a>
+            <a href="/faq" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-faq">FAQ</a>
             <a href="/market" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-market">Market</a>
             <a href="/scout" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-scout">$SCOUT</a>
             <a href="https://x.com/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-wp-footer-x">X</a>
