@@ -594,6 +594,10 @@ export default function BuilderPortal() {
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"dashboard" | "projects" | "market" | "community" | "assistant" | "settings">("dashboard");
   const [marketSort, setMarketSort] = useState<{ col: string; dir: "asc" | "desc" }>({ col: "score", dir: "desc" });
+  const [portalLockTarget, setPortalLockTarget] = useState<{ builderId: number; name: string; sharePrice: number; normalizedScore: number } | null>(null);
+  const [portalLockAmount, setPortalLockAmount] = useState("");
+  const [portalUnlockTarget, setPortalUnlockTarget] = useState<{ builderId: number; name: string; shares: number; currentValue: number; currentPrice: number; pnl: number } | null>(null);
+  const [portalUnlockShares, setPortalUnlockShares] = useState("");
   const [assistantMode, setAssistantMode] = useState<"advisor" | "bankr">("advisor");
   const [communityView, setCommunityView] = useState<"feed" | "leaderboard" | "notifications">("feed");
   const [showAllBuilders, setShowAllBuilders] = useState(false);
@@ -1284,6 +1288,34 @@ export default function BuilderPortal() {
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/builder/settings"] }),
     onError: () => toast({ title: "Failed to update settings", variant: "destructive" }),
+  });
+
+  const portalLockMutation = useMutation({
+    mutationFn: (d: { builderId: number; amount: number }) =>
+      apiRequest("POST", "/api/market/lock", d),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market/leaderboard"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
+      setPortalLockTarget(null);
+      setPortalLockAmount("");
+      toast({ title: "SCOUT locked successfully" });
+    },
+    onError: (err: Error) => toast({ title: "Lock failed", description: err.message, variant: "destructive" }),
+  });
+
+  const portalUnlockMutation = useMutation({
+    mutationFn: (d: { builderId: number; shares: number }) =>
+      apiRequest("POST", "/api/market/unlock", d),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market/leaderboard"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
+      setPortalUnlockTarget(null);
+      setPortalUnlockShares("");
+      toast({ title: "Conviction units sold" });
+    },
+    onError: (err: Error) => toast({ title: "Unlock failed", description: err.message, variant: "destructive" }),
   });
 
   const [aiHistoryLoaded, setAiHistoryLoaded] = useState(false);
@@ -2764,7 +2796,7 @@ export default function BuilderPortal() {
                               const priceChange = entry.priceChange24h ?? 0;
                               const isPositive = priceChange >= 0;
                               return (
-                                <tr key={entry.stats.builderId} className="border-b border-foreground/5 hover:bg-foreground/[0.03] cursor-pointer transition-colors" onClick={() => window.open(`/builder/${entry.stats.builderId}`, "_blank")} data-testid={`row-market-builder-${entry.stats.builderId}`}>
+                                <tr key={entry.stats.builderId} className="border-b border-foreground/5 hover:bg-foreground/[0.03] cursor-pointer transition-colors" onClick={() => setPortalLockTarget({ builderId: entry.stats.builderId, name: entry.builder.displayName, sharePrice: entry.stats.sharePrice, normalizedScore: entry.stats.normalizedScore })} data-testid={`row-market-builder-${entry.stats.builderId}`}>
                                   <td className="py-2.5 px-2 text-muted-foreground">{idx + 1}</td>
                                   <td className="py-2.5 px-2">
                                     <div className="flex items-center gap-2">
@@ -2824,7 +2856,7 @@ export default function BuilderPortal() {
                         ))}
                       </div>
                     ) : marketPositions.length === 0 ? (
-                      <p className="text-xs text-muted-foreground font-mono" data-testid="text-no-positions">You haven't backed any builders yet. Click a builder row above to view their profile.</p>
+                      <p className="text-xs text-muted-foreground font-mono" data-testid="text-no-positions">You haven't backed any builders yet. Click a builder row above to lock SCOUT on them.</p>
                     ) : (
                       <div className="space-y-3">
                         {marketPositions.map((pos) => (
@@ -2852,14 +2884,14 @@ export default function BuilderPortal() {
                             <div className="flex items-center gap-2 pt-2 border-t border-foreground/5">
                               <button
                                 className="flex-1 h-7 font-mono text-[10px] uppercase tracking-[0.1em] border border-emerald-500/30 text-emerald-500 hover:bg-emerald-500/10 transition-colors flex items-center justify-center gap-1"
-                                onClick={() => window.open(`/builder/${pos.position.builderId}`, "_blank")}
+                                onClick={() => setPortalLockTarget({ builderId: pos.position.builderId, name: pos.builder.displayName, sharePrice: pos.currentPrice, normalizedScore: 0 })}
                                 data-testid={`button-lock-${pos.position.builderId}`}
                               >
                                 <Lock className="h-3 w-3" /> Lock More
                               </button>
                               <button
                                 className="flex-1 h-7 font-mono text-[10px] uppercase tracking-[0.1em] border border-amber-500/30 text-amber-500 hover:bg-amber-500/10 transition-colors flex items-center justify-center gap-1"
-                                onClick={() => window.open(`/builder/${pos.position.builderId}`, "_blank")}
+                                onClick={() => setPortalUnlockTarget({ builderId: pos.position.builderId, name: pos.builder.displayName, shares: pos.position.shares, currentValue: pos.currentValue, currentPrice: pos.currentPrice, pnl: pos.pnl })}
                                 data-testid={`button-unlock-${pos.position.builderId}`}
                               >
                                 <Unlock className="h-3 w-3" /> Unlock
@@ -3544,6 +3576,149 @@ export default function BuilderPortal() {
           )}
         </main>
       </div>
+
+      {portalLockTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="dialog-portal-lock">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setPortalLockTarget(null)} />
+          <div className="relative w-full max-w-md mx-4 bg-background border border-foreground/10 rounded-lg shadow-xl">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                <Lock className="h-4 w-4 text-emerald-500" />
+                Lock SCOUT on {portalLockTarget.name}
+              </h3>
+              <button onClick={() => setPortalLockTarget(null)} className="text-muted-foreground hover:text-foreground" data-testid="button-close-portal-lock">×</button>
+            </div>
+            <div className="p-4 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-foreground/[0.02] border border-foreground/8 p-3">
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Unit Price</p>
+                  <p className="font-mono text-lg font-semibold">{portalLockTarget.sharePrice.toFixed(4)}</p>
+                </div>
+                <div className="bg-foreground/[0.02] border border-foreground/8 p-3">
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Market Score</p>
+                  <p className="font-mono text-lg font-semibold">{portalLockTarget.normalizedScore.toFixed(1)}</p>
+                </div>
+              </div>
+              <div>
+                <label className="font-mono text-xs text-muted-foreground/70 uppercase tracking-wide">Amount (SCOUT)</label>
+                <input
+                  type="number"
+                  value={portalLockAmount}
+                  onChange={(e) => setPortalLockAmount(e.target.value)}
+                  placeholder="100"
+                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-emerald-500"
+                  data-testid="input-portal-lock-amount"
+                  min="0"
+                  step="any"
+                />
+                {parseFloat(portalLockAmount) > 0 && (
+                  <div className="mt-2 space-y-1">
+                    <div className="flex justify-between font-mono text-xs text-muted-foreground/50">
+                      <span>Builder fee (1%)</span>
+                      <span>{(parseFloat(portalLockAmount) * 0.01).toFixed(2)} SCOUT</span>
+                    </div>
+                    <div className="flex justify-between font-mono text-xs text-muted-foreground/50">
+                      <span>To pool</span>
+                      <span>{(parseFloat(portalLockAmount) * 0.99).toFixed(2)} SCOUT</span>
+                    </div>
+                    <div className="flex justify-between font-mono text-xs text-muted-foreground/70 pt-1 border-t border-foreground/5">
+                      <span>Conviction units</span>
+                      <span>≈ {((parseFloat(portalLockAmount) * 0.99) / portalLockTarget.sharePrice).toFixed(4)}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="flex gap-2">
+                {[10, 50, 100, 500].map(v => (
+                  <button key={v} onClick={() => setPortalLockAmount(String(v))} className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/10 rounded font-mono text-xs hover:bg-foreground/10 transition-colors" data-testid={`button-portal-preset-${v}`}>{v}</button>
+                ))}
+              </div>
+              {portalLockMutation.isError && <p className="font-mono text-xs text-red-400">{(portalLockMutation.error as Error)?.message || "Failed"}</p>}
+              <button
+                onClick={() => { const n = parseFloat(portalLockAmount); if (n > 0) portalLockMutation.mutate({ builderId: portalLockTarget.builderId, amount: n }); }}
+                disabled={!portalLockAmount || parseFloat(portalLockAmount) <= 0 || portalLockMutation.isPending}
+                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
+                data-testid="button-confirm-portal-lock"
+              >
+                {portalLockMutation.isPending ? "Locking..." : `Lock ${portalLockAmount || "0"} SCOUT`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {portalUnlockTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="dialog-portal-unlock">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setPortalUnlockTarget(null)} />
+          <div className="relative w-full max-w-md mx-4 bg-background border border-foreground/10 rounded-lg shadow-xl">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                <Unlock className="h-4 w-4 text-amber-500" />
+                Unlock from {portalUnlockTarget.name}
+              </h3>
+              <button onClick={() => setPortalUnlockTarget(null)} className="text-muted-foreground hover:text-foreground" data-testid="button-close-portal-unlock">×</button>
+            </div>
+            <div className="p-4 space-y-4">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="bg-foreground/[0.02] border border-foreground/8 p-3">
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Your Units</p>
+                  <p className="font-mono text-sm font-semibold">{portalUnlockTarget.shares.toFixed(2)}</p>
+                </div>
+                <div className="bg-foreground/[0.02] border border-foreground/8 p-3">
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Value</p>
+                  <p className="font-mono text-sm font-semibold">{portalUnlockTarget.currentValue.toFixed(2)}</p>
+                </div>
+                <div className="bg-foreground/[0.02] border border-foreground/8 p-3">
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">P&L</p>
+                  <p className={`font-mono text-sm font-semibold ${portalUnlockTarget.pnl >= 0 ? "text-green-500" : "text-red-500"}`}>
+                    {portalUnlockTarget.pnl >= 0 ? "+" : ""}{portalUnlockTarget.pnl.toFixed(2)}
+                  </p>
+                </div>
+              </div>
+              <div>
+                <label className="font-mono text-xs text-muted-foreground/70 uppercase tracking-wide">Units to sell</label>
+                <input
+                  type="number"
+                  value={portalUnlockShares}
+                  onChange={(e) => setPortalUnlockShares(e.target.value)}
+                  placeholder={portalUnlockTarget.shares.toFixed(2)}
+                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-amber-500"
+                  data-testid="input-portal-unlock-shares"
+                  min="0"
+                  max={portalUnlockTarget.shares}
+                  step="any"
+                />
+                {parseFloat(portalUnlockShares) > 0 && (() => {
+                  const gross = parseFloat(portalUnlockShares) * portalUnlockTarget.currentPrice;
+                  const burn = gross * 0.01;
+                  const net = gross - burn;
+                  return (
+                    <div className="mt-2 space-y-1">
+                      <div className="flex justify-between font-mono text-xs text-muted-foreground/50"><span>Gross value</span><span>{gross.toFixed(2)} SCOUT</span></div>
+                      <div className="flex justify-between font-mono text-xs text-amber-500/70"><span>Burn (1%)</span><span>-{burn.toFixed(2)} SCOUT</span></div>
+                      <div className="flex justify-between font-mono text-xs text-muted-foreground/70 pt-1 border-t border-foreground/5"><span>You receive</span><span className="font-medium">{net.toFixed(2)} SCOUT</span></div>
+                    </div>
+                  );
+                })()}
+              </div>
+              <div className="flex gap-2">
+                {[25, 50, 75, 100].map(pct => (
+                  <button key={pct} onClick={() => setPortalUnlockShares(String(portalUnlockTarget.shares * pct / 100))} className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/10 rounded font-mono text-xs hover:bg-foreground/10 transition-colors" data-testid={`button-portal-sell-pct-${pct}`}>{pct}%</button>
+                ))}
+              </div>
+              {portalUnlockMutation.isError && <p className="font-mono text-xs text-red-400">{(portalUnlockMutation.error as Error)?.message || "Failed"}</p>}
+              <button
+                onClick={() => { const n = parseFloat(portalUnlockShares); if (n > 0) portalUnlockMutation.mutate({ builderId: portalUnlockTarget.builderId, shares: n }); }}
+                disabled={!portalUnlockShares || parseFloat(portalUnlockShares) <= 0 || portalUnlockMutation.isPending}
+                className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
+                data-testid="button-confirm-portal-unlock"
+              >
+                {portalUnlockMutation.isPending ? "Selling..." : `Sell ${portalUnlockShares || "0"} Units`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

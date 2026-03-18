@@ -792,6 +792,7 @@ function WithdrawDialog({ onClose, balance }: {
   const [amount, setAmount] = useState("");
   const [step, setStep] = useState<"input" | "done" | "error">("input");
   const [errorMsg, setErrorMsg] = useState("");
+  const withdrawable = Math.max(0, balance.balance - (balance.campaignBalance ?? 0));
 
   const withdrawMutation = useMutation({
     mutationFn: (data: { amount: number; walletAddress: string }) =>
@@ -831,8 +832,13 @@ function WithdrawDialog({ onClose, balance }: {
                 Request a withdrawal of SCOUT tokens to your wallet. Withdrawals are processed manually and may take up to 24 hours.
               </p>
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-[10px] text-muted-foreground/50 uppercase mb-1">Available Balance</p>
-                <p className="font-mono text-lg font-semibold text-emerald-500" data-testid="text-withdraw-balance">{formatNum(balance.balance)} SCOUT</p>
+                <p className="font-mono text-[10px] text-muted-foreground/50 uppercase mb-1">Withdrawable Balance</p>
+                <p className="font-mono text-lg font-semibold text-emerald-500" data-testid="text-withdraw-balance">{formatNum(withdrawable)} SCOUT</p>
+                {(balance.campaignBalance ?? 0) > 0 && (
+                  <p className="font-mono text-[10px] text-muted-foreground/40 mt-1" data-testid="text-campaign-locked-note">
+                    {formatNum(balance.campaignBalance)} SCOUT backing budget is reserved for builder locks only
+                  </p>
+                )}
               </div>
               <div>
                 <label className="font-mono text-xs text-muted-foreground/70 uppercase tracking-wide">Amount (SCOUT)</label>
@@ -844,15 +850,15 @@ function WithdrawDialog({ onClose, balance }: {
                   className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-amber-500"
                   data-testid="input-withdraw-amount"
                   min="0"
-                  max={balance.balance}
+                  max={withdrawable}
                   step="any"
                 />
                 <button
-                  onClick={() => setAmount(String(balance.balance))}
+                  onClick={() => setAmount(String(withdrawable))}
                   className="font-mono text-[10px] text-amber-500 hover:underline mt-1"
                   data-testid="button-withdraw-max"
                 >
-                  Max: {formatNum(balance.balance)} SCOUT
+                  Max: {formatNum(withdrawable)} SCOUT
                 </button>
               </div>
               {!address && (
@@ -866,7 +872,7 @@ function WithdrawDialog({ onClose, balance }: {
               )}
               <button
                 onClick={handleSubmit}
-                disabled={!amount || parseFloat(amount) <= 0 || parseFloat(amount) > balance.balance || !address || withdrawMutation.isPending}
+                disabled={!amount || parseFloat(amount) <= 0 || parseFloat(amount) > withdrawable || !address || withdrawMutation.isPending}
                 className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
                 data-testid="button-confirm-withdraw"
               >
@@ -1131,6 +1137,11 @@ export default function TalentMarketPage() {
               <div className="font-mono text-sm">
                 <span className="text-muted-foreground/60">Balance:</span>{" "}
                 <span className="font-semibold text-emerald-500" data-testid="text-scout-balance">{formatNum(balance.balance)} SCOUT</span>
+                {(balance.campaignBalance ?? 0) > 0 && (
+                  <span className="text-[10px] text-muted-foreground/40 ml-1" data-testid="text-campaign-balance-hint">
+                    ({formatNum(balance.campaignBalance)} backing budget)
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-1.5">
                 <button
@@ -1142,7 +1153,7 @@ export default function TalentMarketPage() {
                 </button>
                 <button
                   onClick={() => setShowWithdraw(true)}
-                  disabled={balance.balance <= 0}
+                  disabled={Math.max(0, balance.balance - (balance.campaignBalance ?? 0)) <= 0}
                   className="px-3 py-1.5 bg-amber-600/10 hover:bg-amber-600/20 text-amber-500 font-mono text-xs rounded transition-colors flex items-center gap-1 disabled:opacity-40"
                   data-testid="button-open-withdraw"
                 >
@@ -1178,11 +1189,11 @@ export default function TalentMarketPage() {
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
                   <Zap className="h-4 w-4 text-emerald-500" />
-                  <h3 className="font-mono text-sm font-semibold text-emerald-500 uppercase tracking-wide">Free SCOUT Campaign</h3>
+                  <h3 className="font-mono text-sm font-semibold text-emerald-500 uppercase tracking-wide">SCOUT Backing Budget</h3>
                 </div>
                 <p className="text-xs text-muted-foreground mb-3">
-                  Connect your wallet + Talent Protocol profile to claim <span className="font-semibold text-foreground">{formatNum(campaignConfig.perUserAmount)} SCOUT</span> for free.
-                  Use it to back builders in the conviction market.
+                  Connect your wallet + Talent Protocol profile to unlock <span className="font-semibold text-foreground">{formatNum(campaignConfig.perUserAmount)} SCOUT</span> as your backing budget.
+                  Lock it on the builders you believe in — all on one or spread across many.
                 </p>
                 <div className="flex items-center gap-4 mb-2">
                   <div className="flex-1">
@@ -1194,7 +1205,7 @@ export default function TalentMarketPage() {
                     </div>
                   </div>
                   <span className="text-[10px] font-mono text-muted-foreground/60 whitespace-nowrap">
-                    {formatNum(campaignConfig.totalClaimed)} / {formatNum(campaignConfig.totalAllocation)} claimed
+                    {formatNum(campaignConfig.totalClaimed)} / {formatNum(campaignConfig.totalAllocation)} allocated
                   </span>
                 </div>
                 <div className="flex items-center gap-3 text-[10px] font-mono text-muted-foreground/60">
@@ -1222,7 +1233,7 @@ export default function TalentMarketPage() {
                     {campaignClaimMutation.isPending ? (
                       <span className="flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Claiming...</span>
                     ) : (
-                      `Claim ${formatNum(campaignConfig.perUserAmount)} SCOUT`
+                      `Activate ${formatNum(campaignConfig.perUserAmount)} SCOUT Budget`
                     )}
                   </button>
                 ) : campaignEligibility?.reason === "no_wallet" ? (
@@ -1256,7 +1267,7 @@ export default function TalentMarketPage() {
             )}
             {campaignClaimMutation.isSuccess && (
               <div className="mt-2 text-xs text-emerald-500 font-mono" data-testid="campaign-claim-success">
-                Successfully claimed {formatNum(campaignConfig.perUserAmount)} SCOUT! Start backing builders below.
+                {formatNum(campaignConfig.perUserAmount)} SCOUT backing budget activated! Lock it on the builders you believe in below.
               </div>
             )}
           </div>

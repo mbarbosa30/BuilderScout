@@ -295,6 +295,7 @@ export const scoutBalances = pgTable("scout_balances", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull().unique(),
   balance: real("balance").notNull().default(0),
+  campaignBalance: real("campaign_balance").notNull().default(0),
   totalDeposited: real("total_deposited").notNull().default(0),
   totalWithdrawn: real("total_withdrawn").notNull().default(0),
   lastClaimedAt: timestamp("last_claimed_at"),

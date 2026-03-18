@@ -1346,8 +1346,9 @@ export async function requestWithdrawal(
       .for("update");
 
     if (!balance) throw new Error("No balance record found");
-    if (balance.balance < roundedAmount) {
-      throw new Error(`Insufficient balance. Available: ${balance.balance.toFixed(2)} SCOUT`);
+    const withdrawable = round4(Math.max(0, balance.balance - (balance.campaignBalance ?? 0)));
+    if (withdrawable < roundedAmount) {
+      throw new Error(`Insufficient withdrawable balance. Available: ${withdrawable.toFixed(2)} SCOUT (campaign balance of ${(balance.campaignBalance ?? 0).toFixed(0)} SCOUT is reserved for backing builders)`);
     }
 
     const result = await tx.update(scoutBalances).set({
@@ -1356,7 +1357,7 @@ export async function requestWithdrawal(
       updatedAt: new Date(),
     }).where(and(
       eq(scoutBalances.userId, userId),
-      sql`${scoutBalances.balance} >= ${roundedAmount}`,
+      sql`${scoutBalances.balance} - ${scoutBalances.campaignBalance} >= ${roundedAmount}`,
     )).returning();
 
     if (result.length === 0) throw new Error("Insufficient balance (concurrent update detected)");
@@ -1552,9 +1553,9 @@ export async function claimCampaignScout(
   if (!eligibility.eligible) {
     const messages: Record<string, string> = {
       no_wallet: "Connect a wallet first",
-      already_claimed: "You have already claimed your campaign SCOUT",
-      wallet_already_claimed: "This wallet has already been used for a campaign claim",
-      campaign_ended: "Campaign has ended or allocation is fully claimed",
+      already_claimed: "You have already activated your SCOUT backing budget",
+      wallet_already_claimed: "This wallet has already been used to activate a backing budget",
+      campaign_ended: "Campaign has ended or allocation is fully distributed",
       no_talent_profile: "No Talent Protocol profile found for this wallet. Create one at passport.talentprotocol.com to qualify.",
     };
     throw new Error(messages[eligibility.reason] || "Not eligible");
@@ -1581,10 +1582,11 @@ export async function claimCampaignScout(
     }
 
     await client.query(
-      `INSERT INTO scout_balances (user_id, balance, total_deposited, updated_at)
-       VALUES ($1, $2, $2, NOW())
+      `INSERT INTO scout_balances (user_id, balance, campaign_balance, total_deposited, updated_at)
+       VALUES ($1, $2, $2, $2, NOW())
        ON CONFLICT (user_id) DO UPDATE SET
          balance = scout_balances.balance + $2,
+         campaign_balance = scout_balances.campaign_balance + $2,
          total_deposited = scout_balances.total_deposited + $2,
          updated_at = NOW()`,
       [userId, CAMPAIGN_PER_USER_AMOUNT]

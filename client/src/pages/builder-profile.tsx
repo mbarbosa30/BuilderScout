@@ -1,15 +1,16 @@
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRoute, useLocation } from "wouter";
 import {
   ArrowLeft, ExternalLink, Shield, Code, Globe, TrendingUp,
-  TrendingDown, Users, Lock, BarChart3, Zap, Award, Star,
-  Github, ChevronRight, Activity,
+  TrendingDown, Users, Lock, Unlock, BarChart3, Zap, Award, Star,
+  Github, ChevronRight, Activity, Flame,
 } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, ResponsiveContainer,
   Tooltip, LineChart, Line, Legend,
 } from "recharts";
+import { apiRequest } from "@/lib/queryClient";
 
 interface BuilderProfileData {
   builder: {
@@ -172,7 +173,12 @@ function CredentialCard({ label, value, icon: Icon, sub }: {
 export default function BuilderProfilePage() {
   const [, params] = useRoute("/builder/:id");
   const [, navigate] = useLocation();
+  const queryClient = useQueryClient();
   const builderId = params?.id;
+  const [showLock, setShowLock] = useState(false);
+  const [showUnlock, setShowUnlock] = useState(false);
+  const [lockAmount, setLockAmount] = useState("");
+  const [unlockShares, setUnlockShares] = useState("");
 
   const { data, isLoading, error } = useQuery<BuilderProfileData>({
     queryKey: [`/api/public/builders/${builderId}/profile`],
@@ -184,6 +190,42 @@ export default function BuilderProfilePage() {
     queryKey: [`/api/market/history/${builderId}`],
     enabled: !!builderId,
     refetchInterval: 120000,
+  });
+
+  const { data: balance } = useQuery<{ balance: number; campaignBalance: number }>({
+    queryKey: ["/api/market/balance"],
+    retry: false,
+  });
+
+  const { data: positions } = useQuery<Array<{ position: { builderId: number; shares: number; totalScoutLocked: number }; currentValue: number; currentPrice: number; pnl: number }>>({
+    queryKey: ["/api/market/positions"],
+    retry: false,
+  });
+
+  const myPosition = positions?.find(p => p.position.builderId === Number(builderId));
+
+  const lockMutation = useMutation({
+    mutationFn: (d: { builderId: number; amount: number }) =>
+      apiRequest("POST", "/api/market/lock", d),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/public/builders/${builderId}/profile`] });
+      setShowLock(false);
+      setLockAmount("");
+    },
+  });
+
+  const unlockMutation = useMutation({
+    mutationFn: (d: { builderId: number; shares: number }) =>
+      apiRequest("POST", "/api/market/unlock", d),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/public/builders/${builderId}/profile`] });
+      setShowUnlock(false);
+      setUnlockShares("");
+    },
   });
 
   const marketChartData = useMemo(() => {
@@ -510,9 +552,29 @@ export default function BuilderProfilePage() {
 
         {marketStats && (
           <div className="mb-6" data-testid="section-market">
-            <div className="flex items-center gap-2 mb-3">
-              <Lock className="h-4 w-4 text-primary" />
-              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Conviction Market</h3>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Lock className="h-4 w-4 text-primary" />
+                <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Conviction Market</h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowLock(true)}
+                  className="px-3 py-1.5 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-500 font-mono text-xs rounded transition-colors flex items-center gap-1"
+                  data-testid="button-profile-lock"
+                >
+                  <Lock className="h-3 w-3" /> Lock SCOUT
+                </button>
+                {myPosition && myPosition.position.shares > 0 && (
+                  <button
+                    onClick={() => setShowUnlock(true)}
+                    className="px-3 py-1.5 bg-amber-600/10 hover:bg-amber-600/20 text-amber-500 font-mono text-xs rounded transition-colors flex items-center gap-1"
+                    data-testid="button-profile-unlock"
+                  >
+                    <Unlock className="h-3 w-3" /> Unlock
+                  </button>
+                )}
+              </div>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className={`${CHART_BG} p-3`}>
@@ -532,12 +594,30 @@ export default function BuilderProfilePage() {
                 <p className="font-mono text-lg font-semibold text-emerald-500" data-testid="text-market-score-value">{marketStats.normalizedScore.toFixed(1)}</p>
               </div>
             </div>
+            {myPosition && (
+              <div className="mt-3 grid grid-cols-3 gap-3">
+                <div className={`${CHART_BG} p-3`}>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Your Units</p>
+                  <p className="font-mono text-sm font-semibold" data-testid="text-my-shares">{myPosition.position.shares.toFixed(2)}</p>
+                </div>
+                <div className={`${CHART_BG} p-3`}>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Current Value</p>
+                  <p className="font-mono text-sm font-semibold">{myPosition.currentValue.toFixed(2)} SCOUT</p>
+                </div>
+                <div className={`${CHART_BG} p-3`}>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">P&L</p>
+                  <p className={`font-mono text-sm font-semibold ${myPosition.pnl >= 0 ? "text-green-500" : "text-red-500"}`}>
+                    {myPosition.pnl >= 0 ? "+" : ""}{myPosition.pnl.toFixed(2)}
+                  </p>
+                </div>
+              </div>
+            )}
             <button
               onClick={() => navigate("/market")}
               className="mt-3 font-mono text-xs text-emerald-500 hover:text-emerald-400 flex items-center gap-1 transition-colors"
               data-testid="link-to-market"
             >
-              Trade in Conviction Market <ChevronRight className="h-3 w-3" />
+              View Conviction Market <ChevronRight className="h-3 w-3" />
             </button>
           </div>
         )}
@@ -699,6 +779,188 @@ export default function BuilderProfilePage() {
           </p>
         </div>
       </div>
+
+      {showLock && marketStats && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="dialog-profile-lock">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowLock(false)} />
+          <div className="relative w-full max-w-md mx-4 bg-background border border-foreground/10 rounded-lg shadow-xl">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                <Lock className="h-4 w-4 text-emerald-500" />
+                Lock SCOUT on {builder.displayName}
+              </h3>
+              <button onClick={() => setShowLock(false)} className="text-muted-foreground hover:text-foreground" data-testid="button-close-profile-lock">×</button>
+            </div>
+            <div className="p-4 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className={`${CHART_BG} p-3`}>
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Unit Price</p>
+                  <p className="font-mono text-lg font-semibold">{marketStats.sharePrice.toFixed(4)}</p>
+                </div>
+                <div className={`${CHART_BG} p-3`}>
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Market Score</p>
+                  <p className="font-mono text-lg font-semibold">{marketStats.normalizedScore.toFixed(1)}</p>
+                </div>
+              </div>
+              {balance && (
+                <div className={`${CHART_BG} p-3`}>
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Your Balance</p>
+                  <p className="font-mono text-sm font-semibold text-emerald-500">{balance.balance.toFixed(0)} SCOUT</p>
+                </div>
+              )}
+              <div>
+                <label className="font-mono text-xs text-muted-foreground/70 uppercase tracking-wide">Amount (SCOUT)</label>
+                <input
+                  type="number"
+                  value={lockAmount}
+                  onChange={(e) => setLockAmount(e.target.value)}
+                  placeholder="100"
+                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-emerald-500"
+                  data-testid="input-profile-lock-amount"
+                  min="0"
+                  step="any"
+                />
+                {parseFloat(lockAmount) > 0 && (
+                  <div className="mt-2 space-y-1">
+                    <div className="flex justify-between font-mono text-xs text-muted-foreground/50">
+                      <span>Builder fee (1%)</span>
+                      <span>{(parseFloat(lockAmount) * 0.01).toFixed(2)} SCOUT</span>
+                    </div>
+                    <div className="flex justify-between font-mono text-xs text-muted-foreground/50">
+                      <span>To pool</span>
+                      <span>{(parseFloat(lockAmount) * 0.99).toFixed(2)} SCOUT</span>
+                    </div>
+                    <div className="flex justify-between font-mono text-xs text-muted-foreground/70 pt-1 border-t border-foreground/5">
+                      <span>Conviction units</span>
+                      <span>≈ {((parseFloat(lockAmount) * 0.99) / marketStats.sharePrice).toFixed(4)}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="flex gap-2">
+                {[10, 50, 100, 500].map(v => (
+                  <button
+                    key={v}
+                    onClick={() => setLockAmount(String(v))}
+                    className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/10 rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
+                    data-testid={`button-profile-preset-${v}`}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+              {lockMutation.isError && (
+                <p className="font-mono text-xs text-red-400">{(lockMutation.error as Error)?.message || "Failed to lock"}</p>
+              )}
+              <button
+                onClick={() => {
+                  const num = parseFloat(lockAmount);
+                  if (num > 0) lockMutation.mutate({ builderId: builder.id, amount: num });
+                }}
+                disabled={!lockAmount || parseFloat(lockAmount) <= 0 || lockMutation.isPending}
+                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
+                data-testid="button-confirm-profile-lock"
+              >
+                {lockMutation.isPending ? "Locking..." : `Lock ${lockAmount || "0"} SCOUT`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showUnlock && myPosition && marketStats && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="dialog-profile-unlock">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowUnlock(false)} />
+          <div className="relative w-full max-w-md mx-4 bg-background border border-foreground/10 rounded-lg shadow-xl">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                <Unlock className="h-4 w-4 text-amber-500" />
+                Unlock from {builder.displayName}
+              </h3>
+              <button onClick={() => setShowUnlock(false)} className="text-muted-foreground hover:text-foreground" data-testid="button-close-profile-unlock">×</button>
+            </div>
+            <div className="p-4 space-y-4">
+              <div className="grid grid-cols-3 gap-3">
+                <div className={`${CHART_BG} p-3`}>
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Your Units</p>
+                  <p className="font-mono text-sm font-semibold">{myPosition.position.shares.toFixed(2)}</p>
+                </div>
+                <div className={`${CHART_BG} p-3`}>
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Value</p>
+                  <p className="font-mono text-sm font-semibold">{myPosition.currentValue.toFixed(2)}</p>
+                </div>
+                <div className={`${CHART_BG} p-3`}>
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">P&L</p>
+                  <p className={`font-mono text-sm font-semibold ${myPosition.pnl >= 0 ? "text-green-500" : "text-red-500"}`}>
+                    {myPosition.pnl >= 0 ? "+" : ""}{myPosition.pnl.toFixed(2)}
+                  </p>
+                </div>
+              </div>
+              <div>
+                <label className="font-mono text-xs text-muted-foreground/70 uppercase tracking-wide">Conviction units to sell</label>
+                <input
+                  type="number"
+                  value={unlockShares}
+                  onChange={(e) => setUnlockShares(e.target.value)}
+                  placeholder={myPosition.position.shares.toFixed(2)}
+                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-amber-500"
+                  data-testid="input-profile-unlock-shares"
+                  min="0"
+                  max={myPosition.position.shares}
+                  step="any"
+                />
+                {parseFloat(unlockShares) > 0 && (() => {
+                  const gross = parseFloat(unlockShares) * myPosition.currentPrice;
+                  const burn = gross * 0.01;
+                  const net = gross - burn;
+                  return (
+                    <div className="mt-2 space-y-1">
+                      <div className="flex justify-between font-mono text-xs text-muted-foreground/50">
+                        <span>Gross value</span>
+                        <span>{gross.toFixed(2)} SCOUT</span>
+                      </div>
+                      <div className="flex justify-between font-mono text-xs text-amber-500/70">
+                        <span className="flex items-center gap-1"><Flame className="h-3 w-3" /> Burn (1%)</span>
+                        <span>-{burn.toFixed(2)} SCOUT</span>
+                      </div>
+                      <div className="flex justify-between font-mono text-xs text-muted-foreground/70 pt-1 border-t border-foreground/5">
+                        <span>You receive</span>
+                        <span className="font-medium">{net.toFixed(2)} SCOUT</span>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+              <div className="flex gap-2">
+                {[25, 50, 75, 100].map(pct => (
+                  <button
+                    key={pct}
+                    onClick={() => setUnlockShares(String(myPosition.position.shares * pct / 100))}
+                    className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/10 rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
+                    data-testid={`button-profile-sell-pct-${pct}`}
+                  >
+                    {pct}%
+                  </button>
+                ))}
+              </div>
+              {unlockMutation.isError && (
+                <p className="font-mono text-xs text-red-400">{(unlockMutation.error as Error)?.message || "Failed to unlock"}</p>
+              )}
+              <button
+                onClick={() => {
+                  const num = parseFloat(unlockShares);
+                  if (num > 0) unlockMutation.mutate({ builderId: builder.id, shares: num });
+                }}
+                disabled={!unlockShares || parseFloat(unlockShares) <= 0 || unlockMutation.isPending}
+                className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
+                data-testid="button-confirm-profile-unlock"
+              >
+                {unlockMutation.isPending ? "Unlocking..." : `Sell ${unlockShares || "0"} Units`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

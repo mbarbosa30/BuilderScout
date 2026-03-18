@@ -274,10 +274,14 @@ export function HiddenPotentialRow({ builder, isAdmin }: {
   );
 }
 
-export function AnalyticsIntelligencePanel() {
+export type AnalyticsSection = "builders" | "radar" | "scouting" | "hidden" | "revenue" | "snapshots" | "methodology";
+
+export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { externalSection?: AnalyticsSection; hideNav?: boolean } = {}) {
   const { user } = useAuth();
   const isUserAdmin = user?.isAdmin ?? false;
-  const [activeSection, setActiveSection] = useState<string>("builders");
+  const [internalSection, setInternalSection] = useState<AnalyticsSection>("builders");
+  const activeSection = externalSection ?? internalSection;
+  const setActiveSection = setInternalSection;
   const [hiddenSortField, setHiddenSortField] = useState<"bqi" | "score" | "predictive">("predictive");
   const [hiddenSortAsc, setHiddenSortAsc] = useState(false);
   const [hiddenMinBqi, setHiddenMinBqi] = useState(0);
@@ -463,35 +467,39 @@ export function AnalyticsIntelligencePanel() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 mb-2">
-        <BarChart3 className="h-4 w-4 text-primary" />
-        <h3 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Analytics Intelligence</h3>
-      </div>
+      {!hideNav && (
+        <>
+          <div className="flex items-center gap-2 mb-2">
+            <BarChart3 className="h-4 w-4 text-primary" />
+            <h3 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Analytics Intelligence</h3>
+          </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-testid="panel-analytics-summary">
-        <AnalyticsStatCard label="Total Builders" value={String(intelligence?.totalBuilders ?? 0)} testId="stat-analytics-builders" />
-        <AnalyticsStatCard label="Avg BQI" value={intelligence ? String(intelligence.avgBqi) : "—"} testId="stat-analytics-bqi" />
-        <AnalyticsStatCard label="Conversion" value={intelligence ? `${intelligence.conversionRate.toFixed(1)}%` : "—"} testId="stat-analytics-conversion" />
-        <AnalyticsStatCard label="Top Archetype" value={intelligence?.archetypeDistribution?.[0]?.name ?? "—"} sub={intelligence?.archetypeDistribution?.[0] ? `${intelligence.archetypeDistribution[0].percent.toFixed(0)}%` : undefined} testId="stat-analytics-archetype" />
-      </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-testid="panel-analytics-summary">
+            <AnalyticsStatCard label="Total Builders" value={String(intelligence?.totalBuilders ?? 0)} testId="stat-analytics-builders" />
+            <AnalyticsStatCard label="Avg BQI" value={intelligence ? String(intelligence.avgBqi) : "—"} testId="stat-analytics-bqi" />
+            <AnalyticsStatCard label="Conversion" value={intelligence ? `${intelligence.conversionRate.toFixed(1)}%` : "—"} testId="stat-analytics-conversion" />
+            <AnalyticsStatCard label="Top Archetype" value={intelligence?.archetypeDistribution?.[0]?.name ?? "—"} sub={intelligence?.archetypeDistribution?.[0] ? `${intelligence.archetypeDistribution[0].percent.toFixed(0)}%` : undefined} testId="stat-analytics-archetype" />
+          </div>
 
-      <div className="flex gap-1 border-b border-foreground/10 overflow-x-auto" data-testid="nav-analytics-tabs">
-        {sections.map(s => (
-          <button
-            key={s.id}
-            onClick={() => setActiveSection(s.id)}
-            className={`flex items-center gap-1.5 px-3 py-2.5 font-mono text-xs uppercase tracking-[0.1em] transition-colors border-b-2 whitespace-nowrap ${
-              activeSection === s.id
-                ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-            data-testid={`tab-analytics-${s.id}`}
-          >
-            <s.icon className="h-3.5 w-3.5" />
-            {s.label}
-          </button>
-        ))}
-      </div>
+          <div className="flex gap-1 border-b border-foreground/10 overflow-x-auto" data-testid="nav-analytics-tabs">
+            {sections.map(s => (
+              <button
+                key={s.id}
+                onClick={() => setActiveSection(s.id)}
+                className={`flex items-center gap-1.5 px-3 py-2.5 font-mono text-xs uppercase tracking-[0.1em] transition-colors border-b-2 whitespace-nowrap ${
+                  activeSection === s.id
+                    ? "border-primary text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+                data-testid={`tab-analytics-${s.id}`}
+              >
+                <s.icon className="h-3.5 w-3.5" />
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       {activeSection === "builders" && (
         <div className="space-y-6" data-testid="section-analytics-builders">
