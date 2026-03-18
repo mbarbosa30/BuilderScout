@@ -573,7 +573,8 @@ export default function BuilderProfilePage() {
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
                     <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} />
                     <YAxis yAxisId="price" orientation="left" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} tickFormatter={(v) => v.toFixed(2)} label={{ value: "Unit Price", angle: -90, position: "insideLeft", style: { fontSize: 9, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" } }} />
-                    <YAxis yAxisId="scout" orientation="right" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} tickFormatter={(v) => formatNum(v)} label={{ value: "Allocation / Score", angle: 90, position: "insideRight", style: { fontSize: 9, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" } }} />
+                    <YAxis yAxisId="scout" orientation="right" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} tickFormatter={(v) => formatNum(v)} label={{ value: "Pool Allocation", angle: 90, position: "insideRight", style: { fontSize: 9, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" } }} />
+                    <YAxis yAxisId="score" orientation="right" domain={[0, 100]} hide tick={false} />
                     <Tooltip content={<CustomTooltip />} />
                     <Legend
                       wrapperStyle={{ fontFamily: "monospace", fontSize: 10 }}
@@ -582,7 +583,7 @@ export default function BuilderProfilePage() {
                     />
                     <Line yAxisId="price" type="monotone" dataKey="sharePrice" stroke="#10b981" strokeWidth={2} dot={false} name="Conviction Unit Price" />
                     <Line yAxisId="scout" type="monotone" dataKey="scoutLocked" stroke="#3b82f6" strokeWidth={2} dot={false} name="Pool Allocation" />
-                    <Line yAxisId="scout" type="monotone" dataKey="marketScore" stroke="#f59e0b" strokeWidth={2} dot={false} name="Market Score" />
+                    <Line yAxisId="score" type="monotone" dataKey="marketScore" stroke="#f59e0b" strokeWidth={2} dot={false} name="Market Score" />
                   </LineChart>
                 </ResponsiveContainer>
                 </div>

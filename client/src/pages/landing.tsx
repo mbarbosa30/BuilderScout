@@ -152,11 +152,11 @@ export function CampaignStrip() {
   return (
     <div className={`border-b ${hasClaimed ? "border-primary/20 bg-primary/[0.04]" : "border-emerald-500/20 bg-emerald-500/[0.04]"}`} data-testid="section-campaign">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
           <div className="flex items-center gap-4 flex-1 min-w-0">
             <div className="flex items-center gap-2 shrink-0">
               <Gift className={`h-3.5 w-3.5 ${hasClaimed ? "text-primary" : "text-emerald-500"}`} />
-              <span className={`font-mono text-xs font-medium uppercase tracking-[0.1em] ${hasClaimed ? "text-primary" : "text-emerald-500"}`} data-testid="badge-campaign">
+              <span className={`font-mono text-sm sm:text-xs font-semibold sm:font-medium uppercase tracking-[0.1em] ${hasClaimed ? "text-primary" : "text-emerald-500"}`} data-testid="badge-campaign">
                 {hasClaimed ? "Budget Active" : "100K SCOUT Budget"}
               </span>
             </div>
@@ -197,15 +197,15 @@ export function CampaignStrip() {
           )}
         </div>
         {!hasClaimed && (
-          <div className="sm:hidden flex items-center gap-3 mt-2 font-mono text-[11px] text-muted-foreground/70">
-            <span data-testid="text-campaign-claimants-mobile">{campaign.claimantCount.toLocaleString()} claimed</span>
-            <div className="flex items-center gap-2 flex-1">
+          <div className="sm:hidden flex items-center gap-2 mt-1 font-mono text-[10px] text-muted-foreground/50">
+            <span className="shrink-0" data-testid="text-campaign-claimants-mobile">{campaign.claimantCount.toLocaleString()} claimed</span>
+            <div className="flex items-center gap-1.5 flex-1 min-w-0">
               <div className="h-1 flex-1 bg-foreground/10 rounded-full overflow-hidden" data-testid="progress-campaign-mobile">
                 <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${claimedPct}%` }} />
               </div>
-              <span className="text-[10px] text-muted-foreground/50">{claimedPct.toFixed(0)}%</span>
+              <span className="shrink-0">{claimedPct.toFixed(0)}%</span>
             </div>
-            <span data-testid="text-campaign-remaining-mobile">{formatScoutAmount(campaign.remaining)} left</span>
+            <span className="shrink-0" data-testid="text-campaign-remaining-mobile">{formatScoutAmount(campaign.remaining)} left</span>
           </div>
         )}
         {hasClaimed && (
@@ -355,21 +355,21 @@ export default function Landing() {
 
         {/* Hero Section */}
         <section className="relative" data-testid="section-hero">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-14 sm:py-20 md:py-28">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-20 md:py-28">
             <div className="max-w-4xl">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6 sm:mb-8" data-testid="text-badge">Builders Infrastructure &middot; DeFi Primitive</p>
-              <h1 className="text-[clamp(1.5rem,5.5vw,4.25rem)] font-bold tracking-[-0.04em] leading-[1.2] mb-6 sm:mb-8" data-testid="text-headline">
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4 sm:mb-8" data-testid="text-badge">Builders Infrastructure &middot; DeFi Primitive</p>
+              <h1 className="text-[clamp(1.75rem,6vw,4.25rem)] font-bold tracking-[-0.04em] leading-[1.15] mb-4 sm:mb-8" data-testid="text-headline">
                 The Prediction Market<br />
                 <span className="font-mono text-primary">for Human Potential.</span>
               </h1>
-              <p className="text-base sm:text-lg text-muted-foreground max-w-3xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
+              <p className="text-sm sm:text-lg text-muted-foreground max-w-3xl mb-6 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
                 Lock $SCOUT on builders you believe in. When they ship, grow, and improve — your position grows too. Fees fund builders directly, every unlock burns supply.
               </p>
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4 mb-10 sm:mb-14">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 mb-8 sm:mb-14">
                 <Button size="lg" onClick={() => scrollTo("auth")} className="h-12 px-8 font-mono text-sm uppercase tracking-[0.1em] w-full sm:w-auto" data-testid="button-hero-cta">
                   Get Started
                 </Button>
-                <a href="/market" className="h-12 px-4 font-mono text-sm uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors inline-flex items-center" data-testid="button-hero-market">
+                <a href="/market" className="h-10 sm:h-12 px-4 font-mono text-sm uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors inline-flex items-center justify-center border border-foreground/15 sm:border-0" data-testid="button-hero-market">
                   Enter Market
                 </a>
                 <button onClick={() => scrollTo("how-it-works")} className="h-12 px-4 font-mono text-sm uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="button-hero-learn">
@@ -377,20 +377,20 @@ export default function Landing() {
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4 sm:gap-0 font-mono text-sm border-t border-foreground/15 pt-6">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-0 font-mono text-sm border-t border-foreground/15 pt-4 sm:pt-6">
                 <div className="pr-4 sm:pr-8" data-testid="stat-conviction">
-                  <span className="text-xl sm:text-2xl font-bold text-foreground">Conviction</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-2 sm:ml-3">Market</span>
+                  <span className="text-base sm:text-2xl font-bold text-foreground">Conviction</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-1.5 sm:ml-3">Market</span>
                 </div>
                 <span className="text-foreground/35 mx-0 hidden sm:inline">|</span>
                 <div className="px-0 sm:px-8" data-testid="stat-analytics">
-                  <span className="text-xl sm:text-2xl font-bold text-foreground">Predictive</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-2 sm:ml-3">Analytics</span>
+                  <span className="text-base sm:text-2xl font-bold text-foreground">Predictive</span>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-1.5 sm:ml-3">Analytics</span>
                 </div>
                 <span className="text-foreground/35 mx-0 hidden sm:inline">|</span>
                 <div className="pl-0 sm:pl-8" data-testid="stat-scout">
-                  <a href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f" target="_blank" rel="noopener noreferrer" className="text-xl sm:text-2xl font-bold text-primary hover:underline" data-testid="link-hero-scout-dex">$SCOUT</a>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-2 sm:ml-3">Builder Index</span>
+                  <a href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f" target="_blank" rel="noopener noreferrer" className="text-base sm:text-2xl font-bold text-primary hover:underline" data-testid="link-hero-scout-dex">$SCOUT</a>
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-1.5 sm:ml-3">Builder Index</span>
                 </div>
               </div>
             </div>
@@ -404,22 +404,22 @@ export default function Landing() {
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-baseline gap-4 sm:gap-0 font-mono">
               <div className="sm:pr-10" data-testid="stat-total-locked">
                 <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">SCOUT Locked</p>
-                <span className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{formatScoutAmount(marketOverview?.totalScoutLocked)}</span>
+                <span className="text-lg sm:text-2xl md:text-3xl font-bold text-foreground">{formatScoutAmount(marketOverview?.totalScoutLocked)}</span>
               </div>
               <span className="text-foreground/35 hidden sm:inline self-center">|</span>
               <div className="sm:px-10" data-testid="stat-active-builders">
                 <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Active Builders</p>
-                <span className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{marketOverview?.totalBuilders ?? "—"}</span>
+                <span className="text-lg sm:text-2xl md:text-3xl font-bold text-foreground">{marketOverview?.totalBuilders ?? "—"}</span>
               </div>
               <span className="text-foreground/35 hidden sm:inline self-center">|</span>
               <div className="sm:px-10" data-testid="stat-positions">
                 <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Active Positions</p>
-                <span className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{marketOverview?.totalPositions ?? "—"}</span>
+                <span className="text-lg sm:text-2xl md:text-3xl font-bold text-foreground">{marketOverview?.totalPositions ?? "—"}</span>
               </div>
               <span className="text-foreground/35 hidden sm:inline self-center">|</span>
               <div className="sm:pl-10" data-testid="stat-builders-tracked">
                 <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders Tracked</p>
-                <span className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{platformStats?.buildersTracked ?? "—"}</span>
+                <span className="text-lg sm:text-2xl md:text-3xl font-bold text-foreground">{platformStats?.buildersTracked ?? "—"}</span>
               </div>
             </div>
           </div>
