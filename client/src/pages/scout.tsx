@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { usePageMeta } from "@/hooks/use-page-meta";
+import { PublicNav, PublicFooter } from "@/components/public-nav";
 import { useAccount, useConnect } from "wagmi";
 import { injected } from "wagmi/connectors";
 import {
@@ -21,6 +22,7 @@ import {
   ArrowLeft,
   Info,
   X,
+  Flame,
 } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { formatPrice } from "@/lib/utils";
@@ -629,16 +631,13 @@ export default function ScoutPage() {
   const hasHealthData = analytics && (analytics.liquidityDepth != null || analytics.volumeLiquidityRatio != null || analytics.buyPressure.h24 != null);
 
   return (
-    <div className="min-h-screen bg-background relative" style={{ zIndex: 1 }}>
-      <header className="border-b border-foreground/10">
+    <div className="min-h-screen bg-background relative flex flex-col" style={{ zIndex: 1 }}>
+      <PublicNav currentPage="$SCOUT" />
+      <header className="border-b border-foreground/10 mt-14">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <a href="/" className="text-muted-foreground hover:text-foreground transition-colors shrink-0" data-testid="link-back-home">
-              <ArrowLeft className="h-4 w-4" />
-            </a>
-            <span className="font-mono text-sm font-medium tracking-tight shrink-0">BuilderScout</span>
-            <span className="text-foreground/20 font-mono hidden sm:inline">|</span>
-            <span className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground hidden sm:inline">$SCOUT Analytics</span>
+            <Flame className="h-4 w-4 text-emerald-500 shrink-0" />
+            <span className="font-mono text-sm font-medium tracking-tight shrink-0">$SCOUT Analytics</span>
             <DataFreshness dataUpdatedAt={dataUpdatedAt} />
           </div>
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -1313,6 +1312,7 @@ export default function ScoutPage() {
           </div>
         )}
       </main>
+      <PublicFooter />
     </div>
   );
 }

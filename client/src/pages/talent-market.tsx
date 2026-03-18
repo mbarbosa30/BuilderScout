@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { usePageMeta } from "@/hooks/use-page-meta";
+import { PublicNav, PublicFooter } from "@/components/public-nav";
 import { apiRequest } from "@/lib/queryClient";
 import { formatPrice as formatPriceUsd } from "@/lib/utils";
 import {
@@ -1092,13 +1093,11 @@ export default function TalentMarketPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-background relative z-10">
-      <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-sm border-b border-foreground/5">
+    <div className="min-h-screen bg-background relative z-10 flex flex-col">
+      <PublicNav currentPage="Market" />
+      <header className="sticky top-14 z-30 bg-background/80 backdrop-blur-sm border-b border-foreground/5">
         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <a href="/" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-back-home">
-              <ArrowLeft className="h-4 w-4" />
-            </a>
             <div className="flex items-center gap-2">
               <Flame className="h-5 w-5 text-emerald-500" />
               <h1 className="font-mono text-xs sm:text-sm uppercase tracking-[0.2em] font-semibold">Conviction Market</h1>
@@ -2155,6 +2154,8 @@ export default function TalentMarketPage() {
           </div>
         )}
       </div>
+
+      <PublicFooter />
 
       <LockDialog builder={lockTarget} onClose={() => setLockTarget(null)} onLock={(id, amt) => lockMutation.mutate({ builderId: id, amount: amt })} />
       <UnlockDialog position={unlockTarget} onClose={() => setUnlockTarget(null)} onUnlock={(id, shares) => unlockMutation.mutate({ builderId: id, shares })} />

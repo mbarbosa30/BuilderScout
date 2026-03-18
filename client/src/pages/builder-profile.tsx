@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRoute, useLocation } from "wouter";
 import { usePageMeta } from "@/hooks/use-page-meta";
+import { PublicNav, PublicFooter } from "@/components/public-nav";
 import {
   ArrowLeft, ExternalLink, Shield, Code, Globe, TrendingUp,
   TrendingDown, Users, Lock, Unlock, BarChart3, Zap, Award, Star,
@@ -364,23 +365,31 @@ export default function BuilderProfilePage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background" data-testid="loading-builder-profile">
-        <div className="h-8 w-8 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex flex-col bg-background" data-testid="loading-builder-profile">
+        <PublicNav />
+        <div className="flex-1 flex items-center justify-center pt-14">
+          <div className="h-8 w-8 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+        </div>
+        <PublicFooter />
       </div>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-background gap-4" data-testid="error-builder-profile">
-        <p className="font-mono text-sm text-muted-foreground">Builder not found</p>
-        <button
-          onClick={() => navigate("/market")}
-          className="font-mono text-xs text-emerald-500 hover:text-emerald-400 flex items-center gap-1"
-          data-testid="button-back-to-market"
-        >
-          <ArrowLeft className="h-3 w-3" /> Back to Market
-        </button>
+      <div className="min-h-screen flex flex-col bg-background" data-testid="error-builder-profile">
+        <PublicNav />
+        <div className="flex-1 flex flex-col items-center justify-center gap-4 pt-14">
+          <p className="font-mono text-sm text-muted-foreground">Builder not found</p>
+          <button
+            onClick={() => navigate("/market")}
+            className="font-mono text-xs text-emerald-500 hover:text-emerald-400 flex items-center gap-1"
+            data-testid="button-back-to-market"
+          >
+            <ArrowLeft className="h-3 w-3" /> Back to Market
+          </button>
+        </div>
+        <PublicFooter />
       </div>
     );
   }
@@ -391,8 +400,9 @@ export default function BuilderProfilePage() {
   const archetypeColor = ARCHETYPE_COLORS[archetype] || "#94a3b8";
 
   return (
-    <div className="min-h-screen bg-background relative z-10">
-      <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
+    <div className="min-h-screen bg-background relative z-10 flex flex-col">
+      <PublicNav />
+      <div className="flex-1 max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-6 pt-[4.5rem] sm:pt-[5rem] w-full">
         <button
           onClick={() => window.history.length > 1 ? window.history.back() : navigate("/market")}
           className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground transition-colors mb-4 sm:mb-6"
@@ -970,6 +980,7 @@ export default function BuilderProfilePage() {
           </p>
         </div>
       </div>
+      <PublicFooter />
 
       {showLock && marketStats && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-profile-lock">
