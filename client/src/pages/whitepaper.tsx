@@ -246,8 +246,8 @@ export default function WhitepaperPage() {
                   Unlike per-builder isolated pools, BuilderScout uses a single global pool. When you lock $SCOUT on a builder, you receive conviction units priced by the builder's score ratio. The core formulas:
                 </p>
 
-                <Formula tex="\text{scoreRatio} = \max\!\left(0.01,\;\frac{\text{normalizedScore}}{100}\right)" />
-                <Formula tex="\text{units} = \frac{\text{amountToPool}}{\text{scoreRatio}}" />
+                <Formula tex={"\\text{scoreRatio} = \\max\\!\\left(0.01,\\;\\frac{\\text{normalizedScore}}{100}\\right)"} />
+                <Formula tex={"\\text{units} = \\frac{\\text{amountToPool}}{\\text{scoreRatio}}"} />
 
                 <p>
                   Builders with higher scores have higher score ratios, so each unit costs more — but represents a proportionally larger claim on the pool.
@@ -256,9 +256,9 @@ export default function WhitepaperPage() {
                   When builder scores change, the entire pool is redistributed proportionally. Each builder's share of the pool is recalculated based on their score ratio relative to all other builders:
                 </p>
 
-                <Formula tex="\text{totalCV} = \sum_{i}\;\text{units}_i \times \text{scoreRatio}_i" />
-                <Formula tex="\text{builderShare}_i = \frac{\text{units}_i \times \text{scoreRatio}_i}{\text{totalCV}} \times \text{pool}" />
-                <Formula tex="\text{sharePrice}_i = \frac{\text{builderShare}_i}{\text{totalShares}_i}" />
+                <Formula tex={"\\text{totalCV} = \\sum_{i}\\;\\text{units}_i \\times \\text{scoreRatio}_i"} />
+                <Formula tex={"\\text{builderShare}_i = \\frac{\\text{units}_i \\times \\text{scoreRatio}_i}{\\text{totalCV}} \\times \\text{pool}"} />
+                <Formula tex={"\\text{sharePrice}_i = \\frac{\\text{builderShare}_i}{\\text{totalShares}_i}"} />
 
                 <p>
                   This creates zero-sum dynamics: improving builders gain pool share at the expense of declining builders. Your conviction units don't change in quantity, but their value (share price) shifts with every score update.
@@ -284,8 +284,8 @@ export default function WhitepaperPage() {
                   </div>
                 </div>
 
-                <Formula tex="\text{grossReturn} = \text{units} \times \text{sharePrice}" />
-                <Formula tex="\text{netReturn} = \text{grossReturn} \times 0.99 \quad \text{(1\% burned)}" />
+                <Formula tex={"\\text{grossReturn} = \\text{units} \\times \\text{sharePrice}"} />
+                <Formula tex={"\\text{netReturn} = \\text{grossReturn} \\times 0.99 \\quad \\text{(1\\% burned)}"} />
 
                 <p>
                   The global pool model means every builder competes in the same market. There's no order book manipulation, no market makers — just a mathematical relationship between builder scores and pool distribution. Early backers of builders whose scores later improve profit from the zero-sum redistribution. Late backers or backers of declining builders lose proportionally.
@@ -305,7 +305,7 @@ export default function WhitepaperPage() {
                     <p className="text-emerald-500 font-medium mb-2">Step 1: Alice locks 100 SCOUT on Builder A</p>
                     <p>Builder fee: 1 SCOUT → Builder A's wallet</p>
                     <p>To pool: 99 SCOUT</p>
-                    <Formula tex="\text{units} = \frac{99}{0.60} = 165.00 \;\text{conviction units}" display={false} className="block mt-1" />
+                    <Formula tex={"\\text{units} = \\frac{99}{0.60} = 165.00 \\;\\text{conviction units}"} display={false} className="block mt-1" />
                     <p className="mt-1">Global pool: 99 SCOUT</p>
                   </div>
 
@@ -313,15 +313,15 @@ export default function WhitepaperPage() {
                     <p className="text-blue-500 font-medium mb-2">Step 2: Bob locks 100 SCOUT on Builder B</p>
                     <p>Builder fee: 1 SCOUT → Builder B's wallet</p>
                     <p>To pool: 99 SCOUT</p>
-                    <Formula tex="\text{units} = \frac{99}{0.40} = 247.50 \;\text{conviction units}" display={false} className="block mt-1" />
+                    <Formula tex={"\\text{units} = \\frac{99}{0.40} = 247.50 \\;\\text{conviction units}"} display={false} className="block mt-1" />
                     <p className="mt-1">Global pool: 198 SCOUT</p>
                   </div>
 
                   <div className="border-t border-foreground/10 pt-4 space-y-2 text-xs text-muted-foreground">
                     <p className="text-foreground font-medium mb-2">Pool distribution (before score change)</p>
-                    <Formula tex="\text{totalCV} = (165 \times 0.60) + (247.50 \times 0.40) = 99 + 99 = 198" display={false} className="block" />
-                    <Formula tex="\text{A share} = \frac{99}{198} \times 198 = 99\;\text{SCOUT} \;\;\Rightarrow\;\; \text{sharePrice} = \frac{99}{165} = 0.60" display={false} className="block mt-1" />
-                    <Formula tex="\text{B share} = \frac{99}{198} \times 198 = 99\;\text{SCOUT} \;\;\Rightarrow\;\; \text{sharePrice} = \frac{99}{247.50} = 0.40" display={false} className="block mt-1" />
+                    <Formula tex={"\\text{totalCV} = (165 \\times 0.60) + (247.50 \\times 0.40) = 99 + 99 = 198"} display={false} className="block" />
+                    <Formula tex={"\\text{A share} = \\frac{99}{198} \\times 198 = 99\\;\\text{SCOUT} \\;\\;\\Rightarrow\\;\\; \\text{sharePrice} = \\frac{99}{165} = 0.60"} display={false} className="block mt-1" />
+                    <Formula tex={"\\text{B share} = \\frac{99}{198} \\times 198 = 99\\;\\text{SCOUT} \\;\\;\\Rightarrow\\;\\; \\text{sharePrice} = \\frac{99}{247.50} = 0.40"} display={false} className="block mt-1" />
                     <p className="italic mt-2">Both positions at breakeven (ignoring the 1% lock fee).</p>
                   </div>
 
@@ -329,9 +329,9 @@ export default function WhitepaperPage() {
                     <p className="text-foreground font-medium mb-2">Step 3: Scores update — Builder A rises, Builder B drops</p>
                     <p>Builder A: 60 → 80 (scoreRatio = 0.80)</p>
                     <p>Builder B: 40 → 20 (scoreRatio = 0.20)</p>
-                    <Formula tex="\text{totalCV} = (165 \times 0.80) + (247.50 \times 0.20) = 132 + 49.50 = 181.50" display={false} className="block mt-1" />
-                    <Formula tex="\text{A share} = \frac{132}{181.50} \times 198 = 143.97\;\text{SCOUT}" display={false} className="block mt-1 text-emerald-500" />
-                    <Formula tex="\text{B share} = \frac{49.50}{181.50} \times 198 = 54.03\;\text{SCOUT}" display={false} className="block mt-1 text-red-500" />
+                    <Formula tex={"\\text{totalCV} = (165 \\times 0.80) + (247.50 \\times 0.20) = 132 + 49.50 = 181.50"} display={false} className="block mt-1" />
+                    <Formula tex={"\\text{A share} = \\frac{132}{181.50} \\times 198 = 143.97\\;\\text{SCOUT}"} display={false} className="block mt-1 text-emerald-500" />
+                    <Formula tex={"\\text{B share} = \\frac{49.50}{181.50} \\times 198 = 54.03\\;\\text{SCOUT}"} display={false} className="block mt-1 text-red-500" />
                     <p className="mt-1">Pool total: 143.97 + 54.03 = 198 SCOUT (conserved)</p>
                   </div>
 
@@ -371,8 +371,8 @@ export default function WhitepaperPage() {
                     <p className="text-sm text-muted-foreground mb-3">
                       Builders who attract a larger share of the global pool receive a score boost, reflecting the community's collective conviction. The boost is proportional to the builder's share of the total pool, capped to prevent manipulation:
                     </p>
-                    <Formula tex="\text{lockPct} = \frac{\text{builderScoutLocked}}{\text{globalPool}} \times 100" />
-                    <Formula tex="\text{lockActivityBoost} = \min\!\left(10,\;\text{lockPct} \times 0.1\right)" />
+                    <Formula tex={"\\text{lockPct} = \\frac{\\text{builderScoutLocked}}{\\text{globalPool}} \\times 100"} />
+                    <Formula tex={"\\text{lockActivityBoost} = \\min\\!\\left(10,\\;\\text{lockPct} \\times 0.1\\right)"} />
                     <p className="text-xs text-muted-foreground mt-2">
                       Maximum boost: 10 points. Applied to the conviction component (55% weight side). A builder with 2% of the global pool receives approximately a 0.2-point boost. This automatically decreases when SCOUT is unlocked from the builder.
                     </p>
@@ -383,7 +383,7 @@ export default function WhitepaperPage() {
                     <p className="text-sm text-muted-foreground mb-3">
                       Builders who hold $SCOUT themselves demonstrate skin-in-the-game alignment with the ecosystem. The boost uses a logarithmic scale with diminishing returns, rewarding meaningful holdings without allowing whales to dominate:
                     </p>
-                    <Formula tex="\text{holdingsBoost} = \min\!\left(5,\;\log_2\!\left(1 + \frac{\text{holdings}}{10{,}000}\right) \times 5\right)" />
+                    <Formula tex={"\\text{holdingsBoost} = \\min\\!\\left(5,\\;\\log_2\\!\\left(1 + \\frac{\\text{holdings}}{10{,}000}\\right) \\times 5\\right)"} />
                     <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs text-center">
                       <div className="border border-foreground/10 p-2">
                         <p className="text-muted-foreground/60">0 SCOUT</p>
@@ -415,7 +415,7 @@ export default function WhitepaperPage() {
                 <p>
                   The final composite score formula, incorporating both boosts:
                 </p>
-                <Formula tex="\text{compositeScore} = (\text{convictionPct} + \text{lockActivityBoost}) \times 0.55 + (\text{bisPct} + \text{holdingsBoost}) \times 0.45" />
+                <Formula tex={"\\text{compositeScore} = (\\text{convictionPct} + \\text{lockActivityBoost}) \\times 0.55 + (\\text{bisPct} + \\text{holdingsBoost}) \\times 0.45"} />
                 <p>
                   Both boosts are strictly bounded (10 and 5 points respectively) to ensure they influence — but never dominate — the overall scoring. The primary drivers remain conviction unit share and the Builder Intelligence Score.
                 </p>
