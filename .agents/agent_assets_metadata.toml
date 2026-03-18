@@ -24,3 +24,27 @@ id = "MIc-adWQ05jV-d54YAxYT"
 uri = "file://attached_assets/logo-v4-monogram.png"
 type = "image"
 title = "V4 — BS Monogram"
+
+[[outputs]]
+id = "C9O2B9NFkDnxLr9lLD1lT"
+uri = "file://attached_assets/logo-v2a-emerald.png"
+type = "image"
+title = "A — Emerald Green"
+
+[[outputs]]
+id = "Inq-ZIOnb2Dd7kePbrDps"
+uri = "file://attached_assets/logo-v2b-white.png"
+type = "image"
+title = "B — White"
+
+[[outputs]]
+id = "P1wLyTgDzOErE5zdIAjOy"
+uri = "file://attached_assets/logo-v2c-blue.png"
+type = "image"
+title = "C — Blue Outline"
+
+[[outputs]]
+id = "_pBdzplX-ReXMTvtXn9IB"
+uri = "file://attached_assets/logo-v2d-gold.png"
+type = "image"
+title = "D — Gold/Amber"
