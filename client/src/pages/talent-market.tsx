@@ -180,7 +180,13 @@ function StatCard({ label, value, sub, icon: Icon, trend }: {
         <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">{label}</p>
       </div>
       <div className="flex items-baseline gap-2 min-w-0">
-        <p className="font-mono text-xl font-semibold truncate">{value}</p>
+        <p className="font-mono text-xl truncate">
+          {value.endsWith(" SCOUT") ? (
+            <><span className="font-semibold">{value.slice(0, -6)}</span><span className="font-normal text-muted-foreground/70"> SCOUT</span></>
+          ) : (
+            <span className="font-semibold">{value}</span>
+          )}
+        </p>
         {trend != null && (
           <span className={`font-mono text-xs font-medium flex items-center gap-0.5 ${trend >= 0 ? "text-green-500" : "text-red-500"}`}>
             {trend >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
