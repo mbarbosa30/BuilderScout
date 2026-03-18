@@ -601,6 +601,11 @@ export default function Landing() {
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   Lock $SCOUT on a builder you believe in. 1% goes directly to them as income. The rest backs your position. When the builder improves, your position grows — early backers benefit the most.
                 </p>
+                <div className="mt-4 pt-4 border-t border-foreground/5 flex items-baseline gap-2 font-mono" data-testid="stat-fee-builder">
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Builder Fee</span>
+                  <span className="text-lg font-bold text-emerald-500">1%</span>
+                  <span className="text-[10px] text-muted-foreground">on every lock</span>
+                </div>
               </div>
               <div className="border-t border-foreground/10 py-6 sm:py-8 pr-0 sm:pr-8" data-testid="card-flywheel-supply">
                 <div className="flex items-center gap-2 mb-3">
@@ -611,20 +616,10 @@ export default function Landing() {
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   When you unlock, you receive $SCOUT at the current value. 1% is permanently burned. No new $SCOUT is ever minted — supply only decreases. Long-term holders benefit from natural deflation.
                 </p>
-              </div>
-            </div>
-
-            <div className="border-t border-foreground/10 mt-0 pt-8">
-              <div className="grid grid-cols-2 gap-8 text-center font-mono max-w-md mx-auto">
-                <div data-testid="stat-fee-builder">
-                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Builder Fee</p>
-                  <span className="text-2xl font-bold text-emerald-500">1%</span>
-                  <p className="text-[10px] text-muted-foreground mt-1">on every lock</p>
-                </div>
-                <div data-testid="stat-fee-burn">
-                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Burn Rate</p>
-                  <span className="text-2xl font-bold text-orange-500">1%</span>
-                  <p className="text-[10px] text-muted-foreground mt-1">on every unlock</p>
+                <div className="mt-4 pt-4 border-t border-foreground/5 flex items-baseline gap-2 font-mono" data-testid="stat-fee-burn">
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Burn Rate</span>
+                  <span className="text-lg font-bold text-orange-500">1%</span>
+                  <span className="text-[10px] text-muted-foreground">on every unlock</span>
                 </div>
               </div>
             </div>
