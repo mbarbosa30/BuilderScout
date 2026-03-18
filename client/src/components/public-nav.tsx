@@ -9,7 +9,6 @@ import { useQuery } from "@tanstack/react-query";
 const NAV_LINKS = [
   { href: "/market", label: "Market" },
   { href: "/how-it-works", label: "How It Works" },
-  { href: "/whitepaper", label: "Whitepaper" },
   { href: "/scout", label: "$SCOUT" },
 ];
 
