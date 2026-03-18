@@ -355,17 +355,17 @@ export default function Landing() {
 
         {/* Hero Section */}
         <section className="relative" data-testid="section-hero">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-20 md:py-28">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-14 sm:py-20 md:py-28">
             <div className="max-w-4xl">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4 sm:mb-8" data-testid="text-badge">Builders Infrastructure &middot; DeFi Primitive</p>
-              <h1 className="text-[clamp(1.75rem,6vw,4.25rem)] font-bold tracking-[-0.04em] leading-[1.15] mb-4 sm:mb-8" data-testid="text-headline">
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6 sm:mb-8" data-testid="text-badge">Builders Infrastructure &middot; DeFi Primitive</p>
+              <h1 className="text-[clamp(1.75rem,6vw,4.25rem)] font-bold tracking-[-0.04em] leading-[1.15] mb-6 sm:mb-8" data-testid="text-headline">
                 The Prediction Market<br />
                 <span className="font-mono text-primary">for Human Potential.</span>
               </h1>
-              <p className="text-sm sm:text-lg text-muted-foreground max-w-3xl mb-6 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
+              <p className="text-sm sm:text-lg text-muted-foreground max-w-3xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
                 Lock $SCOUT on builders you believe in. When they ship, grow, and improve — your position grows too. Fees fund builders directly, every unlock burns supply.
               </p>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 mb-8 sm:mb-14">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-4 mb-10 sm:mb-14">
                 <Button size="lg" onClick={() => scrollTo("auth")} className="h-12 px-8 font-mono text-sm uppercase tracking-[0.1em] w-full sm:w-auto" data-testid="button-hero-cta">
                   Get Started
                 </Button>
@@ -377,7 +377,7 @@ export default function Landing() {
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 sm:gap-0 font-mono text-sm border-t border-foreground/15 pt-4 sm:pt-6">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-0 font-mono text-sm border-t border-foreground/15 pt-5 sm:pt-6">
                 <div className="pr-4 sm:pr-8" data-testid="stat-conviction">
                   <span className="text-base sm:text-2xl font-bold text-foreground">Conviction</span>
                   <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-1.5 sm:ml-3">Market</span>
