@@ -179,12 +179,8 @@ export async function adminSeedBuilderPool(builderId: number, amount: number, ad
 
     const allStats = await tx.select().from(builderMarketStats);
     const globalPool = allStats.reduce((s, st) => s + st.totalScoutLocked, 0);
-    const totalCV = computeTotalConvictionValue(allStats);
     const scoreRatio = getScoreRatio(stats.normalizedScore);
-    const unitPrice = totalCV > 0 && globalPool > 0
-      ? computeConvictionUnitPrice(stats.normalizedScore, globalPool, totalCV)
-      : scoreRatio;
-    const sharesMinted = round4(amount / unitPrice);
+    const sharesMinted = round4(amount / scoreRatio);
 
     const newTotalShares = round4(stats.totalShares + sharesMinted);
     const newGlobalPool = globalPool + amount;
@@ -207,7 +203,7 @@ export async function adminSeedBuilderPool(builderId: number, amount: number, ad
       type: "admin_seed",
       scoutAmount: amount,
       shares: sharesMinted,
-      pricePerShare: unitPrice,
+      pricePerShare: scoreRatio,
     }).returning();
 
     await recalculateNormalizedScores(tx);
@@ -408,13 +404,9 @@ export async function lockScout(userId: string, builderId: number, amount: numbe
     }
 
     const globalPool = allStats.reduce((s, st) => s + st.totalScoutLocked, 0);
-    const totalCV = computeTotalConvictionValue(allStats);
     const scoreRatio = getScoreRatio(stats.normalizedScore);
 
-    const unitPrice = totalCV > 0 && globalPool > 0
-      ? computeConvictionUnitPrice(stats.normalizedScore, globalPool, totalCV)
-      : scoreRatio;
-    const unitsToMint = round4(amountToPool / unitPrice);
+    const unitsToMint = round4(amountToPool / scoreRatio);
 
     await tx.update(scoutBalances).set({
       balance: round4(bal.balance - amount),
@@ -475,7 +467,7 @@ export async function lockScout(userId: string, builderId: number, amount: numbe
         builderId,
         shares: unitsToMint,
         totalScoutLocked: amountToPool,
-        avgEntryPrice: unitPrice,
+        avgEntryPrice: scoreRatio,
       }).returning();
       position = created;
     }
@@ -486,7 +478,7 @@ export async function lockScout(userId: string, builderId: number, amount: numbe
       type: "lock",
       scoutAmount: amount,
       shares: unitsToMint,
-      pricePerShare: unitPrice,
+      pricePerShare: scoreRatio,
       builderFee,
     }).returning();
 
@@ -1062,13 +1054,21 @@ export async function adminReseedAll(totalSystemScout = 500_000): Promise<{
 
     let positionsCreated = 0;
     if (userIds.length > 0 && statsEntries.length > 0) {
+      const builderRemainingUnits = new Map<number, number>();
+      for (const entry of statsEntries) {
+        builderRemainingUnits.set(entry.builderId, entry.convictionUnits * 0.95);
+      }
+
       const shuffled = [...statsEntries].sort(() => Math.random() - 0.5);
       for (const userId of userIds) {
         const count = Math.floor(Math.random() * Math.min(5, statsEntries.length)) + 1;
         const backed = shuffled.slice(0, count);
         for (const builder of backed) {
-          const unitFraction = 0.02 + Math.random() * 0.15;
-          const posUnits = Math.max(1, Math.round(builder.convictionUnits * unitFraction));
+          const remaining = builderRemainingUnits.get(builder.builderId) ?? 0;
+          if (remaining < 1) continue;
+          const unitFraction = 0.02 + Math.random() * 0.08;
+          const posUnits = Math.max(1, Math.round(Math.min(builder.convictionUnits * unitFraction, remaining)));
+          builderRemainingUnits.set(builder.builderId, remaining - posUnits);
           const scoutAmount = Math.round(posUnits * builder.sharePrice);
           const entryPrice = Math.round(builder.sharePrice * (0.85 + Math.random() * 0.2) * 1000) / 1000;
           const daysAgo = Math.floor(Math.random() * 7);

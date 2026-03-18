@@ -113,11 +113,19 @@ async function main() {
 
     if (userIds.length > 0 && statsEntries.length > 0) {
       let positionsCreated = 0;
+      const builderRemainingUnits = new Map<number, number>();
+      for (const entry of statsEntries) {
+        builderRemainingUnits.set(entry.builderId, entry.convictionUnits * 0.95);
+      }
+
       for (const userId of userIds) {
         const backed = pickRandom(statsEntries, Math.floor(Math.random() * Math.min(5, statsEntries.length)) + 1);
         for (const builder of backed) {
-          const unitFraction = 0.02 + Math.random() * 0.15;
-          const posUnits = Math.max(1, Math.round(builder.convictionUnits * unitFraction));
+          const remaining = builderRemainingUnits.get(builder.builderId) ?? 0;
+          if (remaining < 1) continue;
+          const unitFraction = 0.02 + Math.random() * 0.08;
+          const posUnits = Math.max(1, Math.round(Math.min(builder.convictionUnits * unitFraction, remaining)));
+          builderRemainingUnits.set(builder.builderId, remaining - posUnits);
           const scoutAmount = Math.round(posUnits * builder.sharePrice);
           const entryPrice = Math.round(builder.sharePrice * (0.85 + Math.random() * 0.2) * 1000) / 1000;
           const daysAgo = Math.floor(Math.random() * 7);
