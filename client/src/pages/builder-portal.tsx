@@ -743,7 +743,7 @@ export default function BuilderPortal() {
     enabled: activeTab === "market",
   });
 
-  const { data: marketPositions = [] } = useQuery<MarketPosition[]>({
+  const { data: marketPositions = [], isLoading: positionsLoading } = useQuery<MarketPosition[]>({
     queryKey: ["/api/market/positions"],
     queryFn: async () => {
       const res = await fetch("/api/market/positions", { credentials: "include" });
@@ -762,6 +762,7 @@ export default function BuilderPortal() {
       case "locked": return dir * (a.stats.totalScoutLocked - b.stats.totalScoutLocked);
       case "score": return dir * (a.stats.normalizedScore - b.stats.normalizedScore);
       case "backers": return dir * (a.stats.backersCount - b.stats.backersCount);
+      case "change": return dir * ((a.priceChange24h ?? 0) - (b.priceChange24h ?? 0));
       default: return dir * (a.stats.normalizedScore - b.stats.normalizedScore);
     }
   });
@@ -2241,7 +2242,7 @@ export default function BuilderPortal() {
                           </thead>
                           <tbody>
                             {marketLeaderboard.slice(0, 10).map((entry, idx) => (
-                              <tr key={entry.stats.builderId} className="border-b border-foreground/5 hover:bg-foreground/[0.02] cursor-pointer transition-colors" onClick={() => window.open(`/builders/${entry.stats.builderId}`, "_blank")} data-testid={`row-market-leader-${entry.stats.builderId}`}>
+                              <tr key={entry.stats.builderId} className="border-b border-foreground/5 hover:bg-foreground/[0.02] cursor-pointer transition-colors" onClick={() => window.open(`/builder/${entry.stats.builderId}`, "_blank")} data-testid={`row-market-leader-${entry.stats.builderId}`}>
                                 <td className="py-2 text-muted-foreground">{idx + 1}</td>
                                 <td className="py-2">
                                   <div className="flex items-center gap-2">
@@ -2728,13 +2729,17 @@ export default function BuilderPortal() {
                               <th className="text-right py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("backers")}>
                                 <span className="flex items-center gap-1 justify-end">Backers {marketSort.col === "backers" && <ArrowUpDown className="h-3 w-3" />}</span>
                               </th>
+                              <th className="text-right py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("change")}>
+                                <span className="flex items-center gap-1 justify-end">24h Change {marketSort.col === "change" && <ArrowUpDown className="h-3 w-3" />}</span>
+                              </th>
                             </tr>
                           </thead>
                           <tbody>
                             {sortedLeaderboard.map((entry, idx) => {
-                              const priceAboveBase = entry.stats.sharePrice > 1;
+                              const priceChange = entry.priceChange24h ?? 0;
+                              const isPositive = priceChange >= 0;
                               return (
-                                <tr key={entry.stats.builderId} className="border-b border-foreground/5 hover:bg-foreground/[0.03] cursor-pointer transition-colors" onClick={() => window.open(`/builders/${entry.stats.builderId}`, "_blank")} data-testid={`row-market-builder-${entry.stats.builderId}`}>
+                                <tr key={entry.stats.builderId} className="border-b border-foreground/5 hover:bg-foreground/[0.03] cursor-pointer transition-colors" onClick={() => window.open(`/builder/${entry.stats.builderId}`, "_blank")} data-testid={`row-market-builder-${entry.stats.builderId}`}>
                                   <td className="py-2.5 px-2 text-muted-foreground">{idx + 1}</td>
                                   <td className="py-2.5 px-2">
                                     <div className="flex items-center gap-2">
@@ -2752,10 +2757,16 @@ export default function BuilderPortal() {
                                   <td className="py-2.5 px-2">
                                     {entry.builder.builderCode && <span className="bg-foreground/5 border border-foreground/10 px-1.5 py-0.5 text-[9px] text-muted-foreground tracking-wider">{entry.builder.builderCode}</span>}
                                   </td>
-                                  <td className={`py-2.5 px-2 text-right font-medium ${priceAboveBase ? "text-emerald-500" : "text-red-400"}`}>{entry.stats.sharePrice.toFixed(3)}</td>
+                                  <td className={`py-2.5 px-2 text-right font-medium ${isPositive ? "text-emerald-500" : "text-red-400"}`}>{entry.stats.sharePrice.toFixed(3)}</td>
                                   <td className="py-2.5 px-2 text-right">{Math.round(entry.stats.totalScoutLocked).toLocaleString()}</td>
                                   <td className="py-2.5 px-2 text-right font-medium">{entry.stats.normalizedScore.toFixed(2)}</td>
                                   <td className="py-2.5 px-2 text-right">{entry.stats.backersCount}</td>
+                                  <td className={`py-2.5 px-2 text-right font-medium ${isPositive ? "text-emerald-500" : "text-red-400"}`}>
+                                    <span className="flex items-center gap-0.5 justify-end">
+                                      {isPositive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                                      {isPositive ? "+" : ""}{priceChange.toFixed(1)}%
+                                    </span>
+                                  </td>
                                 </tr>
                               );
                             })}
@@ -2765,37 +2776,75 @@ export default function BuilderPortal() {
                     )}
                   </section>
 
-                  {marketPositions.length > 0 && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-my-positions">
-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
-                        <Wallet className="h-4 w-4" /> Your Positions
-                      </h2>
+                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-my-positions">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                      <Wallet className="h-4 w-4" /> Your Positions
+                    </h2>
+                    {positionsLoading ? (
                       <div className="space-y-3">
-                        {marketPositions.map((pos) => (
-                          <div key={pos.position.id} className="border border-foreground/10 p-3 flex items-center justify-between gap-3" data-testid={`card-position-${pos.position.builderId}`}>
-                            <div className="flex items-center gap-3 min-w-0">
-                              {pos.builder.imageUrl ? (
-                                <img src={pos.builder.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover shrink-0" />
-                              ) : (
-                                <div className="h-8 w-8 rounded-full bg-emerald-500/20 flex items-center justify-center text-xs font-bold text-emerald-500 shrink-0">{pos.builder.displayName.charAt(0)}</div>
-                              )}
-                              <div className="min-w-0">
-                                <p className="font-mono text-sm font-medium truncate">{pos.builder.displayName}</p>
-                                <p className="font-mono text-[10px] text-muted-foreground">{pos.position.shares.toFixed(1)} shares · avg {pos.position.avgEntryPrice.toFixed(3)}</p>
+                        {[1, 2].map(i => (
+                          <div key={i} className="border border-foreground/10 p-3 animate-pulse">
+                            <div className="flex items-center gap-3">
+                              <div className="h-8 w-8 rounded-full bg-muted" />
+                              <div className="space-y-1.5 flex-1">
+                                <div className="h-3 w-24 bg-muted rounded" />
+                                <div className="h-2 w-16 bg-muted rounded" />
                               </div>
-                            </div>
-                            <div className="text-right shrink-0">
-                              <p className="font-mono text-sm font-medium">{pos.currentValue.toFixed(1)} <span className="text-xs text-muted-foreground">SCOUT</span></p>
-                              <p className={`font-mono text-[10px] flex items-center justify-end gap-0.5 ${pos.pnl >= 0 ? "text-emerald-500" : "text-red-400"}`}>
-                                {pos.pnl >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                                {pos.pnl >= 0 ? "+" : ""}{pos.pnl.toFixed(1)} ({pos.pnlPercent >= 0 ? "+" : ""}{pos.pnlPercent.toFixed(1)}%)
-                              </p>
+                              <div className="space-y-1.5 text-right">
+                                <div className="h-3 w-16 bg-muted rounded ml-auto" />
+                                <div className="h-2 w-12 bg-muted rounded ml-auto" />
+                              </div>
                             </div>
                           </div>
                         ))}
                       </div>
-                    </section>
-                  )}
+                    ) : marketPositions.length === 0 ? (
+                      <p className="text-xs text-muted-foreground font-mono" data-testid="text-no-positions">You haven't backed any builders yet. Click a builder row above to view their profile.</p>
+                    ) : (
+                      <div className="space-y-3">
+                        {marketPositions.map((pos) => (
+                          <div key={pos.position.id} className="border border-foreground/10 p-3" data-testid={`card-position-${pos.position.builderId}`}>
+                            <div className="flex items-center justify-between gap-3 mb-2">
+                              <div className="flex items-center gap-3 min-w-0">
+                                {pos.builder.imageUrl ? (
+                                  <img src={pos.builder.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover shrink-0" />
+                                ) : (
+                                  <div className="h-8 w-8 rounded-full bg-emerald-500/20 flex items-center justify-center text-xs font-bold text-emerald-500 shrink-0">{pos.builder.displayName.charAt(0)}</div>
+                                )}
+                                <div className="min-w-0">
+                                  <p className="font-mono text-sm font-medium truncate">{pos.builder.displayName}</p>
+                                  <p className="font-mono text-[10px] text-muted-foreground">{pos.position.shares.toFixed(1)} shares · avg {pos.position.avgEntryPrice.toFixed(3)}</p>
+                                </div>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <p className="font-mono text-sm font-medium">{pos.currentValue.toFixed(1)} <span className="text-xs text-muted-foreground">SCOUT</span></p>
+                                <p className={`font-mono text-[10px] flex items-center justify-end gap-0.5 ${pos.pnl >= 0 ? "text-emerald-500" : "text-red-400"}`}>
+                                  {pos.pnl >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                                  {pos.pnl >= 0 ? "+" : ""}{pos.pnl.toFixed(1)} ({pos.pnlPercent >= 0 ? "+" : ""}{pos.pnlPercent.toFixed(1)}%)
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 pt-2 border-t border-foreground/5">
+                              <button
+                                className="flex-1 h-7 font-mono text-[10px] uppercase tracking-[0.1em] border border-emerald-500/30 text-emerald-500 hover:bg-emerald-500/10 transition-colors flex items-center justify-center gap-1"
+                                onClick={() => window.open(`/builder/${pos.position.builderId}`, "_blank")}
+                                data-testid={`button-lock-${pos.position.builderId}`}
+                              >
+                                <Lock className="h-3 w-3" /> Lock More
+                              </button>
+                              <button
+                                className="flex-1 h-7 font-mono text-[10px] uppercase tracking-[0.1em] border border-amber-500/30 text-amber-500 hover:bg-amber-500/10 transition-colors flex items-center justify-center gap-1"
+                                onClick={() => window.open(`/builder/${pos.position.builderId}`, "_blank")}
+                                data-testid={`button-unlock-${pos.position.builderId}`}
+                              >
+                                <Unlock className="h-3 w-3" /> Unlock
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
                 </>
               )}
 

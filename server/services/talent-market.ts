@@ -360,6 +360,7 @@ export async function getBuilderMarketData(builderId: number): Promise<{
 export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Array<{
   stats: BuilderMarketStats;
   builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null };
+  priceChange24h: number;
 }>> {
   const rows = await db
     .select({
@@ -382,18 +383,50 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
     .limit(limit)
     .offset(offset);
 
-  return rows.map(row => ({
-    stats: row.stats,
-    builder: {
-      id: row.builderId,
-      displayName: row.displayName,
-      imageUrl: row.imageUrl,
-      score: row.score,
-      twitterHandle: row.twitterHandle,
-      mainRole: row.mainRole,
-      builderCode: row.builderCode,
-    },
-  }));
+  const builderIds = rows.map(r => r.builderId);
+  const prevPriceMap = new Map<number, number>();
+  if (builderIds.length > 0) {
+    const historyRows = await db
+      .select({
+        builderId: marketScoreHistory.builderId,
+        sharePrice: marketScoreHistory.sharePrice,
+      })
+      .from(marketScoreHistory)
+      .where(
+        and(
+          sql`${marketScoreHistory.builderId} IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})`,
+          sql`${marketScoreHistory.recordedAt} < NOW() - INTERVAL '20 hours'`
+        )
+      )
+      .orderBy(desc(marketScoreHistory.recordedAt));
+
+    for (const hr of historyRows) {
+      if (!prevPriceMap.has(hr.builderId)) {
+        prevPriceMap.set(hr.builderId, hr.sharePrice);
+      }
+    }
+  }
+
+  return rows.map(row => {
+    const prevPrice = prevPriceMap.get(row.builderId);
+    const currentPrice = row.stats.sharePrice;
+    const priceChange24h = prevPrice != null && prevPrice > 0
+      ? ((currentPrice - prevPrice) / prevPrice) * 100
+      : 0;
+    return {
+      stats: row.stats,
+      builder: {
+        id: row.builderId,
+        displayName: row.displayName,
+        imageUrl: row.imageUrl,
+        score: row.score,
+        twitterHandle: row.twitterHandle,
+        mainRole: row.mainRole,
+        builderCode: row.builderCode,
+      },
+      priceChange24h,
+    };
+  });
 }
 
 export async function getTopScouts(limit = 50): Promise<Array<{
