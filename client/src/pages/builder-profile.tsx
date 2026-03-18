@@ -410,7 +410,7 @@ export default function BuilderProfilePage() {
             </div>
             <div className={`${CHART_BG} p-4`}>
               <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-3">
-                Unit Price · SCOUT Locked · Market Score (30d)
+                Conviction Unit Price · Pool Allocation · Market Score (30d)
               </p>
               <ResponsiveContainer width="100%" height={280}>
                 <LineChart data={marketChartData}>
@@ -424,8 +424,8 @@ export default function BuilderProfilePage() {
                     iconType="line"
                     iconSize={10}
                   />
-                  <Line yAxisId="price" type="monotone" dataKey="sharePrice" stroke="#10b981" strokeWidth={2} dot={false} name="Unit Price (SCOUT)" />
-                  <Line yAxisId="scout" type="monotone" dataKey="scoutLocked" stroke="#3b82f6" strokeWidth={2} dot={false} name="SCOUT Locked" />
+                  <Line yAxisId="price" type="monotone" dataKey="sharePrice" stroke="#10b981" strokeWidth={2} dot={false} name="Conviction Unit Price" />
+                  <Line yAxisId="scout" type="monotone" dataKey="scoutLocked" stroke="#3b82f6" strokeWidth={2} dot={false} name="Pool Allocation" />
                   <Line yAxisId="scout" type="monotone" dataKey="marketScore" stroke="#f59e0b" strokeWidth={2} dot={false} name="Market Score" />
                 </LineChart>
               </ResponsiveContainer>
@@ -516,11 +516,11 @@ export default function BuilderProfilePage() {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">SCOUT Locked</p>
-                <p className="font-mono text-lg font-semibold" data-testid="text-market-locked">{formatNum(marketStats.totalScoutLocked)}</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Pool Allocation</p>
+                <p className="font-mono text-lg font-semibold" data-testid="text-market-locked">{formatNum(marketStats.totalScoutLocked)} SCOUT</p>
               </div>
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Unit Price</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Conviction Unit Price</p>
                 <p className="font-mono text-lg font-semibold" data-testid="text-market-share-price">{marketStats.sharePrice.toFixed(4)}</p>
               </div>
               <div className={`${CHART_BG} p-3`}>

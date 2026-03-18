@@ -506,7 +506,7 @@ export function AnalyticsIntelligencePanel() {
 
           {builderScoreScatter.length > 0 && (
             <AnalyticsChartCard>
-              <AnalyticsChartLabel text="Builder Score vs Token Volume — colored by archetype" />
+              <AnalyticsChartLabel text="Builder Score vs Token Volume — scores drive conviction unit pricing in the global pool" />
               <div className="flex flex-wrap gap-3 mb-2 px-1">
                 {Object.entries(ARCHETYPE_COLORS).map(([name, color]) => (
                   <span key={name} className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
@@ -905,7 +905,7 @@ export function AnalyticsIntelligencePanel() {
           </div>
 
           <AnalyticsChartCard>
-            <AnalyticsChartLabel text="Pipeline Funnel" />
+            <AnalyticsChartLabel text="Builder Pipeline Funnel — scouted to conviction market participant" />
             <div className="h-48" data-testid="chart-funnel">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={pipelineFunnel} layout="vertical">
@@ -1046,7 +1046,7 @@ export function AnalyticsIntelligencePanel() {
 
           {revenueBarData.length > 0 && (
             <AnalyticsChartCard>
-              <AnalyticsChartLabel text="Daily Revenue by Builder Token" />
+              <AnalyticsChartLabel text="Daily Revenue by Builder Token — fees from global pool locks" />
               <div className="h-64" data-testid="chart-revenue-bars">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={revenueBarData}>

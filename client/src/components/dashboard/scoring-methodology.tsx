@@ -383,15 +383,104 @@ function PredictiveScoreSection() {
   );
 }
 
+function ConvictionMarketSection() {
+  return (
+    <AccordionSection title="Conviction Market Valuation" icon={TrendingUp} color="#10b981" testId="methodology-conviction">
+      <div className="pt-3 space-y-4">
+        <p className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed">
+          The Conviction Market uses a single global SCOUT pool. All locked SCOUT goes into one pool, and each builder has conviction units whose value is determined by their score ratio relative to all other builders. This creates zero-sum dynamics: improving builders gain value, declining builders lose it.
+        </p>
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-emerald-400/80 font-medium mb-1.5">Lock (Buy) Formula</p>
+          <FormulaBlock formula="scoreRatio = max(0.01, normalizedScore / 100)" testId="formula-score-ratio" />
+          <FormulaBlock formula="convictionUnits = amountToPool / scoreRatio" testId="formula-lock-units" />
+          <p className="font-mono text-[10px] text-muted-foreground/60 mt-1.5 leading-relaxed">
+            1% builder fee is deducted before pool entry. The remaining 99% enters the global pool. Higher-scored builders cost more per unit (fewer units per SCOUT), reflecting their higher conviction value.
+          </p>
+        </div>
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-amber-400/80 font-medium mb-1.5">Unlock (Sell) Formula</p>
+          <FormulaBlock formula="grossReturned = convictionUnits × currentUnitPrice" testId="formula-unlock" />
+          <FormulaBlock formula="netReturned = grossReturned × 0.99 (1% burn fee)" testId="formula-unlock-burn" />
+          <p className="font-mono text-[10px] text-muted-foreground/60 mt-1.5 leading-relaxed">
+            The 1% burn on unlock is deflationary — burned SCOUT is permanently removed from supply.
+          </p>
+        </div>
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-blue-400/80 font-medium mb-1.5">Global Pool Redistribution</p>
+          <FormulaBlock formula="builderPoolShare = (units × scoreRatio / totalConvictionValue) × globalPool" testId="formula-redistribution" />
+          <FormulaBlock formula="unitPrice = builderPoolShare / totalUnits" testId="formula-unit-price" />
+          <p className="font-mono text-[10px] text-muted-foreground/60 mt-1.5 leading-relaxed">
+            When builder scores change, the global pool is redistributed. Builders whose scores improve receive a larger share of the pool, increasing their unit price. Builders whose scores decline lose pool share, decreasing their unit price. Total pool value is conserved — gains and losses sum to zero.
+          </p>
+        </div>
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">Key Properties</p>
+          <div className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed space-y-1">
+            <p><span className="text-foreground/80 font-medium">Zero-sum</span> — Pool value is conserved; one builder's gain is another's loss</p>
+            <p><span className="text-foreground/80 font-medium">Score-driven</span> — Unit prices are entirely determined by builder scores</p>
+            <p><span className="text-foreground/80 font-medium">Early backer advantage</span> — Backing improving builders early yields the highest returns</p>
+            <p><span className="text-foreground/80 font-medium">Deflationary</span> — 1% burn on every unlock reduces total supply over time</p>
+          </div>
+        </div>
+      </div>
+    </AccordionSection>
+  );
+}
+
+function CompositeScoreSection() {
+  return (
+    <AccordionSection title="Composite Market Score" icon={BarChart3} color="#6366f1" testId="methodology-composite">
+      <div className="pt-3 space-y-4">
+        <p className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed">
+          The Composite Market Score blends on-chain conviction data with off-chain builder intelligence to produce a single normalized score that drives pool redistribution.
+        </p>
+
+        <FormulaBlock formula="compositeScore = convictionUnitShare × 55% + builderIntelligenceScore × 45%" testId="formula-composite" />
+
+        <WeightBar segments={[
+          { label: "Conviction Share", weight: 0.55, color: "#10b981" },
+          { label: "Intelligence Score", weight: 0.45, color: "#6366f1" },
+        ]} />
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-emerald-400/80 font-medium mb-1.5">Conviction Unit Share (55%)</p>
+          <p className="font-mono text-[10px] text-muted-foreground/60 leading-relaxed">
+            The proportion of all conviction units allocated to this builder, normalized to 0–100. Reflects market sentiment and community backing.
+          </p>
+        </div>
+
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-violet-400/80 font-medium mb-1.5">Builder Intelligence Score (45%)</p>
+          <FormulaBlock formula="BIS = Talent Protocol × 15% + BQI × 25% + Snapshot BQI × 15% + Radar × 30% + Growth × 15%" testId="formula-bis" />
+          <MetricTable testId="table-bis-components" rows={[
+            { metric: "Talent Protocol Score", weight: "15%", description: "External reputation score from Talent Protocol" },
+            { metric: "BQI", weight: "25%", description: "Builder Quality Index (code + social + onchain + verification)" },
+            { metric: "Snapshot BQI", weight: "15%", description: "Latest BQI from builder snapshot history" },
+            { metric: "Talent Radar", weight: "30%", description: "Predictive score based on growth trajectory" },
+            { metric: "Growth Trend", weight: "15%", description: "BQI improvement over last 3 snapshots" },
+          ]} />
+        </div>
+      </div>
+    </AccordionSection>
+  );
+}
+
 export function ScoringMethodology() {
   return (
     <div className="space-y-3" data-testid="section-scoring-methodology">
       <div className="flex items-center gap-2 mb-1">
         <BookOpen className="h-3.5 w-3.5 text-muted-foreground/60" />
         <p className="font-mono text-[11px] text-muted-foreground/60 leading-relaxed">
-          How each score is calculated. Expand a section to see formulas, weights, and metric definitions.
+          How each score is calculated and how scores drive conviction unit valuation in the global pool. Expand a section to see formulas, weights, and metric definitions.
         </p>
       </div>
+      <ConvictionMarketSection />
+      <CompositeScoreSection />
       <BqiSection />
       <TalentRadarSection />
       <DeepReviewSection />

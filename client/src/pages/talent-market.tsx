@@ -755,7 +755,7 @@ export default function TalentMarketPage() {
 
       <div className="max-w-7xl mx-auto px-4 py-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-          <StatCard label="Total SCOUT Locked" value={formatNum(overview?.totalScoutLocked || 0)} icon={Lock} />
+          <StatCard label="Global Pool" value={`${formatNum(overview?.totalScoutLocked || 0)} SCOUT`} icon={Lock} sub="Total SCOUT locked across all builders" />
           <StatCard label="Active Builders" value={String(overview?.totalBuilders || 0)} icon={Users} />
           <StatCard label="Total Positions" value={String(overview?.totalPositions || 0)} icon={Target} />
           <StatCard
@@ -766,7 +766,7 @@ export default function TalentMarketPage() {
           />
         </div>
         <div className="grid grid-cols-3 gap-3 mb-6">
-          <StatCard label="24h Volume" value={`${formatNum(overview?.volume24h || 0)} SCOUT`} icon={BarChart3} sub="Lock + unlock activity" />
+          <StatCard label="24h Volume" value={`${formatNum(overview?.volume24h || 0)} SCOUT`} icon={BarChart3} sub="Global pool lock + unlock flow" />
           <StatCard label="Builder Fees" value={`${formatNum(overview?.totalBuilderFees || 0)} SCOUT`} icon={Wallet} sub="Total earned by builders" />
           <StatCard label="SCOUT Burned" value={`${formatNum(overview?.totalBurned || 0)} SCOUT`} icon={Flame} sub="Permanently removed" />
         </div>
