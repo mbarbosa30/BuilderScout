@@ -98,6 +98,87 @@ function scrollTo(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
 }
 
+interface CampaignConfig {
+  enabled: boolean;
+  totalAllocation: number;
+  perUserAmount: number;
+  totalClaimed: number;
+  claimantCount: number;
+  remaining: number;
+}
+
+function CampaignStrip() {
+  const { data: campaign, isLoading, isError } = useQuery<CampaignConfig>({
+    queryKey: ["/api/campaign/config"],
+    queryFn: async () => {
+      const res = await fetch("/api/campaign/config");
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    refetchInterval: 60000,
+  });
+
+  if (isLoading || isError || !campaign) return null;
+
+  const claimedPct = campaign.totalAllocation > 0
+    ? Math.min((campaign.totalClaimed / campaign.totalAllocation) * 100, 100)
+    : 0;
+
+  if (!campaign.enabled) {
+    return (
+      <div className="border-b border-foreground/10 bg-foreground/[0.02]" data-testid="section-campaign">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-center gap-3 font-mono text-xs text-muted-foreground/60">
+          <Gift className="h-3.5 w-3.5" />
+          <span data-testid="text-campaign-ended">SCOUT Backing Budget campaign has ended</span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="border-b border-emerald-500/20 bg-emerald-500/[0.04]" data-testid="section-campaign">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+          <div className="flex items-center gap-4 flex-1 min-w-0">
+            <div className="flex items-center gap-2 shrink-0">
+              <Gift className="h-3.5 w-3.5 text-emerald-500" />
+              <span className="font-mono text-xs font-medium text-emerald-500 uppercase tracking-[0.1em]" data-testid="badge-campaign">100K SCOUT Budget</span>
+            </div>
+            <span className="text-foreground/15 hidden sm:inline">|</span>
+            <div className="hidden sm:flex items-center gap-3 font-mono text-[11px] text-muted-foreground/70 min-w-0">
+              <span data-testid="text-campaign-claimants">{campaign.claimantCount.toLocaleString()} claimed</span>
+              <div className="flex items-center gap-2 flex-1 max-w-[140px]">
+                <div className="h-1 flex-1 bg-foreground/10 rounded-full overflow-hidden" data-testid="progress-campaign">
+                  <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${claimedPct}%` }} />
+                </div>
+                <span className="text-[10px] text-muted-foreground/50" data-testid="text-campaign-pct">{claimedPct.toFixed(0)}%</span>
+              </div>
+              <span data-testid="text-campaign-remaining">{formatScoutAmount(campaign.remaining)} left</span>
+            </div>
+          </div>
+          <a
+            href="/market"
+            className="inline-flex items-center gap-1.5 shrink-0 font-mono text-xs font-medium text-emerald-500 hover:text-emerald-400 transition-colors uppercase tracking-[0.1em]"
+            data-testid="button-campaign-cta"
+          >
+            Claim Now <ArrowRight className="h-3 w-3" />
+          </a>
+        </div>
+        <div className="sm:hidden flex items-center gap-3 mt-2 font-mono text-[11px] text-muted-foreground/70">
+          <span data-testid="text-campaign-claimants-mobile">{campaign.claimantCount.toLocaleString()} claimed</span>
+          <div className="flex items-center gap-2 flex-1">
+            <div className="h-1 flex-1 bg-foreground/10 rounded-full overflow-hidden" data-testid="progress-campaign-mobile">
+              <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${claimedPct}%` }} />
+            </div>
+            <span className="text-[10px] text-muted-foreground/50">{claimedPct.toFixed(0)}%</span>
+          </div>
+          <span data-testid="text-campaign-remaining-mobile">{formatScoutAmount(campaign.remaining)} left</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Landing() {
   usePageMeta({
     title: "BuilderScout — Builders Conviction Market on Base | Back Builders, Earn $SCOUT",
@@ -237,6 +318,9 @@ export default function Landing() {
       <PublicNav />
 
       <main className="pt-14">
+        {/* SCOUT Backing Budget Campaign Strip */}
+        <CampaignStrip />
+
         {/* Hero Section */}
         <section className="relative" data-testid="section-hero">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-14 sm:py-20 md:py-28">
@@ -304,57 +388,6 @@ export default function Landing() {
               <div className="sm:pl-10" data-testid="stat-builders-tracked">
                 <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders Tracked</p>
                 <span className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{platformStats?.buildersTracked ?? "—"}</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* SCOUT Backing Budget Campaign */}
-        <section className="border-t border-foreground/15 bg-emerald-500/[0.03]" data-testid="section-campaign">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 md:py-14">
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 md:gap-10">
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-3">
-                  <Gift className="h-4 w-4 text-emerald-500" />
-                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-emerald-500" data-testid="badge-campaign">SCOUT Backing Budget</p>
-                </div>
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] mb-3" data-testid="text-campaign-title">
-                  100M $SCOUT backing budget campaign
-                </h2>
-                <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-xl mb-4" data-testid="text-campaign-description">
-                  We're distributing 100 million $SCOUT as free backing budget across the community. Each eligible user gets 100K $SCOUT — no deposit needed. Lock it on builders you believe in and earn from their growth. All you need is a Talent Protocol profile.
-                </p>
-                <div className="flex flex-col sm:flex-row items-start gap-3 font-mono text-xs">
-                  <div className="flex items-center gap-4 text-muted-foreground/70">
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      Connect wallet
-                    </span>
-                    <ArrowRight className="h-3 w-3 text-foreground/20" />
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      Claim budget
-                    </span>
-                    <ArrowRight className="h-3 w-3 text-foreground/20" />
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      Lock on builders
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div className="shrink-0">
-                <a
-                  href="/market"
-                  className="inline-flex items-center gap-2 h-12 px-6 sm:px-8 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-sm uppercase tracking-[0.1em] rounded transition-colors"
-                  data-testid="button-campaign-cta"
-                >
-                  <Lock className="h-4 w-4" />
-                  Claim & Start Backing
-                </a>
-                <p className="font-mono text-[10px] text-muted-foreground/50 mt-2 text-center" data-testid="text-campaign-note">
-                  100K per user &middot; Non-withdrawable &middot; Lock-only
-                </p>
               </div>
             </div>
           </div>
