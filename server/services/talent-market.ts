@@ -361,6 +361,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
   stats: BuilderMarketStats;
   builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null };
   priceChange24h: number;
+  sparkline7d: number[];
 }>> {
   const rows = await db
     .select({
@@ -385,8 +386,33 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
 
   const builderIds = rows.map(r => r.builderId);
   const prevPriceMap = new Map<number, number>();
+  const sparklineMap = new Map<number, number[]>();
+
   if (builderIds.length > 0) {
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const historyRows = await db
+      .select({
+        builderId: marketScoreHistory.builderId,
+        sharePrice: marketScoreHistory.sharePrice,
+        recordedAt: marketScoreHistory.recordedAt,
+      })
+      .from(marketScoreHistory)
+      .where(
+        and(
+          sql`${marketScoreHistory.builderId} IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})`,
+          sql`${marketScoreHistory.recordedAt} >= ${since}`
+        )
+      )
+      .orderBy(asc(marketScoreHistory.recordedAt));
+
+    for (const hr of historyRows) {
+      if (!sparklineMap.has(hr.builderId)) {
+        sparklineMap.set(hr.builderId, []);
+      }
+      sparklineMap.get(hr.builderId)!.push(hr.sharePrice);
+    }
+
+    const olderRows = await db
       .select({
         builderId: marketScoreHistory.builderId,
         sharePrice: marketScoreHistory.sharePrice,
@@ -400,7 +426,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
       )
       .orderBy(desc(marketScoreHistory.recordedAt));
 
-    for (const hr of historyRows) {
+    for (const hr of olderRows) {
       if (!prevPriceMap.has(hr.builderId)) {
         prevPriceMap.set(hr.builderId, hr.sharePrice);
       }
@@ -413,6 +439,10 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
     const priceChange24h = prevPrice != null && prevPrice > 0
       ? ((currentPrice - prevPrice) / prevPrice) * 100
       : 0;
+    const sparkline = sparklineMap.get(row.builderId) ?? [];
+    if (sparkline.length === 0 || sparkline[sparkline.length - 1] !== currentPrice) {
+      sparkline.push(currentPrice);
+    }
     return {
       stats: row.stats,
       builder: {
@@ -425,6 +455,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
         builderCode: row.builderCode,
       },
       priceChange24h,
+      sparkline7d: sparkline,
     };
   });
 }

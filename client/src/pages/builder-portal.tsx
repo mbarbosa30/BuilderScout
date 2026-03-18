@@ -693,6 +693,34 @@ export default function BuilderPortal() {
     stats: { id: number; builderId: number; totalScoutLocked: number; totalShares: number; sharePrice: number; normalizedScore: number; backersCount: number; updatedAt: string };
     builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null };
     priceChange24h: number;
+    sparkline7d: number[];
+  }
+
+  function PriceSparkline({ data, builderId, width = 60, height = 20 }: { data: number[]; builderId: number; width?: number; height?: number }) {
+    if (data.length < 2) return <span className="text-muted-foreground/40 text-[9px]">--</span>;
+    const min = Math.min(...data);
+    const max = Math.max(...data);
+    const range = max - min || 1;
+    const isUp = data[data.length - 1] >= data[0];
+    const points = data
+      .map((v, i) => {
+        const x = (i / (data.length - 1)) * width;
+        const y = height - ((v - min) / range) * (height - 2) - 1;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
+    return (
+      <svg width={width} height={height} className="inline-block" data-testid={`sparkline-7d-${builderId}`}>
+        <polyline
+          points={points}
+          fill="none"
+          stroke={isUp ? "#10b981" : "#f87171"}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
   }
 
   interface MarketOverview {
@@ -758,7 +786,6 @@ export default function BuilderPortal() {
     const dir = marketSort.dir === "asc" ? 1 : -1;
     switch (marketSort.col) {
       case "name": return dir * a.builder.displayName.localeCompare(b.builder.displayName);
-      case "code": return dir * (a.builder.builderCode ?? "").localeCompare(b.builder.builderCode ?? "");
       case "price": return dir * (a.stats.sharePrice - b.stats.sharePrice);
       case "locked": return dir * (a.stats.totalScoutLocked - b.stats.totalScoutLocked);
       case "score": return dir * (a.stats.normalizedScore - b.stats.normalizedScore);
@@ -2235,7 +2262,6 @@ export default function BuilderPortal() {
                             <tr className="border-b border-foreground/10">
                               <th className="text-left py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium w-8">#</th>
                               <th className="text-left py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Builder</th>
-                              <th className="text-left py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium hidden sm:table-cell">Code</th>
                               <th className="text-right py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Price</th>
                               <th className="text-right py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium hidden sm:table-cell">Locked</th>
                               <th className="text-right py-1.5 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Score</th>
@@ -2252,11 +2278,11 @@ export default function BuilderPortal() {
                                     ) : (
                                       <div className="h-5 w-5 rounded-full bg-emerald-500/20 flex items-center justify-center text-[8px] font-bold text-emerald-500">{entry.builder.displayName.charAt(0)}</div>
                                     )}
-                                    <span className="truncate max-w-[120px]">{entry.builder.displayName}</span>
+                                    <div className="min-w-0">
+                                      <span className="truncate max-w-[120px] block">{entry.builder.displayName}</span>
+                                      {entry.builder.builderCode && <span className="text-[9px] text-muted-foreground/60 tracking-wider" data-testid={`text-leader-code-${entry.stats.builderId}`}>{entry.builder.builderCode}</span>}
+                                    </div>
                                   </div>
-                                </td>
-                                <td className="py-2 hidden sm:table-cell">
-                                  {entry.builder.builderCode && <span className="bg-foreground/5 px-1.5 py-0.5 text-[9px] text-muted-foreground">{entry.builder.builderCode}</span>}
                                 </td>
                                 <td className="py-2 text-right text-emerald-500">{entry.stats.sharePrice.toFixed(3)}</td>
                                 <td className="py-2 text-right hidden sm:table-cell">{Math.round(entry.stats.totalScoutLocked).toLocaleString()}</td>
@@ -2715,9 +2741,7 @@ export default function BuilderPortal() {
                               <th className="text-left py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("name")}>
                                 <span className="flex items-center gap-1">Builder {marketSort.col === "name" && <ArrowUpDown className="h-3 w-3" />}</span>
                               </th>
-                              <th className="text-left py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("code")}>
-                                <span className="flex items-center gap-1">Code {marketSort.col === "code" && <ArrowUpDown className="h-3 w-3" />}</span>
-                              </th>
+                              <th className="text-center py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium w-[72px]">7d</th>
                               <th className="text-right py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("price")}>
                                 <span className="flex items-center gap-1 justify-end">Price {marketSort.col === "price" && <ArrowUpDown className="h-3 w-3" />}</span>
                               </th>
@@ -2750,13 +2774,13 @@ export default function BuilderPortal() {
                                         <div className="h-6 w-6 rounded-full bg-emerald-500/20 flex items-center justify-center text-[9px] font-bold text-emerald-500 shrink-0">{entry.builder.displayName.charAt(0)}</div>
                                       )}
                                       <div className="min-w-0">
-                                        <p className="truncate max-w-[140px] font-medium">{entry.builder.displayName}</p>
-                                        {entry.builder.twitterHandle && <p className="text-[9px] text-muted-foreground/60 truncate">@{entry.builder.twitterHandle}</p>}
+                                        <p className="truncate max-w-[140px] font-medium" data-testid={`text-builder-name-${entry.stats.builderId}`}>{entry.builder.displayName}</p>
+                                        {entry.builder.builderCode && <p className="text-[9px] text-muted-foreground/60 font-mono tracking-wider" data-testid={`text-builder-code-${entry.stats.builderId}`}>{entry.builder.builderCode}</p>}
                                       </div>
                                     </div>
                                   </td>
-                                  <td className="py-2.5 px-2">
-                                    {entry.builder.builderCode && <span className="bg-foreground/5 border border-foreground/10 px-1.5 py-0.5 text-[9px] text-muted-foreground tracking-wider">{entry.builder.builderCode}</span>}
+                                  <td className="py-2.5 px-2 text-center">
+                                    <PriceSparkline data={entry.sparkline7d} builderId={entry.stats.builderId} />
                                   </td>
                                   <td className={`py-2.5 px-2 text-right font-medium ${isPositive ? "text-emerald-500" : "text-red-400"}`}>{entry.stats.sharePrice.toFixed(3)}</td>
                                   <td className="py-2.5 px-2 text-right">{Math.round(entry.stats.totalScoutLocked).toLocaleString()}</td>
@@ -3332,8 +3356,8 @@ export default function BuilderPortal() {
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2 mb-0.5">
                                 <span className="font-medium text-sm truncate">{b.displayName}</span>
-                                {b.humanCheckmark && <Shield className="h-3 w-3 text-green-500 shrink-0" title="Verified Human" />}
-                                {b.walletVerified && <Wallet className="h-3 w-3 text-blue-500 shrink-0" title="Wallet Verified" />}
+                                {b.humanCheckmark && <span title="Verified Human"><Shield className="h-3 w-3 text-green-500 shrink-0" /></span>}
+                                {b.walletVerified && <span title="Wallet Verified"><Wallet className="h-3 w-3 text-blue-500 shrink-0" /></span>}
                               </div>
                               <div className="flex items-center gap-2 flex-wrap">
                                 {b.mainRole && <span className="font-mono text-[10px] text-muted-foreground">{b.mainRole}</span>}
