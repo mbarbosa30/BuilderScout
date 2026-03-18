@@ -7,17 +7,9 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { PublicNav, PublicFooter } from "@/components/public-nav";
-import { Loader2, AlertCircle, TrendingUp, TrendingDown, Wallet, Flame, Lock, Users, Gift, ArrowRight } from "lucide-react";
+import { Loader2, AlertCircle, Wallet, Flame, Lock, Users, Gift, ArrowRight } from "lucide-react";
 import { useAccount, useDisconnect, useSignMessage } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
-
-interface ScoutSummary {
-  price: string | null;
-  priceChange24h: number | null;
-  volume24h: number;
-  liquidity: number;
-  marketCap: number | null;
-}
 
 interface MarketOverview {
   totalScoutLocked: number;
@@ -71,21 +63,6 @@ function MiniSparkline({ data, color = "#10b981" }: { data: number[]; color?: st
       <polyline points={points} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
     </svg>
   );
-}
-
-function formatTickerUsd(val: number | null | undefined): string {
-  if (val == null) return "—";
-  if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(2)}M`;
-  if (val >= 1_000) return `$${(val / 1_000).toFixed(1)}K`;
-  return `$${val.toFixed(2)}`;
-}
-
-function formatTickerPrice(val: string | null | undefined): string {
-  if (!val) return "—";
-  const num = parseFloat(val);
-  if (num < 0.0001) return `$${num.toExponential(2)}`;
-  if (num < 1) return `$${num.toFixed(6)}`;
-  return `$${num.toFixed(2)}`;
 }
 
 function formatScoutAmount(val: number | null | undefined): string {
@@ -233,26 +210,6 @@ export default function Landing() {
   });
   const registrationOpen = regStatus?.open ?? false;
 
-  const { data: scoutSummary } = useQuery<ScoutSummary>({
-    queryKey: ["/api/scout-token/summary"],
-    queryFn: async () => {
-      const res = await fetch("/api/scout-token/summary");
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-    refetchInterval: 60000,
-  });
-
-  const { data: platformStats } = useQuery<{ buildersTracked: number; builderCodes: number; tokensLaunched: number; verifiedAgents: number }>({
-    queryKey: ["/api/public/stats"],
-    queryFn: async () => {
-      const res = await fetch("/api/public/stats");
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-    refetchInterval: 300000,
-  });
-
   const { data: marketOverview } = useQuery<MarketOverview>({
     queryKey: ["/api/market/overview"],
     queryFn: async () => {
@@ -359,11 +316,11 @@ export default function Landing() {
             <div className="max-w-4xl">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6 sm:mb-8" data-testid="text-badge">Builders Infrastructure &middot; DeFi Primitive</p>
               <h1 className="text-[clamp(1.75rem,6vw,4.25rem)] font-bold tracking-[-0.04em] leading-[1.15] mb-6 sm:mb-8" data-testid="text-headline">
-                The Prediction Market<br />
-                <span className="font-mono text-primary">for Human Potential.</span>
+                Back builders.<br />
+                <span className="font-mono text-primary">Earn from their growth.</span>
               </h1>
-              <p className="text-sm sm:text-lg text-muted-foreground max-w-3xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
-                Lock $SCOUT on builders you believe in. When they ship, grow, and improve — your position grows too. Fees fund builders directly, every unlock burns supply.
+              <p className="text-sm sm:text-lg text-muted-foreground max-w-2xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
+                Lock $SCOUT on builders you believe in. When they improve, your position grows.
               </p>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-4 mb-10 sm:mb-14">
                 <Button size="lg" onClick={() => scrollTo("auth")} className="h-12 px-8 font-mono text-sm uppercase tracking-[0.1em] w-full sm:w-auto" data-testid="button-hero-cta">
@@ -372,54 +329,23 @@ export default function Landing() {
                 <a href="/market" className="h-10 sm:h-12 px-4 font-mono text-sm uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors inline-flex items-center justify-center border border-foreground/15 sm:border-0" data-testid="button-hero-market">
                   Enter Market
                 </a>
-                <button onClick={() => scrollTo("how-it-works")} className="h-12 px-4 font-mono text-sm uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors hidden sm:block" data-testid="button-hero-learn">
-                  Learn More
-                </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 sm:gap-0 font-mono text-sm border-t border-foreground/15 pt-5 sm:pt-6">
-                <div className="pr-4 sm:pr-8" data-testid="stat-conviction">
-                  <span className="text-base sm:text-2xl font-bold text-foreground">Conviction</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-1.5 sm:ml-3">Market</span>
+              <div className="flex flex-wrap items-baseline gap-6 sm:gap-0 font-mono border-t border-foreground/15 pt-5 sm:pt-6">
+                <div className="sm:pr-10" data-testid="stat-total-locked">
+                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">SCOUT Locked</p>
+                  <span className="text-lg sm:text-2xl font-bold text-foreground">{formatScoutAmount(marketOverview?.totalScoutLocked)}</span>
                 </div>
-                <span className="text-foreground/35 mx-0 hidden sm:inline">|</span>
-                <div className="px-0 sm:px-8" data-testid="stat-analytics">
-                  <span className="text-base sm:text-2xl font-bold text-foreground">Predictive</span>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-1.5 sm:ml-3">Analytics</span>
+                <span className="text-foreground/35 hidden sm:inline self-center">|</span>
+                <div className="sm:px-10" data-testid="stat-active-builders">
+                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders</p>
+                  <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalBuilders ?? "—"}</span>
                 </div>
-                <span className="text-foreground/35 mx-0 hidden sm:inline">|</span>
-                <div className="pl-0 sm:pl-8" data-testid="stat-scout">
-                  <a href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f" target="_blank" rel="noopener noreferrer" className="text-base sm:text-2xl font-bold text-primary hover:underline" data-testid="link-hero-scout-dex">$SCOUT</a>
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 ml-1.5 sm:ml-3">Builder Index</span>
+                <span className="text-foreground/35 hidden sm:inline self-center">|</span>
+                <div className="sm:px-10" data-testid="stat-positions">
+                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Positions</p>
+                  <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalPositions ?? "—"}</span>
                 </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Market + Platform Traction Stats */}
-        <section className="border-t border-foreground/15" data-testid="section-traction">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 md:py-14">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground/80 mb-6" data-testid="badge-traction">Live Market</p>
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-baseline gap-4 sm:gap-0 font-mono">
-              <div className="sm:pr-10" data-testid="stat-total-locked">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">SCOUT Locked</p>
-                <span className="text-lg sm:text-2xl md:text-3xl font-bold text-foreground">{formatScoutAmount(marketOverview?.totalScoutLocked)}</span>
-              </div>
-              <span className="text-foreground/35 hidden sm:inline self-center">|</span>
-              <div className="sm:px-10" data-testid="stat-active-builders">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Active Builders</p>
-                <span className="text-lg sm:text-2xl md:text-3xl font-bold text-foreground">{marketOverview?.totalBuilders ?? "—"}</span>
-              </div>
-              <span className="text-foreground/35 hidden sm:inline self-center">|</span>
-              <div className="sm:px-10" data-testid="stat-positions">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Active Positions</p>
-                <span className="text-lg sm:text-2xl md:text-3xl font-bold text-foreground">{marketOverview?.totalPositions ?? "—"}</span>
-              </div>
-              <span className="text-foreground/35 hidden sm:inline self-center">|</span>
-              <div className="sm:pl-10" data-testid="stat-builders-tracked">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders Tracked</p>
-                <span className="text-lg sm:text-2xl md:text-3xl font-bold text-foreground">{platformStats?.buildersTracked ?? "—"}</span>
               </div>
             </div>
           </div>
@@ -657,166 +583,20 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* Capabilities */}
-        <section id="features" className="border-t border-foreground/15" data-testid="section-features">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-features">Capabilities</p>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-10 sm:mb-16" data-testid="text-features-title">
-              Intelligence meets conviction
-            </h2>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-0">
-              {[
-                {
-                  label: "CONVICTION",
-                  title: "Conviction Market",
-                  description: "Lock $SCOUT on builders you believe in. As they grow and improve, your position grows too. The market rewards those who spot talent early.",
-                },
-                {
-                  label: "ANALYTICS",
-                  title: "Talent Radar Predictions",
-                  description: "AI-powered scoring tracks code output, onchain deployments, social growth, and consistency. Identify high-potential builders before the crowd.",
-                },
-                {
-                  label: "TRENDS",
-                  title: "Builder Trends",
-                  description: "Sparklines, leaderboards, and heatmaps. Track momentum shifts in real-time across the entire builder ecosystem.",
-                },
-                {
-                  label: "BURNS",
-                  title: "Deflationary Supply",
-                  description: "1% of $SCOUT is permanently burned on every unlock. No inflation, no emissions — supply only ever decreases.",
-                },
-                {
-                  label: "FEES",
-                  title: "Builder Income",
-                  description: "1% fee on every lock flows directly to the builder. Trading fees generate ongoing income — builders sustain themselves through community backing.",
-                },
-                {
-                  label: "INDEX",
-                  title: "$SCOUT Builder Index",
-                  description: "One token, exposure to the entire builder ecosystem. Builder tokens are paired with $SCOUT — connecting every success back to the collective.",
-                },
-                {
-                  label: "REPUTATION",
-                  title: "Real Credentials",
-                  description: "Talent Protocol reputation, GitHub activity, onchain deployments, and Farcaster presence. Real code, real credentials — not vanity metrics.",
-                },
-                {
-                  label: "ONCHAIN",
-                  title: "ERC-8021 Builder Codes",
-                  description: "Every transaction carries builder attribution via Base Builder Codes. Fully onchain identity linking trading activity to the builders who earn from it.",
-                },
-              ].map((feature, i) => (
-                <div key={i} className="border-t border-foreground/10 py-6 pr-0 sm:pr-8" data-testid={`card-feature-${i}`}>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">{feature.label}</span>
-                  <h3 className="text-sm font-semibold mt-1 mb-1.5">{feature.title}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{feature.description}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* $SCOUT Live Metrics */}
-        <section className="border-t border-foreground/15" data-testid="section-scout-metrics">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 md:py-14">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-6">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-metrics">$SCOUT Live</p>
-              <div className="flex items-center gap-4">
-                <a
-                  href="/market"
-                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
-                  data-testid="link-metrics-conviction-market"
-                >
-                  Conviction Market &rarr;
-                </a>
-                <a
-                  href="/scout"
-                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
-                  data-testid="link-metrics-scout-analytics"
-                >
-                  Analytics &rarr;
-                </a>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-baseline gap-4 sm:gap-0 font-mono">
-              <div className="sm:pr-10" data-testid="stat-scout-price">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Price</p>
-                <div className="flex items-baseline gap-1 sm:gap-2 flex-wrap">
-                  <span className="text-lg sm:text-2xl md:text-3xl font-bold text-foreground break-all">
-                    {scoutSummary ? formatTickerPrice(scoutSummary.price) : "—"}
-                  </span>
-                  {scoutSummary?.priceChange24h != null && (
-                    <span className={`text-xs font-medium inline-flex items-center gap-0.5 ${scoutSummary.priceChange24h >= 0 ? "text-green-600" : "text-red-600"}`} data-testid="text-scout-price-change">
-                      {scoutSummary.priceChange24h >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                      {scoutSummary.priceChange24h >= 0 ? "+" : ""}{scoutSummary.priceChange24h.toFixed(1)}%
-                    </span>
-                  )}
-                </div>
-              </div>
-              <span className="text-foreground/35 hidden sm:inline self-center">|</span>
-              <div className="sm:px-10" data-testid="stat-scout-volume">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
-                <span className="text-lg sm:text-xl md:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.volume24h) : "—"}</span>
-              </div>
-              <span className="text-foreground/35 hidden sm:inline self-center">|</span>
-              <div className="sm:px-10" data-testid="stat-scout-liquidity">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
-                <span className="text-lg sm:text-xl md:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.liquidity) : "—"}</span>
-              </div>
-              <span className="text-foreground/35 hidden sm:inline self-center">|</span>
-              <div className="sm:pl-10" data-testid="stat-scout-mcap">
-                <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Cap</p>
-                <span className="text-lg sm:text-xl md:text-2xl font-bold text-foreground">{scoutSummary ? formatTickerUsd(scoutSummary.marketCap) : "—"}</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
         {/* Auth Section */}
         <section id="auth" className="border-t border-foreground/15" data-testid="section-auth">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
+          <div className="max-w-md mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
             <div>
               <div className="text-center mb-8">
                 <h2 className="text-2xl font-bold tracking-[-0.02em] mb-2" data-testid="text-auth-heading">
                   Join as a Builder
                 </h2>
                 <p className="text-sm text-muted-foreground" data-testid="text-auth-subtitle">
-                  Follow these steps to maximize your visibility and start earning.
+                  Connect your wallet to get started.
                 </p>
               </div>
 
-              <div className="flex flex-col md:flex-row gap-6">
-              <div className="flex-1 border border-border bg-card p-5" data-testid="section-get-started-guide">
-                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Recommended Path</p>
-                <div className="grid grid-cols-2 gap-4">
-                  {[
-                    { step: "1", title: "Build your Talent Protocol profile", desc: "Create your profile at talent.app and connect your wallet.", url: "https://www.talent.app" },
-                    { step: "2", title: "Connect here with that wallet", desc: "Sign in here with the same wallet. Your score and credentials link automatically." },
-                    { step: "3", title: "Create your builder code", desc: "Auto-generated on sign-in with a Talent-linked wallet." },
-                    { step: "4", title: "Add projects & link tokens", desc: "Add your projects and deployed tokens to enrich your profile." },
-                  ].map((item) => (
-                    <div key={item.step} className="border border-border/50 rounded-md p-3 flex flex-col gap-2" data-testid={`guide-step-${item.step}`}>
-                      <span className="font-mono text-sm font-bold text-emerald-500">{item.step}</span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">
-                          {item.title}
-                          {item.url && (
-                            <a href={item.url} target="_blank" rel="noopener noreferrer" className="ml-1.5 text-emerald-500 hover:text-emerald-400 transition-colors font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`link-guide-step-${item.step}`}>
-                              Go →
-                            </a>
-                          )}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{item.desc}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="w-full md:w-80 shrink-0">
-              <div className="p-6 border border-border bg-card h-full">
+              <div className="p-6 border border-border bg-card">
                 <h3 className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-4" data-testid="text-auth-title">
                   Wallet Sign-In
                 </h3>
@@ -908,8 +688,6 @@ export default function Landing() {
                     </Button>
                   </div>
                 )}
-              </div>
-              </div>
               </div>
 
               <div className="mt-6">
