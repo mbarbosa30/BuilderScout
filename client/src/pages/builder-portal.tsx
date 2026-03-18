@@ -1471,12 +1471,12 @@ export default function BuilderPortal() {
               <div className="min-w-0">
                 <p className="font-medium text-sm truncate">{profile.displayName}</p>
                 <div className="flex items-center gap-2 font-mono text-[10px] text-foreground font-medium" data-testid="sidebar-score-primary">
-                  <span>{marketStats?.normalizedScore != null ? marketStats.normalizedScore.toFixed(1) : "—"}</span>
-                  <span className="text-muted-foreground/40 font-normal">Market Score</span>
-                  {profile.rankPosition && (
+                  <span>{marketStats?.backersCount ?? "0"}</span>
+                  <span className="text-muted-foreground/40 font-normal">Backers</span>
+                  {myMarketRank != null && myMarketRank > 0 && (
                     <>
                       <span className="text-foreground/20">|</span>
-                      <span className="text-muted-foreground font-normal">#{profile.rankPosition}</span>
+                      <span className="text-muted-foreground font-normal">#{myMarketRank}</span>
                     </>
                   )}
                   {profile.humanCheckmark && <Shield className="h-3 w-3 text-green-500" />}
