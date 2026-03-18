@@ -1,5 +1,5 @@
 import { Switch, Route, Redirect } from "wouter";
-import React, { useState, useEffect, useRef, Suspense } from "react";
+import React, { useState, useEffect, useRef, Suspense, Component } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { WagmiProvider } from "wagmi";
@@ -23,6 +23,79 @@ const WhitepaperPage = React.lazy(() => import("@/pages/whitepaper"));
 const FaqPage = React.lazy(() => import("@/pages/faq"));
 const HowItWorksPage = React.lazy(() => import("@/pages/how-it-works"));
 const OnboardingPage = React.lazy(() => import("@/pages/onboarding"));
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+}
+
+class ErrorBoundary extends Component<{ children: React.ReactNode }, ErrorBoundaryState> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  handleReset = () => {
+    this.setState({ hasError: false });
+  };
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          data-testid="error-boundary-fallback"
+          className="min-h-screen flex items-center justify-center bg-background"
+        >
+          <div className="flex flex-col items-center gap-6 max-w-md text-center px-6">
+            <div className="rounded-full bg-emerald-400/10 p-4">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-10 w-10 text-emerald-400"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={1.5}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"
+                />
+              </svg>
+            </div>
+            <div className="space-y-2">
+              <h1 className="text-xl font-semibold text-foreground">Something went wrong</h1>
+              <p className="text-sm text-muted-foreground">
+                An unexpected error occurred while rendering this page. You can try again or go back to the home page.
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <button
+                data-testid="error-boundary-try-again"
+                onClick={this.handleReset}
+                className="px-4 py-2 rounded-lg bg-emerald-400 text-black text-sm font-medium hover:bg-emerald-300 transition-colors"
+              >
+                Try again
+              </button>
+              <a
+                data-testid="error-boundary-go-home"
+                href="/"
+                className="px-4 py-2 rounded-lg border border-border text-sm font-medium text-foreground hover:bg-muted transition-colors"
+              >
+                Go home
+              </a>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
 
 const GRID_DARK = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M 48 0 L 0 0 0 48' fill='none' stroke='rgba(255,255,255,0.03)' stroke-width='1'/%3E%3C/svg%3E\")";
 const GRID_LIGHT = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M 48 0 L 0 0 0 48' fill='none' stroke='rgba(0,0,0,0.025)' stroke-width='1'/%3E%3C/svg%3E\")";
@@ -230,7 +303,9 @@ function App() {
           <TooltipProvider>
             <GridOverlay />
             <Toaster />
-            <Router />
+            <ErrorBoundary>
+              <Router />
+            </ErrorBoundary>
           </TooltipProvider>
         </OnchainKitProvider>
       </QueryClientProvider>
