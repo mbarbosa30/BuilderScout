@@ -80,7 +80,7 @@ function redistributePool(
 }
 
 async function checkPoolInvariant(
-  txDb: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  txDb: Parameters<Parameters<typeof db.transaction>[0]>[0] | typeof db,
   context: string,
 ): Promise<void> {
   const allStats = await txDb.select().from(builderMarketStats);
