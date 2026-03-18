@@ -111,10 +111,6 @@ export function CampaignStrip() {
 
   if (isLoading || isError || !campaign) return null;
 
-  const claimedPct = campaign.totalAllocation > 0
-    ? Math.min((campaign.totalClaimed / campaign.totalAllocation) * 100, 100)
-    : 0;
-
   if (!campaign.enabled) {
     return (
       <div className="border-b border-foreground/10 bg-foreground/[0.02]" data-testid="section-campaign">
@@ -134,7 +130,7 @@ export function CampaignStrip() {
             <div className="flex items-center gap-2 shrink-0">
               <Gift className={`h-3.5 w-3.5 ${hasClaimed ? "text-primary" : "text-emerald-500"}`} />
               <span className={`font-mono text-sm sm:text-xs font-semibold sm:font-medium uppercase tracking-[0.1em] ${hasClaimed ? "text-primary" : "text-emerald-500"}`} data-testid="badge-campaign">
-                {hasClaimed ? "Budget Active" : "100K SCOUT Budget"}
+                {hasClaimed ? "Budget Active" : "Free 100K $SCOUT"}
               </span>
             </div>
             <span className="text-foreground/15 hidden sm:inline">|</span>
@@ -142,16 +138,7 @@ export function CampaignStrip() {
               {hasClaimed ? (
                 <span data-testid="text-campaign-balance">{formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT backing budget</span>
               ) : (
-                <>
-                  <span data-testid="text-campaign-claimants">{campaign.claimantCount.toLocaleString()} claimed</span>
-                  <div className="flex items-center gap-2 flex-1 max-w-[140px]">
-                    <div className="h-1 flex-1 bg-foreground/10 rounded-full overflow-hidden" data-testid="progress-campaign">
-                      <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${claimedPct}%` }} />
-                    </div>
-                    <span className="text-[10px] text-muted-foreground/50" data-testid="text-campaign-pct">{claimedPct.toFixed(0)}%</span>
-                  </div>
-                  <span data-testid="text-campaign-remaining">{formatScoutAmount(campaign.remaining)} left</span>
-                </>
+                <span data-testid="text-campaign-description">Back the builders you believe in</span>
               )}
             </div>
           </div>
@@ -174,16 +161,9 @@ export function CampaignStrip() {
           )}
         </div>
         {!hasClaimed && (
-          <div className="sm:hidden flex items-center gap-2 mt-1 font-mono text-[10px] text-muted-foreground/50">
-            <span className="shrink-0" data-testid="text-campaign-claimants-mobile">{campaign.claimantCount.toLocaleString()} claimed</span>
-            <div className="flex items-center gap-1.5 flex-1 min-w-0">
-              <div className="h-1 flex-1 bg-foreground/10 rounded-full overflow-hidden" data-testid="progress-campaign-mobile">
-                <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${claimedPct}%` }} />
-              </div>
-              <span className="shrink-0">{claimedPct.toFixed(0)}%</span>
-            </div>
-            <span className="shrink-0" data-testid="text-campaign-remaining-mobile">{formatScoutAmount(campaign.remaining)} left</span>
-          </div>
+          <p className="sm:hidden mt-1 font-mono text-[10px] text-muted-foreground/50" data-testid="text-campaign-mobile">
+            Connect your wallet to access free $SCOUT tokens
+          </p>
         )}
         {hasClaimed && (
           <div className="sm:hidden mt-1 font-mono text-[11px] text-muted-foreground/70" data-testid="text-campaign-balance-mobile">
