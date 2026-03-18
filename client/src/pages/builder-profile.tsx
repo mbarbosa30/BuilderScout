@@ -12,6 +12,7 @@ import {
   Tooltip, LineChart, Line, Legend,
 } from "recharts";
 import { apiRequest } from "@/lib/queryClient";
+import { formatPrice } from "@/lib/utils";
 
 interface BuilderProfileData {
   builder: {
@@ -116,14 +117,6 @@ function formatNum(v: number | null | undefined): string {
   return v.toFixed(0);
 }
 
-function formatPrice(v: string | number | null | undefined): string {
-  if (v == null) return "$0";
-  const n = typeof v === "string" ? parseFloat(v) : v;
-  if (isNaN(n)) return "$0";
-  if (n < 0.0001) return `$${n.toExponential(2)}`;
-  if (n < 1) return `$${n.toFixed(6)}`;
-  return `$${n.toFixed(2)}`;
-}
 
 function formatShortDate(ts: string): string {
   const d = new Date(ts);

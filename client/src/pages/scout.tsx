@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
+import { formatPrice } from "@/lib/utils";
 
 const ETH_TOKEN: Token = {
   address: "",
@@ -160,13 +161,6 @@ function formatUsd(val: number | null | undefined): string {
   return `$${val.toFixed(2)}`;
 }
 
-function formatPrice(val: string | null | undefined): string {
-  if (!val) return "\u2014";
-  const num = parseFloat(val);
-  if (num < 0.0001) return `$${num.toExponential(2)}`;
-  if (num < 1) return `$${num.toFixed(6)}`;
-  return `$${num.toFixed(2)}`;
-}
 
 function PriceChange({ value }: { value: number | null }) {
   if (value == null) return <span className="text-muted-foreground text-sm">{"\u2014"}</span>;

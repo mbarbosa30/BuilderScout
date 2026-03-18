@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { apiRequest } from "@/lib/queryClient";
+import { formatPrice as formatPriceUsd } from "@/lib/utils";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   ResponsiveContainer, Tooltip, Legend, RadarChart, Radar,
@@ -950,6 +951,14 @@ export default function TalentMarketPage() {
     refetchInterval: 60000,
   });
 
+  const { data: scoutTokenData } = useQuery<{
+    price: string | null;
+    priceChange: { h1: number | null; h6: number | null; h24: number | null } | null;
+  }>({
+    queryKey: ["/api/scout-token"],
+    refetchInterval: 30000,
+  });
+
   const { data: campaignConfig } = useQuery<CampaignConfig>({
     queryKey: ["/api/campaign/config"],
   });
@@ -1094,6 +1103,29 @@ export default function TalentMarketPage() {
               <Flame className="h-5 w-5 text-emerald-500" />
               <h1 className="font-mono text-xs sm:text-sm uppercase tracking-[0.2em] font-semibold">Conviction Market</h1>
             </div>
+            {scoutTokenData?.price && (
+              <div className="flex items-center gap-2 ml-2 pl-2 border-l border-foreground/10" data-testid="scout-usd-price">
+                <span className="font-mono text-xs sm:text-sm font-semibold" data-testid="text-scout-price">
+                  {formatPriceUsd(scoutTokenData.price)}
+                </span>
+                {scoutTokenData.priceChange?.h24 != null && (
+                  <span
+                    className={`font-mono text-[10px] sm:text-xs font-medium flex items-center gap-0.5 ${
+                      scoutTokenData.priceChange.h24 >= 0 ? "text-green-500" : "text-red-500"
+                    }`}
+                    data-testid="text-scout-price-change"
+                  >
+                    {scoutTokenData.priceChange.h24 >= 0 ? (
+                      <TrendingUp className="h-3 w-3" />
+                    ) : (
+                      <TrendingDown className="h-3 w-3" />
+                    )}
+                    {scoutTokenData.priceChange.h24 >= 0 ? "+" : ""}
+                    {scoutTokenData.priceChange.h24.toFixed(1)}%
+                  </span>
+                )}
+              </div>
+            )}
           </div>
           {isAuthenticated && balance && (
             <div className="flex items-center gap-2 sm:gap-3 flex-wrap">

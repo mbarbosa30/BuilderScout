@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/queryClient";
+import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -2327,7 +2328,7 @@ export default function BuilderPortal() {
                                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                     <div>
                                       <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Price</p>
-                                      <p className="font-mono text-xs font-medium">{td.priceUsd ? `$${Number(td.priceUsd).toFixed(6)}` : "—"}</p>
+                                      <p className="font-mono text-xs font-medium">{formatPrice(td.priceUsd)}</p>
                                     </div>
                                     <div>
                                       <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">24h Volume</p>
@@ -4090,7 +4091,7 @@ export default function BuilderPortal() {
                             </div>
                             <div className="flex items-center gap-4 shrink-0">
                               <div className="text-right">
-                                <p className="font-mono text-xs font-medium">${Number(t.priceUsd || 0).toFixed(8)}</p>
+                                <p className="font-mono text-xs font-medium">{formatPrice(t.priceUsd)}</p>
                                 <p className="font-mono text-[9px] text-muted-foreground">price</p>
                               </div>
                               <div className="text-right">

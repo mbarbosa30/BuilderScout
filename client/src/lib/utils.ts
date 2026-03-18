@@ -38,13 +38,14 @@ export function formatUsd(val: number | null | undefined): string {
   return `$${val.toFixed(2)}`;
 }
 
-export function formatPrice(val: string | null | undefined): string {
-  if (!val) return "$0";
-  const n = parseFloat(val);
-  if (isNaN(n)) return "$0";
+export function formatPrice(val: string | number | null | undefined): string {
+  if (val == null || val === "") return "\u2014";
+  const n = typeof val === "number" ? val : parseFloat(val);
+  if (isNaN(n)) return "\u2014";
   if (n < 0.000001) return `$${n.toExponential(2)}`;
   if (n < 0.01) return `$${n.toFixed(8)}`;
-  return `$${n.toFixed(4)}`;
+  if (n < 1) return `$${n.toFixed(6)}`;
+  return `$${n.toFixed(2)}`;
 }
 
 export function scoreColor(score: number): string {

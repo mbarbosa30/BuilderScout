@@ -311,6 +311,7 @@ export function MiniChart({ data, dataKey, color = "currentColor", height = 48, 
   const bandLowerPoints = bandsData ? bandsData.map((b, i) => `${(i / (bandsData.length - 1)) * w},${getY(b.lower)}`).join(" ") : null;
 
   const formatVal = (v: number) => {
+    if (dataKey === "priceUsd") return formatPrice(v).replace("$", "");
     if (v >= 1000000) return `${(v / 1000000).toFixed(1)}M`;
     if (v >= 1000) return `${(v / 1000).toFixed(1)}K`;
     if (v < 0.01) return v.toFixed(6);
