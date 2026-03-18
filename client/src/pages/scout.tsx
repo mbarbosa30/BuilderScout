@@ -164,11 +164,13 @@ function formatUsd(val: number | null | undefined): string {
 }
 
 
+const CARD = "bg-card border border-border p-4";
+
 function PriceChange({ value }: { value: number | null }) {
-  if (value == null) return <span className="text-muted-foreground text-sm">{"\u2014"}</span>;
+  if (value == null) return <span className="text-muted-foreground font-mono text-xs">{"\u2014"}</span>;
   const isPositive = value >= 0;
   return (
-    <span className={`text-sm font-medium flex items-center gap-0.5 ${isPositive ? "text-green-600" : "text-red-600"}`}>
+    <span className={`font-mono text-xs font-medium flex items-center gap-0.5 ${isPositive ? "text-green-500" : "text-red-500"}`}>
       {isPositive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
       {isPositive ? "+" : ""}{value.toFixed(1)}%
     </span>
@@ -184,14 +186,14 @@ interface BandPoint {
 function SectionHeader({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex items-center gap-1.5">
-      <span>{title}</span>
+      <span className="font-mono text-xs uppercase tracking-[0.12em] font-medium text-foreground">{title}</span>
       <Popover>
         <PopoverTrigger asChild>
           <button className="text-muted-foreground/40 hover:text-muted-foreground transition-colors" data-testid={`info-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
             <Info className="h-3.5 w-3.5" />
           </button>
         </PopoverTrigger>
-        <PopoverContent className="text-sm text-muted-foreground" side="top" align="start">
+        <PopoverContent className="text-xs text-muted-foreground font-mono" side="top" align="start">
           {description}
         </PopoverContent>
       </Popover>
@@ -463,7 +465,7 @@ function LiquidityFlowChart({ data, height = 64 }: { data: LiquidityFlowPoint[];
 
 function SkeletonRow({ lines = 2, className = "" }: { lines?: number; className?: string }) {
   return (
-    <div className={`border-t border-border py-5 animate-pulse ${className}`} data-testid="skeleton-row">
+    <div className={`${CARD} animate-pulse ${className}`} data-testid="skeleton-row">
       <div className="flex justify-between items-start gap-4">
         <div className="flex-1 space-y-3">
           <div className="flex items-center gap-3">
@@ -638,21 +640,21 @@ export default function ScoutPage() {
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pt-20 sm:pt-22 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <Flame className="h-5 w-5 text-primary shrink-0" />
-            <h1 className="font-mono text-sm uppercase tracking-[0.2em] font-semibold shrink-0">$SCOUT Analytics</h1>
+            <Flame className="h-4 w-4 text-primary shrink-0" />
+            <h1 className="font-mono text-xs uppercase tracking-[0.2em] font-semibold shrink-0">$SCOUT Analytics</h1>
             <DataFreshness dataUpdatedAt={dataUpdatedAt} />
           </div>
           <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
             <button
               onClick={() => setSwapOpen(true)}
-              className="px-2 sm:px-3 py-1.5 bg-primary hover:bg-primary/90 text-white text-[10px] sm:text-xs font-mono uppercase tracking-[0.1em] rounded transition-colors"
+              className="h-8 px-3 bg-primary hover:bg-primary/90 text-primary-foreground text-[10px] font-mono uppercase tracking-[0.1em] rounded-md transition-colors inline-flex items-center"
               data-testid="button-buy-scout"
             >
               Buy $SCOUT
             </button>
             <a
               href="/market"
-              className="font-mono text-[10px] sm:text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+              className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
               data-testid="link-market"
             >
               Market
@@ -661,7 +663,7 @@ export default function ScoutPage() {
               href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors items-center gap-1 hidden sm:flex"
+              className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors items-center gap-1 hidden sm:flex"
               data-testid="link-dexscreener"
             >
               DexScreener <ExternalLink className="h-3 w-3" />
@@ -694,17 +696,16 @@ export default function ScoutPage() {
           </div>
         ) : (
           <div className="space-y-6" data-testid="panel-scout-token">
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start justify-between gap-2 mb-1">
               <div className="min-w-0 flex-1">
-                <h2 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">$SCOUT Analytics</h2>
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="font-mono text-[11px] text-muted-foreground/60">
                   Builder index token on Base. {scoutData.pairCount} active pools. Data from DexScreener, refreshes every 60s.
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={() => copyAddress(scoutData.tokenAddress)}
-                  className="text-xs font-mono text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
+                  className="font-mono text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
                   data-testid="button-copy-scout-address"
                 >
                   <Copy className="h-3 w-3" />
@@ -722,63 +723,58 @@ export default function ScoutPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-baseline gap-4 sm:gap-8 border-t border-border py-4">
-              <div>
-                <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Price</p>
-                <p className="font-mono text-2xl sm:text-3xl font-bold" data-testid="text-scout-price">{formatPrice(scoutData.price)}</p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className={CARD}>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Price</p>
+                <p className="font-mono text-xl font-semibold" data-testid="text-scout-price">{formatPrice(scoutData.price)}</p>
               </div>
-              <span className="text-muted-foreground/50 font-mono hidden sm:inline">|</span>
-              <div>
-                <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Cap</p>
-                <p className="font-mono text-lg sm:text-2xl font-bold" data-testid="text-scout-mcap">{formatUsd(scoutData.marketCap)}</p>
+              <div className={CARD}>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Market Cap</p>
+                <p className="font-mono text-xl font-semibold" data-testid="text-scout-mcap">{formatUsd(scoutData.marketCap)}</p>
               </div>
-              <span className="text-muted-foreground/50 font-mono hidden sm:inline">|</span>
-              <div>
-                <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">24h Volume</p>
-                <p className="font-mono text-lg sm:text-2xl font-bold" data-testid="text-scout-volume">{formatUsd(scoutData.totalVolume.h24)}</p>
+              <div className={CARD}>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">24h Volume</p>
+                <p className="font-mono text-xl font-semibold" data-testid="text-scout-volume">{formatUsd(scoutData.totalVolume.h24)}</p>
               </div>
-              <span className="text-muted-foreground/50 font-mono hidden sm:inline">|</span>
-              <div>
-                <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
-                <p className="font-mono text-lg sm:text-2xl font-bold" data-testid="text-scout-liquidity">{formatUsd(scoutData.totalLiquidity)}</p>
+              <div className={CARD}>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Liquidity</p>
+                <p className="font-mono text-xl font-semibold" data-testid="text-scout-liquidity">{formatUsd(scoutData.totalLiquidity)}</p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-6 border-t border-border py-4">
-              <div>
-                <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">1h</p>
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+              <div className={CARD}>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">1h</p>
                 <PriceChange value={scoutData.priceChange?.h1 ?? null} />
               </div>
-              <div>
-                <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">6h</p>
+              <div className={CARD}>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">6h</p>
                 <PriceChange value={scoutData.priceChange?.h6 ?? null} />
               </div>
-              <div>
-                <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">24h</p>
+              <div className={CARD}>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">24h</p>
                 <PriceChange value={scoutData.priceChange?.h24 ?? null} />
               </div>
-              <span className="text-muted-foreground/50 font-mono hidden sm:inline">|</span>
-              <div>
-                <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">FDV</p>
+              <div className={CARD}>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">FDV</p>
                 <p className="font-mono text-sm font-medium" data-testid="text-scout-fdv">{formatUsd(scoutData.fdv)}</p>
               </div>
               {scoutData.txns && (
                 <>
-                  <span className="text-muted-foreground/50 font-mono hidden sm:inline">|</span>
-                  <div>
-                    <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Txns 1h</p>
-                    <p className="font-mono text-sm">
-                      <span className="text-green-600">{scoutData.txns.h1.buys}B</span>
+                  <div className={CARD}>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Txns 1h</p>
+                    <p className="font-mono text-xs">
+                      <span className="text-green-500">{scoutData.txns.h1.buys}B</span>
                       <span className="text-muted-foreground/50 mx-1">/</span>
-                      <span className="text-red-600">{scoutData.txns.h1.sells}S</span>
+                      <span className="text-red-500">{scoutData.txns.h1.sells}S</span>
                     </p>
                   </div>
-                  <div>
-                    <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-1">Txns 24h</p>
-                    <p className="font-mono text-sm">
-                      <span className="text-green-600">{scoutData.txns.h24.buys}B</span>
+                  <div className={CARD}>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Txns 24h</p>
+                    <p className="font-mono text-xs">
+                      <span className="text-green-500">{scoutData.txns.h24.buys}B</span>
                       <span className="text-muted-foreground/50 mx-1">/</span>
-                      <span className="text-red-600">{scoutData.txns.h24.sells}S</span>
+                      <span className="text-red-500">{scoutData.txns.h24.sells}S</span>
                     </p>
                   </div>
                 </>
@@ -786,9 +782,9 @@ export default function ScoutPage() {
             </div>
 
             {/* Price History */}
-            <div className="border-t border-border py-4">
+            <div className={CARD}>
               <div className="flex items-center justify-between mb-3">
-                <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground">
+                <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">
                   <SectionHeader title="Price History" description="Historical price movement of $SCOUT over time. Toggle Bollinger Bands to see volatility range." />
                 </div>
                 <div className="flex items-center gap-1">
@@ -825,8 +821,8 @@ export default function ScoutPage() {
             </div>
 
             {/* Pool Breakdown */}
-            <div className="border-t border-border py-4">
-              <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
+            <div className={CARD}>
+              <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-3">
                 <SectionHeader title={`Pool Breakdown (${sortedPairs.length} pools)`} description="All active DEX pools for $SCOUT, sorted by liquidity. Shows where trading is happening." />
               </div>
               <div className="space-y-0">
@@ -897,24 +893,24 @@ export default function ScoutPage() {
 
             {/* Platform Pools */}
             {poolPositions && poolPositions.positions.length > 0 && (
-              <div className="border-t border-border py-4" data-testid="section-platform-pools">
-                <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
+              <div className={CARD} data-testid="section-platform-pools">
+                <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-3">
                   <SectionHeader title={`Platform Pools (${poolPositions.summary.poolCount} v4 positions)`} description="Uniswap v4 LP positions managed by the platform wallet. Shows platform-owned liquidity and estimated fee revenue." />
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-                  <div className="bg-card border border-border p-2.5">
+                  <div className="bg-foreground/[0.03] border border-border p-2.5">
                     <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">Total Liquidity</p>
                     <p className="font-mono text-sm font-medium" data-testid="text-platform-pools-liquidity">{formatUsd(poolPositions.summary.totalLiquidityUSD)}</p>
                   </div>
-                  <div className="bg-card border border-border p-2.5">
+                  <div className="bg-foreground/[0.03] border border-border p-2.5">
                     <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">24h Volume</p>
                     <p className="font-mono text-sm font-medium" data-testid="text-platform-pools-volume">{formatUsd(poolPositions.summary.totalVolume24h)}</p>
                   </div>
-                  <div className="bg-card border border-border p-2.5">
+                  <div className="bg-foreground/[0.03] border border-border p-2.5">
                     <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">Est. Daily Fees</p>
                     <p className="font-mono text-sm font-medium text-green-500" data-testid="text-platform-pools-fees">{formatUsd(poolPositions.summary.totalEstimatedDailyFees)}</p>
                   </div>
-                  <div className="bg-card border border-border p-2.5">
+                  <div className="bg-foreground/[0.03] border border-border p-2.5">
                     <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">Pool Wallet</p>
                     <p className="font-mono text-xs text-muted-foreground truncate" data-testid="text-platform-pools-wallet">
                       <a
@@ -988,8 +984,8 @@ export default function ScoutPage() {
             )}
 
             {/* Volume Breakdown */}
-            <div className="border-t border-border py-4">
-              <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-1">
+            <div className={CARD}>
+              <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">
                 <SectionHeader title="Volume Breakdown" description="Trading volume across all $SCOUT pools broken down by time period." />
               </div>
               <div className="flex items-baseline gap-6 mt-2">
@@ -1011,8 +1007,8 @@ export default function ScoutPage() {
 
             {/* Liquidity Flow */}
             {liquidityFlow.length > 0 && (
-              <div className="border-t border-border py-4">
-                <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
+              <div className={CARD}>
+                <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-3">
                   <SectionHeader title="Liquidity Flow" description="Net liquidity added or removed from $SCOUT pools over time." />
                 </div>
                 <LiquidityFlowChart data={liquidityFlow} height={64} />
@@ -1021,8 +1017,8 @@ export default function ScoutPage() {
 
             {/* Portfolio Exposure */}
             {portfolio.length > 0 && (
-              <div className="border-t border-border py-4">
-                <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
+              <div className={CARD}>
+                <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-3">
                   <SectionHeader title={`Portfolio Exposure (${portfolioWithPairs.length} tokens)`} description="Builder tokens paired with $SCOUT that have graduated from Bankr launches." />
                 </div>
                 <p className="text-xs text-muted-foreground/60 mb-3">
@@ -1105,8 +1101,8 @@ export default function ScoutPage() {
 
             {/* Health Metrics */}
             {hasHealthData && (
-              <div className="border-t border-border py-4">
-                <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
+              <div className={CARD}>
+                <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-3">
                   <SectionHeader title="Health Metrics" description="Key indicators of $SCOUT market health — liquidity depth, trading activity, buy/sell pressure, and pool concentration." />
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -1177,9 +1173,9 @@ export default function ScoutPage() {
               const areaPoints = `${toX(0)},${h} ${points} ${toX(n - 1)},${h}`;
               const totalCumulative = cumulativeValues[cumulativeValues.length - 1];
               return (
-                <div className="border-t border-border py-4" data-testid="section-fee-revenue">
+                <div className={CARD} data-testid="section-fee-revenue">
                   <div className="flex items-baseline justify-between mb-3">
-                    <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground">
+                    <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">
                       <SectionHeader title="Fee Revenue" description="Cumulative swap fees generated by $SCOUT pools. Fees are split between builders (50%) and the platform via Bankr." />
                     </div>
                     <span className="font-mono text-xs text-green-600 font-medium">{formatUsd(totalCumulative)} total</span>
@@ -1205,21 +1201,21 @@ export default function ScoutPage() {
               const barChartW = 600;
               const barChartH = Math.max(br.builders.length * 28 + 10, 60);
               return (
-                <div className="border-t border-border py-4" data-testid="section-builder-revenue">
-                  <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
+                <div className={CARD} data-testid="section-builder-revenue">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-3">
                     <SectionHeader title={`Builder Revenue (${(br.builderFeeShare * 100).toFixed(0)}% Fee Share)`} description="Estimated revenue earned by builders from trading fees on their tokens." />
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
-                    <div className="bg-card border border-border p-3" data-testid="stat-daily-revenue">
-                      <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Daily Revenue</p>
-                      <p className="font-mono text-sm font-medium text-green-600">{formatUsd(br.totalDailyRevenue)}</p>
+                    <div className="bg-foreground/[0.03] border border-border p-3" data-testid="stat-daily-revenue">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Daily Revenue</p>
+                      <p className="font-mono text-sm font-medium text-green-500">{formatUsd(br.totalDailyRevenue)}</p>
                     </div>
-                    <div className="bg-card border border-border p-3" data-testid="stat-annual-revenue">
-                      <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Annualized</p>
+                    <div className="bg-foreground/[0.03] border border-border p-3" data-testid="stat-annual-revenue">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Annualized</p>
                       <p className="font-mono text-sm font-medium">{formatUsd(br.totalAnnualizedRevenue)}</p>
                     </div>
-                    <div className="bg-card border border-border p-3" data-testid="stat-ecosystem-fees">
-                      <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Ecosystem Fees/Day</p>
+                    <div className="bg-foreground/[0.03] border border-border p-3" data-testid="stat-ecosystem-fees">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Ecosystem Fees/Day</p>
                       <p className="font-mono text-sm font-medium">{formatUsd(br.scoutEcosystemDailyFees)}</p>
                     </div>
                   </div>
@@ -1247,8 +1243,8 @@ export default function ScoutPage() {
 
             {/* Liquidity & Holders */}
             {(priceImpact || holders) && (
-              <div className="border-t border-border py-4" data-testid="section-liquidity-depth-holders">
-                <div className="font-mono text-sm uppercase tracking-[0.15em] text-muted-foreground mb-3">
+              <div className={CARD} data-testid="section-liquidity-depth-holders">
+                <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-3">
                   <SectionHeader title="Liquidity Depth & Distribution" description="Price impact analysis for different trade sizes, and distribution of top token holders." />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
