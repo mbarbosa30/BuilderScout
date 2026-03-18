@@ -471,14 +471,14 @@ function HeatMapGrid({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
               backgroundColor: `rgba(16, 185, 129, ${0.1 + intensity * 0.5})`,
               height: `${size}px`,
             }}
-            title={`${entry.builder.displayName}: ${entry.stats.normalizedScore.toFixed(1)}`}
+            title={`${entry.builder.displayName}: score ${entry.stats.normalizedScore.toFixed(1)} · ratio ${Math.max(0.01, entry.stats.normalizedScore / 100).toFixed(4)}`}
             data-testid={`heatmap-cell-${entry.builder.id}`}
           >
             <span className="font-mono text-[9px] text-white/80 truncate px-1">
               {entry.builder.displayName.slice(0, 8)}
             </span>
             <div className="absolute -top-8 left-1/2 -translate-x-1/2 hidden group-hover:block bg-background border border-foreground/10 px-2 py-1 rounded text-xs font-mono whitespace-nowrap z-10">
-              {entry.builder.displayName}: {entry.stats.normalizedScore.toFixed(1)}
+              {entry.builder.displayName}: score {entry.stats.normalizedScore.toFixed(1)} · unit ratio {Math.max(0.01, entry.stats.normalizedScore / 100).toFixed(4)}
             </div>
           </div>
         );
@@ -1040,7 +1040,7 @@ export default function TalentMarketPage() {
               <div className={`${CHART_BG} p-4`}>
                 <div className="flex items-center gap-2 mb-3">
                   <BarChart3 className="h-4 w-4 text-blue-500" />
-                  <p className="font-mono text-xs uppercase tracking-wide font-medium">SCOUT Distribution</p>
+                  <p className="font-mono text-xs uppercase tracking-wide font-medium">Global Pool Allocation</p>
                 </div>
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
@@ -1053,7 +1053,7 @@ export default function TalentMarketPage() {
                       <XAxis dataKey="name" tick={{ fontSize: 10, fontFamily: "monospace" }} />
                       <YAxis tick={{ fontSize: 10, fontFamily: "monospace" }} />
                       <Tooltip content={<CustomTooltip />} />
-                      <Bar dataKey="locked" fill="#10b981" name="SCOUT Locked" radius={[2, 2, 0, 0]} />
+                      <Bar dataKey="locked" fill="#10b981" name="Conviction Allocation (SCOUT)" radius={[2, 2, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

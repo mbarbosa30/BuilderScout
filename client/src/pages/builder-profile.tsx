@@ -416,8 +416,8 @@ export default function BuilderProfilePage() {
                 <LineChart data={marketChartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
                   <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} />
-                  <YAxis yAxisId="price" orientation="left" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} tickFormatter={(v) => v.toFixed(2)} label={{ value: "Price", angle: -90, position: "insideLeft", style: { fontSize: 9, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" } }} />
-                  <YAxis yAxisId="scout" orientation="right" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} tickFormatter={(v) => formatNum(v)} label={{ value: "SCOUT / Score", angle: 90, position: "insideRight", style: { fontSize: 9, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" } }} />
+                  <YAxis yAxisId="price" orientation="left" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} tickFormatter={(v) => v.toFixed(2)} label={{ value: "Unit Price", angle: -90, position: "insideLeft", style: { fontSize: 9, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" } }} />
+                  <YAxis yAxisId="scout" orientation="right" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} tickFormatter={(v) => formatNum(v)} label={{ value: "Allocation / Score", angle: 90, position: "insideRight", style: { fontSize: 9, fontFamily: "monospace", fill: "rgba(255,255,255,0.2)" } }} />
                   <Tooltip content={<CustomTooltip />} />
                   <Legend
                     wrapperStyle={{ fontFamily: "monospace", fontSize: 10 }}
