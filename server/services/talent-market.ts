@@ -689,6 +689,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
   builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null };
   priceChange24h: number;
   sparkline7d: number[];
+  scoreHistory7d: number[];
   talentScore: number;
   marketCap: number;
   volume24h: number;
@@ -718,6 +719,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
   const builderIds = rows.map(r => r.builderId);
   const prevPriceMap = new Map<number, number>();
   const sparklineMap = new Map<number, number[]>();
+  const scoreHistoryMap = new Map<number, number[]>();
   const volume24hMap = new Map<number, number>();
   const feeEarnedMap = new Map<number, number>();
 
@@ -727,6 +729,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
       .select({
         builderId: marketScoreHistory.builderId,
         sharePrice: marketScoreHistory.sharePrice,
+        normalizedScore: marketScoreHistory.normalizedScore,
         recordedAt: marketScoreHistory.recordedAt,
       })
       .from(marketScoreHistory)
@@ -743,6 +746,10 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
         sparklineMap.set(hr.builderId, []);
       }
       sparklineMap.get(hr.builderId)!.push(hr.sharePrice);
+      if (!scoreHistoryMap.has(hr.builderId)) {
+        scoreHistoryMap.set(hr.builderId, []);
+      }
+      scoreHistoryMap.get(hr.builderId)!.push(hr.normalizedScore);
     }
 
     const olderResult = await db.execute(sql`
@@ -816,6 +823,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
       },
       priceChange24h,
       sparkline7d: sparkline,
+      scoreHistory7d: scoreHistoryMap.get(row.builderId) ?? [],
       talentScore: row.score ?? 0,
       marketCap: round4(row.stats.totalScoutLocked),
       volume24h: volume24hMap.get(row.builderId) ?? 0,
@@ -921,6 +929,31 @@ export async function getScoreHistory(builderId: number, since?: Date): Promise<
   return db.select().from(marketScoreHistory)
     .where(and(...conditions))
     .orderBy(asc(marketScoreHistory.recordedAt));
+}
+
+export async function getEcosystemSnapshots(days: number = 30): Promise<Array<{
+  date: string;
+  avgScore: number;
+  totalLocked: number;
+  activeBuilders: number;
+}>> {
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const rows = await db.select({
+    date: sql<string>`DATE(${marketScoreHistory.recordedAt})`.as("date"),
+    avgScore: sql<number>`AVG(${marketScoreHistory.normalizedScore})`.as("avg_score"),
+    totalLocked: sql<number>`SUM(${marketScoreHistory.totalScoutLocked})`.as("total_locked"),
+    activeBuilders: sql<number>`COUNT(DISTINCT ${marketScoreHistory.builderId})`.as("active_builders"),
+  })
+    .from(marketScoreHistory)
+    .where(gte(marketScoreHistory.recordedAt, since))
+    .groupBy(sql`DATE(${marketScoreHistory.recordedAt})`)
+    .orderBy(asc(sql`DATE(${marketScoreHistory.recordedAt})`));
+  return rows.map(r => ({
+    date: String(r.date),
+    avgScore: Number(r.avgScore) || 0,
+    totalLocked: Number(r.totalLocked) || 0,
+    activeBuilders: Number(r.activeBuilders) || 0,
+  }));
 }
 
 export async function getBuilderFeeEarnings(): Promise<Array<{

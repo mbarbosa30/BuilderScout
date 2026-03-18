@@ -42,6 +42,7 @@ interface LeaderboardEntry {
   };
   priceChange24h: number;
   sparkline7d: number[];
+  scoreHistory7d: number[];
   talentScore: number;
   marketCap: number;
   volume24h: number;
@@ -944,6 +945,11 @@ export default function TalentMarketPage() {
     enabled: isAuthenticated,
   });
 
+  const { data: ecosystemSnapshots = [] } = useQuery<Array<{ date: string; avgScore: number; totalLocked: number; activeBuilders: number }>>({
+    queryKey: ["/api/market/ecosystem-snapshots"],
+    refetchInterval: 60000,
+  });
+
   const { data: campaignConfig } = useQuery<CampaignConfig>({
     queryKey: ["/api/campaign/config"],
   });
@@ -1724,14 +1730,50 @@ export default function TalentMarketPage() {
               );
             })()}
 
-            {overview && (
-              <div className={`${CHART_BG} p-4`} data-testid="chart-growth-trends">
-                <div className="flex items-center gap-2 mb-3">
-                  <TrendingUp className="h-4 w-4 text-blue-500" />
-                  <p className="font-mono text-xs uppercase tracking-wide font-medium">Ecosystem Overview</p>
+            <div className={`${CHART_BG} p-4`} data-testid="chart-growth-trends">
+              <div className="flex items-center gap-2 mb-3">
+                <TrendingUp className="h-4 w-4 text-blue-500" />
+                <p className="font-mono text-xs uppercase tracking-wide font-medium">Growth Trends</p>
+              </div>
+              <p className="font-mono text-[10px] text-muted-foreground/50 mb-3">Ecosystem metrics over time — SCOUT locked, active builders, avg score</p>
+              {ecosystemSnapshots.length >= 2 ? (
+                <div className="h-56">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={ecosystemSnapshots.map(s => ({ ...s, date: s.date.slice(5) }))}>
+                      <defs>
+                        <linearGradient id="gradLocked" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                        </linearGradient>
+                        <linearGradient id="gradScore" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                        </linearGradient>
+                        <linearGradient id="gradBuilders" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                      <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <YAxis yAxisId="left" tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <Area yAxisId="left" type="monotone" dataKey="totalLocked" name="Total Locked" stroke="#10b981" fill="url(#gradLocked)" />
+                      <Area yAxisId="right" type="monotone" dataKey="avgScore" name="Avg Score" stroke="#3b82f6" fill="url(#gradScore)" />
+                      <Area yAxisId="right" type="monotone" dataKey="activeBuilders" name="Active Builders" stroke="#f59e0b" fill="url(#gradBuilders)" />
+                    </AreaChart>
+                  </ResponsiveContainer>
                 </div>
-                <p className="font-mono text-[10px] text-muted-foreground/50 mb-3">Aggregate ecosystem metrics</p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              ) : (
+                <div className="py-8 text-center">
+                  <TrendingUp className="h-8 w-8 mx-auto text-muted-foreground/20 mb-2" />
+                  <p className="font-mono text-xs text-muted-foreground/40">Collecting ecosystem data — trends will appear after a few snapshots</p>
+                </div>
+              )}
+              {overview && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
                   <div className="border border-foreground/5 p-3" data-testid="stat-eco-builders">
                     <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Builders</p>
                     <p className="font-mono text-lg font-semibold">{overview.totalBuilders}</p>
@@ -1749,27 +1791,16 @@ export default function TalentMarketPage() {
                     <p className="font-mono text-lg font-semibold">{formatNum(overview.totalBurned)}</p>
                   </div>
                 </div>
-                {leaderboard.length > 1 && (
-                  <div className="mt-4">
-                    <p className="font-mono text-[10px] text-muted-foreground/50 uppercase mb-2">Avg Market Score</p>
-                    <p className="font-mono text-2xl font-semibold">
-                      {(leaderboard.reduce((s, e) => s + e.stats.normalizedScore, 0) / leaderboard.length).toFixed(1)}
-                    </p>
-                    <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
-                      Range: {Math.min(...leaderboard.map(e => e.stats.normalizedScore)).toFixed(1)} — {Math.max(...leaderboard.map(e => e.stats.normalizedScore)).toFixed(1)}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
+              )}
+            </div>
 
             {leaderboard.length > 0 && (() => {
               const withChange = leaderboard
-                .filter(e => e.sparkline7d && e.sparkline7d.length >= 2)
+                .filter(e => e.scoreHistory7d && e.scoreHistory7d.length >= 2)
                 .map(e => {
-                  const spark = e.sparkline7d;
-                  const first = spark[0] || 1;
-                  const last = spark[spark.length - 1] || 1;
+                  const hist = e.scoreHistory7d;
+                  const first = hist[0] || 1;
+                  const last = hist[hist.length - 1] || 1;
                   const changePct = first > 0 ? ((last - first) / first) * 100 : 0;
                   return { ...e, changePct };
                 })
@@ -1800,7 +1831,7 @@ export default function TalentMarketPage() {
                               <span className="font-mono text-xs truncate">{e.builder.displayName}</span>
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
-                              <MiniSparkline data={e.sparkline7d} color="#10b981" />
+                              <MiniSparkline data={e.scoreHistory7d} color="#10b981" />
                               <span className="font-mono text-xs font-medium text-green-500">+{e.changePct.toFixed(1)}%</span>
                             </div>
                           </div>
@@ -1828,7 +1859,7 @@ export default function TalentMarketPage() {
                               <span className="font-mono text-xs truncate">{e.builder.displayName}</span>
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
-                              <MiniSparkline data={e.sparkline7d} color="#ef4444" />
+                              <MiniSparkline data={e.scoreHistory7d} color="#ef4444" />
                               <span className="font-mono text-xs font-medium text-red-500">{e.changePct.toFixed(1)}%</span>
                             </div>
                           </div>

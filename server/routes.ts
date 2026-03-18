@@ -3060,6 +3060,16 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/market/ecosystem-snapshots", async (req, res) => {
+    try {
+      const days = parseInt(req.query.days as string) || 30;
+      const snapshots = await talentMarket.getEcosystemSnapshots(days);
+      res.json(snapshots);
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get ecosystem snapshots") });
+    }
+  });
+
   app.get("/api/market/history/:builderId", async (req, res) => {
     try {
       const builderId = parseInt(req.params.builderId);
