@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import pg from "pg";
 
 function powerLaw(rank: number, total: number): number {
@@ -13,11 +14,18 @@ function pickRandom<T>(arr: T[], count: number): T[] {
   return shuffled.slice(0, Math.min(count, arr.length));
 }
 
+function generateCode(wallet: string | null, index: number): string {
+  if (wallet && wallet.length >= 10) {
+    return `bc_${wallet.slice(2, 10).toLowerCase()}`;
+  }
+  return `bc_${crypto.randomBytes(4).toString("hex")}${index}`;
+}
+
 async function main() {
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 
   const buildersResult = await pool.query(
-    "SELECT id, display_name, score FROM builders WHERE score IS NOT NULL AND score > 0 ORDER BY score DESC"
+    "SELECT id, display_name, score, main_wallet, builder_code FROM builders WHERE score IS NOT NULL AND score > 0 ORDER BY score DESC"
   );
   const allBuilders = buildersResult.rows;
 
@@ -30,23 +38,49 @@ async function main() {
   const usersResult = await pool.query("SELECT id FROM users LIMIT 20");
   const userIds: string[] = usersResult.rows.map((r: { id: string }) => r.id);
 
-  console.log(`Found ${allBuilders.length} builders with scores and ${userIds.length} users. Seeding market data...`);
-
-  const totalSystemScout = 500_000;
-  const totalBuilders = allBuilders.length;
-
-  const rawWeights = allBuilders.map((_: unknown, i: number) => powerLaw(i, totalBuilders));
-  const weightSum = rawWeights.reduce((a: number, b: number) => a + b, 0);
-  const normalizedWeights = rawWeights.map((w: number) => w / weightSum);
+  const needCodes = allBuilders.filter((b: { builder_code: string | null }) => !b.builder_code);
+  console.log(`Found ${allBuilders.length} builders with scores, ${needCodes.length} need builder codes, ${userIds.length} users.`);
 
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
 
+    const existingCodes = new Set<string>();
+    const codesResult = await client.query("SELECT builder_code FROM builders WHERE builder_code IS NOT NULL");
+    for (const row of codesResult.rows) {
+      existingCodes.add(row.builder_code);
+    }
+
+    let codesGenerated = 0;
+    for (let i = 0; i < needCodes.length; i++) {
+      const builder = needCodes[i];
+      let code = generateCode(builder.main_wallet, i);
+      let suffix = 1;
+      while (existingCodes.has(code)) {
+        code = `${code.slice(0, 10)}${suffix}`;
+        suffix++;
+      }
+      existingCodes.add(code);
+      await client.query("UPDATE builders SET builder_code = $1 WHERE id = $2", [code, builder.id]);
+      builder.builder_code = code;
+      codesGenerated++;
+    }
+    console.log(`Generated ${codesGenerated} builder codes.`);
+
     await client.query("DELETE FROM market_score_history");
     await client.query("DELETE FROM market_positions");
     await client.query("DELETE FROM builder_market_stats");
     console.log("Cleared existing market data.");
+
+    const builders = allBuilders.filter((b: { builder_code: string | null }) => b.builder_code != null);
+    console.log(`Seeding market data for ${builders.length} builders with codes...`);
+
+    const totalSystemScout = 500_000;
+    const totalBuilders = builders.length;
+
+    const rawWeights = builders.map((_: unknown, i: number) => powerLaw(i, totalBuilders));
+    const weightSum = rawWeights.reduce((a: number, b: number) => a + b, 0);
+    const normalizedWeights = rawWeights.map((w: number) => w / weightSum);
 
     let totalLocked = 0;
     const statsEntries: Array<{
@@ -58,8 +92,8 @@ async function main() {
       backers: number;
     }> = [];
 
-    for (let i = 0; i < allBuilders.length; i++) {
-      const builder = allBuilders[i];
+    for (let i = 0; i < builders.length; i++) {
+      const builder = builders[i];
       const baseScout = totalSystemScout * normalizedWeights[i];
       const scoutLocked = Math.max(1, Math.round(jitter(baseScout, 0.4)));
       const baseSharePrice = 1 + 0.01 * Math.sqrt(scoutLocked + 1);
@@ -100,8 +134,8 @@ async function main() {
 
         await client.query(
           `INSERT INTO market_score_history (builder_id, normalized_score, share_price, total_scout_locked, backers_count, recorded_at)
-           VALUES ($1, $2, $3, $4, $5, NOW() - interval '${d} days')`,
-          [entry.builderId, histScore, histPrice, histLocked, histBackers]
+           VALUES ($1, $2, $3, $4, $5, NOW() - make_interval(days => $6))`,
+          [entry.builderId, histScore, histPrice, histLocked, histBackers, d]
         );
       }
     }
@@ -117,15 +151,16 @@ async function main() {
           const posShares = Math.max(1, Math.round(builder.shares * sharesFraction));
           const scoutAmount = Math.round(posShares * builder.sharePrice);
           const entryPrice = Math.round(builder.sharePrice * (0.85 + Math.random() * 0.2) * 1000) / 1000;
+          const daysAgo = Math.floor(Math.random() * 7);
 
           await client.query(
             `INSERT INTO market_positions (user_id, builder_id, shares, total_scout_locked, avg_entry_price, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, NOW() - interval '${Math.floor(Math.random() * 7)} days', NOW())
+             VALUES ($1, $2, $3, $4, $5, NOW() - make_interval(days => $6), NOW())
              ON CONFLICT (user_id, builder_id) DO UPDATE SET
                shares = market_positions.shares + $3,
                total_scout_locked = market_positions.total_scout_locked + $4,
                updated_at = NOW()`,
-            [userId, builder.builderId, posShares, scoutAmount, entryPrice]
+            [userId, builder.builderId, posShares, scoutAmount, entryPrice, daysAgo]
           );
           positionsCreated++;
         }
