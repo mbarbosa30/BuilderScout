@@ -648,11 +648,11 @@ export default function ScoutPage() {
               Buy $SCOUT
             </button>
             <a
-              href="/analytics"
+              href="/market"
               className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
-              data-testid="link-analytics"
+              data-testid="link-market"
             >
-              Intelligence
+              Market
             </a>
             <a
               href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f"
