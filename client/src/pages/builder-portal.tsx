@@ -657,6 +657,7 @@ export default function BuilderPortal() {
   const [codeWalletInput, setCodeWalletInput] = useState("");
   const [simulatingId, setSimulatingId] = useState<number | null>(null);
   const [dismissedWelcome, setDismissedWelcome] = useState(false);
+  const [onboardingCollapsed, setOnboardingCollapsed] = useState(false);
   const [simulationResult, setSimulationResult] = useState<any>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [aiMessages, setAiMessages] = useState<AiMessage[]>([]);
@@ -1653,73 +1654,121 @@ export default function BuilderPortal() {
 
               {activeTab === "dashboard" && (
                 <>
-                  {!dismissedWelcome && pipelineStatus && !pipelineStatus.launched && (
-                    <section className="border border-green-500/30 bg-green-500/[0.03] p-4 sm:p-6" data-testid="section-welcome">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex items-start gap-3">
-                          <BookOpen className="h-5 w-5 text-green-500 shrink-0 mt-0.5" />
-                          <div>
-                            <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Getting Started</h2>
-                            <p className="text-xs text-muted-foreground mt-1 mb-4">Complete these steps to unlock the full BuilderScout experience.</p>
-                            <div className="space-y-3">
-                              <div className="flex items-start gap-3">
-                                <div className={`h-5 w-5 shrink-0 border-2 flex items-center justify-center ${pipelineStatus.verified ? "border-green-500 bg-green-500" : "border-muted-foreground/30"}`}>
-                                  {pipelineStatus.verified && <Check className="h-3 w-3 text-background" />}
-                                </div>
-                                <div>
-                                  <p className={`text-sm font-medium ${pipelineStatus.verified ? "text-muted-foreground line-through" : ""}`}>Connect & verify wallet</p>
-                                  <p className="text-xs text-muted-foreground">Sign in with your wallet to prove ownership.</p>
-                                </div>
+                  {pipelineStatus && (() => {
+                    const hasTalentProfile = pipelineStatus.scored || (profile.score != null && profile.score > 0);
+                    const hasBuilderCode = !!profile.builderCode;
+                    const hasProjects = projects.length > 0;
+                    const hasTokens = projects.some(p => p.tokenAddress);
+                    const completedSteps = [hasTalentProfile, hasBuilderCode, hasProjects, hasTokens].filter(Boolean).length;
+                    const allComplete = completedSteps === 4;
+
+                    const checklistSteps = [
+                      {
+                        key: "talent",
+                        done: hasTalentProfile,
+                        title: "Link Talent Protocol profile",
+                        why: "A strong Talent profile improves your builder score, unlocks credentials, and boosts your leaderboard ranking.",
+                        action: !hasTalentProfile ? { label: "Go to Talent Protocol", url: "https://www.talent.app" } : null,
+                      },
+                      {
+                        key: "code",
+                        done: hasBuilderCode,
+                        title: "Builder code created",
+                        why: "Your ERC-8021 builder code links every transaction to you onchain. It's auto-generated when your Talent profile is linked.",
+                        action: !hasBuilderCode
+                          ? (hasTalentProfile
+                            ? { label: "Sync Profile", onClick: () => refreshMutation.mutate() }
+                            : { label: "Set up Talent first", url: "https://www.talent.app" })
+                          : null,
+                      },
+                      {
+                        key: "projects",
+                        done: hasProjects,
+                        title: "Add at least one project",
+                        why: "Projects showcase what you're building. Adding URLs auto-fetches metadata, stars, and tech stack for richer analytics.",
+                        action: !hasProjects ? { label: "Add Project", onClick: () => { setActiveTab("projects"); setShowProjectForm(true); } } : null,
+                      },
+                      {
+                        key: "tokens",
+                        done: hasTokens,
+                        title: "Link a token to a project",
+                        why: "Adding tokens enables fee tracking, volume analytics, and earnings. Graduated tokens pair with $SCOUT for ongoing income.",
+                        action: !hasTokens ? { label: "Go to Projects", onClick: () => setActiveTab("projects") } : null,
+                      },
+                    ];
+
+                    if (allComplete && onboardingCollapsed) {
+                      return (
+                        <section className="border border-green-500/20 bg-green-500/[0.02] p-3 sm:p-4" data-testid="section-onboarding-complete">
+                          <button
+                            onClick={() => setOnboardingCollapsed(false)}
+                            className="flex items-center gap-3 w-full text-left"
+                            data-testid="button-expand-onboarding"
+                          >
+                            <div className="h-5 w-5 shrink-0 border-2 border-green-500 bg-green-500 flex items-center justify-center">
+                              <Check className="h-3 w-3 text-background" />
+                            </div>
+                            <span className="font-mono text-xs uppercase tracking-[0.15em] font-medium text-green-500">All set — 4 of 4 complete</span>
+                            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground ml-auto" />
+                          </button>
+                        </section>
+                      );
+                    }
+
+                    if (dismissedWelcome && !allComplete) return null;
+
+                    return (
+                      <section className="border border-green-500/30 bg-green-500/[0.03] p-4 sm:p-6" data-testid="section-onboarding">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex items-start gap-3 flex-1 min-w-0">
+                            <BookOpen className="h-5 w-5 text-green-500 shrink-0 mt-0.5" />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-3 mb-1">
+                                <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Getting Started</h2>
+                                <span className="font-mono text-[10px] text-muted-foreground" data-testid="text-onboarding-progress">{completedSteps} of 4 complete</span>
                               </div>
-                              <div className="flex items-start gap-3">
-                                <div className={`h-5 w-5 shrink-0 border-2 flex items-center justify-center ${pipelineStatus.scored ? "border-green-500 bg-green-500" : "border-muted-foreground/30"}`}>
-                                  {pipelineStatus.scored && <Check className="h-3 w-3 text-background" />}
-                                </div>
-                                <div>
-                                  <p className={`text-sm font-medium ${pipelineStatus.scored ? "text-muted-foreground line-through" : ""}`}>Set up Talent Protocol profile</p>
-                                  <p className="text-xs text-muted-foreground">
-                                    Create your profile at{" "}
-                                    <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">talent.app</a>
-                                    {" "}using the same wallet. This gives you a builder score, credentials, and your unique builder code.
-                                  </p>
-                                </div>
+                              <div className="h-1 w-full max-w-[200px] bg-foreground/10 rounded-full overflow-hidden mb-4">
+                                <div className="h-full bg-green-500 rounded-full transition-all duration-500" style={{ width: `${(completedSteps / 4) * 100}%` }} data-testid="progress-onboarding" />
                               </div>
-                              {(() => {
-                                const bankrDone = pipelineStatus.launched || settings?.bankrConfirmed;
-                                return (
-                                  <div className="flex items-start gap-3">
-                                    <div className={`h-5 w-5 shrink-0 border-2 flex items-center justify-center ${bankrDone ? "border-green-500 bg-green-500" : "border-muted-foreground/30"}`}>
-                                      {bankrDone && <Check className="h-3 w-3 text-background" />}
+                              <div className="space-y-3">
+                                {checklistSteps.map((step) => (
+                                  <div key={step.key} className="flex items-start gap-3" data-testid={`onboarding-step-${step.key}`}>
+                                    <div className={`h-5 w-5 shrink-0 border-2 flex items-center justify-center ${step.done ? "border-green-500 bg-green-500" : "border-muted-foreground/30"}`}>
+                                      {step.done && <Check className="h-3 w-3 text-background" />}
                                     </div>
-                                    <div>
-                                      <p className={`text-sm font-medium ${bankrDone ? "text-muted-foreground line-through" : ""}`}>Set up Bankr account</p>
-                                      <p className="text-xs text-muted-foreground">
-                                        Sign up at{" "}
-                                        <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">bankr.bot</a>
-                                        {" "}with the same X (Twitter) account linked to your Talent profile. This lets you launch tokens directly from BuilderScout.
-                                      </p>
-                                      {!bankrDone && (
-                                        <button
-                                          onClick={() => updateSettingsMutation.mutate({ bankrConfirmed: true })}
-                                          className="mt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-green-500 hover:text-green-400 transition-colors flex items-center gap-1"
-                                          data-testid="button-confirm-bankr"
-                                        >
-                                          <Check className="h-3 w-3" /> I already have an account
-                                        </button>
+                                    <div className="min-w-0">
+                                      <p className={`text-sm font-medium ${step.done ? "text-muted-foreground line-through" : ""}`}>{step.title}</p>
+                                      <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{step.why}</p>
+                                      {step.action && (
+                                        step.action.url ? (
+                                          <a href={step.action.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 mt-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-green-500 hover:text-green-400 transition-colors" data-testid={`link-onboarding-${step.key}`}>
+                                            {step.action.label} <ArrowRight className="h-3 w-3" />
+                                          </a>
+                                        ) : step.action.onClick ? (
+                                          <button onClick={step.action.onClick} className="inline-flex items-center gap-1 mt-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-green-500 hover:text-green-400 transition-colors" data-testid={`button-onboarding-${step.key}`}>
+                                            {step.action.label} <ArrowRight className="h-3 w-3" />
+                                          </button>
+                                        ) : null
                                       )}
                                     </div>
                                   </div>
-                                );
-                              })()}
+                                ))}
+                              </div>
                             </div>
                           </div>
+                          {allComplete ? (
+                            <button onClick={() => setOnboardingCollapsed(true)} className="text-muted-foreground hover:text-foreground transition-colors shrink-0" data-testid="button-collapse-onboarding">
+                              <ChevronDown className="h-4 w-4 rotate-180" />
+                            </button>
+                          ) : (
+                            <button onClick={() => setDismissedWelcome(true)} className="text-muted-foreground hover:text-foreground transition-colors shrink-0" data-testid="button-dismiss-welcome">
+                              <X className="h-4 w-4" />
+                            </button>
+                          )}
                         </div>
-                        <button onClick={() => setDismissedWelcome(true)} className="text-muted-foreground hover:text-foreground transition-colors shrink-0" data-testid="button-dismiss-welcome">
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </section>
-                  )}
+                      </section>
+                    );
+                  })()}
 
                   <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-profile">
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
@@ -1830,7 +1879,7 @@ export default function BuilderPortal() {
                         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                           <Code className="h-4 w-4" /> ERC-8021 Builder Code
                         </h2>
-                        <p className="text-xs text-muted-foreground mt-1">Your unique builder code for swap fee attribution.</p>
+                        <p className="text-xs text-muted-foreground mt-1">Your ERC-8021 builder code links every transaction to you onchain, enabling transparent fee attribution and trading analytics.</p>
                       </div>
                       {profile.builderCode && (
                         <div className="flex items-center gap-3 sm:mt-0">
@@ -1900,11 +1949,13 @@ export default function BuilderPortal() {
                         )}
                       </div>
                     ) : (
-                      <p className="text-xs text-muted-foreground mt-3">
-                        Connect a wallet with a{" "}
-                        <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground transition-colors">Talent Protocol</a>{" "}
-                        profile to receive your builder code.
-                      </p>
+                      <div className="mt-3 border border-border bg-foreground/[0.02] p-3" data-testid="info-no-builder-code">
+                        <p className="text-xs text-muted-foreground">
+                          Your builder code is auto-generated when you connect a wallet linked to a{" "}
+                          <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors" data-testid="link-talent-no-code">Talent Protocol</a>{" "}
+                          profile. It enables onchain fee attribution for every trade involving your tokens.
+                        </p>
+                      </div>
                     )}
                   </section>
 
@@ -1996,6 +2047,16 @@ export default function BuilderPortal() {
 
               {activeTab === "profile" && (
                 <div className="space-y-6">
+                  {profile.score == null || profile.score === 0 ? (
+                    <div className="border border-border bg-foreground/[0.02] p-4 flex items-start gap-3" data-testid="info-profile-talent-hint">
+                      <Info className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        Your profile data is synced from{" "}
+                        <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors" data-testid="link-talent-profile-hint">Talent Protocol</a>.
+                        {" "}Building a strong Talent profile — adding credentials, linking GitHub, and connecting social accounts — directly improves your builder score and leaderboard ranking.
+                      </p>
+                    </div>
+                  ) : null}
                   <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-profile-edit">
                     <div className="flex items-center justify-between mb-4">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
@@ -2326,7 +2387,7 @@ export default function BuilderPortal() {
                         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                           <FolderOpen className="h-4 w-4" /> My Projects
                         </h2>
-                        <p className="text-xs text-muted-foreground mt-1">Manage your projects and launch tokens.</p>
+                        <p className="text-xs text-muted-foreground mt-1">Adding projects with URLs auto-fetches metadata, GitHub stars, and tech stack. Link tokens to enable fee tracking and earnings.</p>
                       </div>
                       <Button variant="outline" size="sm" onClick={() => setShowProjectForm(!showProjectForm)} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-add-project">
                         {showProjectForm ? <X className="h-3.5 w-3.5 mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}

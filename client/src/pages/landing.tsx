@@ -750,16 +750,44 @@ export default function Landing() {
         {/* Auth Section */}
         <section id="auth" className="border-t border-foreground/15" data-testid="section-auth">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
-            <div className="max-w-sm mx-auto">
+            <div className="max-w-md mx-auto">
               <div className="text-center mb-8">
                 <h2 className="text-2xl font-bold tracking-[-0.02em] mb-2" data-testid="text-auth-heading">
                   Join as a Builder
                 </h2>
                 <p className="text-sm text-muted-foreground" data-testid="text-auth-subtitle">
-                  Connect your wallet to get started. Your Talent Protocol profile will be auto-linked.
+                  Follow these steps to maximize your visibility and start earning.
                 </p>
               </div>
 
+              <div className="mb-6 border border-border bg-card p-5" data-testid="section-get-started-guide">
+                <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Recommended Path</p>
+                <div className="space-y-4">
+                  {[
+                    { step: "1", title: "Build your Talent Protocol profile", desc: "Create your profile at talent.app and connect your wallet there. A strong profile improves your builder score and unlocks credentials.", url: "https://www.talent.app" },
+                    { step: "2", title: "Connect here with that wallet", desc: "Sign in with the same wallet linked to your Talent profile. Your score, credentials, and builder code are auto-linked on sign-in." },
+                    { step: "3", title: "Add your projects", desc: "List the projects you're building — website URLs, GitHub repos, and token addresses. This enriches your profile and enables analytics." },
+                    { step: "4", title: "Link your tokens", desc: "Connect your deployed tokens to track trading fees, volume, and earnings. Graduated tokens pair with $SCOUT for ongoing income." },
+                  ].map((item) => (
+                    <div key={item.step} className="flex items-start gap-3" data-testid={`guide-step-${item.step}`}>
+                      <span className="font-mono text-sm font-bold text-emerald-500 shrink-0 w-5 text-center mt-0.5">{item.step}</span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium">
+                          {item.title}
+                          {item.url && (
+                            <a href={item.url} target="_blank" rel="noopener noreferrer" className="ml-1.5 text-emerald-500 hover:text-emerald-400 transition-colors font-mono text-[10px] uppercase tracking-[0.1em]" data-testid={`link-guide-step-${item.step}`}>
+                              Go →
+                            </a>
+                          )}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{item.desc}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="max-w-sm mx-auto">
               <div className="p-6 border border-border bg-card">
                 <h3 className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-4" data-testid="text-auth-title">
                   Wallet Sign-In
@@ -895,6 +923,7 @@ export default function Landing() {
                     )}
                   </div>
                 )}
+              </div>
               </div>
             </div>
           </div>
