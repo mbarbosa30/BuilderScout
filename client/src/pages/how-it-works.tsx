@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Sun, Moon, ArrowLeft, Lock, Flame, TrendingUp, TrendingDown, Users, BarChart3, ArrowRight, Coins } from "lucide-react";
+import { Sun, Moon, ArrowLeft, Lock, Flame, TrendingUp, TrendingDown, Users, BarChart3, ArrowRight, Coins, Radar, Brain, Camera } from "lucide-react";
 
 function StepCard({ step, title, description, children }: { step: string; title: string; description: string; children?: React.ReactNode }) {
   return (
@@ -104,7 +104,7 @@ export default function HowItWorksPage() {
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Step by Step</p>
             <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em] mb-2">From locking to earning</h2>
 
-            <StepCard step="01" title="Discover builders" description="BuilderScout surfaces builders who are shipping real projects. Each builder is scored across multiple dimensions — code output, onchain activity, social engagement, and consistency. The Talent Radar uses AI to predict which builders have the strongest trajectory.">
+            <StepCard step="01" title="Discover builders" description="BuilderScout surfaces builders who are shipping real projects. Each builder is scored across multiple dimensions — code output, onchain activity, social engagement, and consistency. Three analytics layers work together to identify the most promising builders before the market catches on.">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs">
                 <div className="border border-foreground/10 p-3 text-center">
                   <BarChart3 className="h-4 w-4 mx-auto mb-1 text-primary" />
@@ -121,6 +121,29 @@ export default function HowItWorksPage() {
                 <div className="border border-foreground/10 p-3 text-center">
                   <Lock className="h-4 w-4 mx-auto mb-1 text-orange-500" />
                   <p className="text-muted-foreground">Consistency</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 font-mono text-xs" data-testid="panel-hiw-analytics">
+                <div className="border border-foreground/10 p-3">
+                  <div className="flex items-center gap-1.5 mb-1.5">
+                    <Radar className="h-3.5 w-3.5 text-violet-500" />
+                    <p className="text-foreground font-medium">Talent Radar</p>
+                  </div>
+                  <p className="text-muted-foreground text-[11px] leading-relaxed">AI-powered predictive scoring that measures trajectory momentum, early signals, and cross-platform consistency to surface high-potential builders.</p>
+                </div>
+                <div className="border border-foreground/10 p-3">
+                  <div className="flex items-center gap-1.5 mb-1.5">
+                    <Brain className="h-3.5 w-3.5 text-amber-500" />
+                    <p className="text-foreground font-medium">Builder Quality Index</p>
+                  </div>
+                  <p className="text-muted-foreground text-[11px] leading-relaxed">Multi-dimensional scoring that classifies builders into archetypes — Full Stack, Code-First, Social Builder, Onchain Native, and Emerging.</p>
+                </div>
+                <div className="border border-foreground/10 p-3">
+                  <div className="flex items-center gap-1.5 mb-1.5">
+                    <Camera className="h-3.5 w-3.5 text-blue-500" />
+                    <p className="text-foreground font-medium">Snapshot Trajectories</p>
+                  </div>
+                  <p className="text-muted-foreground text-[11px] leading-relaxed">Daily data capture builds time-series profiles. Trend detection shows which builders are accelerating, plateauing, or declining across all metrics.</p>
                 </div>
               </div>
             </StepCard>

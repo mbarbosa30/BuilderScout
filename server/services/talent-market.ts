@@ -225,7 +225,7 @@ const BIS_RADAR_WEIGHT = 0.30;
 const BIS_GROWTH_WEIGHT = 0.15;
 
 const LOCK_ACTIVITY_MAX_BOOST = 10;
-const HOLDINGS_REFERENCE_AMOUNT = 10000;
+const HOLDINGS_MIN_REFERENCE = 1000;
 const HOLDINGS_MAX_BOOST = 5;
 
 async function computeBuilderIntelligenceScores(
@@ -370,9 +370,10 @@ async function recalculateNormalizedScores(txDb: Parameters<Parameters<typeof db
     const bisPct = ((bisMap.get(stat.builderId) ?? 0) / maxBis) * 100;
 
     const builderHoldings = holdingsMap.get(stat.builderId) ?? 0;
+    const holdingsRef = Math.max(HOLDINGS_MIN_REFERENCE, stat.totalScoutLocked);
     const holdingsBoost = Math.min(
       HOLDINGS_MAX_BOOST,
-      (Math.log(1 + builderHoldings / HOLDINGS_REFERENCE_AMOUNT) / Math.log(2)) * HOLDINGS_MAX_BOOST
+      (Math.log(1 + builderHoldings / holdingsRef) / Math.log(2)) * HOLDINGS_MAX_BOOST
     );
 
     const blended =

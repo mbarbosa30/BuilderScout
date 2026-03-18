@@ -381,33 +381,63 @@ export default function WhitepaperPage() {
                   <div className="border-t border-foreground/10 pt-6">
                     <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary mb-3">Builder SCOUT Holdings Boost</p>
                     <p className="text-sm text-muted-foreground mb-3">
-                      Builders who hold $SCOUT themselves demonstrate skin-in-the-game alignment with the ecosystem. The boost uses a logarithmic scale with diminishing returns, rewarding meaningful holdings without allowing whales to dominate:
+                      Builders who hold $SCOUT themselves demonstrate skin-in-the-game alignment with the ecosystem. The boost uses a logarithmic scale with a <span className="text-foreground font-medium">dynamic reference amount</span> — the total SCOUT currently locked on that builder. This means the bar rises naturally as a builder attracts more backing, requiring proportionally larger personal holdings to reach maximum boost:
                     </p>
-                    <Formula tex={"\\text{holdingsBoost} = \\min\\!\\left(5,\\;\\log_2\\!\\left(1 + \\frac{\\text{holdings}}{10{,}000}\\right) \\times 5\\right)"} />
-                    <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs text-center">
-                      <div className="border border-foreground/10 p-2">
-                        <p className="text-muted-foreground/60">0 SCOUT</p>
-                        <p className="font-medium">+0.0</p>
+                    <Formula tex={"\\text{ref} = \\max\\!\\left(1{,}000,\\;\\text{totalScoutLocked}\\right)"} />
+                    <Formula tex={"\\text{holdingsBoost} = \\min\\!\\left(5,\\;\\log_2\\!\\left(1 + \\frac{\\text{holdings}}{\\text{ref}}\\right) \\times 5\\right)"} />
+                    <p className="text-sm text-muted-foreground mt-3 mb-3">
+                      The reference floor of 1,000 SCOUT ensures new builders with little backing can still earn a meaningful boost from modest holdings. As community conviction grows, the builder must maintain proportional skin-in-the-game.
+                    </p>
+                    <div className="mt-4 space-y-3">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60">Example: Builder with 50,000 SCOUT locked</p>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs text-center">
+                        <div className="border border-foreground/10 p-2">
+                          <p className="text-muted-foreground/60">0 SCOUT</p>
+                          <p className="font-medium">+0.0</p>
+                        </div>
+                        <div className="border border-foreground/10 p-2">
+                          <p className="text-muted-foreground/60">5,000</p>
+                          <p className="font-medium">+0.7</p>
+                        </div>
+                        <div className="border border-foreground/10 p-2">
+                          <p className="text-muted-foreground/60">10,000</p>
+                          <p className="font-medium">+1.3</p>
+                        </div>
+                        <div className="border border-foreground/10 p-2">
+                          <p className="text-muted-foreground/60">25,000</p>
+                          <p className="font-medium">+3.0</p>
+                        </div>
+                        <div className="border border-foreground/10 p-2">
+                          <p className="text-muted-foreground/60">50,000+</p>
+                          <p className="font-medium text-primary">+5.0 max</p>
+                        </div>
                       </div>
-                      <div className="border border-foreground/10 p-2">
-                        <p className="text-muted-foreground/60">500</p>
-                        <p className="font-medium">+0.4</p>
-                      </div>
-                      <div className="border border-foreground/10 p-2">
-                        <p className="text-muted-foreground/60">1,000</p>
-                        <p className="font-medium">+0.7</p>
-                      </div>
-                      <div className="border border-foreground/10 p-2">
-                        <p className="text-muted-foreground/60">5,000</p>
-                        <p className="font-medium">+2.9</p>
-                      </div>
-                      <div className="border border-foreground/10 p-2">
-                        <p className="text-muted-foreground/60">10,000+</p>
-                        <p className="font-medium text-primary">+5.0 max</p>
+                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 mt-3">Example: Builder with 5,000 SCOUT locked</p>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs text-center">
+                        <div className="border border-foreground/10 p-2">
+                          <p className="text-muted-foreground/60">0 SCOUT</p>
+                          <p className="font-medium">+0.0</p>
+                        </div>
+                        <div className="border border-foreground/10 p-2">
+                          <p className="text-muted-foreground/60">500</p>
+                          <p className="font-medium">+0.7</p>
+                        </div>
+                        <div className="border border-foreground/10 p-2">
+                          <p className="text-muted-foreground/60">1,000</p>
+                          <p className="font-medium">+1.3</p>
+                        </div>
+                        <div className="border border-foreground/10 p-2">
+                          <p className="text-muted-foreground/60">2,500</p>
+                          <p className="font-medium">+3.0</p>
+                        </div>
+                        <div className="border border-foreground/10 p-2">
+                          <p className="text-muted-foreground/60">5,000+</p>
+                          <p className="font-medium text-primary">+5.0 max</p>
+                        </div>
                       </div>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      Maximum boost: 5 points. Applied to the intelligence component (45% weight side). Reference amount: 10,000 SCOUT gives maximum boost.
+                    <p className="text-xs text-muted-foreground mt-3">
+                      Maximum boost: 5 points. Applied to the intelligence component (45% weight side). The dynamic reference ensures the boost scales proportionally — a builder with 500K SCOUT locked needs 500K in personal holdings to max out, while a new builder with 2K locked only needs 2K.
                     </p>
                   </div>
                 </div>
@@ -576,26 +606,118 @@ export default function WhitepaperPage() {
                   Data-driven intelligence that helps backers make informed conviction decisions.
                 </p>
                 <p>
-                  BuilderScout doesn't just provide a market — it provides the intelligence layer to navigate it. The platform combines multiple data sources into predictive models that surface high-potential builders before the market recognizes them.
+                  BuilderScout doesn't just provide a market — it provides the intelligence layer to navigate it. The platform combines multiple data sources into predictive models that surface high-potential builders before the market recognizes them. Three interconnected systems work together: Talent Radar for forward-looking predictions, the Builder Quality Index for classification, and Snapshot Trajectories for longitudinal trend detection.
                 </p>
 
-                <div className="space-y-4">
+                <div className="space-y-6">
                   <div className="border border-foreground/10 p-5" data-testid="card-wp-talent-radar">
-                    <h4 className="font-mono text-sm font-medium text-foreground mb-2">Talent Radar</h4>
-                    <p className="text-sm text-muted-foreground">
-                      AI-powered predictive scoring that measures code output, onchain deployments, social growth, and consistency across multiple platforms. Identifies high-potential builders by analyzing trajectory patterns — not just current metrics but rate of change and momentum.
+                    <h4 className="font-mono text-sm font-medium text-foreground mb-3">Talent Radar</h4>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      AI-powered predictive scoring that measures code output, onchain deployments, social growth, and consistency across multiple platforms. Identifies high-potential builders by analyzing trajectory patterns — not just current metrics but rate of change and momentum. The Talent Radar score (0–100) is computed from four weighted components:
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                      <div className="border border-foreground/5 p-3" data-testid="card-wp-radar-strength">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500 mb-1">Current Strength (30%)</p>
+                        <p className="text-xs text-muted-foreground">
+                          Raw capability right now — GitHub contributions, stars, onchain contracts deployed, contract transactions, and Farcaster followers. Each metric is measured against growth targets calibrated to the builder's age in the system. Exceeding 200% of target means maximum credit.
+                        </p>
+                      </div>
+                      <div className="border border-foreground/5 p-3" data-testid="card-wp-radar-trajectory">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-blue-500 mb-1">Trajectory Momentum (30%)</p>
+                        <p className="text-xs text-muted-foreground">
+                          Rate of change across metrics over time — are they accelerating or plateauing? Computed as the daily growth rate normalized against expected velocity. A builder whose GitHub contributions are growing 3x faster than average gets a high trajectory score even if absolute numbers are still modest.
+                        </p>
+                      </div>
+                      <div className="border border-foreground/5 p-3" data-testid="card-wp-radar-early">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500 mb-1">Early Signal Score (25%)</p>
+                        <p className="text-xs text-muted-foreground">
+                          Detects builders showing promise before they have a track record. Penalizes based on days since first seen — the earlier a builder shows strong metrics, the higher this score. A builder hitting milestones in their first week scores higher than one reaching the same milestones after a month.
+                        </p>
+                      </div>
+                      <div className="border border-foreground/5 p-3" data-testid="card-wp-radar-consistency">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-violet-500 mb-1">Consistency Score (15%)</p>
+                        <p className="text-xs text-muted-foreground">
+                          Measures breadth of activity across dimensions. A builder active on GitHub, onchain, and socially scores higher than one excelling in only one area. Rewards builders who maintain presence across multiple platforms rather than concentrating effort in a single channel.
+                        </p>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-3">
+                      Confidence level (low/medium/high) is determined by the number of snapshots available and the builder's age in the system. More data points mean higher confidence in the prediction.
                     </p>
                   </div>
+
                   <div className="border border-foreground/10 p-5" data-testid="card-wp-bqi">
-                    <h4 className="font-mono text-sm font-medium text-foreground mb-2">Builder Quality Index (BQI)</h4>
-                    <p className="text-sm text-muted-foreground">
-                      Multi-dimensional scoring that classifies builders into archetypes — Shipping Machine, Community Builder, Deep Researcher, Full Stack, and more. Each archetype reflects a different builder profile, helping backers understand what kind of builder they're supporting.
+                    <h4 className="font-mono text-sm font-medium text-foreground mb-3">Builder Quality Index (BQI)</h4>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      Multi-dimensional scoring (0–100) that classifies builders into archetypes based on their strongest dimensions. Each archetype reflects a different builder profile, helping backers understand what kind of builder they're supporting:
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 font-mono text-xs">
+                      <div className="border border-foreground/5 p-2.5 flex items-start gap-2" data-testid="card-wp-archetype-fullstack">
+                        <span className="text-emerald-500 shrink-0">01</span>
+                        <div>
+                          <p className="text-foreground font-medium">Full Stack</p>
+                          <p className="text-muted-foreground/70">Balanced across all dimensions — code, onchain, and social all above threshold. The rarest and most valuable archetype, indicating a well-rounded builder.</p>
+                        </div>
+                      </div>
+                      <div className="border border-foreground/5 p-2.5 flex items-start gap-2" data-testid="card-wp-archetype-codefirst">
+                        <span className="text-blue-500 shrink-0">02</span>
+                        <div>
+                          <p className="text-foreground font-medium">Code-First</p>
+                          <p className="text-muted-foreground/70">Highest dimension is code output — GitHub contributions, repos, stars, crypto commits. Builders who ship consistently and prioritize development.</p>
+                        </div>
+                      </div>
+                      <div className="border border-foreground/5 p-2.5 flex items-start gap-2" data-testid="card-wp-archetype-social">
+                        <span className="text-amber-500 shrink-0">03</span>
+                        <div>
+                          <p className="text-foreground font-medium">Social Builder</p>
+                          <p className="text-muted-foreground/70">Strongest in social metrics — Farcaster engagement, audience growth, community presence. Often founders, educators, or advocates.</p>
+                        </div>
+                      </div>
+                      <div className="border border-foreground/5 p-2.5 flex items-start gap-2" data-testid="card-wp-archetype-onchain">
+                        <span className="text-violet-500 shrink-0">04</span>
+                        <div>
+                          <p className="text-foreground font-medium">Onchain Native</p>
+                          <p className="text-muted-foreground/70">Leading dimension is onchain activity — contract deployments, transaction volume, active contracts. Builders who live and deploy onchain.</p>
+                        </div>
+                      </div>
+                      <div className="border border-foreground/5 p-2.5 flex items-start gap-2" data-testid="card-wp-archetype-emerging">
+                        <span className="text-gray-500 shrink-0">05</span>
+                        <div>
+                          <p className="text-foreground font-medium">Emerging</p>
+                          <p className="text-muted-foreground/70">Not yet enough data to classify into a specific archetype. New builders start here and graduate as their profile develops across dimensions.</p>
+                        </div>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-3">
+                      BQI scoring uses statistical normalization against the full builder population — each metric is compared to population percentiles, ensuring fair comparison regardless of ecosystem size.
                     </p>
                   </div>
+
                   <div className="border border-foreground/10 p-5" data-testid="card-wp-snapshots">
-                    <h4 className="font-mono text-sm font-medium text-foreground mb-2">Snapshot Trajectories</h4>
-                    <p className="text-sm text-muted-foreground">
-                      Longitudinal data collection captures builder metrics over time. Traction sparklines, score history, and momentum indicators let backers see trends — not just snapshots. A builder trending upward across multiple metrics is a stronger conviction candidate than one with a single high score.
+                    <h4 className="font-mono text-sm font-medium text-foreground mb-3">Snapshot Trajectories</h4>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      Longitudinal data collection captures builder metrics at regular intervals (every 24 hours), building a time-series profile for every builder. This powers trend detection that static scoring cannot provide:
+                    </p>
+                    <div className="space-y-2 mt-3 font-mono text-xs">
+                      <div className="flex items-start gap-2 text-muted-foreground">
+                        <span className="text-foreground/30 shrink-0">&mdash;</span>
+                        <p><span className="text-foreground/80 font-medium">Growth factor analysis</span> — Compares first and latest snapshots across 7 dimensions (GitHub contributions, stars, Farcaster followers, contract transactions, contracts deployed, Talent score, BQI). The ratio of improving dimensions determines growth momentum.</p>
+                      </div>
+                      <div className="flex items-start gap-2 text-muted-foreground">
+                        <span className="text-foreground/30 shrink-0">&mdash;</span>
+                        <p><span className="text-foreground/80 font-medium">Archetype evolution</span> — Tracks how a builder's classification changes over time. A builder shifting from Social Builder to Full Stack signals increasing capability breadth.</p>
+                      </div>
+                      <div className="flex items-start gap-2 text-muted-foreground">
+                        <span className="text-foreground/30 shrink-0">&mdash;</span>
+                        <p><span className="text-foreground/80 font-medium">Score trajectory sparklines</span> — Visual 7-day and 30-day trendlines for BQI, Talent score, and individual metrics. Backers can see at a glance whether a builder is trending up, plateauing, or declining.</p>
+                      </div>
+                      <div className="flex items-start gap-2 text-muted-foreground">
+                        <span className="text-foreground/30 shrink-0">&mdash;</span>
+                        <p><span className="text-foreground/80 font-medium">Confidence calibration</span> — More snapshots increase prediction confidence. A builder with 2 snapshots gets "low" confidence; 5+ snapshots earn "high" confidence. This prevents premature conviction based on limited data.</p>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-3">
+                      Together, these three systems feed the Builder Intelligence Score (BIS) — a weighted composite (15% Talent Protocol score, 25% BQI, 15% snapshot BQI, 30% Talent Radar, 15% growth factor) that forms the intelligence component of the market's composite scoring formula.
                     </p>
                   </div>
                 </div>
@@ -624,6 +746,25 @@ export default function WhitepaperPage() {
                       <p className="text-muted-foreground text-xs">Trading on builder token ↔ $SCOUT pair → Bankr swap fees → builder income + LP rewards → $SCOUT demand</p>
                     </div>
                   </div>
+                </div>
+
+                <div className="border border-primary/20 bg-primary/5 p-5" data-testid="card-wp-scout-ca">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary mb-2">$SCOUT Token Contract (Base)</p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <code className="font-mono text-sm text-foreground break-all" data-testid="text-wp-scout-address">0x8fe435d4F6900BbBe6b48431B91833f69BeaCba3</code>
+                    <a
+                      href="https://basescan.org/token/0x8fe435d4F6900BbBe6b48431B91833f69BeaCba3"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary hover:text-primary/80 transition-colors shrink-0"
+                      data-testid="link-wp-scout-basescan"
+                    >
+                      View on BaseScan
+                    </a>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Deployed on Base (Chain ID 8453). ERC-20 token with standard transfer, approval, and allowance functions.
+                  </p>
                 </div>
               </SectionAnchor>
 

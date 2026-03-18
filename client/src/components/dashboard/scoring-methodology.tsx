@@ -517,13 +517,15 @@ function HoldingsInfluenceSection() {
           Builders who hold SCOUT in their own wallet receive a small score bonus. This rewards skin-in-the-game commitment and aligns builder incentives with the platform's success.
         </p>
 
-        <FormulaBlock formula="holdingsBoost = min(5, log₂(1 + holdings / 10,000) × 5)" testId="formula-holdings-boost" />
+        <FormulaBlock formula="ref = max(1,000, totalScoutLocked)" testId="formula-holdings-ref" />
+        <FormulaBlock formula="holdingsBoost = min(5, log₂(1 + holdings / ref) × 5)" testId="formula-holdings-boost" />
 
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">How It Works</p>
           <div className="font-mono text-[11px] text-muted-foreground/70 leading-relaxed space-y-1">
+            <p><span className="text-foreground/80 font-medium">Dynamic reference</span> — The reference amount is the builder's totalScoutLocked (min 1,000), so the bar rises with community conviction</p>
             <p><span className="text-foreground/80 font-medium">Logarithmic scale</span> — Diminishing returns prevent whales from dominating through holdings alone</p>
-            <p><span className="text-foreground/80 font-medium">Reference: 10,000 SCOUT</span> — Holding 10,000 SCOUT gives a boost of ~5 × log₂(2) = 5.0 (the max)</p>
+            <p><span className="text-foreground/80 font-medium">Proportional skin-in-the-game</span> — A builder with 500K locked needs 500K in holdings to max out; a new builder with 2K locked only needs 2K</p>
             <p><span className="text-foreground/80 font-medium">Capped at 5</span> — Even massive holdings can't exceed a 5-point bonus</p>
             <p><span className="text-foreground/80 font-medium">Added to BIS</span> — The boost is added to the builder intelligence score before the 45% weight is applied</p>
             <p><span className="text-foreground/80 font-medium">Zero holdings = zero boost</span> — Only builders who actually hold SCOUT benefit</p>
@@ -531,13 +533,13 @@ function HoldingsInfluenceSection() {
         </div>
 
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">Holdings Boost Table</p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium mb-1.5">Holdings Boost Table (example: 50K locked)</p>
           <MetricTable testId="table-holdings-boost" rows={[
             { metric: "0 SCOUT", weight: "0.0", description: "No boost" },
-            { metric: "500 SCOUT", weight: "0.4", description: "Small commitment" },
-            { metric: "1,000 SCOUT", weight: "0.7", description: "Moderate commitment" },
-            { metric: "5,000 SCOUT", weight: "2.9", description: "Strong commitment" },
-            { metric: "10,000+ SCOUT", weight: "5.0", description: "Maximum boost (capped)" },
+            { metric: "5,000 SCOUT", weight: "0.7", description: "10% of locked amount" },
+            { metric: "10,000 SCOUT", weight: "1.3", description: "20% of locked amount" },
+            { metric: "25,000 SCOUT", weight: "3.0", description: "50% of locked amount" },
+            { metric: "50,000+ SCOUT", weight: "5.0", description: "Maximum boost (capped)" },
           ]} />
         </div>
       </div>

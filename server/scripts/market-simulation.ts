@@ -536,7 +536,7 @@ function scenario8_timestepSimulation(): boolean {
 }
 
 const LOCK_ACTIVITY_MAX_BOOST = 10;
-const HOLDINGS_REFERENCE_AMOUNT = 10000;
+const HOLDINGS_MIN_REFERENCE = 1000;
 const HOLDINGS_MAX_BOOST = 5;
 
 function computeLockActivityBoost(builder: SimBuilder, globalPool: number): number {
@@ -545,10 +545,11 @@ function computeLockActivityBoost(builder: SimBuilder, globalPool: number): numb
   return Math.min(LOCK_ACTIVITY_MAX_BOOST, lockPct * 0.1);
 }
 
-function computeHoldingsBoost(holdings: number): number {
+function computeHoldingsBoost(holdings: number, totalScoutLocked: number): number {
+  const ref = Math.max(HOLDINGS_MIN_REFERENCE, totalScoutLocked);
   return Math.min(
     HOLDINGS_MAX_BOOST,
-    (Math.log(1 + holdings / HOLDINGS_REFERENCE_AMOUNT) / Math.log(2)) * HOLDINGS_MAX_BOOST
+    (Math.log(1 + holdings / ref) / Math.log(2)) * HOLDINGS_MAX_BOOST
   );
 }
 
@@ -569,9 +570,9 @@ function scenario9_lockInfluenceBounded(): boolean {
   const boostPopular = computeLockActivityBoost(state.builders[0], globalPool);
   const boostUnderdog = computeLockActivityBoost(state.builders[1], globalPool);
 
-  const holdingsWhale = computeHoldingsBoost(50000);
-  const holdingsZero = computeHoldingsBoost(0);
-  const holdingsSmall = computeHoldingsBoost(500);
+  const holdingsWhale = computeHoldingsBoost(50000, state.builders[0].totalScoutLocked);
+  const holdingsZero = computeHoldingsBoost(0, state.builders[1].totalScoutLocked);
+  const holdingsSmall = computeHoldingsBoost(500, state.builders[2].totalScoutLocked);
 
   const boostCapped = boostPopular <= LOCK_ACTIVITY_MAX_BOOST;
   const holdingsCapped = holdingsWhale <= HOLDINGS_MAX_BOOST;
