@@ -210,9 +210,9 @@ function ScoutSwapDialog({ open, onClose }: { open: boolean; onClose: () => void
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="dialog-swap-scout">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-swap-scout">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md mx-4 bg-background border border-foreground/10 rounded-lg shadow-xl">
+      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
         <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Buy $SCOUT</h3>
           <button
@@ -637,27 +637,27 @@ export default function ScoutPage() {
   return (
     <div className="min-h-screen bg-background relative" style={{ zIndex: 1 }}>
       <header className="border-b border-foreground/10">
-        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <a href="/" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-back-home">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <a href="/" className="text-muted-foreground hover:text-foreground transition-colors shrink-0" data-testid="link-back-home">
               <ArrowLeft className="h-4 w-4" />
             </a>
-            <span className="font-mono text-sm font-medium tracking-tight">BuilderScout</span>
-            <span className="text-foreground/20 font-mono">|</span>
-            <span className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground">$SCOUT Analytics</span>
+            <span className="font-mono text-sm font-medium tracking-tight shrink-0">BuilderScout</span>
+            <span className="text-foreground/20 font-mono hidden sm:inline">|</span>
+            <span className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground hidden sm:inline">$SCOUT Analytics</span>
             <DataFreshness dataUpdatedAt={dataUpdatedAt} />
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               onClick={() => setSwapOpen(true)}
-              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono uppercase tracking-[0.1em] rounded transition-colors"
+              className="px-2 sm:px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] sm:text-xs font-mono uppercase tracking-[0.1em] rounded transition-colors"
               data-testid="button-buy-scout"
             >
               Buy $SCOUT
             </button>
             <a
               href="/market"
-              className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+              className="font-mono text-[10px] sm:text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
               data-testid="link-market"
             >
               Market
@@ -666,7 +666,7 @@ export default function ScoutPage() {
               href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+              className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors items-center gap-1 hidden sm:flex"
               data-testid="link-dexscreener"
             >
               DexScreener <ExternalLink className="h-3 w-3" />
@@ -676,7 +676,7 @@ export default function ScoutPage() {
       </header>
       <ScoutSwapDialog open={swapOpen} onClose={() => setSwapOpen(false)} />
 
-      <main className="max-w-4xl mx-auto px-6 py-8">
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {isLoading ? (
           <div className="space-y-6" data-testid="panel-scout-token">
             <div>

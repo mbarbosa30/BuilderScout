@@ -399,27 +399,27 @@ export default function BuilderProfilePage() {
 
   return (
     <div className="min-h-screen bg-background relative z-10">
-      <div className="max-w-5xl mx-auto px-4 py-6">
+      <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
         <button
           onClick={() => window.history.length > 1 ? window.history.back() : navigate("/market")}
-          className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground transition-colors mb-6"
+          className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground transition-colors mb-4 sm:mb-6"
           data-testid="button-back"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back
         </button>
 
-        <div className={`${CHART_BG} p-6 mb-6`} data-testid="section-builder-header">
-          <div className="flex items-start gap-5">
+        <div className={`${CHART_BG} p-4 sm:p-6 mb-4 sm:mb-6`} data-testid="section-builder-header">
+          <div className="flex items-start gap-3 sm:gap-5">
             {builder.imageUrl ? (
               <img
                 src={builder.imageUrl}
                 alt={builder.displayName}
-                className="h-20 w-20 rounded-full object-cover border-2 border-foreground/10"
+                className="h-14 w-14 sm:h-20 sm:w-20 rounded-full object-cover border-2 border-foreground/10"
                 data-testid="img-builder-avatar"
               />
             ) : (
-              <div className="h-20 w-20 rounded-full bg-emerald-500/20 flex items-center justify-center font-mono text-2xl font-bold text-emerald-500">
+              <div className="h-14 w-14 sm:h-20 sm:w-20 rounded-full bg-emerald-500/20 flex items-center justify-center font-mono text-xl sm:text-2xl font-bold text-emerald-500">
                 {builder.displayName.charAt(0)}
               </div>
             )}
@@ -546,7 +546,8 @@ export default function BuilderProfilePage() {
                 <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-3">
                   Conviction Unit Price · Pool Allocation · Market Score (30d)
                 </p>
-                <ResponsiveContainer width="100%" height={280}>
+                <div className="h-[200px] sm:h-[280px]">
+                <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={marketChartData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
                     <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: "monospace", fill: "rgba(255,255,255,0.3)" }} />
@@ -563,6 +564,7 @@ export default function BuilderProfilePage() {
                     <Line yAxisId="scout" type="monotone" dataKey="marketScore" stroke="#f59e0b" strokeWidth={2} dot={false} name="Market Score" />
                   </LineChart>
                 </ResponsiveContainer>
+                </div>
               </div>
             </div>
           )}
@@ -977,17 +979,17 @@ export default function BuilderProfilePage() {
       </div>
 
       {showLock && marketStats && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="dialog-profile-lock">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-profile-lock">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowLock(false)} />
-          <div className="relative w-full max-w-md mx-4 bg-background border border-foreground/10 rounded-lg shadow-xl">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+          <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0">
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                 <Lock className="h-4 w-4 text-emerald-500" />
                 Lock SCOUT on {builder.displayName}
               </h3>
               <button onClick={() => setShowLock(false)} className="text-muted-foreground hover:text-foreground" data-testid="button-close-profile-lock">×</button>
             </div>
-            <div className="p-4 space-y-4">
+            <div className="p-4 space-y-4 overflow-y-auto pb-[env(safe-area-inset-bottom,16px)]">
               <div className="grid grid-cols-2 gap-3">
                 <div className={`${CHART_BG} p-3`}>
                   <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Unit Price</p>
@@ -1065,29 +1067,29 @@ export default function BuilderProfilePage() {
       )}
 
       {showUnlock && myPosition && marketStats && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="dialog-profile-unlock">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-profile-unlock">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowUnlock(false)} />
-          <div className="relative w-full max-w-md mx-4 bg-background border border-foreground/10 rounded-lg shadow-xl">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
+          <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0">
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                 <Unlock className="h-4 w-4 text-amber-500" />
                 Unlock from {builder.displayName}
               </h3>
               <button onClick={() => setShowUnlock(false)} className="text-muted-foreground hover:text-foreground" data-testid="button-close-profile-unlock">×</button>
             </div>
-            <div className="p-4 space-y-4">
-              <div className="grid grid-cols-3 gap-3">
-                <div className={`${CHART_BG} p-3`}>
-                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Your Units</p>
-                  <p className="font-mono text-sm font-semibold">{myPosition.position.shares.toFixed(2)}</p>
+            <div className="p-4 space-y-4 overflow-y-auto pb-[env(safe-area-inset-bottom,16px)]">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                <div className={`${CHART_BG} p-2 sm:p-3`}>
+                  <p className="font-mono text-[9px] sm:text-[10px] text-muted-foreground/60 uppercase">Your Units</p>
+                  <p className="font-mono text-xs sm:text-sm font-semibold">{myPosition.position.shares.toFixed(2)}</p>
                 </div>
-                <div className={`${CHART_BG} p-3`}>
-                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Value</p>
-                  <p className="font-mono text-sm font-semibold">{myPosition.currentValue.toFixed(2)}</p>
+                <div className={`${CHART_BG} p-2 sm:p-3`}>
+                  <p className="font-mono text-[9px] sm:text-[10px] text-muted-foreground/60 uppercase">Value</p>
+                  <p className="font-mono text-xs sm:text-sm font-semibold">{myPosition.currentValue.toFixed(2)}</p>
                 </div>
-                <div className={`${CHART_BG} p-3`}>
-                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">P&L</p>
-                  <p className={`font-mono text-sm font-semibold ${myPosition.pnl >= 0 ? "text-green-500" : "text-red-500"}`}>
+                <div className={`${CHART_BG} p-2 sm:p-3`}>
+                  <p className="font-mono text-[9px] sm:text-[10px] text-muted-foreground/60 uppercase">P&L</p>
+                  <p className={`font-mono text-xs sm:text-sm font-semibold truncate ${myPosition.pnl >= 0 ? "text-green-500" : "text-red-500"}`}>
                     {myPosition.pnl >= 0 ? "+" : ""}{myPosition.pnl.toFixed(2)}
                   </p>
                 </div>
