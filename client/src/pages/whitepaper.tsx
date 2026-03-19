@@ -13,7 +13,7 @@ const SECTIONS = [
   { id: "score-boosts", label: "Score Influence" },
   { id: "tokenomics", label: "Tokenomics & Fees" },
   { id: "flywheel", label: "Economic Flywheel" },
-  { id: "builder-alignment", label: "Builder Alignment" },
+  { id: "builder-alignment", label: "Builder & Backer Alignment" },
   { id: "analytics", label: "Predictive Analytics" },
   { id: "index", label: "$SCOUT as Index" },
   { id: "builder-codes", label: "Builder Codes" },
@@ -122,6 +122,9 @@ export default function WhitepaperPage() {
                 </p>
                 <p>
                   The result is a market where only genuine, sustained conviction survives. Builders earn sustainable income tied to quality — not speculation. Holders benefit from natural deflation. And the ecosystem gains a transparent, market-driven signal of builder value.
+                </p>
+                <p>
+                  Every lock is simultaneously a grant, an investment, and a vote of influence. Backers directly fund builder income through the 1% lock fee, gain upside exposure through zero-sum pool dynamics that reward early conviction in improving builders, and actively shape builder rankings — each lock raises the builder's score through the Lock Activity Boost (up to +10 points). Builders and backers win together when conviction grows.
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
                   <div className="border border-foreground/10 p-4" data-testid="stat-wp-chain">
@@ -523,9 +526,9 @@ export default function WhitepaperPage() {
                 </div>
               </SectionAnchor>
 
-              <SectionAnchor id="builder-alignment" icon={<Users className="h-4 w-4" />} title="Builder Incentive Alignment">
+              <SectionAnchor id="builder-alignment" icon={<Users className="h-4 w-4" />} title="Builder & Backer Incentive Alignment">
                 <p className="text-foreground font-medium">
-                  Fees flow to builders based on conviction, not speculation. This creates sustainable income tied to quality.
+                  Locking $SCOUT creates a three-way benefit: builders earn income, backers gain upside exposure, and conviction directly shapes builder rankings.
                 </p>
                 <p>
                   Traditional token models pay builders through allocations that they sell into the market — misaligning incentives. BuilderScout flips this: builders earn income continuously from the conviction of their backers. The more people lock $SCOUT on a builder, the more income that builder generates.
@@ -551,6 +554,39 @@ export default function WhitepaperPage() {
                     </div>
                   </div>
                 </div>
+
+                <p className="text-foreground font-medium">
+                  Backers aren't passive — locking $SCOUT gives them direct support, upside exposure, and score influence.
+                </p>
+                <p>
+                  Backing a builder isn't charity and it isn't speculation. It's an aligned economic action where the backer supports the builder's work, gains exposure to their improvement trajectory, and directly influences their market position. The system is designed so that when builders ship, both sides win.
+                </p>
+
+                <div className="border border-foreground/10 p-6 space-y-4" data-testid="diagram-wp-backer-value">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">What Each Side Gets</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 font-mono text-sm">
+                    <div className="space-y-3">
+                      <p className="text-emerald-500 font-medium">What builders get</p>
+                      <div className="space-y-2 text-xs text-muted-foreground">
+                        <p>1% fee income on every lock — scales with community belief</p>
+                        <p>Score boost from lock activity — up to +10 points</p>
+                        <p>Market signal of quality — sustained conviction validates their work</p>
+                      </div>
+                    </div>
+                    <div className="space-y-3">
+                      <p className="text-primary font-medium">What backers get</p>
+                      <div className="space-y-2 text-xs text-muted-foreground">
+                        <p>Upside exposure — if the builder improves, conviction units gain value through zero-sum redistribution</p>
+                        <p>Score influence — each lock raises the builder's score via Lock Activity Boost, improving their pool share</p>
+                        <p>Early-mover advantage — locking before scores rise means cheaper units and greater upside</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <p>
+                  This creates a reinforcing loop: backers lock $SCOUT on builders they believe in, which boosts the builder's score, which increases their pool share, which makes the backer's position more valuable — all while the builder earns fee income to sustain their work. The only way to profit as a backer is to identify builders who will keep improving. The only way to earn as a builder is to keep shipping.
+                </p>
               </SectionAnchor>
 
               <SectionAnchor id="analytics" icon={<BarChart3 className="h-4 w-4" />} title="Predictive Analytics Layer">
