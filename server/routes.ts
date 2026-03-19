@@ -1,11 +1,11 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema, builders as buildersTable } from "@shared/schema";
+import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema, builders as buildersTable, marketTransactions } from "@shared/schema";
 import { users } from "@shared/models/auth";
 import { z } from "zod";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, desc, and, sql } from "drizzle-orm";
 import OpenAI from "openai";
 import { isAuthenticated, isAdmin } from "./auth";
 import rateLimit from "express-rate-limit";
@@ -3145,6 +3145,50 @@ export async function registerRoutes(
       res.json(transactions);
     } catch (err: unknown) {
       res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get transactions") });
+    }
+  });
+
+  app.get("/api/market/builder-transactions/:builderId", async (req, res) => {
+    try {
+      const builderId = parseInt(req.params.builderId);
+      if (isNaN(builderId)) return res.status(400).json({ error: "Invalid builder ID" });
+      const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
+      const transactions = await db
+        .select({
+          id: marketTransactions.id,
+          type: marketTransactions.type,
+          scoutAmount: marketTransactions.scoutAmount,
+          shares: marketTransactions.shares,
+          pricePerShare: marketTransactions.pricePerShare,
+          builderFee: marketTransactions.builderFee,
+          burnAmount: marketTransactions.burnAmount,
+          createdAt: marketTransactions.createdAt,
+        })
+        .from(marketTransactions)
+        .where(eq(marketTransactions.builderId, builderId))
+        .orderBy(desc(marketTransactions.createdAt))
+        .limit(limit);
+
+      const [feeRow] = await db.select({
+        totalFees: sql<number>`COALESCE(SUM(${marketTransactions.builderFee}), 0)`,
+      }).from(marketTransactions)
+        .where(and(
+          eq(marketTransactions.builderId, builderId),
+          sql`${marketTransactions.builderFee} > 0`
+        ));
+
+      const [countRow] = await db.select({
+        total: sql<number>`COUNT(*)`,
+      }).from(marketTransactions)
+        .where(eq(marketTransactions.builderId, builderId));
+
+      res.json({
+        transactions,
+        totalFeeIncome: Number(feeRow?.totalFees ?? 0),
+        totalTransactions: Number(countRow?.total ?? 0),
+      });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get builder transactions") });
     }
   });
 

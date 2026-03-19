@@ -293,6 +293,24 @@ export default function BuilderProfilePage() {
 
   const myPosition = positions?.find(p => p.position.builderId === Number(builderId));
 
+  const { data: builderTxData } = useQuery<{
+    transactions: Array<{
+      id: number;
+      type: string;
+      scoutAmount: number;
+      shares: number;
+      pricePerShare: number;
+      builderFee: number;
+      burnAmount: number;
+      createdAt: string;
+    }>;
+    totalFeeIncome: number;
+    totalTransactions: number;
+  }>({
+    queryKey: [`/api/market/builder-transactions/${builderId}`],
+    enabled: !!builderId,
+  });
+
   const lockMutation = useMutation({
     mutationFn: (d: { builderId: number; amount: number }) =>
       apiRequest("POST", "/api/market/lock", d),
@@ -300,6 +318,7 @@ export default function BuilderProfilePage() {
       queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
       queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] });
       queryClient.invalidateQueries({ queryKey: [`/api/public/builders/${builderId}/profile`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/market/builder-transactions/${builderId}`] });
       setShowLock(false);
       setLockAmount("");
       toast({ title: "Locked successfully", description: "Your SCOUT has been locked on this builder." });
@@ -317,6 +336,7 @@ export default function BuilderProfilePage() {
       queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
       queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] });
       queryClient.invalidateQueries({ queryKey: [`/api/public/builders/${builderId}/profile`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/market/builder-transactions/${builderId}`] });
       setShowUnlock(false);
       setUnlockShares("");
       toast({ title: "Unlocked successfully", description: "Your conviction units have been sold." });
@@ -747,6 +767,60 @@ export default function BuilderProfilePage() {
             >
               View Conviction Market <ChevronRight className="h-3 w-3" />
             </button>
+          </div>
+        )}
+
+        {builderTxData && (builderTxData.totalTransactions > 0 || builderTxData.totalFeeIncome > 0) && (
+          <div className="mb-6" data-testid="section-financials">
+            <div className="flex items-center gap-2 mb-3">
+              <BarChart3 className="h-4 w-4 text-primary" />
+              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Financials</h3>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
+              <div className={`${CHART_BG} p-3`}>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Total Locked</p>
+                <p className="font-mono text-lg font-semibold" data-testid="text-fin-locked">{formatNum(marketStats?.totalScoutLocked ?? 0)} SCOUT</p>
+              </div>
+              <div className={`${CHART_BG} p-3`}>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Fee Income</p>
+                <p className="font-mono text-lg font-semibold text-emerald-500" data-testid="text-fin-fees">{builderTxData.totalFeeIncome.toFixed(2)} SCOUT</p>
+              </div>
+              <div className={`${CHART_BG} p-3`}>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Transactions</p>
+                <p className="font-mono text-lg font-semibold" data-testid="text-fin-tx-count">{builderTxData.totalTransactions}</p>
+              </div>
+            </div>
+            {builderTxData.transactions.length > 0 && (
+              <div className={`${CHART_BG} overflow-hidden`}>
+                <table className="w-full text-xs font-mono" data-testid="table-builder-transactions">
+                  <thead>
+                    <tr className="border-b border-foreground/8">
+                      <th className="text-left py-2 px-3 text-muted-foreground/60 uppercase tracking-[0.12em] text-[10px]">Date</th>
+                      <th className="text-left py-2 px-3 text-muted-foreground/60 uppercase tracking-[0.12em] text-[10px]">Type</th>
+                      <th className="text-right py-2 px-3 text-muted-foreground/60 uppercase tracking-[0.12em] text-[10px]">Amount</th>
+                      <th className="text-right py-2 px-3 text-muted-foreground/60 uppercase tracking-[0.12em] text-[10px] hidden sm:table-cell">Units</th>
+                      <th className="text-right py-2 px-3 text-muted-foreground/60 uppercase tracking-[0.12em] text-[10px] hidden sm:table-cell">Price</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {builderTxData.transactions.map((tx) => (
+                      <tr key={tx.id} className="border-b border-foreground/5 last:border-0" data-testid={`row-tx-${tx.id}`}>
+                        <td className="py-2 px-3 text-muted-foreground/80">{new Date(tx.createdAt).toLocaleDateString()}</td>
+                        <td className="py-2 px-3">
+                          <span className={`inline-flex items-center gap-1 ${tx.type === "lock" ? "text-emerald-500" : "text-red-400"}`}>
+                            {tx.type === "lock" ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                            {tx.type === "lock" ? "Buy" : "Sell"}
+                          </span>
+                        </td>
+                        <td className="py-2 px-3 text-right">{formatNum(tx.scoutAmount)}</td>
+                        <td className="py-2 px-3 text-right text-muted-foreground/60 hidden sm:table-cell">{tx.shares.toFixed(2)}</td>
+                        <td className="py-2 px-3 text-right text-muted-foreground/60 hidden sm:table-cell">{tx.pricePerShare.toFixed(4)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
 

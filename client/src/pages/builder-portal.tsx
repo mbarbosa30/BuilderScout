@@ -1502,7 +1502,7 @@ export default function BuilderPortal() {
 
   const navItems: Array<{ key: "dashboard" | "profile" | "projects" | "market" | "community" | "assistant" | "settings" | "status"; label: string; icon: typeof User; badge?: number }> = [
     { key: "dashboard", label: "Dashboard", icon: User },
-    { key: "profile", label: "Profile", icon: Edit3 },
+    { key: "profile", label: "Account", icon: Edit3 },
     { key: "status", label: "Status", icon: Activity },
     { key: "projects", label: "Projects", icon: FolderOpen },
     { key: "market", label: "Exposure", icon: LineChart },
