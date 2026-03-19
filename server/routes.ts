@@ -3360,6 +3360,8 @@ export async function registerRoutes(
         radarAssessment = null;
       }
 
+      const storedAgents = builder.selfclawAgents as { agentCount: number; agents: Array<{ agentName: string; verified: boolean; poc: { totalScore: number; grade: string } | null }> } | null;
+
       res.json({
         builder: {
           id: builder.id,
@@ -3396,6 +3398,7 @@ export async function registerRoutes(
         })),
         radar: radarAssessment,
         recentActivity: recentActivity.slice(0, 15),
+        agents: storedAgents && storedAgents.agentCount > 0 ? storedAgents : null,
       });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to get builder profile";

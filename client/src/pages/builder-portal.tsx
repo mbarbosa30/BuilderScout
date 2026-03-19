@@ -65,6 +65,17 @@ import {
   Tag,
 } from "lucide-react";
 
+function InfoTip({ text }: { text: string }) {
+  return (
+    <span className="relative group cursor-help" data-testid="info-tip">
+      <Info className="h-3 w-3 text-muted-foreground/30 hover:text-muted-foreground/60 transition-colors inline" />
+      <span className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1.5 bg-popover border border-border text-popover-foreground text-[10px] font-sans font-normal normal-case tracking-normal rounded shadow-lg w-48 text-center opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity whitespace-normal">
+        {text}
+      </span>
+    </span>
+  );
+}
+
 interface BuilderProfile {
   id: number;
   talentId: string;
@@ -2727,8 +2738,9 @@ export default function BuilderPortal() {
                       <div className="border border-border bg-background/50 p-3" data-testid="score-card-market">
                         <div className="flex items-center gap-2 mb-1">
                           <TrendingUp className="h-3.5 w-3.5 text-emerald-500/70" />
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">
-                            {marketStats?.normalizedScore && marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"}
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">
+                            {marketStats?.normalizedScore && marketStats.normalizedScore > 0 ? "Market Scr" : "Reputation"}
+                            <InfoTip text="Conviction market score based on SCOUT locked and normalized pool share." />
                           </p>
                         </div>
                         <p className="font-mono text-lg font-semibold" data-testid="text-market-score">
@@ -2743,7 +2755,7 @@ export default function BuilderPortal() {
                       <div className="border border-border bg-background/50 p-3" data-testid="score-card-bqi">
                         <div className="flex items-center gap-2 mb-1">
                           <BarChart3 className="h-3.5 w-3.5 text-emerald-500/70" />
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">BQI</p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">BQI <InfoTip text="Builder Quality Index — composite score measuring code, social, onchain, and community dimensions." /></p>
                         </div>
                         <div className="flex items-center gap-2">
                           {snapshotsLoading && !statusData ? (
@@ -2763,10 +2775,17 @@ export default function BuilderPortal() {
                         </div>
                         <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">{statusData?.archetype ?? latestSnapshot?.archetype ?? "Builder Quality Index"}</p>
                       </div>
-                      <div className="border border-border bg-background/50 p-3" data-testid="score-card-radar">
+                      <div className="border border-border bg-background/50 p-3 relative" data-testid="score-card-radar">
+                        {radarData && (
+                          <span className={`absolute top-2 right-2 h-2 w-2 rounded-full ${
+                            radarData.confidence === "high" ? "bg-green-500" :
+                            radarData.confidence === "medium" ? "bg-yellow-500" :
+                            "bg-gray-500"
+                          }`} title={`${radarData.confidence} confidence`} />
+                        )}
                         <div className="flex items-center gap-2 mb-1">
                           <Target className="h-3.5 w-3.5 text-emerald-500/70" />
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Radar</p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">Radar <InfoTip text="Predictive assessment combining current strength, trajectory momentum, early signals, and consistency." /></p>
                         </div>
                         {radarLoading ? (
                           <div className="h-7 w-12 bg-muted animate-pulse mt-1" />
@@ -2775,7 +2794,7 @@ export default function BuilderPortal() {
                             <p className="font-mono text-lg font-semibold" data-testid="text-radar-score">{radarData?.radarScore ?? "—"}</p>
                             {radarData && (
                               <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
-                                {radarData.confidence} · {radarData.highPotential ? "High Potential" : "Standard"}
+                                {radarData.highPotential ? "High Potential" : "Standard"}
                               </p>
                             )}
                           </>
@@ -2784,7 +2803,7 @@ export default function BuilderPortal() {
                       <div className="border border-border bg-background/50 p-3" data-testid="score-card-talent">
                         <div className="flex items-center gap-2 mb-1">
                           <Star className="h-3.5 w-3.5 text-emerald-500/70" />
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Talent</p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">Talent <InfoTip text="Reputation score from Talent Protocol based on onchain credentials and social presence." /></p>
                         </div>
                         <div className="flex items-center gap-2">
                           <p className="font-mono text-lg font-semibold" data-testid="text-talent-score">{profile.score ?? "—"}</p>
@@ -2799,7 +2818,7 @@ export default function BuilderPortal() {
                       <div className="border border-border bg-background/50 p-3" data-testid="score-card-predictive">
                         <div className="flex items-center gap-2 mb-1">
                           <Sparkles className="h-3.5 w-3.5 text-emerald-500/70" />
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Predictive</p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">Predictive <InfoTip text="AI-predicted success likelihood based on trajectory, momentum, and early signals." /></p>
                         </div>
                         <p className="font-mono text-lg font-semibold" data-testid="text-predictive-score">{statusData?.predictiveScore ?? "—"}</p>
                         <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Success likelihood</p>
@@ -4344,7 +4363,7 @@ export default function BuilderPortal() {
                   <p className="font-mono text-lg font-semibold">{portalLockTarget.sharePrice.toFixed(4)}</p>
                 </div>
                 <div className="bg-foreground/[0.02] border border-foreground/8 p-3">
-                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Market Score</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Market Scr</p>
                   <p className="font-mono text-lg font-semibold">{portalLockTarget.normalizedScore.toFixed(1)}</p>
                 </div>
               </div>

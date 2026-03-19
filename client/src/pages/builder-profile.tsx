@@ -8,7 +8,7 @@ import { PublicNav, PublicFooter } from "@/components/public-nav";
 import {
   ArrowLeft, ExternalLink, Shield, Code, Globe, TrendingUp,
   TrendingDown, Users, Lock, Unlock, BarChart3, Zap, Award, Star,
-  Github, ChevronRight, Activity, Flame, Heart,
+  Github, ChevronRight, Activity, Flame, Heart, Info, Bot, Sparkles,
 } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, ResponsiveContainer,
@@ -92,6 +92,14 @@ interface BuilderProfileData {
     description: string;
     date: string;
   }>;
+  agents: {
+    agentCount: number;
+    agents: Array<{
+      agentName: string;
+      verified: boolean;
+      poc: { totalScore: number; grade: string } | null;
+    }>;
+  } | null;
 }
 
 interface MarketScoreHistoryEntry {
@@ -105,6 +113,17 @@ interface MarketScoreHistoryEntry {
 }
 
 const CHART_BG = "bg-foreground/[0.02] border border-foreground/8";
+
+function InfoTip({ text }: { text: string }) {
+  return (
+    <span className="relative group cursor-help" data-testid="info-tip">
+      <Info className="h-3 w-3 text-muted-foreground/30 hover:text-muted-foreground/60 transition-colors inline" />
+      <span className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1.5 bg-popover border border-border text-popover-foreground text-[10px] font-sans font-normal normal-case tracking-normal rounded shadow-lg w-48 text-center opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity whitespace-normal">
+        {text}
+      </span>
+    </span>
+  );
+}
 
 function formatUsd(v: number | null | undefined): string {
   if (v == null || isNaN(v)) return "$0";
@@ -527,12 +546,20 @@ export default function BuilderProfilePage() {
               </div>
             </div>
             <div className="text-right shrink-0">
-              {builder.score != null && (
+              {radar ? (
+                <div data-testid="text-predictive-header">
+                  <p className="font-mono text-3xl font-bold text-emerald-500">{radar.radarScore.toFixed(0)}</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Success Likelihood</p>
+                  {radar.highPotential && (
+                    <span className="font-mono text-[9px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500 mt-1 inline-block">High Potential</span>
+                  )}
+                </div>
+              ) : builder.score != null ? (
                 <div data-testid="text-talent-score">
                   <p className="font-mono text-3xl font-bold text-emerald-500">{builder.score}</p>
                   <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Talent Score</p>
                 </div>
-              )}
+              ) : null}
               {builder.rankPosition != null && (
                 <p className="font-mono text-xs text-muted-foreground/50 mt-1" data-testid="text-rank">
                   Rank #{builder.rankPosition}
@@ -544,35 +571,59 @@ export default function BuilderProfilePage() {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6" data-testid="section-score-cards">
           <div className={`${CHART_BG} p-3`}>
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Talent Score</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
+              Talent Score <InfoTip text="Reputation score from Talent Protocol based on onchain credentials and social presence." />
+            </p>
             <p className="font-mono text-xl font-semibold" data-testid="text-score-talent">{builder.score ?? "—"}</p>
           </div>
           <div className={`${CHART_BG} p-3`}>
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">BQI</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
+              BQI <InfoTip text="Builder Quality Index — composite score measuring code, social, onchain, and community dimensions." />
+            </p>
             <p className="font-mono text-xl font-semibold" data-testid="text-score-bqi">{latestSnapshot?.bqiScore ?? "—"}</p>
+            {latestSnapshot?.archetype && (
+              <p className="font-mono text-[10px] mt-0.5" style={{ color: archetypeColor }}>{latestSnapshot.archetype}</p>
+            )}
           </div>
           {radar && (
-            <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Radar Score</p>
-              <div className="flex items-baseline gap-2">
-                <p className="font-mono text-xl font-semibold" data-testid="text-score-radar">{radar.radarScore.toFixed(0)}</p>
-                <span className={`font-mono text-[10px] px-1.5 py-0.5 rounded ${
-                  radar.confidence === "high" ? "bg-green-500/10 text-green-500" :
-                  radar.confidence === "medium" ? "bg-yellow-500/10 text-yellow-500" :
-                  "bg-gray-500/10 text-gray-500"
-                }`}>{radar.confidence}</span>
-              </div>
+            <div className={`${CHART_BG} p-3 relative`}>
+              <span className={`absolute top-2 right-2 h-2 w-2 rounded-full ${
+                radar.confidence === "high" ? "bg-green-500" :
+                radar.confidence === "medium" ? "bg-yellow-500" :
+                "bg-gray-500"
+              }`} title={`${radar.confidence} confidence`} />
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
+                Radar <InfoTip text="Predictive assessment combining current strength, trajectory momentum, early signals, and consistency." />
+              </p>
+              <p className="font-mono text-xl font-semibold" data-testid="text-score-radar">{radar.radarScore.toFixed(0)}</p>
+              {radar.highPotential && (
+                <p className="font-mono text-[10px] text-emerald-500 mt-0.5">High Potential</p>
+              )}
             </div>
           )}
           <div className={`${CHART_BG} p-3`}>
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">
-              {marketStats && marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"}
-            </p>
-            <p className="font-mono text-xl font-semibold text-emerald-500" data-testid="text-score-market">
-              {marketStats && marketStats.normalizedScore > 0
-                ? marketStats.normalizedScore.toFixed(1)
-                : (latestSnapshot?.bqiScore ?? radar?.radarScore?.toFixed(0) ?? builder.score ?? "—")}
-            </p>
+            {data.agents && data.agents.agentCount > 0 ? (
+              <>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
+                  <Bot className="h-3 w-3 text-emerald-500/70 inline" /> Agents <InfoTip text="AI agents registered via SelfClaw with Proof of Contribution scores." />
+                </p>
+                <p className="font-mono text-xl font-semibold" data-testid="text-score-agents">{data.agents.agentCount}</p>
+                <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
+                  {data.agents.agents.filter(a => a.verified).length} verified
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
+                  {marketStats && marketStats.normalizedScore > 0 ? "Market Scr" : "Reputation"} <InfoTip text="Conviction market score based on SCOUT locked and normalized pool share." />
+                </p>
+                <p className="font-mono text-xl font-semibold text-emerald-500" data-testid="text-score-market">
+                  {marketStats && marketStats.normalizedScore > 0
+                    ? marketStats.normalizedScore.toFixed(1)
+                    : (latestSnapshot?.bqiScore ?? radar?.radarScore?.toFixed(0) ?? builder.score ?? "—")}
+                </p>
+              </>
+            )}
           </div>
         </div>
 
