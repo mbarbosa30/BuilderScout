@@ -771,20 +771,20 @@ export default function BuilderProfilePage() {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Pool Allocation</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">Pool Allocation <InfoTip text="SCOUT locked on this builder in the global conviction pool." /></p>
                 <p className="font-mono text-lg font-semibold" data-testid="text-market-locked">{formatNum(marketStats.totalScoutLocked)} SCOUT</p>
               </div>
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Conviction Unit Price</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">Unit Price <InfoTip text="Cost per conviction unit — rises when more SCOUT is locked on this builder." /></p>
                 <p className="font-mono text-lg font-semibold" data-testid="text-market-share-price">{marketStats.sharePrice.toFixed(4)}</p>
               </div>
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Backers</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">Backers <InfoTip text="Number of scouts who have locked SCOUT on this builder." /></p>
                 <p className="font-mono text-lg font-semibold" data-testid="text-market-backers">{marketStats.backersCount}</p>
               </div>
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">
-                  {marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"}
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
+                  {marketStats.normalizedScore > 0 ? "Market Scr" : "Reputation"} <InfoTip text="Blended conviction score combining market activity and builder reputation." />
                 </p>
                 <p className="font-mono text-lg font-semibold text-emerald-500" data-testid="text-market-score-value">
                   {marketStats.normalizedScore > 0
@@ -829,15 +829,15 @@ export default function BuilderProfilePage() {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Total Locked</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">Total Locked <InfoTip text="Total SCOUT currently locked on this builder in the conviction pool." /></p>
                 <p className="font-mono text-lg font-semibold" data-testid="text-fin-locked">{formatNum(marketStats?.totalScoutLocked ?? 0)} SCOUT</p>
               </div>
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Fee Income</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">Fee Income <InfoTip text="Total 1% builder fees earned from scouts locking SCOUT on this builder." /></p>
                 <p className="font-mono text-lg font-semibold text-emerald-500" data-testid="text-fin-fees">{builderTxData.totalFeeIncome.toFixed(2)} SCOUT</p>
               </div>
               <div className={`${CHART_BG} p-3`}>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Transactions</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">Transactions <InfoTip text="Total number of lock and unlock transactions on this builder." /></p>
                 <p className="font-mono text-lg font-semibold" data-testid="text-fin-tx-count">{builderTxData.totalTransactions}</p>
               </div>
             </div>
@@ -1153,12 +1153,12 @@ export default function BuilderProfilePage() {
             <div className="p-4 space-y-4 overflow-y-auto pb-[env(safe-area-inset-bottom,16px)]">
               <div className="grid grid-cols-2 gap-3">
                 <div className={`${CHART_BG} p-3`}>
-                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Unit Price</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">Unit Price <InfoTip text="Cost per conviction unit — rises when more SCOUT is locked on this builder." /></p>
                   <p className="font-mono text-lg font-semibold">{marketStats.sharePrice.toFixed(4)}</p>
                 </div>
                 <div className={`${CHART_BG} p-3`}>
-                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">
-                    {marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"}
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">
+                    {marketStats.normalizedScore > 0 ? "Market Scr" : "Reputation"} <InfoTip text="Blended conviction score combining market activity and builder reputation." />
                   </p>
                   <p className="font-mono text-lg font-semibold">
                     {marketStats.normalizedScore > 0

@@ -18,7 +18,7 @@ import {
   BarChart3, Users, Trophy, Wallet, ChevronDown, ChevronUp, ArrowUpDown,
   Flame, Target, ArrowUpRight, ArrowDownRight, Zap,
   Download, Upload, ExternalLink, Clock, CheckCircle2, XCircle, Loader2,
-  Compass,
+  Compass, Info,
 } from "lucide-react";
 import { useAccount, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
 import { parseUnits, type Address } from "viem";
@@ -170,14 +170,40 @@ function formatDate(ts: string): string {
 const CHART_BG = "bg-card border border-border";
 const PRIMARY_HEX = "hsl(var(--primary))";
 
+function InfoTip({ text }: { text: string }) {
+  return (
+    <span className="relative group cursor-help" data-testid="info-tip">
+      <Info className="h-3 w-3 text-muted-foreground/30 hover:text-muted-foreground/60 transition-colors inline" />
+      <span className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1.5 bg-popover border border-border text-popover-foreground text-[10px] font-sans font-normal normal-case tracking-normal rounded shadow-lg w-48 text-center opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity whitespace-normal">
+        {text}
+      </span>
+    </span>
+  );
+}
+
+const STAT_TIPS: Record<string, string> = {
+  "Global Pool": "Total SCOUT tokens locked across all builders in the conviction market.",
+  "Active Builders": "Number of builders with SCOUT locked on them in the market.",
+  "Total Positions": "Total open backing positions across all scouts and builders.",
+  "Your Portfolio": "Combined value of all your conviction positions at current prices.",
+  "24h Volume": "Total SCOUT traded (locked + unlocked) in the last 24 hours.",
+  "Builder Fees": "Total 1% lock fees distributed to builders since launch.",
+  "SCOUT Burned": "Total SCOUT permanently removed from supply via 1% unlock burn.",
+  "Total Value": "Combined value of all your conviction positions at current unit prices.",
+  "Total P&L": "Profit or loss across all your positions since entry.",
+  "Positions": "Number of distinct builder positions you hold.",
+};
+
 function StatCard({ label, value, sub, icon: Icon, trend }: {
   label: string; value: string; sub?: string; icon?: any; trend?: number | null;
 }) {
+  const tip = STAT_TIPS[label];
   return (
     <div className={`${CHART_BG} p-4`}>
       <div className="flex items-center gap-2 mb-1">
         {Icon && <Icon className="h-4 w-4 text-primary" />}
         <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">{label}</p>
+        {tip && <InfoTip text={tip} />}
       </div>
       <div className="flex items-baseline gap-2 min-w-0">
         <p className="font-mono text-xl truncate">
@@ -228,11 +254,11 @@ function LockDialog({ builder, onClose, onLock, isPending, error }: {
         <div className="p-4 space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Unit Price</p>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">Unit Price <InfoTip text="Cost per conviction unit — rises when more SCOUT is locked on this builder." /></p>
               <p className="font-mono text-lg font-semibold">{builder.stats.sharePrice.toFixed(4)}</p>
             </div>
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Market Score</p>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">Market Scr <InfoTip text="Blended conviction score combining market activity and builder reputation." /></p>
               <p className="font-mono text-lg font-semibold">{builder.stats.normalizedScore.toFixed(1)}</p>
             </div>
           </div>
@@ -329,7 +355,7 @@ function UnlockDialog({ position, onClose, onUnlock, isPending, error }: {
         <div className="p-4 space-y-4">
           <div className="grid grid-cols-3 gap-3">
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Your Conviction Units</p>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">Conviction Units <InfoTip text="Your share of this builder's pool — value changes as their score changes." /></p>
               <p className="font-mono text-sm font-semibold">{position.position.shares.toFixed(2)}</p>
             </div>
             <div className={`${CHART_BG} p-3`}>
@@ -337,7 +363,7 @@ function UnlockDialog({ position, onClose, onUnlock, isPending, error }: {
               <p className="font-mono text-sm font-semibold">{position.currentValue.toFixed(2)}</p>
             </div>
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">P&L</p>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">P&L <InfoTip text="Profit or loss — the difference between current value and what you locked." /></p>
               <p className={`font-mono text-sm font-semibold ${position.pnl >= 0 ? "text-green-500" : "text-red-500"}`}>
                 {position.pnl >= 0 ? "+" : ""}{position.pnl.toFixed(2)}
               </p>
@@ -471,7 +497,7 @@ function ScoutFlowView({ overview }: { overview: MarketOverview | undefined }) {
       <div className={`${CHART_BG} p-3 sm:p-4`}>
         <div className="flex items-center gap-2 mb-3">
           <ArrowUpRight className="h-4 w-4 text-green-500" />
-          <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground/60">Top Gainers</p>
+          <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground/60 flex items-center gap-1.5">Top Gainers <InfoTip text="Builders with the highest conviction market scores right now." /></p>
         </div>
         <div className="space-y-2">
           {overview.topGainers.map((g, i) => (
@@ -486,7 +512,7 @@ function ScoutFlowView({ overview }: { overview: MarketOverview | undefined }) {
       <div className={`${CHART_BG} p-3 sm:p-4`}>
         <div className="flex items-center gap-2 mb-3">
           <ArrowDownRight className="h-4 w-4 text-red-500" />
-          <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground/60">Lowest Ranked</p>
+          <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground/60 flex items-center gap-1.5">Lowest Ranked <InfoTip text="Builders with the lowest conviction market scores — potential undervalued opportunities." /></p>
         </div>
         <div className="space-y-2">
           {overview.topLosers.map((g, i) => (
@@ -521,7 +547,7 @@ function DivergenceTable({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
     <div className={`${CHART_BG} p-4`}>
       <div className="flex items-center gap-2 mb-3">
         <Target className="h-4 w-4 text-purple-500" />
-        <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground/60">Market vs Machine Divergence</p>
+        <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground/60 flex items-center gap-1.5">Market vs Machine Divergence <InfoTip text="Shows where market conviction differs from algorithm-based scores — signals potential mispricing." /></p>
       </div>
       <div className="space-y-2">
         <div className="grid grid-cols-4 gap-2 font-mono text-[10px] text-muted-foreground/50 uppercase pb-1 border-b border-foreground/5">
@@ -1677,7 +1703,7 @@ export default function TalentMarketPage() {
             <div className={`${CHART_BG} p-4`}>
               <div className="flex items-center gap-2 mb-4">
                 <Trophy className="h-4 w-4 text-amber-500" />
-                <p className="font-mono text-xs uppercase tracking-wide font-medium">Top Scouts by P&L</p>
+                <p className="font-mono text-xs uppercase tracking-wide font-medium flex items-center gap-1.5">Top Scouts by P&L <InfoTip text="Scouts ranked by total profit or loss across all their builder positions." /></p>
               </div>
               {topScouts.length > 0 ? (
                 <div className="space-y-2">
@@ -1713,7 +1739,7 @@ export default function TalentMarketPage() {
             <div>
               <div className="flex items-center gap-2 mb-3">
                 <Flame className="h-4 w-4 text-primary" />
-                <p className="font-mono text-xs uppercase tracking-wide font-medium">Conviction Heat Map</p>
+                <p className="font-mono text-xs uppercase tracking-wide font-medium flex items-center gap-1.5">Conviction Heat Map <InfoTip text="Visual density of SCOUT locked per builder — brighter cells mean more conviction." /></p>
               </div>
               <div className={`${CHART_BG} p-4`}>
                 <HeatMapGrid leaderboard={leaderboard} />
@@ -1957,7 +1983,7 @@ export default function TalentMarketPage() {
                     <p className="font-mono text-lg font-semibold">{overview.totalPositions}</p>
                   </div>
                   <div className="border border-foreground/5 p-3" data-testid="stat-eco-burned">
-                    <p className="font-mono text-[10px] text-muted-foreground/50 uppercase">Burned</p>
+                    <p className="font-mono text-[10px] text-muted-foreground/50 uppercase flex items-center gap-1.5">Burned <InfoTip text="SCOUT permanently removed from supply via unlock fees." /></p>
                     <p className="font-mono text-lg font-semibold">{formatNum(overview.totalBurned)}</p>
                   </div>
                 </div>
@@ -2078,7 +2104,7 @@ export default function TalentMarketPage() {
               <div className={`${CHART_BG} p-4`}>
                 <div className="flex items-center gap-2 mb-3">
                   <Wallet className="h-4 w-4 text-amber-500" />
-                  <p className="font-mono text-xs uppercase tracking-wide font-medium">Builder Fee Earnings</p>
+                  <p className="font-mono text-xs uppercase tracking-wide font-medium flex items-center gap-1.5">Builder Fee Earnings <InfoTip text="1% of every lock is paid to the builder — this tracks all fees distributed." /></p>
                 </div>
                 <p className="font-mono text-[10px] text-muted-foreground/50 mb-3">1% of every lock goes directly to the builder</p>
                 <div className="space-y-2">
@@ -2113,7 +2139,7 @@ export default function TalentMarketPage() {
               <div className={`${CHART_BG} p-4`}>
                 <div className="flex items-center gap-2 mb-3">
                   <BarChart3 className="h-4 w-4 text-blue-500" />
-                  <p className="font-mono text-xs uppercase tracking-wide font-medium">Global Pool Allocation</p>
+                  <p className="font-mono text-xs uppercase tracking-wide font-medium flex items-center gap-1.5">Global Pool Allocation <InfoTip text="How the total SCOUT pool is distributed across builders." /></p>
                 </div>
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
@@ -2155,7 +2181,7 @@ export default function TalentMarketPage() {
 
             {selectedBuilder && radarData.length > 0 && (
               <div className={`${CHART_BG} p-4`}>
-                <p className="font-mono text-xs uppercase tracking-wide font-medium mb-3">Market vs Machine</p>
+                <p className="font-mono text-xs uppercase tracking-wide font-medium mb-3 flex items-center gap-1.5">Market vs Machine <InfoTip text="Radar comparison of market conviction vs algorithm-based quality metrics." /></p>
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <RadarChart data={radarData}>

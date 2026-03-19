@@ -4359,11 +4359,11 @@ export default function BuilderPortal() {
             <div className="p-4 space-y-4 overflow-y-auto pb-[env(safe-area-inset-bottom,16px)]">
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-foreground/[0.02] border border-foreground/8 p-3">
-                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Unit Price</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">Unit Price <InfoTip text="Cost per conviction unit — rises when more SCOUT is locked on this builder." /></p>
                   <p className="font-mono text-lg font-semibold">{portalLockTarget.sharePrice.toFixed(4)}</p>
                 </div>
                 <div className="bg-foreground/[0.02] border border-foreground/8 p-3">
-                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Market Scr</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">Market Scr <InfoTip text="Blended conviction score combining market activity and builder reputation." /></p>
                   <p className="font-mono text-lg font-semibold">{portalLockTarget.normalizedScore.toFixed(1)}</p>
                 </div>
               </div>
