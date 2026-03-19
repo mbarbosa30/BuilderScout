@@ -4397,7 +4397,7 @@ export default function BuilderPortal() {
                 )}
               </div>
               <div className="flex gap-2">
-                {[10, 50, 100, 500].map(v => (
+                {[500, 2000, 5000, 10000].map(v => (
                   <button key={v} onClick={() => setPortalLockAmount(String(v))} className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/10 rounded font-mono text-xs hover:bg-foreground/10 transition-colors" data-testid={`button-portal-preset-${v}`}>{v}</button>
                 ))}
               </div>

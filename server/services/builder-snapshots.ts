@@ -4,6 +4,7 @@ import { createHash } from "crypto";
 import type { Builder, InsertBuilderSnapshot } from "@shared/schema";
 import { computeBqi as sharedComputeBqi, buildPopulationArrays } from "./scoring";
 import { getUserByUsername } from "./twitter";
+import { reEnrichUnknownTokens } from "./bankr";
 
 const DEFAULT_INTERVAL_HOURS = 24;
 const SNAPSHOT_INTERVAL_MS = (parseInt(process.env.BUILDER_SNAPSHOT_INTERVAL_HOURS || String(DEFAULT_INTERVAL_HOURS)) || DEFAULT_INTERVAL_HOURS) * 60 * 60 * 1000;
@@ -145,6 +146,12 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
   const allBuilders = await getAllBuildersPaginated();
 
   await refreshXFollowers(allBuilders);
+
+  try {
+    await reEnrichUnknownTokens();
+  } catch (err: unknown) {
+    log(`Token re-enrichment failed: ${err instanceof Error ? err.message : String(err)}`, "builder-snapshots");
+  }
 
   const buildersToCapture = filterIds
     ? allBuilders.filter(b => filterIds.includes(b.id))

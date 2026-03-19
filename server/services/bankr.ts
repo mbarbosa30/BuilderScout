@@ -285,14 +285,18 @@ async function enrichTokensWithDexScreener(tokens: BankrToken[]): Promise<BankrT
         name = basePair.baseToken.name || name;
         symbol = basePair.baseToken.symbol || symbol;
       }
-    } catch {}
+    } catch (err: unknown) {
+      console.warn(`[bankr-tokens] DexScreener enrichment failed for ${token.tokenAddress}: ${err instanceof Error ? err.message : String(err)}`);
+    }
 
     if (!name || name === "Unknown Token" || !symbol) {
       try {
         const onchain = await getErc20Metadata(token.tokenAddress);
         if (onchain.name && (!name || name === "Unknown Token")) name = onchain.name;
         if (onchain.symbol && !symbol) symbol = onchain.symbol;
-      } catch {}
+      } catch (err: unknown) {
+        console.warn(`[bankr-tokens] Onchain metadata failed for ${token.tokenAddress}: ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
 
     enriched.push({
@@ -499,4 +503,69 @@ export function getPartnerInfo() {
     feeWallet: process.env.BANKR_FEE_WALLET || null,
     feeSplit: process.env.BANKR_FEE_SPLIT || "50",
   };
+}
+
+export async function reEnrichUnknownTokens(): Promise<{ total: number; enriched: number; failed: number }> {
+  const { db } = await import("../db");
+  const { builderProjects } = await import("@shared/schema");
+  const { eq, or, isNull } = await import("drizzle-orm");
+  const { getTokenPairs } = await import("./dexscreener");
+
+  const unknowns = await db.select().from(builderProjects).where(
+    or(
+      eq(builderProjects.name, "Unknown Token"),
+      isNull(builderProjects.tokenSymbol)
+    )
+  );
+
+  if (unknowns.length === 0) return { total: 0, enriched: 0, failed: 0 };
+
+  console.log(`[bankr-tokens] Re-enriching ${unknowns.length} unknown tokens`);
+  let enriched = 0;
+  let failed = 0;
+
+  for (const proj of unknowns) {
+    if (!proj.tokenAddress) { failed++; continue; }
+
+    let name: string | null = null;
+    let symbol: string | null = null;
+
+    try {
+      const pairs = await getTokenPairs(proj.tokenAddress);
+      const basePair = pairs.find(p => p.chainId === "base" && p.baseToken.address.toLowerCase() === proj.tokenAddress!.toLowerCase());
+      if (basePair) {
+        name = basePair.baseToken.name || null;
+        symbol = basePair.baseToken.symbol || null;
+      }
+    } catch (err: unknown) {
+      console.warn(`[bankr-tokens] DexScreener re-enrich failed for ${proj.tokenAddress}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+
+    if (!name || !symbol) {
+      try {
+        const onchain = await getErc20Metadata(proj.tokenAddress);
+        if (onchain.name && !name) name = onchain.name;
+        if (onchain.symbol && !symbol) symbol = onchain.symbol;
+      } catch (err: unknown) {
+        console.warn(`[bankr-tokens] Onchain re-enrich failed for ${proj.tokenAddress}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    const updates: Record<string, string> = {};
+    if (name && (proj.name === "Unknown Token" || !proj.name)) updates.name = name;
+    if (symbol && !proj.tokenSymbol) updates.tokenSymbol = symbol;
+
+    if (Object.keys(updates).length > 0) {
+      await db.update(builderProjects)
+        .set(updates)
+        .where(eq(builderProjects.id, proj.id));
+      enriched++;
+      console.log(`[bankr-tokens] Re-enriched token ${proj.tokenAddress}: ${JSON.stringify(updates)}`);
+    } else {
+      failed++;
+    }
+  }
+
+  console.log(`[bankr-tokens] Re-enrichment complete: ${enriched} enriched, ${failed} failed out of ${unknowns.length}`);
+  return { total: unknowns.length, enriched, failed };
 }

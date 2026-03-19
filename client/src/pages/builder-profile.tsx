@@ -1212,7 +1212,7 @@ export default function BuilderProfilePage() {
                 )}
               </div>
               <div className="flex gap-2">
-                {[10, 50, 100, 500].map(v => (
+                {[500, 2000, 5000, 10000].map(v => (
                   <button
                     key={v}
                     onClick={() => setLockAmount(String(v))}
