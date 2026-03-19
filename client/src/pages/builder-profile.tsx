@@ -704,7 +704,7 @@ export default function BuilderProfilePage() {
                   className="flex-1 sm:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold rounded transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-w-[80px]"
                   data-testid="button-profile-lock"
                 >
-                  <Lock className="h-3 w-3" /> Buy
+                  <Lock className="h-3 w-3" /> Lock
                 </button>
                 <button
                   onClick={() => {
@@ -714,7 +714,7 @@ export default function BuilderProfilePage() {
                   className="flex-1 sm:flex-none px-4 py-2 bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-mono text-xs font-bold rounded transition-colors flex items-center justify-center gap-1.5 min-w-[80px]"
                   data-testid="button-profile-unlock"
                 >
-                  <Unlock className="h-3 w-3" /> Sell
+                  <Unlock className="h-3 w-3" /> Unlock
                 </button>
               </div>
             </div>
@@ -809,7 +809,7 @@ export default function BuilderProfilePage() {
                         <td className="py-2 px-3">
                           <span className={`inline-flex items-center gap-1 ${tx.type === "lock" ? "text-emerald-500" : "text-red-400"}`}>
                             {tx.type === "lock" ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
-                            {tx.type === "lock" ? "Buy" : "Sell"}
+                            {tx.type === "lock" ? "Lock" : "Unlock"}
                           </span>
                         </td>
                         <td className="py-2 px-3 text-right">{formatNum(tx.scoutAmount)}</td>
@@ -1269,7 +1269,7 @@ export default function BuilderProfilePage() {
                 className="w-full py-2.5 bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white font-mono text-sm font-bold rounded transition-colors"
                 data-testid="button-confirm-profile-unlock"
               >
-                {unlockMutation.isPending ? "Unlocking..." : `Sell ${unlockShares || "0"} Units`}
+                {unlockMutation.isPending ? "Unlocking..." : `Unlock ${unlockShares || "0"} Units`}
               </button>
             </div>
           </div>

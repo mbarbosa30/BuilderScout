@@ -402,9 +402,9 @@ function UnlockDialog({ position, onClose, onUnlock, isPending, error }: {
             data-testid="button-confirm-unlock"
           >
             {isPending ? (
-              <><Loader2 className="h-4 w-4 animate-spin" /> Selling...</>
+              <><Loader2 className="h-4 w-4 animate-spin" /> Unlocking...</>
             ) : (
-              <>Sell {shareAmount || "0"} Conviction Units</>
+              <>Unlock {shareAmount || "0"} Conviction Units</>
             )}
           </button>
         </div>
@@ -1288,7 +1288,7 @@ export default function TalentMarketPage() {
                             className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold rounded transition-colors cursor-pointer"
                             data-testid={`button-lock-search-${b.id}`}
                           >
-                            Buy
+                            Lock
                           </button>
                         )}
                         {!inMarket && !b.builderCode && (
@@ -1334,7 +1334,7 @@ export default function TalentMarketPage() {
                         className="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold transition-colors inline-flex items-center gap-0.5 cursor-pointer rounded"
                         data-testid={`button-lock-mobile-${entry.builder.id}`}
                       >
-                        Buy
+                        Lock
                       </button>
                     </div>
                   </div>
@@ -1419,7 +1419,7 @@ export default function TalentMarketPage() {
                             className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded transition-colors inline-flex items-center gap-1 opacity-70 group-hover:opacity-100 cursor-pointer"
                             data-testid={`button-lock-${entry.builder.id}`}
                           >
-                            Buy
+                            Lock
                           </button>
                         </td>
                       </tr>
@@ -1597,7 +1597,7 @@ export default function TalentMarketPage() {
                         data-testid={`button-unlock-${pos.position.id}`}
                       >
                         <Unlock className="h-3 w-3" />
-                        Sell Position
+                        Unlock Position
                       </button>
                     </div>
                   ))}
