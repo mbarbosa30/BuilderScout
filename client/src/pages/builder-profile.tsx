@@ -636,7 +636,7 @@ export default function BuilderProfilePage() {
               </div>
               <div className={`${CHART_BG} p-4 flex-1`}>
                 <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-3">
-                  Conviction Unit Price · Pool Allocation · Market Score (30d)
+                  Conviction Unit Price · Pool Allocation · Market Score
                 </p>
                 <div className="h-[200px] sm:h-[280px]">
                 <ResponsiveContainer width="100%" height="100%">
