@@ -87,6 +87,13 @@ interface BuilderProfileData {
       consistencyScore: number;
     };
   } | null;
+  bqiDimensions: {
+    code: number;
+    social: number;
+    onchain: number;
+    verification: number;
+    ecosystem: number;
+  } | null;
   recentActivity: Array<{
     type: string;
     description: string;
@@ -585,22 +592,24 @@ export default function BuilderProfilePage() {
               <p className="font-mono text-[10px] mt-0.5" style={{ color: archetypeColor }}>{latestSnapshot.archetype}</p>
             )}
           </div>
-          {radar && (
-            <div className={`${CHART_BG} p-3 relative`}>
-              <span className={`absolute top-2 right-2 h-2 w-2 rounded-full ${
-                radar.confidence === "high" ? "bg-green-500" :
-                radar.confidence === "medium" ? "bg-yellow-500" :
-                "bg-gray-500"
-              }`} title={`${radar.confidence} confidence`} />
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
-                Radar <InfoTip text="Predictive assessment combining current strength, trajectory momentum, early signals, and consistency." />
-              </p>
-              <p className="font-mono text-xl font-semibold" data-testid="text-score-radar">{radar.radarScore.toFixed(0)}</p>
-              {radar.highPotential && (
-                <p className="font-mono text-[10px] text-emerald-500 mt-0.5">High Potential</p>
-              )}
-            </div>
-          )}
+          {(() => {
+            if (!data.bqiDimensions) return null;
+            const dims = [
+              { key: "Code", value: data.bqiDimensions.code, color: "#3b82f6" },
+              { key: "Social", value: data.bqiDimensions.social, color: "#f59e0b" },
+              { key: "Onchain", value: data.bqiDimensions.onchain, color: "#10b981" },
+            ];
+            const top = dims.reduce((a, b) => (b.value > a.value ? b : a), dims[0]);
+            return (
+              <div className={`${CHART_BG} p-3`}>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
+                  Top Dimension <InfoTip text="Strongest BQI dimension — the builder's primary area of contribution across code, social, and onchain activity." />
+                </p>
+                <p className="font-mono text-xl font-semibold" data-testid="text-score-top-dim">{top.value}</p>
+                <p className="font-mono text-[10px] mt-0.5" style={{ color: top.color }}>{top.key}</p>
+              </div>
+            );
+          })()}
           <div className={`${CHART_BG} p-3`}>
             {data.agents && data.agents.agentCount > 0 ? (
               <>

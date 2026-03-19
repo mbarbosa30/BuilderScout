@@ -3348,6 +3348,7 @@ export async function registerRoutes(
       }
 
       let radarAssessment: TalentRadarAssessment | null = null;
+      let bqiDimensions: { code: number; social: number; onchain: number; verification: number; ecosystem: number } | null = null;
       try {
         const allBuilders = await storage.getBuilders({ limit: 500 });
         const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
@@ -3356,6 +3357,15 @@ export async function registerRoutes(
           (s) => s.snapshotAt.getTime() > Date.now() - 90 * 24 * 60 * 60 * 1000
         );
         radarAssessment = computeTalentRadar(builder, recentSnapshots, allBuilders, { highPotentialThreshold });
+        const pop = buildPopulationArrays(allBuilders);
+        const bqiResult = sharedComputeBqi(builder, pop);
+        bqiDimensions = {
+          code: Math.round(bqiResult.dimensions.code * 100),
+          social: Math.round(bqiResult.dimensions.social * 100),
+          onchain: Math.round(bqiResult.dimensions.onchain * 100),
+          verification: Math.round(bqiResult.dimensions.verification * 100),
+          ecosystem: Math.round(bqiResult.dimensions.ecosystem * 100),
+        };
       } catch {
         radarAssessment = null;
       }
@@ -3397,6 +3407,7 @@ export async function registerRoutes(
           farcasterFollowers: s.farcasterFollowers,
         })),
         radar: radarAssessment,
+        bqiDimensions,
         recentActivity: recentActivity.slice(0, 15),
         agents: storedAgents && storedAgents.agentCount > 0 ? storedAgents : null,
       });
