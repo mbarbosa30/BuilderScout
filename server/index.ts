@@ -67,10 +67,15 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  if (process.env.NODE_ENV === "production") {
-    log("Running database migrations...", "migrate");
-    await migrate(db, { migrationsFolder: path.join(process.cwd(), "migrations") });
-    log("Database migrations complete.", "migrate");
+  if (process.env.NODE_ENV === "production" && process.env.RUN_MIGRATIONS === "true") {
+    try {
+      log("Running database migrations...", "migrate");
+      await migrate(db, { migrationsFolder: path.join(process.cwd(), "migrations") });
+      log("Database migrations complete.", "migrate");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      log(`Migration warning (non-fatal): ${msg}`, "migrate");
+    }
   }
 
   setupAuth(app);
