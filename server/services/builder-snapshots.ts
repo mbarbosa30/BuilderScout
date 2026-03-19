@@ -3,6 +3,7 @@ import { log } from "../index";
 import { createHash } from "crypto";
 import type { Builder, InsertBuilderSnapshot } from "@shared/schema";
 import { computeBqi as sharedComputeBqi, buildPopulationArrays } from "./scoring";
+import { getUserByUsername } from "./twitter";
 
 const DEFAULT_INTERVAL_HOURS = 24;
 const SNAPSHOT_INTERVAL_MS = (parseInt(process.env.BUILDER_SNAPSHOT_INTERVAL_HOURS || String(DEFAULT_INTERVAL_HOURS)) || DEFAULT_INTERVAL_HOURS) * 60 * 60 * 1000;
@@ -96,8 +97,55 @@ async function getAllBuildersPaginated(): Promise<Builder[]> {
   return allBuilders;
 }
 
+const X_REFRESH_DELAY_MS = 300;
+
+async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
+  if (!process.env.X_BEARER_TOKEN) {
+    log("Skipping X follower refresh — X_BEARER_TOKEN not set", "builder-snapshots");
+    return;
+  }
+
+  const eligible = allBuilders.filter(b => b.builderCode != null && b.twitterHandle != null);
+  if (eligible.length === 0) return;
+
+  log(`Refreshing X followers for ${eligible.length} builders with builder codes`, "builder-snapshots");
+  let updated = 0;
+  let failed = 0;
+
+  for (const builder of eligible) {
+    try {
+      const result = await getUserByUsername(builder.twitterHandle!);
+      if (result != null) {
+        const prevCreds = (builder.credentials as Record<string, unknown>) || {};
+        const newCreds = { ...prevCreds, twitterFollowers: result.followersCount };
+        const updatedBuilder = await storage.updateBuilderCredentials(builder.id, newCreds);
+        if (updatedBuilder) {
+          builder.credentials = updatedBuilder.credentials;
+        }
+        updated++;
+        log(`X followers updated for ${builder.displayName}: ${result.followersCount}`, "builder-snapshots");
+      } else {
+        failed++;
+        log(`X follower fetch returned null for ${builder.displayName} (@${builder.twitterHandle})`, "builder-snapshots");
+      }
+    } catch (err: unknown) {
+      failed++;
+      log(`X follower fetch failed for ${builder.displayName}: ${err instanceof Error ? err.message : String(err)}`, "builder-snapshots");
+    }
+
+    if (eligible.indexOf(builder) < eligible.length - 1) {
+      await new Promise(resolve => setTimeout(resolve, X_REFRESH_DELAY_MS));
+    }
+  }
+
+  log(`X follower refresh complete: ${updated} updated, ${failed} failed out of ${eligible.length}`, "builder-snapshots");
+}
+
 export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<{ total: number; captured: number; unchanged: number }> {
   const allBuilders = await getAllBuildersPaginated();
+
+  await refreshXFollowers(allBuilders);
+
   const buildersToCapture = filterIds
     ? allBuilders.filter(b => filterIds.includes(b.id))
     : allBuilders;
