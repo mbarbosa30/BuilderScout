@@ -624,7 +624,7 @@ export default function BuilderProfilePage() {
             ) : (
               <>
                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
-                  {marketStats && marketStats.normalizedScore > 0 ? "Market Scr" : "Reputation"} <InfoTip text="Conviction market score based on SCOUT locked and normalized pool share." />
+                  {marketStats && marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"} <InfoTip text="Conviction market score based on SCOUT locked and normalized pool share." />
                 </p>
                 <p className="font-mono text-xl font-semibold text-emerald-500" data-testid="text-score-market">
                   {marketStats && marketStats.normalizedScore > 0
@@ -793,7 +793,7 @@ export default function BuilderProfilePage() {
               </div>
               <div className={`${CHART_BG} p-3`}>
                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
-                  {marketStats.normalizedScore > 0 ? "Market Scr" : "Reputation"} <InfoTip text="Blended conviction score combining market activity and builder reputation." />
+                  {marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"} <InfoTip text="Blended conviction score combining market activity and builder reputation." />
                 </p>
                 <p className="font-mono text-lg font-semibold text-emerald-500" data-testid="text-market-score-value">
                   {marketStats.normalizedScore > 0
@@ -1167,7 +1167,7 @@ export default function BuilderProfilePage() {
                 </div>
                 <div className={`${CHART_BG} p-3`}>
                   <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">
-                    {marketStats.normalizedScore > 0 ? "Market Scr" : "Reputation"} <InfoTip text="Blended conviction score combining market activity and builder reputation." />
+                    {marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"} <InfoTip text="Blended conviction score combining market activity and builder reputation." />
                   </p>
                   <p className="font-mono text-lg font-semibold">
                     {marketStats.normalizedScore > 0

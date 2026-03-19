@@ -258,7 +258,7 @@ function LockDialog({ builder, onClose, onLock, isPending, error }: {
               <p className="font-mono text-lg font-semibold">{builder.stats.sharePrice.toFixed(4)}</p>
             </div>
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">Market Scr <InfoTip text="Blended conviction score combining market activity and builder reputation." /></p>
+              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">Market Score <InfoTip text="Blended conviction score combining market activity and builder reputation." /></p>
               <p className="font-mono text-lg font-semibold">{builder.stats.normalizedScore.toFixed(1)}</p>
             </div>
           </div>

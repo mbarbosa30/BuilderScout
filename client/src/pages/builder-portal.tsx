@@ -1637,16 +1637,16 @@ export default function BuilderPortal() {
 
         <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6">
           {profileLoading ? (
-            <div className="space-y-6 max-w-3xl mx-auto">
+            <div className="space-y-6 max-w-5xl mx-auto">
               <div className="h-32 bg-muted/30 animate-pulse" />
               <div className="h-48 bg-muted/30 animate-pulse" />
             </div>
           ) : profileError ? (
-            <div className="space-y-6 max-w-3xl mx-auto text-center py-12" data-testid="panel-profile-error">
+            <div className="space-y-6 max-w-5xl mx-auto text-center py-12" data-testid="panel-profile-error">
               <p className="text-sm text-destructive font-mono">Failed to load your profile. Please try refreshing the page.</p>
             </div>
           ) : profile ? (
-            <div className="space-y-6 max-w-3xl mx-auto">
+            <div className="space-y-6 max-w-5xl mx-auto">
 
               {activeTab === "dashboard" && (
                 <>
@@ -4363,7 +4363,7 @@ export default function BuilderPortal() {
                   <p className="font-mono text-lg font-semibold">{portalLockTarget.sharePrice.toFixed(4)}</p>
                 </div>
                 <div className="bg-foreground/[0.02] border border-foreground/8 p-3">
-                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">Market Scr <InfoTip text="Blended conviction score combining market activity and builder reputation." /></p>
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">Market Score <InfoTip text="Blended conviction score combining market activity and builder reputation." /></p>
                   <p className="font-mono text-lg font-semibold">{portalLockTarget.normalizedScore.toFixed(1)}</p>
                 </div>
               </div>
