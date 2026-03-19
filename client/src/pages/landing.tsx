@@ -123,18 +123,29 @@ export function CampaignStrip() {
   }
 
   return (
-    <div className={`border-b ${hasClaimed ? "border-primary/20 bg-primary/[0.04]" : "border-emerald-500/20 bg-emerald-500/[0.04]"}`} data-testid="section-campaign">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+    <div className={`border-b border-foreground/10 sm:border-b ${hasClaimed ? "sm:border-primary/20 sm:bg-primary/[0.04]" : "sm:border-emerald-500/20 sm:bg-emerald-500/[0.04]"}`} data-testid="section-campaign">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2 sm:py-3">
+        <div className="sm:hidden flex items-center justify-center gap-2 font-mono text-[10px] text-muted-foreground/50" data-testid="text-campaign-mobile">
+          {hasClaimed ? (
+            <a href="/market" className="hover:text-muted-foreground/70 transition-colors">
+              {formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT backing budget — <span className="underline">Back Builders</span>
+            </a>
+          ) : (
+            <a href="/market" className="hover:text-muted-foreground/70 transition-colors">
+              Free 100K $SCOUT — Connect wallet to claim
+            </a>
+          )}
+        </div>
+        <div className="hidden sm:flex sm:flex-row sm:items-center gap-4">
           <div className="flex items-center gap-4 flex-1 min-w-0">
             <div className="flex items-center gap-2 shrink-0">
               <Gift className={`h-3.5 w-3.5 ${hasClaimed ? "text-primary" : "text-emerald-500"}`} />
-              <span className={`font-mono text-sm sm:text-xs font-semibold sm:font-medium uppercase tracking-[0.1em] ${hasClaimed ? "text-primary" : "text-emerald-500"}`} data-testid="badge-campaign">
+              <span className={`font-mono text-xs font-medium uppercase tracking-[0.1em] ${hasClaimed ? "text-primary" : "text-emerald-500"}`} data-testid="badge-campaign">
                 {hasClaimed ? "Budget Active" : "Free 100K $SCOUT"}
               </span>
             </div>
-            <span className="text-foreground/15 hidden sm:inline">|</span>
-            <div className="hidden sm:flex items-center gap-3 font-mono text-[11px] text-muted-foreground/70 min-w-0">
+            <span className="text-foreground/15">|</span>
+            <div className="flex items-center gap-3 font-mono text-[11px] text-muted-foreground/70 min-w-0">
               {hasClaimed ? (
                 <span data-testid="text-campaign-balance">{formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT backing budget</span>
               ) : (
@@ -160,16 +171,6 @@ export function CampaignStrip() {
             </a>
           )}
         </div>
-        {!hasClaimed && (
-          <p className="sm:hidden mt-1 font-mono text-[10px] text-muted-foreground/50" data-testid="text-campaign-mobile">
-            Connect your wallet to access free $SCOUT tokens
-          </p>
-        )}
-        {hasClaimed && (
-          <div className="sm:hidden mt-1 font-mono text-[11px] text-muted-foreground/70" data-testid="text-campaign-balance-mobile">
-            {formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT backing budget
-          </div>
-        )}
       </div>
     </div>
   );
