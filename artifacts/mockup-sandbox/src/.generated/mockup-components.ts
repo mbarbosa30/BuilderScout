@@ -6,5 +6,6 @@ export const modules: ModuleMap = {
   "./components/mockups/neo-min-landing/Wire.tsx": () => import("../components/mockups/neo-min-landing/Wire.tsx"),
   "./components/mockups/neo-min-market/Signal.tsx": () => import("../components/mockups/neo-min-market/Signal.tsx"),
   "./components/mockups/neo-min-market/Void.tsx": () => import("../components/mockups/neo-min-market/Void.tsx"),
-  "./components/mockups/neo-min-market/Wire.tsx": () => import("../components/mockups/neo-min-market/Wire.tsx")
+  "./components/mockups/neo-min-market/Wire.tsx": () => import("../components/mockups/neo-min-market/Wire.tsx"),
+  "./components/mockups/neo-min-market/WireMobile.tsx": () => import("../components/mockups/neo-min-market/WireMobile.tsx")
 };
