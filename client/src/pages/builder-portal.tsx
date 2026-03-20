@@ -2781,7 +2781,7 @@ export default function BuilderPortal() {
                             radarData.confidence === "high" ? "bg-green-500" :
                             radarData.confidence === "medium" ? "bg-yellow-500" :
                             "bg-gray-500"
-                          }`} title={`${radarData.confidence} confidence`} />
+                          }`} title={`${radarData.confidence.charAt(0).toUpperCase() + radarData.confidence.slice(1)} confidence`} />
                         )}
                         <div className="flex items-center gap-2 mb-1">
                           <Target className="h-3.5 w-3.5 text-emerald-500/70" />
