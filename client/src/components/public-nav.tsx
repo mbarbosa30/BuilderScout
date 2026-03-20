@@ -6,15 +6,11 @@ import { useAppKit } from "@reown/appkit/react";
 import { useAuth } from "@/hooks/use-auth";
 import { AlertTriangle } from "lucide-react";
 
-const NAV_LINKS = [
-  { href: "/market", label: "Market" },
-];
-
 const LINK_CLASS = "font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors cursor-pointer";
 
 export function PublicNav({ currentPage }: { currentPage?: string }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { address, isConnected, chainId } = useAccount();
+  const { isConnected, chainId } = useAccount();
   const { open: openAppKit } = useAppKit();
   const { disconnect } = useDisconnect();
   const { switchChain } = useSwitchChain();
@@ -27,26 +23,11 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
   return (
     <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/5" data-testid="nav-public">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-        <div className="flex items-center gap-4 shrink-0">
-          <a href="/" className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="link-nav-home">BuilderScout</a>
-          {currentPage && (
-            <>
-              <span className="text-foreground/20 hidden sm:inline">|</span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hidden sm:inline">{currentPage}</span>
-            </>
-          )}
-        </div>
+        <a href="/" className="font-mono text-xs uppercase tracking-[0.2em] font-bold shrink-0" data-testid="link-nav-home">BuilderScout</a>
         <div className="hidden sm:flex items-center justify-center gap-4 flex-1 min-w-0">
-          {NAV_LINKS.filter(l => l.label !== currentPage).map(link => (
-            <a
-              key={link.href}
-              href={link.href}
-              className={LINK_CLASS}
-              data-testid={`link-nav-${link.href.replace("/", "")}`}
-            >
-              {link.label}
-            </a>
-          ))}
+          {currentPage !== "Market" && (
+            <a href="/market" className={LINK_CLASS} data-testid="link-nav-market">Market</a>
+          )}
         </div>
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {isWrongChain && (
@@ -61,38 +42,24 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
             </button>
           )}
           {isBuilder ? (
-            <div className="inline-flex items-center gap-2">
-              <a
-                href="/portal"
-                className="inline-flex items-center gap-2 cursor-pointer group"
-                data-testid="link-nav-profile"
-              >
-                {builderImage ? (
-                  <img
-                    src={builderImage}
-                    alt={user?.builder?.displayName || "Profile"}
-                    className="h-8 w-8 rounded-full object-cover border border-foreground/10 group-hover:border-foreground/30 transition-colors"
-                    data-testid="img-nav-profile"
-                  />
-                ) : (
-                  <div className="h-8 w-8 rounded-full bg-foreground/10 flex items-center justify-center group-hover:bg-foreground/20 transition-colors" data-testid="img-nav-profile-fallback">
-                    <User className="h-4 w-4 text-muted-foreground" />
-                  </div>
-                )}
-                <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-foreground font-semibold group-hover:text-primary transition-colors hidden sm:inline" data-testid="text-nav-profile">
-                  Profile
-                </span>
-              </a>
-              {isConnected && (
-                <button
-                  onClick={() => disconnect()}
-                  className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/40 hover:text-muted-foreground transition-colors cursor-pointer hidden sm:inline"
-                  data-testid="button-nav-disconnect"
-                >
-                  ×
-                </button>
+            <a
+              href="/portal"
+              className="inline-flex items-center cursor-pointer group"
+              data-testid="link-nav-profile"
+            >
+              {builderImage ? (
+                <img
+                  src={builderImage}
+                  alt={user?.builder?.displayName || "Profile"}
+                  className="h-8 w-8 rounded-full object-cover border border-foreground/10 group-hover:border-foreground/30 transition-colors"
+                  data-testid="img-nav-profile"
+                />
+              ) : (
+                <div className="h-8 w-8 rounded-full bg-foreground/10 flex items-center justify-center group-hover:bg-foreground/20 transition-colors" data-testid="img-nav-profile-fallback">
+                  <User className="h-4 w-4 text-muted-foreground" />
+                </div>
               )}
-            </div>
+            </a>
           ) : (
             <button
               onClick={() => {
@@ -120,22 +87,11 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
       </div>
       {mobileMenuOpen && (
         <div className="sm:hidden border-t border-foreground/5 bg-background px-4 py-3 space-y-3" data-testid="nav-mobile-menu">
-          <a href="/" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-home">Home</a>
-          {NAV_LINKS.filter(l => l.label !== currentPage).map(link => (
-            <a
-              key={link.href}
-              href={link.href}
-              onClick={() => setMobileMenuOpen(false)}
-              className={`block ${LINK_CLASS} py-2`}
-              data-testid={`link-mobile-${link.href.replace("/", "")}`}
-            >
-              {link.label}
-            </a>
-          ))}
+          {currentPage !== "Market" && (
+            <a href="/market" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-market">Market</a>
+          )}
           {isBuilder && currentPage !== "Profile" && (
-            <a href="/portal" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-profile">
-              My Profile
-            </a>
+            <a href="/portal" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-profile">Profile</a>
           )}
         </div>
       )}
