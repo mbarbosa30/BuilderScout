@@ -174,7 +174,7 @@ function InfoTip({ text }: { text: string }) {
   return (
     <span className="relative group cursor-help" data-testid="info-tip">
       <Info className="h-3 w-3 text-muted-foreground/30 hover:text-muted-foreground/60 transition-colors inline" />
-      <span className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1.5 bg-popover border border-border text-popover-foreground text-[10px] font-sans font-normal normal-case tracking-normal rounded shadow-lg w-48 text-center opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity whitespace-normal">
+      <span className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1.5 bg-popover border border-foreground/5 text-popover-foreground text-[10px] font-sans font-normal normal-case tracking-normal rounded shadow-lg w-48 text-center opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity whitespace-normal">
         {text}
       </span>
     </span>
@@ -242,8 +242,8 @@ function LockDialog({ builder, onClose, onLock, isPending, error }: {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-lock-scout">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
-      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-border rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/5 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
             <Lock className="h-4 w-4 text-primary" />
             Lock SCOUT on {builder.builder.displayName}
@@ -268,7 +268,7 @@ function LockDialog({ builder, onClose, onLock, isPending, error }: {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="100"
-              className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-border rounded font-mono text-sm focus:outline-none focus:border-primary"
+              className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/5 rounded font-mono text-sm focus:outline-none focus:border-primary"
               data-testid="input-lock-amount"
               min="0"
               step="any"
@@ -297,7 +297,7 @@ function LockDialog({ builder, onClose, onLock, isPending, error }: {
                 key={v}
                 onClick={() => setAmount(String(v))}
                 disabled={isPending}
-                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-border rounded font-mono text-xs hover:bg-foreground/10 transition-colors cursor-pointer disabled:opacity-40"
+                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/5 rounded font-mono text-xs hover:bg-foreground/10 transition-colors cursor-pointer disabled:opacity-40"
                 data-testid={`button-preset-${v}`}
               >
                 {v}
@@ -343,8 +343,8 @@ function UnlockDialog({ position, onClose, onUnlock, isPending, error }: {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-unlock-scout">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
-      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-border rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/5 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
             <Unlock className="h-4 w-4 text-amber-500" />
             Unlock from {position.builder.displayName}
@@ -375,7 +375,7 @@ function UnlockDialog({ position, onClose, onUnlock, isPending, error }: {
               value={shareAmount}
               onChange={(e) => setShareAmount(e.target.value)}
               placeholder={position.position.shares.toFixed(2)}
-              className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-border rounded font-mono text-sm focus:outline-none focus:border-amber-500"
+              className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/5 rounded font-mono text-sm focus:outline-none focus:border-amber-500"
               data-testid="input-unlock-shares"
               min="0"
               max={position.position.shares}
@@ -410,7 +410,7 @@ function UnlockDialog({ position, onClose, onUnlock, isPending, error }: {
                 key={pct}
                 onClick={() => setShareAmount(String(position.position.shares * pct / 100))}
                 disabled={isPending}
-                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-border rounded font-mono text-xs hover:bg-foreground/10 transition-colors cursor-pointer disabled:opacity-40"
+                className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/5 rounded font-mono text-xs hover:bg-foreground/10 transition-colors cursor-pointer disabled:opacity-40"
                 data-testid={`button-sell-pct-${pct}`}
               >
                 {pct}%
@@ -479,7 +479,7 @@ function HeatMapGrid({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
             <span className="font-mono text-[8px] sm:text-[9px] text-white/80 truncate px-0.5 sm:px-1">
               {entry.builder.displayName.slice(0, 6)}
             </span>
-            <div className="absolute -top-8 left-1/2 -translate-x-1/2 hidden group-hover:block bg-background border border-border px-2 py-1 rounded text-xs font-mono whitespace-nowrap z-10 pointer-events-none">
+            <div className="absolute -top-8 left-1/2 -translate-x-1/2 hidden group-hover:block bg-background border border-foreground/5 px-2 py-1 rounded text-xs font-mono whitespace-nowrap z-10 pointer-events-none">
               {entry.builder.displayName}: score {entry.stats.normalizedScore.toFixed(1)} · unit ratio {Math.max(0.01, entry.stats.normalizedScore / 100).toFixed(4)}
             </div>
           </div>
@@ -642,8 +642,8 @@ function DepositDialog({ onClose, config }: {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-deposit-scout">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
-      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-border rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/5 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
             <Download className="h-4 w-4 text-primary" />
             Deposit SCOUT
@@ -668,7 +668,7 @@ function DepositDialog({ onClose, config }: {
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="1000"
-                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-border rounded font-mono text-sm focus:outline-none focus:border-primary"
+                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/5 rounded font-mono text-sm focus:outline-none focus:border-primary"
                   data-testid="input-deposit-amount"
                   min="0"
                   step="any"
@@ -782,8 +782,8 @@ function WithdrawDialog({ onClose, balance }: {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-withdraw-scout">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
-      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-border rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/5 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
             <Upload className="h-4 w-4 text-amber-500" />
             Withdraw SCOUT
@@ -812,7 +812,7 @@ function WithdrawDialog({ onClose, balance }: {
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="500"
-                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-border rounded font-mono text-sm focus:outline-none focus:border-amber-500"
+                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/5 rounded font-mono text-sm focus:outline-none focus:border-amber-500"
                   data-testid="input-withdraw-amount"
                   min="0"
                   max={withdrawable}
@@ -906,7 +906,7 @@ function TransactionStatusBadge({ status }: { status: string }) {
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-background/95 border border-border p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
+    <div className="bg-background/95 border border-foreground/5 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
       <p className="text-muted-foreground mb-1.5">{label}</p>
       {payload.map((entry: any, i: number) => (
         <div key={i} className="flex items-center gap-2 py-0.5">
@@ -1172,7 +1172,7 @@ export default function TalentMarketPage() {
             <Flame className="h-5 w-5 text-primary" />
             <h1 className="font-mono text-sm uppercase tracking-[0.2em] font-semibold">Conviction Market</h1>
             {scoutTokenData?.price && (
-              <div className="flex items-center gap-2 ml-1 pl-3 border-l border-border" data-testid="scout-usd-price">
+              <div className="flex items-center gap-2 ml-1 pl-3 border-l border-foreground/5" data-testid="scout-usd-price">
                 <span className="font-mono text-sm font-semibold" data-testid="text-scout-price">
                   {formatPriceUsd(scoutTokenData.price)}
                 </span>
@@ -1271,7 +1271,7 @@ export default function TalentMarketPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search builders..."
-                  className="w-full pl-9 pr-3 py-2 bg-foreground/5 border border-border rounded font-mono text-sm focus:outline-none focus:border-primary"
+                  className="w-full pl-9 pr-3 py-2 bg-foreground/5 border border-foreground/5 rounded font-mono text-sm focus:outline-none focus:border-primary"
                   data-testid="input-search-builders"
                 />
               </div>
@@ -1339,7 +1339,7 @@ export default function TalentMarketPage() {
                       <span className="font-mono text-xs text-muted-foreground/40 w-5 shrink-0">{i + 1}</span>
                       <Link href={`/builder/${entry.builder.id}`} className="flex items-center gap-2 min-w-0 flex-1">
                         {entry.builder.imageUrl ? (
-                          <img src={entry.builder.imageUrl} alt="" className="h-7 w-7 rounded-full object-cover border border-border shrink-0" />
+                          <img src={entry.builder.imageUrl} alt="" className="h-7 w-7 rounded-full object-cover border border-foreground/5 shrink-0" />
                         ) : (
                           <div className="h-7 w-7 rounded-full bg-primary/20 flex items-center justify-center text-[9px] font-bold text-primary shrink-0">{entry.builder.displayName.charAt(0)}</div>
                         )}
@@ -1400,7 +1400,7 @@ export default function TalentMarketPage() {
                         <td className="py-2.5 pr-3">
                           <Link href={`/builder/${entry.builder.id}`} className="flex items-center gap-2.5 hover:text-primary/80 transition-colors" data-testid={`link-builder-profile-${entry.builder.id}`}>
                             {entry.builder.imageUrl ? (
-                              <img src={entry.builder.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover border border-border shrink-0" />
+                              <img src={entry.builder.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover border border-foreground/5 shrink-0" />
                             ) : (
                               <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary shrink-0">
                                 {entry.builder.displayName.charAt(0)}
@@ -1588,7 +1588,7 @@ export default function TalentMarketPage() {
                         <div className="flex items-center gap-3">
                           <Link href={`/builder/${pos.builder.id}`} data-testid={`link-position-avatar-${pos.builder.id}`}>
                             {pos.builder.imageUrl ? (
-                              <img src={pos.builder.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover border border-border hover:ring-2 hover:ring-primary/50 transition-all" />
+                              <img src={pos.builder.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover border border-foreground/5 hover:ring-2 hover:ring-primary/50 transition-all" />
                             ) : (
                               <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center font-mono text-sm font-bold text-primary hover:ring-2 hover:ring-primary/50 transition-all">{pos.builder.displayName.charAt(0)}</div>
                             )}
@@ -2207,7 +2207,7 @@ export default function TalentMarketPage() {
                     <button
                       key={e.builder.id}
                       onClick={() => setSelectedBuilder(e.builder.id)}
-                      className="px-3 py-1.5 bg-foreground/5 border border-border rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
+                      className="px-3 py-1.5 bg-foreground/5 border border-foreground/5 rounded font-mono text-xs hover:bg-foreground/10 transition-colors"
                       data-testid={`button-select-builder-${e.builder.id}`}
                     >
                       {e.builder.displayName}

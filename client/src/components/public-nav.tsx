@@ -76,7 +76,7 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
 
 
   return (
-    <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/10" data-testid="nav-public">
+    <nav className="fixed top-0 w-full z-50 bg-background border-b border-foreground/5" data-testid="nav-public">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
         <div className="flex items-center gap-4 shrink-0">
           <a href="/" className="font-mono text-xs uppercase tracking-[0.2em] font-bold" data-testid="link-nav-home">BuilderScout</a>
@@ -167,7 +167,7 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
         </div>
       </div>
       {mobileMenuOpen && (
-        <div className="sm:hidden border-t border-foreground/10 bg-background px-4 py-3 space-y-3" data-testid="nav-mobile-menu">
+        <div className="sm:hidden border-t border-foreground/5 bg-background px-4 py-3 space-y-3" data-testid="nav-mobile-menu">
           <a href="/" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-home">Home</a>
           {isBuilder && currentPage !== "Portal" && (
             <a href="/portal" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-portal">
@@ -185,7 +185,7 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
               {link.label}
             </a>
           ))}
-          <div className="pt-1 border-t border-foreground/10 flex flex-col gap-2" data-testid="nav-mobile-scout-info">
+          <div className="pt-1 border-t border-foreground/5 flex flex-col gap-2" data-testid="nav-mobile-scout-info">
             <div className="flex items-center justify-between py-1">
               <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">$SCOUT Price</span>
               <ScoutPricePill
@@ -202,7 +202,7 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
 
 export function PublicFooter() {
   return (
-    <footer className="border-t border-foreground/10 py-6" data-testid="footer-public">
+    <footer className="border-t border-foreground/5 py-6" data-testid="footer-public">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
         <span>
           BuilderScout by{" "}

@@ -69,7 +69,7 @@ function InfoTip({ text }: { text: string }) {
   return (
     <span className="relative group cursor-help" data-testid="info-tip">
       <Info className="h-3 w-3 text-muted-foreground/30 hover:text-muted-foreground/60 transition-colors inline" />
-      <span className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1.5 bg-popover border border-border text-popover-foreground text-[10px] font-sans font-normal normal-case tracking-normal rounded shadow-lg w-48 text-center opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity whitespace-normal">
+      <span className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1.5 bg-popover border border-foreground/5 text-popover-foreground text-[10px] font-sans font-normal normal-case tracking-normal rounded shadow-lg w-48 text-center opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity whitespace-normal">
         {text}
       </span>
     </span>
@@ -464,7 +464,7 @@ function PostCard({ post, onLikeToggle }: { post: FeedPost; onLikeToggle: (id: n
                   onChange={(e) => setCommentInput(e.target.value)}
                   placeholder="Add a comment..."
                   maxLength={500}
-                  className="flex-1 h-8 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30"
+                  className="flex-1 h-8 px-3 font-mono text-xs bg-background border border-foreground/5 focus:outline-none focus:border-foreground/30"
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && commentInput.trim()) {
                       addCommentMutation.mutate(commentInput.trim());
@@ -624,7 +624,7 @@ function PipelineIndicator({ status }: { status: PipelineStatus }) {
           );
         })}
       </div>
-      <div className="mt-4 border border-border bg-foreground/[0.02] p-4 flex items-start gap-3" data-testid="pipeline-next-step">
+      <div className="mt-4 border border-foreground/5 bg-foreground/[0.02] p-4 flex items-start gap-3" data-testid="pipeline-next-step">
         <nextStep.icon className="h-5 w-5 text-green-500 shrink-0 mt-0.5" />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium">{nextStep.title}</p>
@@ -1544,9 +1544,9 @@ export default function BuilderPortal() {
         <div className="fixed inset-0 bg-black/50 z-40 lg:hidden cursor-pointer" onClick={() => setIsMobileMenuOpen(false)} />
       )}
 
-      <aside className={`fixed lg:sticky top-14 left-0 z-50 lg:z-30 h-[calc(100vh-3.5rem)] flex flex-col bg-background border-r border-foreground/10 transition-all duration-200 ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} ${sidebarOpen ? "w-56" : "w-14"}`}>
+      <aside className={`fixed lg:sticky top-14 left-0 z-50 lg:z-30 h-[calc(100vh-3.5rem)] flex flex-col bg-background border-r border-foreground/5 transition-all duration-200 ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} ${sidebarOpen ? "w-56" : "w-14"}`}>
         {sidebarOpen && profile && (
-          <div className="flex items-center gap-3 px-4 py-3 border-b border-foreground/10 shrink-0 min-w-0">
+          <div className="flex items-center gap-3 px-4 py-3 border-b border-foreground/5 shrink-0 min-w-0">
             {profile.imageUrl ? (
               <img src={profile.imageUrl} alt="" className="h-7 w-7 object-cover bg-muted shrink-0" />
             ) : (
@@ -1606,7 +1606,7 @@ export default function BuilderPortal() {
           })}
         </nav>
 
-        <div className="border-t border-foreground/10 shrink-0">
+        <div className="border-t border-foreground/5 shrink-0">
           {sidebarOpen && (
             <div className="px-4 py-3">
               {profile?.builderCode && (
@@ -1629,7 +1629,7 @@ export default function BuilderPortal() {
           )}
           <button
             onClick={() => { setSidebarOpen(!sidebarOpen); }}
-            className={`hidden lg:flex items-center justify-center text-muted-foreground/50 hover:text-foreground transition-colors w-full py-2 ${sidebarOpen ? "border-t border-foreground/10" : ""}`}
+            className={`hidden lg:flex items-center justify-center text-muted-foreground/50 hover:text-foreground transition-colors w-full py-2 ${sidebarOpen ? "border-t border-foreground/5" : ""}`}
             data-testid="button-toggle-sidebar"
           >
             {sidebarOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeft className="h-3.5 w-3.5" />}
@@ -1638,7 +1638,7 @@ export default function BuilderPortal() {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0 h-[calc(100vh-3.5rem)]">
-        <header className="sticky top-14 z-20 bg-background border-b border-foreground/10 h-12 flex lg:hidden items-center px-4 md:px-6 shrink-0">
+        <header className="sticky top-14 z-20 bg-background border-b border-foreground/5 h-12 flex lg:hidden items-center px-4 md:px-6 shrink-0">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" className="text-muted-foreground -ml-2" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} data-testid="button-open-menu" aria-label="Open menu">
               <Menu className="h-5 w-5" />
@@ -1784,7 +1784,7 @@ export default function BuilderPortal() {
                     );
                   })()}
 
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-profile">
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-profile">
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
                       <div className="flex items-center gap-4">
                         {profile.imageUrl ? (
@@ -1810,7 +1810,7 @@ export default function BuilderPortal() {
                       </Button>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 border-t border-foreground/10 pt-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 border-t border-foreground/5 pt-4">
                       <div data-testid="stat-score">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">
                           {marketStats?.normalizedScore && marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"}
@@ -1854,7 +1854,7 @@ export default function BuilderPortal() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-3 border-t border-foreground/10 pt-4 mt-4">
+                    <div className="flex flex-wrap gap-3 border-t border-foreground/5 pt-4 mt-4">
                       {profile.mainWallet && (
                         <button onClick={() => copyText(profile.mainWallet!, "wallet")} className="font-mono text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1" data-testid="button-copy-wallet">
                           <Wallet className="h-3 w-3" /> {truncateAddress(profile.mainWallet)}
@@ -1887,7 +1887,7 @@ export default function BuilderPortal() {
                     </div>
                   </section>
 
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-builder-code">
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-builder-code">
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                       <div className="min-w-0">
                         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
@@ -1931,7 +1931,7 @@ export default function BuilderPortal() {
                                 value={codeWalletInput}
                                 onChange={(e) => setCodeWalletInput(e.target.value)}
                                 placeholder="0x..."
-                                className="flex-1 font-mono text-xs bg-muted border border-border px-3 py-1.5 focus:outline-none focus:border-foreground"
+                                className="flex-1 font-mono text-xs bg-muted border border-foreground/5 px-3 py-1.5 focus:outline-none focus:border-foreground"
                                 data-testid="input-code-wallet"
                               />
                             </div>
@@ -1963,7 +1963,7 @@ export default function BuilderPortal() {
                         )}
                       </div>
                     ) : (
-                      <div className="mt-3 border border-border bg-foreground/[0.02] p-3" data-testid="info-no-builder-code">
+                      <div className="mt-3 border border-foreground/5 bg-foreground/[0.02] p-3" data-testid="info-no-builder-code">
                         <p className="text-xs text-muted-foreground">
                           Your builder code is auto-generated when you connect a wallet linked to a{" "}
                           <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors" data-testid="link-talent-no-code">Talent Protocol</a>{" "}
@@ -1973,7 +1973,7 @@ export default function BuilderPortal() {
                     )}
                   </section>
 
-                  <section className="border border-border bg-card p-3 sm:p-4" data-testid="section-score-summary">
+                  <section className="border border-foreground/5 p-3 sm:p-4" data-testid="section-score-summary">
                     <div className="flex items-center justify-between mb-3">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                         <Activity className="h-4 w-4" /> Status
@@ -1983,7 +1983,7 @@ export default function BuilderPortal() {
                       </button>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      <div className="border border-border bg-background/50 p-2" data-testid="score-summary-market">
+                      <div className="border border-foreground/5 bg-background/50 p-2" data-testid="score-summary-market">
                         <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">
                           {marketStats?.normalizedScore && marketStats.normalizedScore > 0 ? "Market" : "Reputation"}
                         </p>
@@ -1993,7 +1993,7 @@ export default function BuilderPortal() {
                             : (statusData?.bqiScore ?? latestSnapshot?.bqiScore ?? radarData?.radarScore ?? profile?.score ?? "—")}
                         </p>
                       </div>
-                      <div className="border border-border bg-background/50 p-2" data-testid="score-summary-bqi">
+                      <div className="border border-foreground/5 bg-background/50 p-2" data-testid="score-summary-bqi">
                         <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">BQI</p>
                         {snapshotsLoading ? (
                           <div className="h-7 w-10 bg-muted animate-pulse mt-0.5" />
@@ -2001,7 +2001,7 @@ export default function BuilderPortal() {
                           <p className="font-mono text-lg font-semibold">{latestSnapshot?.bqiScore ?? "—"}</p>
                         )}
                       </div>
-                      <div className="border border-border bg-background/50 p-2" data-testid="score-summary-radar">
+                      <div className="border border-foreground/5 bg-background/50 p-2" data-testid="score-summary-radar">
                         <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Radar</p>
                         {radarLoading ? (
                           <div className="h-7 w-10 bg-muted animate-pulse mt-0.5" />
@@ -2009,7 +2009,7 @@ export default function BuilderPortal() {
                           <p className="font-mono text-lg font-semibold">{radarData?.radarScore ?? "—"}</p>
                         )}
                       </div>
-                      <div className="border border-border bg-background/50 p-2" data-testid="score-summary-talent">
+                      <div className="border border-foreground/5 bg-background/50 p-2" data-testid="score-summary-talent">
                         <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Talent</p>
                         <p className="font-mono text-lg font-semibold">{profile.score ?? "—"}</p>
                       </div>
@@ -2017,7 +2017,7 @@ export default function BuilderPortal() {
                   </section>
 
                   {pipelineStatus && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-pipeline">
+                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-pipeline">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
                         <Activity className="h-4 w-4" /> Builder Pipeline
                       </h2>
@@ -2026,7 +2026,7 @@ export default function BuilderPortal() {
                   )}
 
                   {(feeEarnings || feeHistory) && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-fee-summary">
+                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-fee-summary">
                       <div className="flex items-center justify-between mb-3">
                         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                           <DollarSign className="h-4 w-4" /> Fee Earnings
@@ -2036,11 +2036,11 @@ export default function BuilderPortal() {
                         </button>
                       </div>
                       <div className="grid grid-cols-2 gap-3">
-                        <div className="border border-border p-3" data-testid="stat-daily-fees-compact">
+                        <div className="border border-foreground/5 p-3" data-testid="stat-daily-fees-compact">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Daily Fees</p>
                           <p className="font-mono text-lg font-bold">{formatUsd(feeEarnings?.dailyFees)}</p>
                         </div>
-                        <div className="border border-border p-3" data-testid="stat-projected-compact">
+                        <div className="border border-foreground/5 p-3" data-testid="stat-projected-compact">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30d Projection</p>
                           <div className="flex items-center gap-1">
                             <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.projected30d)}</p>
@@ -2062,7 +2062,7 @@ export default function BuilderPortal() {
               {activeTab === "profile" && (
                 <div className="space-y-6">
                   {profile.score == null || profile.score === 0 ? (
-                    <div className="border border-border bg-foreground/[0.02] p-4 flex items-start gap-3" data-testid="info-profile-talent-hint">
+                    <div className="border border-foreground/5 bg-foreground/[0.02] p-4 flex items-start gap-3" data-testid="info-profile-talent-hint">
                       <Info className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
                       <p className="text-xs text-muted-foreground leading-relaxed">
                         Your profile data is synced from{" "}
@@ -2071,7 +2071,7 @@ export default function BuilderPortal() {
                       </p>
                     </div>
                   ) : null}
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-profile-edit">
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-profile-edit">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                         <Edit3 className="h-4 w-4 shrink-0" /> Builder Profile
@@ -2141,7 +2141,7 @@ export default function BuilderPortal() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-4 mb-6 pb-4 border-b border-foreground/10">
+                    <div className="flex items-center gap-4 mb-6 pb-4 border-b border-foreground/5">
                       {profile.imageUrl ? (
                         <img src={profile.imageUrl} alt="" className="h-16 w-16 object-cover bg-muted shrink-0" data-testid="img-profile-avatar" />
                       ) : (
@@ -2157,7 +2157,7 @@ export default function BuilderPortal() {
                               type="text"
                               value={editFields.displayName}
                               onChange={(e) => setEditFields(f => ({ ...f, displayName: e.target.value }))}
-                              className="w-full bg-background border border-border px-3 py-1.5 text-lg font-medium focus:outline-none focus:ring-1 focus:ring-green-500/50 focus:border-green-500/50"
+                              className="w-full bg-background border border-foreground/5 px-3 py-1.5 text-lg font-medium focus:outline-none focus:ring-1 focus:ring-green-500/50 focus:border-green-500/50"
                               data-testid="input-display-name"
                             />
                           </div>
@@ -2184,12 +2184,12 @@ export default function BuilderPortal() {
                             onChange={(e) => setEditFields(f => ({ ...f, bio: e.target.value }))}
                             rows={3}
                             maxLength={500}
-                            className="w-full bg-background border border-border p-3 text-sm text-foreground min-h-[60px] resize-y focus:outline-none focus:ring-1 focus:ring-green-500/50 focus:border-green-500/50"
+                            className="w-full bg-background border border-foreground/5 p-3 text-sm text-foreground min-h-[60px] resize-y focus:outline-none focus:ring-1 focus:ring-green-500/50 focus:border-green-500/50"
                             placeholder="Tell people about yourself..."
                             data-testid="input-bio"
                           />
                         ) : (
-                          <div className="border border-border p-3 text-sm text-foreground min-h-[60px]">
+                          <div className="border border-foreground/5 p-3 text-sm text-foreground min-h-[60px]">
                             {profile.bio || <span className="text-muted-foreground italic">No bio set — click Edit to add one.</span>}
                           </div>
                         )}
@@ -2199,7 +2199,7 @@ export default function BuilderPortal() {
                         <div data-testid="field-twitter">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1"><Twitter className="h-3 w-3" /> X / Twitter</p>
                           {profileEditing ? (
-                            <div className="flex items-center border border-border focus-within:ring-1 focus-within:ring-green-500/50 focus-within:border-green-500/50">
+                            <div className="flex items-center border border-foreground/5 focus-within:ring-1 focus-within:ring-green-500/50 focus-within:border-green-500/50">
                               <span className="pl-3 text-sm text-muted-foreground font-mono">@</span>
                               <input
                                 type="text"
@@ -2211,7 +2211,7 @@ export default function BuilderPortal() {
                               />
                             </div>
                           ) : (
-                            <div className="border border-border p-3 text-sm font-mono">
+                            <div className="border border-foreground/5 p-3 text-sm font-mono">
                               {profile.twitterHandle ? (
                                 <a href={`https://x.com/${profile.twitterHandle}`} target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">@{profile.twitterHandle}</a>
                               ) : (
@@ -2223,7 +2223,7 @@ export default function BuilderPortal() {
                         <div data-testid="field-github">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1"><Github className="h-3 w-3" /> GitHub</p>
                           {profileEditing ? (
-                            <div className="flex items-center border border-border focus-within:ring-1 focus-within:ring-green-500/50 focus-within:border-green-500/50">
+                            <div className="flex items-center border border-foreground/5 focus-within:ring-1 focus-within:ring-green-500/50 focus-within:border-green-500/50">
                               <span className="pl-3 text-sm text-muted-foreground font-mono">@</span>
                               <input
                                 type="text"
@@ -2235,7 +2235,7 @@ export default function BuilderPortal() {
                               />
                             </div>
                           ) : (
-                            <div className="border border-border p-3 text-sm font-mono">
+                            <div className="border border-foreground/5 p-3 text-sm font-mono">
                               {profile.githubHandle ? (
                                 <a href={`https://github.com/${profile.githubHandle}`} target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">@{profile.githubHandle}</a>
                               ) : (
@@ -2248,7 +2248,7 @@ export default function BuilderPortal() {
 
                       <div data-testid="field-wallet">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1"><Wallet className="h-3 w-3" /> Wallet</p>
-                        <div className="border border-border p-3 text-sm font-mono flex items-center justify-between min-w-0 gap-2">
+                        <div className="border border-foreground/5 p-3 text-sm font-mono flex items-center justify-between min-w-0 gap-2">
                           <span className="truncate min-w-0" data-testid="text-profile-wallet">{profile.mainWallet ? truncateAddress(profile.mainWallet) : "Not connected"}</span>
                           {profile.mainWallet && (
                             <button onClick={() => copyText(profile.mainWallet!, "wallet")} className="text-muted-foreground hover:text-foreground transition-colors" data-testid="button-copy-wallet">
@@ -2261,7 +2261,7 @@ export default function BuilderPortal() {
                       {profile.builderCode && (
                         <div data-testid="field-builder-code">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1"><Code className="h-3 w-3" /> Builder Code</p>
-                          <div className="border border-border p-3 text-sm font-mono flex items-center justify-between min-w-0">
+                          <div className="border border-foreground/5 p-3 text-sm font-mono flex items-center justify-between min-w-0">
                             <code className="truncate min-w-0" data-testid="text-profile-builder-code">{profile.builderCode}</code>
                             <button onClick={() => copyText(profile.builderCode!, "code")} className="text-muted-foreground hover:text-foreground transition-colors" data-testid="button-copy-code-profile">
                               {copiedField === "code" ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
@@ -2275,33 +2275,33 @@ export default function BuilderPortal() {
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1"><Tag className="h-3 w-3" /> Tags</p>
                           <div className="flex flex-wrap gap-1.5">
                             {profile.tags.map((tag) => (
-                              <span key={tag} className="font-mono text-[10px] px-2 py-0.5 border border-foreground/10 text-muted-foreground" data-testid={`tag-${tag}`}>{tag}</span>
+                              <span key={tag} className="font-mono text-[10px] px-2 py-0.5 border border-foreground/5 text-muted-foreground" data-testid={`tag-${tag}`}>{tag}</span>
                             ))}
                           </div>
                         </div>
                       )}
 
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-foreground/10">
-                        <div className="border border-border p-3" data-testid="stat-profile-backers">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-foreground/5">
+                        <div className="border border-foreground/5 p-3" data-testid="stat-profile-backers">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Backers</p>
                           <p className="font-mono text-lg font-bold">{marketStats?.backersCount ?? "—"}</p>
                         </div>
-                        <div className="border border-border p-3" data-testid="stat-profile-locked">
+                        <div className="border border-foreground/5 p-3" data-testid="stat-profile-locked">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">SCOUT Locked</p>
                           <p className="font-mono text-lg font-bold">{marketStats?.totalScoutLocked != null ? Math.round(marketStats.totalScoutLocked).toLocaleString() : "—"}</p>
                         </div>
-                        <div className="border border-border p-3" data-testid="stat-profile-rank">
+                        <div className="border border-foreground/5 p-3" data-testid="stat-profile-rank">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market Rank</p>
                           <p className="font-mono text-lg font-bold">{myMarketRank && myMarketRank > 0 ? `#${myMarketRank}` : "—"}</p>
                         </div>
-                        <div className="border border-border p-3" data-testid="stat-profile-verified">
+                        <div className="border border-foreground/5 p-3" data-testid="stat-profile-verified">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Human Verified</p>
                           <p className="font-mono text-lg font-bold flex items-center gap-1">{profile.humanCheckmark ? <><Shield className="h-4 w-4 text-green-500" /> Yes</> : "No"}</p>
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-4 pt-4 border-t border-foreground/10">
+                    <div className="mt-4 pt-4 border-t border-foreground/5">
                       <p className="text-xs text-muted-foreground flex items-center gap-1">
                         <Info className="h-3 w-3" /> Edit your profile above, or sync external data from{" "}
                         <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">talent.app</a>.
@@ -2310,27 +2310,27 @@ export default function BuilderPortal() {
                     </div>
                   </section>
 
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-profile-links">
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-profile-links">
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
                       <Globe className="h-4 w-4" /> Quick Links
                     </h2>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      <a href={`/builder/${profile.id}`} target="_blank" rel="noopener noreferrer" className="border border-border p-3 hover:border-foreground/30 transition-colors group" data-testid="link-public-profile">
+                      <a href={`/builder/${profile.id}`} target="_blank" rel="noopener noreferrer" className="border border-foreground/5 p-3 hover:border-foreground/30 transition-colors group" data-testid="link-public-profile">
                         <p className="text-xs font-medium group-hover:text-green-500 transition-colors flex items-center gap-1"><ExternalLink className="h-3 w-3" /> Public Profile</p>
                         <p className="text-[10px] text-muted-foreground mt-0.5">View your public page</p>
                       </a>
-                      <a href="/market" className="border border-border p-3 hover:border-foreground/30 transition-colors group" data-testid="link-market-from-profile">
+                      <a href="/market" className="border border-foreground/5 p-3 hover:border-foreground/30 transition-colors group" data-testid="link-market-from-profile">
                         <p className="text-xs font-medium group-hover:text-green-500 transition-colors flex items-center gap-1"><LineChart className="h-3 w-3" /> Conviction Market</p>
                         <p className="text-[10px] text-muted-foreground mt-0.5">See the full market</p>
                       </a>
                       {profile.twitterHandle && (
-                        <a href={`https://x.com/${profile.twitterHandle}`} target="_blank" rel="noopener noreferrer" className="border border-border p-3 hover:border-foreground/30 transition-colors group" data-testid="link-twitter-profile">
+                        <a href={`https://x.com/${profile.twitterHandle}`} target="_blank" rel="noopener noreferrer" className="border border-foreground/5 p-3 hover:border-foreground/30 transition-colors group" data-testid="link-twitter-profile">
                           <p className="text-xs font-medium group-hover:text-green-500 transition-colors flex items-center gap-1"><Twitter className="h-3 w-3" /> X Profile</p>
                           <p className="text-[10px] text-muted-foreground mt-0.5">@{profile.twitterHandle}</p>
                         </a>
                       )}
                       {profile.githubHandle && (
-                        <a href={`https://github.com/${profile.githubHandle}`} target="_blank" rel="noopener noreferrer" className="border border-border p-3 hover:border-foreground/30 transition-colors group" data-testid="link-github-profile">
+                        <a href={`https://github.com/${profile.githubHandle}`} target="_blank" rel="noopener noreferrer" className="border border-foreground/5 p-3 hover:border-foreground/30 transition-colors group" data-testid="link-github-profile">
                           <p className="text-xs font-medium group-hover:text-green-500 transition-colors flex items-center gap-1"><Github className="h-3 w-3" /> GitHub</p>
                           <p className="text-[10px] text-muted-foreground mt-0.5">@{profile.githubHandle}</p>
                         </a>
@@ -2343,26 +2343,26 @@ export default function BuilderPortal() {
               {activeTab === "projects" && (
                 <>
                   {(feeEarnings && (feeEarnings.dailyFees > 0 || feeEarnings.tokens.length > 0)) || (feeHistory && feeHistory.daily.length > 0) ? (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-earnings-summary">
+                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-earnings-summary">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
                         <DollarSign className="h-4 w-4" /> Fee Earnings
                       </h2>
                       <p className="text-xs text-muted-foreground mb-4">Swap fee revenue from your tokens' trading volume.</p>
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-                        <div className="border border-border p-3" data-testid="stat-daily-fees">
+                        <div className="border border-foreground/5 p-3" data-testid="stat-daily-fees">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Daily Fees</p>
                           <p className="font-mono text-lg font-bold">{formatUsd(feeEarnings?.dailyFees)}</p>
                         </div>
-                        <div className="border border-border p-3" data-testid="stat-7d-fees">
+                        <div className="border border-foreground/5 p-3" data-testid="stat-7d-fees">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">7-Day Total</p>
                           <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total7d)}</p>
                         </div>
-                        <div className="border border-border p-3" data-testid="stat-30d-fees">
+                        <div className="border border-foreground/5 p-3" data-testid="stat-30d-fees">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30-Day Total</p>
                           <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.total30d)}</p>
                         </div>
-                        <div className="border border-border p-3" data-testid="stat-projected-fees">
+                        <div className="border border-foreground/5 p-3" data-testid="stat-projected-fees">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">30d Projection</p>
                           <div className="flex items-center gap-1">
                             <p className="font-mono text-lg font-bold">{formatUsd(feeHistory?.summary.projected30d)}</p>
@@ -2380,13 +2380,13 @@ export default function BuilderPortal() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
                           <div>
                             <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Fee Revenue (30d)</p>
-                            <div className="border border-border p-3">
+                            <div className="border border-foreground/5 p-3">
                               <FeeAreaChart data={feeHistory.daily} dataKey="estimatedFees" color="rgb(34,197,94)" label="Fees" />
                             </div>
                           </div>
                           <div>
                             <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-2">Daily Trading Volume (30d)</p>
-                            <div className="border border-border p-3">
+                            <div className="border border-foreground/5 p-3">
                               <FeeAreaChart data={feeHistory.daily} dataKey="totalVolume" color="rgb(59,130,246)" label="Volume" />
                             </div>
                           </div>
@@ -2395,7 +2395,7 @@ export default function BuilderPortal() {
                     </section>
                   ) : null}
 
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-projects">
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-projects">
                     <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
                       <div className="min-w-0 flex-1">
                         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
@@ -2410,16 +2410,16 @@ export default function BuilderPortal() {
                     </div>
 
                     {showProjectForm && (
-                      <div className="border border-border p-4 mb-4 space-y-3" data-testid="form-new-project">
-                        <input value={projectForm.name} onChange={(e) => setProjectForm({ ...projectForm, name: e.target.value })} placeholder="Project name *" className="w-full h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-name" />
-                        <textarea value={projectForm.description} onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })} placeholder="Description (auto-filled from URL if left empty)" rows={2} className="w-full px-3 py-2 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30 resize-none" data-testid="input-project-description" />
+                      <div className="border border-foreground/5 p-4 mb-4 space-y-3" data-testid="form-new-project">
+                        <input value={projectForm.name} onChange={(e) => setProjectForm({ ...projectForm, name: e.target.value })} placeholder="Project name *" className="w-full h-9 px-3 font-mono text-xs bg-background border border-foreground/5 focus:outline-none focus:border-foreground/30" data-testid="input-project-name" />
+                        <textarea value={projectForm.description} onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })} placeholder="Description (auto-filled from URL if left empty)" rows={2} className="w-full px-3 py-2 font-mono text-xs bg-background border border-foreground/5 focus:outline-none focus:border-foreground/30 resize-none" data-testid="input-project-description" />
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <input value={projectForm.websiteUrl} onChange={(e) => setProjectForm({ ...projectForm, websiteUrl: e.target.value })} placeholder="Website URL" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-website" />
-                          <input value={projectForm.githubUrl} onChange={(e) => setProjectForm({ ...projectForm, githubUrl: e.target.value })} placeholder="GitHub URL" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-github" />
+                          <input value={projectForm.websiteUrl} onChange={(e) => setProjectForm({ ...projectForm, websiteUrl: e.target.value })} placeholder="Website URL" className="h-9 px-3 font-mono text-xs bg-background border border-foreground/5 focus:outline-none focus:border-foreground/30" data-testid="input-project-website" />
+                          <input value={projectForm.githubUrl} onChange={(e) => setProjectForm({ ...projectForm, githubUrl: e.target.value })} placeholder="GitHub URL" className="h-9 px-3 font-mono text-xs bg-background border border-foreground/5 focus:outline-none focus:border-foreground/30" data-testid="input-project-github" />
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <input value={projectForm.tokenAddress} onChange={(e) => setProjectForm({ ...projectForm, tokenAddress: e.target.value })} placeholder="Token Address (0x...)" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-token-address" />
-                          <input value={projectForm.tokenSymbol} onChange={(e) => setProjectForm({ ...projectForm, tokenSymbol: e.target.value })} placeholder="Token Symbol" className="h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid="input-project-token-symbol" />
+                          <input value={projectForm.tokenAddress} onChange={(e) => setProjectForm({ ...projectForm, tokenAddress: e.target.value })} placeholder="Token Address (0x...)" className="h-9 px-3 font-mono text-xs bg-background border border-foreground/5 focus:outline-none focus:border-foreground/30" data-testid="input-project-token-address" />
+                          <input value={projectForm.tokenSymbol} onChange={(e) => setProjectForm({ ...projectForm, tokenSymbol: e.target.value })} placeholder="Token Symbol" className="h-9 px-3 font-mono text-xs bg-background border border-foreground/5 focus:outline-none focus:border-foreground/30" data-testid="input-project-token-symbol" />
                         </div>
                         <Button size="sm" onClick={() => projectForm.name.trim() && createProjectMutation.mutate(projectForm)} disabled={!projectForm.name.trim() || createProjectMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-create-project">
                           {createProjectMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Plus className="h-3.5 w-3.5 mr-1.5" />}
@@ -2452,7 +2452,7 @@ export default function BuilderPortal() {
                           const tokenHist = project.tokenAddress ? feeHistory?.perToken.find(pt => pt.address.toLowerCase() === project.tokenAddress!.toLowerCase()) : null;
                           const token30d = tokenHist ? tokenHist.daily.reduce((sum, d) => sum + d.fees, 0) : 0;
                           return (
-                          <div key={project.id} className="border border-border p-4" data-testid={`project-card-${project.id}`}>
+                          <div key={project.id} className="border border-foreground/5 p-4" data-testid={`project-card-${project.id}`}>
                             <div className="flex items-start justify-between mb-2">
                               <div className="flex items-start gap-3">
                                 {project.ogImage && (
@@ -2591,7 +2591,7 @@ export default function BuilderPortal() {
                               <div className="flex flex-wrap items-center gap-2 mt-3 border-t border-foreground/5 pt-3">
                                 {linkingTokenId === project.id ? (
                                   <div className="flex items-center gap-2 flex-1 min-w-0">
-                                    <input value={linkTokenAddress} onChange={(e) => setLinkTokenAddress(e.target.value)} placeholder="0x... token address" className="flex-1 min-w-0 h-8 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" data-testid={`input-link-token-${project.id}`} />
+                                    <input value={linkTokenAddress} onChange={(e) => setLinkTokenAddress(e.target.value)} placeholder="0x... token address" className="flex-1 min-w-0 h-8 px-3 font-mono text-xs bg-background border border-foreground/5 focus:outline-none focus:border-foreground/30" data-testid={`input-link-token-${project.id}`} />
                                     <Button variant="outline" size="sm" onClick={() => linkTokenAddress.trim() && linkTokenMutation.mutate({ id: project.id, tokenAddress: linkTokenAddress.trim() })} disabled={!linkTokenAddress.trim() || linkTokenMutation.isPending} className="font-mono text-[10px]" data-testid={`button-confirm-link-${project.id}`}>Save</Button>
                                     <button onClick={() => { setLinkingTokenId(null); setLinkTokenAddress(""); }} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
                                   </div>
@@ -2622,7 +2622,7 @@ export default function BuilderPortal() {
                               </div>
                             )}
                             {simulatingId === project.id && simulationResult && (
-                              <div className="mt-3 border border-border p-3 bg-muted/30 space-y-2" data-testid={`simulation-result-${project.id}`}>
+                              <div className="mt-3 border border-foreground/5 p-3 bg-muted/30 space-y-2" data-testid={`simulation-result-${project.id}`}>
                                 <p className="font-mono text-[10px] uppercase tracking-[0.15em] font-medium">Launch Preview</p>
                                 <pre className="font-mono text-xs text-muted-foreground whitespace-pre-wrap overflow-x-auto">{JSON.stringify(simulationResult, null, 2)}</pre>
                                 <div className="flex items-center gap-2 pt-2">
@@ -2641,7 +2641,7 @@ export default function BuilderPortal() {
                   </section>
 
                   {feeEarnings && feeEarnings.tokens.length > 0 && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-token-breakdown">
+                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-token-breakdown">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
                         <BarChart3 className="h-4 w-4" /> Per-Token Fee Breakdown
                       </h2>
@@ -2651,7 +2651,7 @@ export default function BuilderPortal() {
                           const token30d = tokenHist ? tokenHist.daily.reduce((sum, d) => sum + d.fees, 0) : 0;
                           const td = projectTokenData?.[t.address.toLowerCase()];
                           return (
-                            <div key={t.address} className="border border-border p-4" data-testid={`fee-token-${t.symbol}`}>
+                            <div key={t.address} className="border border-foreground/5 p-4" data-testid={`fee-token-${t.symbol}`}>
                               <div className="flex items-center justify-between mb-2">
                                 <div className="flex items-center gap-2">
                                   <span className="font-mono text-sm font-medium">${t.symbol}</span>
@@ -2706,7 +2706,7 @@ export default function BuilderPortal() {
                     </section>
                   )}
 
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-fee-economics">
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-fee-economics">
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-3">
                       <Info className="h-4 w-4" /> Fee Economics
                     </h2>
@@ -2737,7 +2737,7 @@ export default function BuilderPortal() {
 
               {activeTab === "status" && (
                 <>
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-score-cards">
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-score-cards">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                         <Activity className="h-4 w-4 shrink-0" /> Intelligence Scores
@@ -2749,7 +2749,7 @@ export default function BuilderPortal() {
                       )}
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                      <div className="border border-border bg-background/50 p-3" data-testid="score-card-market">
+                      <div className="border border-foreground/5 bg-background/50 p-3" data-testid="score-card-market">
                         <div className="flex items-center gap-2 mb-1">
                           <TrendingUp className="h-3.5 w-3.5 text-emerald-500/70" />
                           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">
@@ -2766,7 +2766,7 @@ export default function BuilderPortal() {
                           {marketStats?.normalizedScore && marketStats.normalizedScore > 0 ? "Conviction Market" : "Based on BQI & credentials"}
                         </p>
                       </div>
-                      <div className="border border-border bg-background/50 p-3" data-testid="score-card-bqi">
+                      <div className="border border-foreground/5 bg-background/50 p-3" data-testid="score-card-bqi">
                         <div className="flex items-center gap-2 mb-1">
                           <BarChart3 className="h-3.5 w-3.5 text-emerald-500/70" />
                           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">BQI <InfoTip text="Builder Quality Index — composite score measuring code, social, onchain, and community dimensions." /></p>
@@ -2789,7 +2789,7 @@ export default function BuilderPortal() {
                         </div>
                         <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">{statusData?.archetype ?? latestSnapshot?.archetype ?? "Builder Quality Index"}</p>
                       </div>
-                      <div className="border border-border bg-background/50 p-3 relative" data-testid="score-card-radar">
+                      <div className="border border-foreground/5 bg-background/50 p-3 relative" data-testid="score-card-radar">
                         {radarData && (
                           <span className={`absolute top-2 right-2 h-2 w-2 rounded-full ${
                             radarData.confidence === "high" ? "bg-green-500" :
@@ -2814,7 +2814,7 @@ export default function BuilderPortal() {
                           </>
                         )}
                       </div>
-                      <div className="border border-border bg-background/50 p-3" data-testid="score-card-talent">
+                      <div className="border border-foreground/5 bg-background/50 p-3" data-testid="score-card-talent">
                         <div className="flex items-center gap-2 mb-1">
                           <Star className="h-3.5 w-3.5 text-emerald-500/70" />
                           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">Talent <InfoTip text="Reputation score from Talent Protocol based on onchain credentials and social presence." /></p>
@@ -2829,7 +2829,7 @@ export default function BuilderPortal() {
                         </div>
                         <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">15% weight</p>
                       </div>
-                      <div className="border border-border bg-background/50 p-3" data-testid="score-card-predictive">
+                      <div className="border border-foreground/5 bg-background/50 p-3" data-testid="score-card-predictive">
                         <div className="flex items-center gap-2 mb-1">
                           <Sparkles className="h-3.5 w-3.5 text-emerald-500/70" />
                           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">Predictive <InfoTip text="AI-predicted success likelihood based on trajectory, momentum, and early signals." /></p>
@@ -2841,7 +2841,7 @@ export default function BuilderPortal() {
                   </section>
 
                   {statusData && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-bqi-dimensions">
+                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-bqi-dimensions">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
                         <BarChart3 className="h-4 w-4" /> BQI Dimensions
                       </h2>
@@ -2864,7 +2864,7 @@ export default function BuilderPortal() {
                           </div>
                         ))}
                       </div>
-                      <div className="mt-4 pt-3 border-t border-foreground/10" data-testid="archetype-context">
+                      <div className="mt-4 pt-3 border-t border-foreground/5" data-testid="archetype-context">
                         <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Archetype: <span className="text-foreground font-medium">{statusData.archetype}</span></p>
                         <p className="text-xs text-muted-foreground leading-relaxed">
                           {statusData.archetype === "Full Stack" && "You excel across all dimensions. Your balanced profile gives equal scoring weight to Code, Social, and Onchain activity. Keep strengthening all areas to maintain your top ranking."}
@@ -2878,13 +2878,13 @@ export default function BuilderPortal() {
                   )}
 
                   {(githubCredentials || onchainCredentials || socialCredentials) && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-credentials">
+                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-credentials">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
                         <Star className="h-4 w-4" /> Builder Credentials
                       </h2>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         {githubCredentials?.contributions != null && (
-                          <div className="border border-border bg-background/50 p-3" data-testid="credential-github-contributions">
+                          <div className="border border-foreground/5 bg-background/50 p-3" data-testid="credential-github-contributions">
                             <div className="flex items-center gap-2 mb-1">
                               <Code className="h-3.5 w-3.5 text-emerald-500/70" />
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Contributions</p>
@@ -2899,7 +2899,7 @@ export default function BuilderPortal() {
                           </div>
                         )}
                         {githubCredentials?.stars != null && (
-                          <div className="border border-border bg-background/50 p-3" data-testid="credential-github-stars">
+                          <div className="border border-foreground/5 bg-background/50 p-3" data-testid="credential-github-stars">
                             <div className="flex items-center gap-2 mb-1">
                               <Star className="h-3.5 w-3.5 text-emerald-500/70" />
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Stars</p>
@@ -2914,7 +2914,7 @@ export default function BuilderPortal() {
                           </div>
                         )}
                         {githubCredentials?.repos != null && (
-                          <div className="border border-border bg-background/50 p-3" data-testid="credential-github-repos">
+                          <div className="border border-foreground/5 bg-background/50 p-3" data-testid="credential-github-repos">
                             <div className="flex items-center gap-2 mb-1">
                               <FolderOpen className="h-3.5 w-3.5 text-emerald-500/70" />
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Public Repos</p>
@@ -2926,7 +2926,7 @@ export default function BuilderPortal() {
                           </div>
                         )}
                         {githubCredentials?.cryptoCommits != null && (
-                          <div className="border border-border bg-background/50 p-3" data-testid="credential-crypto-commits">
+                          <div className="border border-foreground/5 bg-background/50 p-3" data-testid="credential-crypto-commits">
                             <div className="flex items-center gap-2 mb-1">
                               <Globe className="h-3.5 w-3.5 text-emerald-500/70" />
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Crypto Commits</p>
@@ -2941,7 +2941,7 @@ export default function BuilderPortal() {
                           </div>
                         )}
                         {onchainCredentials?.transactions != null && (
-                          <div className="border border-border bg-background/50 p-3" data-testid="credential-onchain-tx">
+                          <div className="border border-foreground/5 bg-background/50 p-3" data-testid="credential-onchain-tx">
                             <div className="flex items-center gap-2 mb-1">
                               <Activity className="h-3.5 w-3.5 text-emerald-500/70" />
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Contract Tx</p>
@@ -2956,7 +2956,7 @@ export default function BuilderPortal() {
                           </div>
                         )}
                         {onchainCredentials?.contractsDeployed != null && (
-                          <div className="border border-border bg-background/50 p-3" data-testid="credential-contracts-deployed">
+                          <div className="border border-foreground/5 bg-background/50 p-3" data-testid="credential-contracts-deployed">
                             <div className="flex items-center gap-2 mb-1">
                               <Rocket className="h-3.5 w-3.5 text-emerald-500/70" />
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Deployed</p>
@@ -2971,7 +2971,7 @@ export default function BuilderPortal() {
                           </div>
                         )}
                         {socialCredentials?.followers != null && (
-                          <div className="border border-border bg-background/50 p-3" data-testid="credential-farcaster-followers">
+                          <div className="border border-foreground/5 bg-background/50 p-3" data-testid="credential-farcaster-followers">
                             <div className="flex items-center gap-2 mb-1">
                               <Users className="h-3.5 w-3.5 text-emerald-500/70" />
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">FC Followers</p>
@@ -2986,7 +2986,7 @@ export default function BuilderPortal() {
                           </div>
                         )}
                         {socialCredentials?.twitterFollowers != null && (
-                          <div className="border border-border bg-background/50 p-3" data-testid="credential-twitter-followers">
+                          <div className="border border-foreground/5 bg-background/50 p-3" data-testid="credential-twitter-followers">
                             <div className="flex items-center gap-2 mb-1">
                               <Twitter className="h-3.5 w-3.5 text-emerald-500/70" />
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">X Followers</p>
@@ -3001,7 +3001,7 @@ export default function BuilderPortal() {
                           </div>
                         )}
                         {socialCredentials?.casts != null && (
-                          <div className="border border-border bg-background/50 p-3" data-testid="credential-farcaster-casts">
+                          <div className="border border-foreground/5 bg-background/50 p-3" data-testid="credential-farcaster-casts">
                             <div className="flex items-center gap-2 mb-1">
                               <MessageCircle className="h-3.5 w-3.5 text-emerald-500/70" />
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">Casts</p>
@@ -3015,7 +3015,7 @@ export default function BuilderPortal() {
                   )}
 
                   {snapshots && snapshots.length >= 2 && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-historical-trends">
+                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-historical-trends">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
                         <LineChart className="h-4 w-4" /> Historical Trends
                       </h2>
@@ -3069,7 +3069,7 @@ export default function BuilderPortal() {
                     const hasData = activity || (npmDownloads && npmDownloads.total > 0) || webTraffic?.bestTrancoRank || socialBuzz;
                     if (!hasData) return null;
                     return (
-                      <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-traction">
+                      <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-traction">
                         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                           <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                             <Rocket className="h-4 w-4 shrink-0" /> Traction
@@ -3081,40 +3081,40 @@ export default function BuilderPortal() {
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                           {activity && (
                             <>
-                              <div className="border border-border bg-background/50 p-3" data-testid="traction-monthly-commits">
+                              <div className="border border-foreground/5 bg-background/50 p-3" data-testid="traction-monthly-commits">
                                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Monthly Commits</p>
                                 <p className="font-mono text-lg font-semibold">{(activity.monthlyCommits ?? 0).toLocaleString()}</p>
                               </div>
-                              <div className="border border-border bg-background/50 p-3" data-testid="traction-yearly-commits">
+                              <div className="border border-foreground/5 bg-background/50 p-3" data-testid="traction-yearly-commits">
                                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Yearly Commits</p>
                                 <p className="font-mono text-lg font-semibold">{(activity.yearlyCommits ?? 0).toLocaleString()}</p>
                               </div>
-                              <div className="border border-border bg-background/50 p-3" data-testid="traction-activity-status">
+                              <div className="border border-foreground/5 bg-background/50 p-3" data-testid="traction-activity-status">
                                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Activity Status</p>
                                 <p className={`font-mono text-lg font-semibold ${activity.activityStatus === "Active" ? "text-green-500" : activity.activityStatus === "Recent" ? "text-yellow-500" : "text-muted-foreground"}`}>{activity.activityStatus ?? "Unknown"}</p>
                               </div>
-                              <div className="border border-border bg-background/50 p-3" data-testid="traction-last-push">
+                              <div className="border border-foreground/5 bg-background/50 p-3" data-testid="traction-last-push">
                                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Last Push</p>
                                 <p className="font-mono text-lg font-semibold">{activity.lastPushDaysAgo != null ? `${activity.lastPushDaysAgo}d ago` : "—"}</p>
                               </div>
                             </>
                           )}
                           {npmDownloads && npmDownloads.total > 0 && (
-                            <div className="border border-border bg-background/50 p-3" data-testid="traction-npm-downloads">
+                            <div className="border border-foreground/5 bg-background/50 p-3" data-testid="traction-npm-downloads">
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">NPM Downloads</p>
                               <p className="font-mono text-lg font-semibold">{npmDownloads.total.toLocaleString()}</p>
                               <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">monthly</p>
                             </div>
                           )}
                           {webTraffic?.bestTrancoRank && (
-                            <div className="border border-border bg-background/50 p-3" data-testid="traction-tranco-rank">
+                            <div className="border border-foreground/5 bg-background/50 p-3" data-testid="traction-tranco-rank">
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Web Rank</p>
                               <p className="font-mono text-lg font-semibold">#{webTraffic.bestTrancoRank.toLocaleString()}</p>
                               <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">{webTraffic.topDomain ?? "Tranco"}</p>
                             </div>
                           )}
                           {socialBuzz && socialBuzz.tweetCount > 0 && (
-                            <div className="border border-border bg-background/50 p-3" data-testid="traction-social-buzz">
+                            <div className="border border-foreground/5 bg-background/50 p-3" data-testid="traction-social-buzz">
                               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Social Buzz</p>
                               <p className="font-mono text-lg font-semibold">{socialBuzz.tweetCount}</p>
                               <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">{socialBuzz.totalLikes} likes · {socialBuzz.totalRetweets} RTs</p>
@@ -3126,7 +3126,7 @@ export default function BuilderPortal() {
                   })()}
 
                   {radarLoading && profileId && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-talent-radar-loading">
+                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-talent-radar-loading">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
                         <Target className="h-4 w-4" /> Talent Radar
                       </h2>
@@ -3145,7 +3145,7 @@ export default function BuilderPortal() {
                   )}
 
                   {!radarLoading && radarData && radarData.components && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-talent-radar">
+                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-talent-radar">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-1 flex items-center gap-2">
                         <Target className="h-4 w-4" /> Talent Radar
                         {radarData.highPotential && (
@@ -3180,7 +3180,7 @@ export default function BuilderPortal() {
                         ))}
                       </div>
                       {Array.isArray(radarData.topFactors) && radarData.topFactors.length > 0 && (
-                        <div className="mt-4 pt-3 border-t border-foreground/10">
+                        <div className="mt-4 pt-3 border-t border-foreground/5">
                           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-2">Top Factors</p>
                           <div className="flex flex-wrap gap-1.5">
                             {radarData.topFactors.map((factor, idx) => (
@@ -3192,14 +3192,14 @@ export default function BuilderPortal() {
                     </section>
                   )}
 
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-agents">
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-agents">
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
                       <Bot className="h-4 w-4" /> AI Agents
                     </h2>
                     {selfclawData && selfclawData.agents.length > 0 ? (
                       <div className="space-y-3">
                         {selfclawData.agents.map((agent) => (
-                          <div key={agent.publicKey} className="border border-border p-4" data-testid={`agent-card-${agent.agentName}`}>
+                          <div key={agent.publicKey} className="border border-foreground/5 p-4" data-testid={`agent-card-${agent.agentName}`}>
                             <div className="flex items-center justify-between mb-3">
                               <div className="flex items-center gap-2">
                                 <Bot className="h-4 w-4 text-green-500" />
@@ -3251,7 +3251,7 @@ export default function BuilderPortal() {
                     )}
                   </section>
 
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-deep-review">
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-deep-review">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                         <FileSearch className="h-4 w-4 shrink-0" /> AI Deep Review
@@ -3315,7 +3315,7 @@ export default function BuilderPortal() {
                             { label: "Profile", score: builderReview.builderProfileScore },
                           ].map(({ label, score }) => {
                             const color = score == null ? "text-muted-foreground" : score >= 80 ? "text-green-500" : score >= 60 ? "text-yellow-500" : score >= 40 ? "text-orange-500" : "text-red-500";
-                            const bg = score == null ? "border-border" : score >= 80 ? "border-green-500/30 bg-green-500/[0.03]" : score >= 60 ? "border-yellow-500/30 bg-yellow-500/[0.03]" : score >= 40 ? "border-orange-500/30 bg-orange-500/[0.03]" : "border-red-500/30 bg-red-500/[0.03]";
+                            const bg = score == null ? "border-foreground/5" : score >= 80 ? "border-green-500/30 bg-green-500/[0.03]" : score >= 60 ? "border-yellow-500/30 bg-yellow-500/[0.03]" : score >= 40 ? "border-orange-500/30 bg-orange-500/[0.03]" : "border-red-500/30 bg-red-500/[0.03]";
                             return (
                               <div key={label} className={`border p-3 ${bg}`} data-testid={`stat-review-${label.toLowerCase().replace(/[^a-z]/g, "")}`}>
                                 <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">{label}</p>
@@ -3327,7 +3327,7 @@ export default function BuilderPortal() {
                         <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground mb-3 flex items-center gap-1">
                           <Clock className="h-3 w-3" /> Reviewed {new Date(builderReview.reviewedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                         </p>
-                        <div className="border border-border p-4 text-sm leading-relaxed prose prose-sm prose-invert max-w-none [&_h3]:font-mono [&_h3]:text-xs [&_h3]:uppercase [&_h3]:tracking-[0.15em] [&_h3]:font-medium [&_h3]:mt-4 [&_h3]:mb-2 [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-1 [&_li]:text-muted-foreground [&_strong]:text-foreground [&_p]:text-muted-foreground" data-testid="text-review-content">
+                        <div className="border border-foreground/5 p-4 text-sm leading-relaxed prose prose-sm prose-invert max-w-none [&_h3]:font-mono [&_h3]:text-xs [&_h3]:uppercase [&_h3]:tracking-[0.15em] [&_h3]:font-medium [&_h3]:mt-4 [&_h3]:mb-2 [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-1 [&_li]:text-muted-foreground [&_strong]:text-foreground [&_p]:text-muted-foreground" data-testid="text-review-content">
                           {builderReview.reviewText.split("\n").map((line, i) => {
                             if (line.startsWith("### ")) return <h3 key={i}>{line.slice(4)}</h3>;
                             if (line.startsWith("- ")) {
@@ -3344,24 +3344,24 @@ export default function BuilderPortal() {
                   </section>
 
                   {analytics && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-analytics">
+                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-analytics">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
                         <BarChart3 className="h-4 w-4" /> Your Activity
                       </h2>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div className="border border-border p-3" data-testid="stat-total-posts">
+                        <div className="border border-foreground/5 p-3" data-testid="stat-total-posts">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Posts</p>
                           <p className="font-mono text-xl font-bold">{analytics.totalPosts}</p>
                         </div>
-                        <div className="border border-border p-3" data-testid="stat-total-likes">
+                        <div className="border border-foreground/5 p-3" data-testid="stat-total-likes">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Likes Received</p>
                           <p className="font-mono text-xl font-bold">{analytics.totalLikes}</p>
                         </div>
-                        <div className="border border-border p-3" data-testid="stat-total-comments">
+                        <div className="border border-foreground/5 p-3" data-testid="stat-total-comments">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Comments</p>
                           <p className="font-mono text-xl font-bold">{analytics.totalComments}</p>
                         </div>
-                        <div className="border border-border p-3" data-testid="stat-total-projects">
+                        <div className="border border-foreground/5 p-3" data-testid="stat-total-projects">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Projects</p>
                           <p className="font-mono text-xl font-bold">{analytics.totalProjects}</p>
                         </div>
@@ -3373,24 +3373,24 @@ export default function BuilderPortal() {
 
               {activeTab === "market" && (
                 <>
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-market-overview">
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-market-overview">
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
                       <LineChart className="h-4 w-4" /> Conviction Market
                     </h2>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-                      <div className="border border-border p-3" data-testid="stat-total-locked">
+                      <div className="border border-foreground/5 p-3" data-testid="stat-total-locked">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Total SCOUT Locked</p>
                         <p className="font-mono text-lg font-bold text-emerald-500">{marketOverview ? Math.round(marketOverview.totalScoutLocked).toLocaleString() : "—"}</p>
                       </div>
-                      <div className="border border-border p-3" data-testid="stat-builders-listed">
+                      <div className="border border-foreground/5 p-3" data-testid="stat-builders-listed">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Builders Listed</p>
                         <p className="font-mono text-lg font-bold">{marketOverview?.totalBuilders ?? "—"}</p>
                       </div>
-                      <div className="border border-border p-3" data-testid="stat-your-balance">
+                      <div className="border border-foreground/5 p-3" data-testid="stat-your-balance">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Your Balance</p>
                         <p className="font-mono text-lg font-bold">{marketBalance ? Math.round(marketBalance.balance).toLocaleString() : "—"} <span className="text-xs text-muted-foreground">SCOUT</span></p>
                       </div>
-                      <div className="border border-border p-3" data-testid="stat-your-positions">
+                      <div className="border border-foreground/5 p-3" data-testid="stat-your-positions">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Your Positions</p>
                         <p className="font-mono text-lg font-bold">{marketPositions.length}</p>
                       </div>
@@ -3418,7 +3418,7 @@ export default function BuilderPortal() {
                             <button
                               key={entry.stats.builderId}
                               onClick={() => setPortalLockTarget({ builderId: entry.stats.builderId, name: entry.builder.displayName, sharePrice: entry.stats.sharePrice, normalizedScore: entry.stats.normalizedScore })}
-                              className="w-full text-left border border-foreground/10 p-3 hover:bg-foreground/[0.02] transition-colors"
+                              className="w-full text-left border border-foreground/5 p-3 hover:bg-foreground/[0.02] transition-colors"
                               data-testid={`card-market-builder-mobile-${entry.stats.builderId}`}
                             >
                               <div className="flex items-center gap-2.5 mb-2">
@@ -3450,7 +3450,7 @@ export default function BuilderPortal() {
                       <div className="hidden sm:block overflow-x-auto">
                         <table className="w-full text-xs font-mono" data-testid="table-market-stock">
                           <thead>
-                            <tr className="border-b border-foreground/10">
+                            <tr className="border-b border-foreground/5">
                               <th className="text-left py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium w-8">#</th>
                               <th className="text-left py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("name")}>
                                 <span className="flex items-center gap-1">Builder {marketSort.col === "name" && <ArrowUpDown className="h-3 w-3" />}</span>
@@ -3516,14 +3516,14 @@ export default function BuilderPortal() {
                     )}
                   </section>
 
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-my-positions">
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-my-positions">
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
                       <Wallet className="h-4 w-4" /> Your Positions
                     </h2>
                     {positionsLoading ? (
                       <div className="space-y-3">
                         {[1, 2].map(i => (
-                          <div key={i} className="border border-foreground/10 p-3 animate-pulse">
+                          <div key={i} className="border border-foreground/5 p-3 animate-pulse">
                             <div className="flex items-center gap-3">
                               <div className="h-8 w-8 rounded-full bg-muted" />
                               <div className="space-y-1.5 flex-1">
@@ -3543,7 +3543,7 @@ export default function BuilderPortal() {
                     ) : (
                       <div className="space-y-3">
                         {marketPositions.map((pos) => (
-                          <div key={pos.position.id} className="border border-foreground/10 p-3" data-testid={`card-position-${pos.position.builderId}`}>
+                          <div key={pos.position.id} className="border border-foreground/5 p-3" data-testid={`card-position-${pos.position.builderId}`}>
                             <div className="flex items-center justify-between gap-3 mb-2">
                               <div className="flex items-center gap-3 min-w-0">
                                 {pos.builder.imageUrl ? (
@@ -3597,7 +3597,7 @@ export default function BuilderPortal() {
                         {assistantMode === "advisor" ? "Personalized guidance for your builder journey." : "Manage wallets, deploy tokens, and execute transactions."}
                       </p>
                     </div>
-                    <div className="flex items-center gap-0 border border-foreground/10 shrink-0">
+                    <div className="flex items-center gap-0 border border-foreground/5 shrink-0">
                       <button
                         onClick={() => setAssistantMode("advisor")}
                         aria-pressed={assistantMode === "advisor"}
@@ -3611,7 +3611,7 @@ export default function BuilderPortal() {
                       <button
                         onClick={() => setAssistantMode("bankr")}
                         aria-pressed={assistantMode === "bankr"}
-                        className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors border-l border-foreground/10 ${
+                        className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors border-l border-foreground/5 ${
                           assistantMode === "bankr" ? "bg-foreground text-background font-medium" : "text-muted-foreground hover:text-foreground"
                         }`}
                         data-testid="assistant-mode-bankr"
@@ -3622,17 +3622,17 @@ export default function BuilderPortal() {
                   </div>
 
                   {assistantMode === "advisor" && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-ai-advisor">
+                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-ai-advisor">
                       {aiMessages.length === 0 && (
                         <div className="flex flex-wrap gap-2 mb-4">
                           {["How can I grow my builder score?", "What should I build next?", "How do I attract more community?"].map((q) => (
-                            <button key={q} onClick={() => sendAiQuestion(q)} className="font-mono text-[10px] px-3 py-1.5 border border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors" data-testid={`button-suggestion-${q.slice(0, 10)}`}>{q}</button>
+                            <button key={q} onClick={() => sendAiQuestion(q)} className="font-mono text-[10px] px-3 py-1.5 border border-foreground/5 text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors" data-testid={`button-suggestion-${q.slice(0, 10)}`}>{q}</button>
                           ))}
                         </div>
                       )}
 
                       {aiMessages.length > 0 && (
-                        <div ref={aiScrollRef} className="max-h-80 overflow-y-auto space-y-3 mb-4 border border-border p-4">
+                        <div ref={aiScrollRef} className="max-h-80 overflow-y-auto space-y-3 mb-4 border border-foreground/5 p-4">
                           {aiMessages.slice(-6).map((msg, i) => (
                             <div key={i} className={`text-xs ${msg.role === "user" ? "text-foreground font-medium" : "text-muted-foreground"}`} data-testid={`ai-message-${i}`}>
                               <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 block mb-0.5">{msg.role === "user" ? "You" : "Advisor"}</span>
@@ -3646,7 +3646,7 @@ export default function BuilderPortal() {
                       )}
 
                       <div className="flex items-center gap-2">
-                        <input value={aiInput} onChange={(e) => setAiInput(e.target.value)} placeholder="Ask anything about your builder journey..." className="flex-1 h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30" onKeyDown={(e) => { if (e.key === "Enter" && aiInput.trim()) sendAiQuestion(aiInput); }} data-testid="input-ai-question" />
+                        <input value={aiInput} onChange={(e) => setAiInput(e.target.value)} placeholder="Ask anything about your builder journey..." className="flex-1 h-9 px-3 font-mono text-xs bg-background border border-foreground/5 focus:outline-none focus:border-foreground/30" onKeyDown={(e) => { if (e.key === "Enter" && aiInput.trim()) sendAiQuestion(aiInput); }} data-testid="input-ai-question" />
                         <Button size="sm" onClick={() => sendAiQuestion(aiInput)} disabled={!aiInput.trim() || aiGuidanceMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-send-ai">
                           <Send className="h-3.5 w-3.5" />
                         </Button>
@@ -3656,7 +3656,7 @@ export default function BuilderPortal() {
 
                   {assistantMode === "bankr" && (
                     <div className="space-y-4" data-testid="section-bankr-agent">
-                      <section className="border border-border bg-card p-4 sm:p-6">
+                      <section className="border border-foreground/5 p-4 sm:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                       <div className="min-w-0 flex-1">
                         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
@@ -3673,7 +3673,7 @@ export default function BuilderPortal() {
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                      <div className="border border-border p-3 space-y-2">
+                      <div className="border border-foreground/5 p-3 space-y-2">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Your Identity</p>
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between text-xs">
@@ -3707,11 +3707,11 @@ export default function BuilderPortal() {
                         </div>
                       </div>
 
-                      <div className="border border-border p-3 space-y-2">
+                      <div className="border border-foreground/5 p-3 space-y-2">
                         <div className="flex items-center justify-between">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Your Tokens</p>
                           {bankrStatus?.hasXHandle && (
-                            <button onClick={syncBankrTokens} disabled={bankrSyncing} className="font-mono text-[9px] px-2 py-0.5 border border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors disabled:opacity-50 flex items-center gap-1" data-testid="button-sync-bankr-tokens">
+                            <button onClick={syncBankrTokens} disabled={bankrSyncing} className="font-mono text-[9px] px-2 py-0.5 border border-foreground/5 text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors disabled:opacity-50 flex items-center gap-1" data-testid="button-sync-bankr-tokens">
                               <RefreshCw className={`h-2.5 w-2.5 ${bankrSyncing ? "animate-spin" : ""}`} />
                               {bankrSyncing ? "Syncing..." : "Sync"}
                             </button>
@@ -3766,7 +3766,7 @@ export default function BuilderPortal() {
                     )}
                   </section>
 
-                  <section className="border border-border bg-card p-4 sm:p-6">
+                  <section className="border border-foreground/5 p-4 sm:p-6">
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
                       <MessageCircle className="h-4 w-4" /> Agent Chat {bankrStatus?.xHandle && <span className="text-[10px] text-muted-foreground font-normal">as @{bankrStatus.xHandle}</span>}
                     </h2>
@@ -3784,13 +3784,13 @@ export default function BuilderPortal() {
                           "what fees have I earned?",
                           "what is the price of ETH?",
                         ].map((q) => (
-                          <button key={q} onClick={() => sendBankrPrompt(q)} disabled={bankrPolling || !bankrStatus?.configured || !bankrStatus?.hasXHandle} className="font-mono text-[10px] px-3 py-1.5 border border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors disabled:opacity-50" data-testid={`bankr-quick-${q.slice(0, 12)}`}>{q}</button>
+                          <button key={q} onClick={() => sendBankrPrompt(q)} disabled={bankrPolling || !bankrStatus?.configured || !bankrStatus?.hasXHandle} className="font-mono text-[10px] px-3 py-1.5 border border-foreground/5 text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors disabled:opacity-50" data-testid={`bankr-quick-${q.slice(0, 12)}`}>{q}</button>
                         ))}
                       </div>
                     )}
 
                     {bankrMessages.length > 0 && (
-                      <div ref={bankrScrollRef} className="max-h-80 overflow-y-auto space-y-3 mb-4 border border-border p-4">
+                      <div ref={bankrScrollRef} className="max-h-80 overflow-y-auto space-y-3 mb-4 border border-foreground/5 p-4">
                         {bankrMessages.map((msg, i) => (
                           <div key={i} className={`text-xs ${msg.role === "user" ? "text-foreground font-medium" : "text-muted-foreground"}`} data-testid={`bankr-message-${i}`}>
                             <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 block mb-0.5">{msg.role === "user" ? "You" : "Bankr"}</span>
@@ -3804,14 +3804,14 @@ export default function BuilderPortal() {
                     )}
 
                     <div className="flex items-center gap-2">
-                      <input value={bankrPrompt} onChange={(e) => setBankrPrompt(e.target.value)} placeholder={!bankrStatus?.configured ? "Bankr not configured" : !bankrStatus?.hasXHandle ? "Link your X handle first" : `Ask Bankr as @${bankrStatus.xHandle}...`} disabled={!bankrStatus?.configured || !bankrStatus?.hasXHandle || bankrPolling} className="flex-1 h-9 px-3 font-mono text-xs bg-background border border-border focus:outline-none focus:border-foreground/30 disabled:opacity-50" onKeyDown={(e) => { if (e.key === "Enter" && bankrPrompt.trim()) sendBankrPrompt(bankrPrompt); }} data-testid="input-bankr-prompt" />
+                      <input value={bankrPrompt} onChange={(e) => setBankrPrompt(e.target.value)} placeholder={!bankrStatus?.configured ? "Bankr not configured" : !bankrStatus?.hasXHandle ? "Link your X handle first" : `Ask Bankr as @${bankrStatus.xHandle}...`} disabled={!bankrStatus?.configured || !bankrStatus?.hasXHandle || bankrPolling} className="flex-1 h-9 px-3 font-mono text-xs bg-background border border-foreground/5 focus:outline-none focus:border-foreground/30 disabled:opacity-50" onKeyDown={(e) => { if (e.key === "Enter" && bankrPrompt.trim()) sendBankrPrompt(bankrPrompt); }} data-testid="input-bankr-prompt" />
                       <Button size="sm" onClick={() => sendBankrPrompt(bankrPrompt)} disabled={!bankrPrompt.trim() || bankrPolling || !bankrStatus?.configured || !bankrStatus?.hasXHandle} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-send-bankr">
                         <Send className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   </section>
 
-                  <section className="border border-border bg-card p-4 sm:p-6">
+                  <section className="border border-foreground/5 p-4 sm:p-6">
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-3">
                       <DollarSign className="h-4 w-4" /> Fee Economics
                     </h2>
@@ -3844,7 +3844,7 @@ export default function BuilderPortal() {
 
               {activeTab === "settings" && (
                 <div className="space-y-6">
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-settings">
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-settings">
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
                       <Settings className="h-4 w-4" /> Settings
                     </h2>
@@ -3879,7 +3879,7 @@ export default function BuilderPortal() {
                     </div>
                   </section>
 
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-how-it-works">
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-how-it-works">
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
                       <BookOpen className="h-4 w-4" /> How It Works
                     </h2>
@@ -3894,7 +3894,7 @@ export default function BuilderPortal() {
                           { step: "3", label: "Zero-Sum", desc: "Score changes redistribute pool value — improving builders gain, declining builders lose" },
                           { step: "4", label: "Earn Fees", desc: "1% builder fee on every lock goes directly to you — 1% burn on unlock keeps $SCOUT deflationary" },
                         ].map((s) => (
-                          <div key={s.step} className="border border-border p-3" data-testid={`market-step-${s.step}`}>
+                          <div key={s.step} className="border border-foreground/5 p-3" data-testid={`market-step-${s.step}`}>
                             <p className="font-mono text-lg font-bold text-green-500 mb-1">{s.step}</p>
                             <p className="text-xs font-medium mb-0.5">{s.label}</p>
                             <p className="text-[10px] text-muted-foreground">{s.desc}</p>
@@ -3906,14 +3906,14 @@ export default function BuilderPortal() {
                     <div className="space-y-1 mb-6">
                       <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Composite Scoring</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="border border-border p-4" data-testid="scoring-conviction">
+                        <div className="border border-foreground/5 p-4" data-testid="scoring-conviction">
                           <div className="flex items-center justify-between mb-2">
                             <p className="text-xs font-medium">Conviction Share</p>
                             <span className="font-mono text-sm font-bold text-green-500">55%</span>
                           </div>
                           <p className="text-[10px] text-muted-foreground">Your share of total conviction units locked across all builders in the global pool.</p>
                         </div>
-                        <div className="border border-border p-4" data-testid="scoring-intelligence">
+                        <div className="border border-foreground/5 p-4" data-testid="scoring-intelligence">
                           <div className="flex items-center justify-between mb-2">
                             <p className="text-xs font-medium">Intelligence Score</p>
                             <span className="font-mono text-sm font-bold text-green-500">45%</span>
@@ -3926,14 +3926,14 @@ export default function BuilderPortal() {
                     <div className="space-y-1 mb-6">
                       <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Score Boosts</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="border border-border p-4" data-testid="boost-lock-activity">
+                        <div className="border border-foreground/5 p-4" data-testid="boost-lock-activity">
                           <div className="flex items-center gap-2 mb-1">
                             <Lock className="h-3.5 w-3.5 text-emerald-500" />
                             <p className="text-xs font-medium">Lock Activity Boost</p>
                           </div>
                           <p className="text-[10px] text-muted-foreground">Up to <span className="text-foreground font-medium">+10 points</span> based on your total $SCOUT locked. More conviction from backers = higher boost.</p>
                         </div>
-                        <div className="border border-border p-4" data-testid="boost-holdings">
+                        <div className="border border-foreground/5 p-4" data-testid="boost-holdings">
                           <div className="flex items-center gap-2 mb-1">
                             <Wallet className="h-3.5 w-3.5 text-emerald-500" />
                             <p className="text-xs font-medium">Holdings Boost</p>
@@ -3946,7 +3946,7 @@ export default function BuilderPortal() {
                     <div className="space-y-4">
                       <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Key Concepts</p>
 
-                      <div className="border border-border p-4 flex items-start gap-3" data-testid="concept-builder-codes">
+                      <div className="border border-foreground/5 p-4 flex items-start gap-3" data-testid="concept-builder-codes">
                         <Code className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
                           <p className="text-sm font-medium">Builder Codes (ERC-8021)</p>
@@ -3954,7 +3954,7 @@ export default function BuilderPortal() {
                         </div>
                       </div>
 
-                      <div className="border border-border p-4 flex items-start gap-3" data-testid="concept-fee-economics">
+                      <div className="border border-foreground/5 p-4 flex items-start gap-3" data-testid="concept-fee-economics">
                         <DollarSign className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
                           <p className="text-sm font-medium">Fee Economics</p>
@@ -3962,7 +3962,7 @@ export default function BuilderPortal() {
                         </div>
                       </div>
 
-                      <div className="border border-border p-4 flex items-start gap-3" data-testid="concept-scout-campaign">
+                      <div className="border border-foreground/5 p-4 flex items-start gap-3" data-testid="concept-scout-campaign">
                         <Sparkles className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
                           <p className="text-sm font-medium">SCOUT Backing Campaign</p>
@@ -3970,7 +3970,7 @@ export default function BuilderPortal() {
                         </div>
                       </div>
 
-                      <div className="border border-border p-4 flex items-start gap-3" data-testid="concept-bqi">
+                      <div className="border border-foreground/5 p-4 flex items-start gap-3" data-testid="concept-bqi">
                         <Award className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
                           <p className="text-sm font-medium">Builder Quality Index (BQI)</p>
@@ -3978,7 +3978,7 @@ export default function BuilderPortal() {
                         </div>
                       </div>
 
-                      <div className="border border-border p-4 flex items-start gap-3" data-testid="concept-graduation">
+                      <div className="border border-foreground/5 p-4 flex items-start gap-3" data-testid="concept-graduation">
                         <Rocket className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
                           <p className="text-sm font-medium">Graduation</p>
@@ -3986,7 +3986,7 @@ export default function BuilderPortal() {
                         </div>
                       </div>
 
-                      <div className="border border-border p-4 flex items-start gap-3" data-testid="concept-talent-protocol">
+                      <div className="border border-foreground/5 p-4 flex items-start gap-3" data-testid="concept-talent-protocol">
                         <Shield className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
                           <p className="text-sm font-medium">Talent Protocol</p>
@@ -3995,7 +3995,7 @@ export default function BuilderPortal() {
                       </div>
                     </div>
 
-                    <div className="mt-6 pt-4 border-t border-foreground/10">
+                    <div className="mt-6 pt-4 border-t border-foreground/5">
                       <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">After You Launch</p>
                       <p className="text-xs text-muted-foreground mb-4">Once your builder profile is live, here's how to grow your conviction and earnings:</p>
                       <ol className="space-y-3 text-xs text-muted-foreground list-none">
@@ -4022,7 +4022,7 @@ export default function BuilderPortal() {
                       </ol>
                     </div>
 
-                    <div className="mt-6 pt-4 border-t border-foreground/10">
+                    <div className="mt-6 pt-4 border-t border-foreground/5">
                       <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Powered By</p>
                       <div className="flex flex-wrap gap-3">
                         {[
@@ -4033,7 +4033,7 @@ export default function BuilderPortal() {
                           { name: "SelfClaw", url: "https://selfclaw.ai", desc: "Agent PoC scores" },
                           { name: "xAI Grok", url: "https://x.ai", desc: "AI analysis" },
                         ].map((p) => (
-                          <a key={p.name} href={p.url} target="_blank" rel="noopener noreferrer" className="border border-border px-3 py-2 hover:border-foreground/30 transition-colors group" data-testid={`link-powered-${p.name.toLowerCase().replace(/\s/g, "-")}`}>
+                          <a key={p.name} href={p.url} target="_blank" rel="noopener noreferrer" className="border border-foreground/5 px-3 py-2 hover:border-foreground/30 transition-colors group" data-testid={`link-powered-${p.name.toLowerCase().replace(/\s/g, "-")}`}>
                             <p className="text-xs font-medium group-hover:text-green-500 transition-colors">{p.name}</p>
                             <p className="text-[10px] text-muted-foreground">{p.desc}</p>
                           </a>
@@ -4042,7 +4042,7 @@ export default function BuilderPortal() {
                     </div>
                   </section>
 
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-faq">
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-faq">
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
                       <HelpCircle className="h-4 w-4" /> Frequently Asked Questions
                     </h2>
@@ -4057,7 +4057,7 @@ export default function BuilderPortal() {
                         { q: "What is a builder code?", a: "Your builder code (ERC-8021) is a unique identifier embedded in swap transactions for your tokens. It enables onchain attribution so the protocol knows which builder benefits from each trade." },
                         { q: "Can I withdraw campaign SCOUT?", a: "No. Campaign balance is non-withdrawable — it can only be used to lock on builders. Your withdrawable balance is your total balance minus the campaign amount." },
                       ].map((item, idx) => (
-                        <div key={idx} className="border border-border" data-testid={`faq-item-${idx}`}>
+                        <div key={idx} className="border border-foreground/5" data-testid={`faq-item-${idx}`}>
                           <button
                             onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
                             className="w-full flex items-center justify-between p-3 text-left hover:bg-foreground/[0.02] transition-colors"
@@ -4087,7 +4087,7 @@ export default function BuilderPortal() {
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Community</h2>
                       <p className="text-xs text-muted-foreground mt-1">Feed, leaderboards, and notifications.</p>
                     </div>
-                    <div className="flex items-center gap-0 border border-foreground/10">
+                    <div className="flex items-center gap-0 border border-foreground/5">
                       {([
                         { id: "feed" as const, label: "Feed" },
                         { id: "leaderboard" as const, label: "Leaderboard" },
@@ -4097,7 +4097,7 @@ export default function BuilderPortal() {
                           key={tab.id}
                           onClick={() => { setCommunityView(tab.id); if (tab.id === "notifications" && unreadCount > 0) markNotificationsReadMutation.mutate(); }}
                           className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors ${
-                            idx > 0 ? "border-l border-foreground/10" : ""
+                            idx > 0 ? "border-l border-foreground/5" : ""
                           } ${
                             communityView === tab.id ? "bg-foreground text-background font-medium" : "text-muted-foreground hover:text-foreground"
                           }`}
@@ -4111,9 +4111,9 @@ export default function BuilderPortal() {
                   </div>
 
                   {communityView === "feed" && (
-                    <section className="border border-border bg-card" data-testid="section-feed">
-                      <div className="p-4 sm:p-6 border-b border-foreground/10">
-                        <textarea value={postContent} onChange={(e) => setPostContent(e.target.value)} placeholder="What are you building?" maxLength={1000} rows={3} className="w-full px-3 py-2 font-mono text-sm bg-background border border-border focus:outline-none focus:border-foreground/30 resize-none" data-testid="input-new-post" />
+                    <section className="border border-foreground/5" data-testid="section-feed">
+                      <div className="p-4 sm:p-6 border-b border-foreground/5">
+                        <textarea value={postContent} onChange={(e) => setPostContent(e.target.value)} placeholder="What are you building?" maxLength={1000} rows={3} className="w-full px-3 py-2 font-mono text-sm bg-background border border-foreground/5 focus:outline-none focus:border-foreground/30 resize-none" data-testid="input-new-post" />
                         <div className="flex items-center justify-between mt-2">
                           <span className="font-mono text-[10px] text-muted-foreground">{postContent.length}/1000</span>
                           <Button size="sm" onClick={() => postContent.trim() && createPostMutation.mutate(postContent.trim())} disabled={!postContent.trim() || createPostMutation.isPending} className="font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="button-publish-post">
@@ -4141,7 +4141,7 @@ export default function BuilderPortal() {
 
                   {communityView === "leaderboard" && (
                 <>
-                  <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-builders">
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-builders">
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
                       <Users className="h-4 w-4" /> Top Builders
                     </h2>
@@ -4155,7 +4155,7 @@ export default function BuilderPortal() {
                     ) : (
                       <div className="space-y-1">
                         {(showAllBuilders ? leaderboard : leaderboard.slice(0, 10)).map((b, i) => (
-                          <Link key={b.id} href={`/builder/${b.id}`} className="flex items-center gap-3 p-3 border border-border hover:bg-foreground/[0.02] transition-colors cursor-pointer" data-testid={`leaderboard-entry-${b.id}`}>
+                          <Link key={b.id} href={`/builder/${b.id}`} className="flex items-center gap-3 p-3 border border-foreground/5 hover:bg-foreground/[0.02] transition-colors cursor-pointer" data-testid={`leaderboard-entry-${b.id}`}>
                             <span className="font-mono text-lg font-bold text-muted-foreground w-8 text-right shrink-0" data-testid={`text-rank-${b.id}`}>
                               {i + 1}
                             </span>
@@ -4191,7 +4191,7 @@ export default function BuilderPortal() {
                               {b.tags && b.tags.length > 0 && (
                                 <div className="flex gap-1 mt-1">
                                   {b.tags.slice(0, 3).map(t => (
-                                    <span key={t} className="font-mono text-[9px] px-1.5 py-0.5 border border-foreground/10 text-muted-foreground">{t}</span>
+                                    <span key={t} className="font-mono text-[9px] px-1.5 py-0.5 border border-foreground/5 text-muted-foreground">{t}</span>
                                   ))}
                                 </div>
                               )}
@@ -4208,7 +4208,7 @@ export default function BuilderPortal() {
                         {leaderboard.length > 10 && (
                           <button
                             onClick={() => setShowAllBuilders(!showAllBuilders)}
-                            className="w-full py-3 border border-border hover:bg-foreground/[0.02] transition-colors font-mono text-xs text-muted-foreground hover:text-foreground"
+                            className="w-full py-3 border border-foreground/5 hover:bg-foreground/[0.02] transition-colors font-mono text-xs text-muted-foreground hover:text-foreground"
                             data-testid="button-view-more-builders"
                           >
                             {showAllBuilders ? "Show Less" : `View More (${leaderboard.length - 10} more)`}
@@ -4219,14 +4219,14 @@ export default function BuilderPortal() {
                   </section>
 
                   {leaderboardAgents.length > 0 && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-top-agents">
+                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-top-agents">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
                         <Bot className="h-4 w-4" /> Top Agents
                       </h2>
                       <p className="text-xs text-muted-foreground mb-4">AI agents ranked by SelfClaw Proof of Contribution score.</p>
                       <div className="space-y-1">
                         {leaderboardAgents.map((a, i) => (
-                          <div key={`${a.builderId}-${a.agentName}`} className="flex items-center gap-3 p-3 border border-border hover:bg-foreground/[0.02] transition-colors" data-testid={`agent-entry-${i}`}>
+                          <div key={`${a.builderId}-${a.agentName}`} className="flex items-center gap-3 p-3 border border-foreground/5 hover:bg-foreground/[0.02] transition-colors" data-testid={`agent-entry-${i}`}>
                             <span className="font-mono text-sm font-bold text-muted-foreground w-6 text-right shrink-0">{i + 1}</span>
                             <div className="h-8 w-8 bg-muted flex items-center justify-center shrink-0">
                               <Bot className="h-4 w-4 text-green-500" />
@@ -4261,14 +4261,14 @@ export default function BuilderPortal() {
                   )}
 
                   {leaderboardTokens.length > 0 && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-top-tokens">
+                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-top-tokens">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
                         <Activity className="h-4 w-4" /> Top Tokens
                       </h2>
                       <p className="text-xs text-muted-foreground mb-4">Builder tokens ranked by 24h trading volume on Base.</p>
                       <div className="space-y-1">
                         {leaderboardTokens.map((t, i) => (
-                          <div key={t.tokenAddress} className="flex items-center gap-3 p-3 border border-border hover:bg-foreground/[0.02] transition-colors" data-testid={`token-entry-${i}`}>
+                          <div key={t.tokenAddress} className="flex items-center gap-3 p-3 border border-foreground/5 hover:bg-foreground/[0.02] transition-colors" data-testid={`token-entry-${i}`}>
                             <span className="font-mono text-sm font-bold text-muted-foreground w-6 text-right shrink-0">{i + 1}</span>
                             <div className="h-8 w-8 bg-muted flex items-center justify-center shrink-0">
                               <DollarSign className="h-4 w-4 text-green-500" />
@@ -4311,7 +4311,7 @@ export default function BuilderPortal() {
                   )}
 
                   {communityView === "notifications" && (
-                    <section className="border border-border bg-card p-4 sm:p-6" data-testid="section-notifications">
+                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-notifications">
                       <div className="flex items-center justify-between mb-4">
                         <div>
                           <p className="text-xs text-muted-foreground">Activity on your posts and projects.</p>
@@ -4331,7 +4331,7 @@ export default function BuilderPortal() {
                       ) : (
                         <div className="space-y-1">
                           {notificationsData.notifications.map((n) => (
-                            <div key={n.id} className={`flex items-center gap-3 p-3 border border-border transition-colors ${!n.read ? "bg-foreground/[0.03]" : ""}`} data-testid={`notification-${n.id}`}>
+                            <div key={n.id} className={`flex items-center gap-3 p-3 border border-foreground/5 transition-colors ${!n.read ? "bg-foreground/[0.03]" : ""}`} data-testid={`notification-${n.id}`}>
                               <div className={`h-8 w-8 flex items-center justify-center shrink-0 ${n.type === "like" ? "text-red-500" : n.type === "comment" ? "text-blue-500" : "text-muted-foreground"}`}>
                                 {n.type === "like" ? <Heart className="h-4 w-4" /> : n.type === "comment" ? <MessageCircle className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
                               </div>
@@ -4362,8 +4362,8 @@ export default function BuilderPortal() {
       {showTokenLaunchPrompt && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-token-launch-prompt">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => { setShowTokenLaunchPrompt(false); if (profile) localStorage.setItem(`token-launch-prompt-dismissed-${profile.id}`, "1"); }} />
-          <div className="relative w-full sm:max-w-lg mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0 gap-2">
+          <div className="relative w-full sm:max-w-lg mx-0 sm:mx-4 bg-background border border-foreground/5 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5 shrink-0 gap-2">
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2 min-w-0">
                 <Rocket className="h-4 w-4 text-emerald-500 shrink-0" />
                 <span className="truncate">Launch Your Project Token</span>
@@ -4410,7 +4410,7 @@ export default function BuilderPortal() {
                     setActiveTab("projects");
                     setShowProjectForm(true);
                   }}
-                  className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-sm rounded transition-colors flex items-center justify-center gap-2"
+                  className="flex-1 py-2.5 border border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/10 font-mono text-sm transition-colors flex items-center justify-center gap-2"
                   data-testid="button-prompt-setup-project"
                 >
                   <Rocket className="h-3.5 w-3.5" /> Set Up a Project
@@ -4420,7 +4420,7 @@ export default function BuilderPortal() {
                     setShowTokenLaunchPrompt(false);
                     if (profile) localStorage.setItem(`token-launch-prompt-dismissed-${profile.id}`, "1");
                   }}
-                  className="px-4 py-2.5 border border-foreground/10 hover:bg-foreground/5 font-mono text-sm rounded transition-colors text-muted-foreground"
+                  className="px-4 py-2.5 border border-foreground/5 hover:bg-foreground/5 font-mono text-sm rounded transition-colors text-muted-foreground"
                   data-testid="button-prompt-maybe-later"
                 >
                   Maybe Later
@@ -4434,8 +4434,8 @@ export default function BuilderPortal() {
       {portalLockTarget && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-portal-lock">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => setPortalLockTarget(null)} />
-          <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0 gap-2">
+          <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/5 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5 shrink-0 gap-2">
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2 min-w-0">
                 <Lock className="h-4 w-4 text-emerald-500 shrink-0" />
                 <span className="truncate">Lock SCOUT on {portalLockTarget.name}</span>
@@ -4460,7 +4460,7 @@ export default function BuilderPortal() {
                   value={portalLockAmount}
                   onChange={(e) => setPortalLockAmount(e.target.value)}
                   placeholder="100"
-                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-emerald-500"
+                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/5 rounded font-mono text-sm focus:outline-none focus:border-emerald-500"
                   data-testid="input-portal-lock-amount"
                   min="0"
                   step="any"
@@ -4484,14 +4484,14 @@ export default function BuilderPortal() {
               </div>
               <div className="flex gap-2">
                 {[500, 2000, 5000, 10000].map(v => (
-                  <button key={v} onClick={() => setPortalLockAmount(String(v))} className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/10 rounded font-mono text-xs hover:bg-foreground/10 transition-colors" data-testid={`button-portal-preset-${v}`}>{v}</button>
+                  <button key={v} onClick={() => setPortalLockAmount(String(v))} className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/5 rounded font-mono text-xs hover:bg-foreground/10 transition-colors" data-testid={`button-portal-preset-${v}`}>{v}</button>
                 ))}
               </div>
               {portalLockMutation.isError && <p className="font-mono text-xs text-red-400">{(portalLockMutation.error as Error)?.message || "Failed"}</p>}
               <button
                 onClick={() => { const n = parseFloat(portalLockAmount); if (n > 0) portalLockMutation.mutate({ builderId: portalLockTarget.builderId, amount: n }); }}
                 disabled={!portalLockAmount || parseFloat(portalLockAmount) <= 0 || portalLockMutation.isPending}
-                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors"
+                className="w-full py-2.5 border border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/10 disabled:opacity-40 font-mono text-sm transition-colors"
                 data-testid="button-confirm-portal-lock"
               >
                 {portalLockMutation.isPending ? "Locking..." : `Lock ${portalLockAmount || "0"} SCOUT`}
@@ -4504,8 +4504,8 @@ export default function BuilderPortal() {
       {portalUnlockTarget && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-portal-unlock">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => setPortalUnlockTarget(null)} />
-          <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0 gap-2">
+          <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/5 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5 shrink-0 gap-2">
               <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2 min-w-0">
                 <Unlock className="h-4 w-4 text-amber-500 shrink-0" />
                 <span className="truncate">Unlock from {portalUnlockTarget.name}</span>
@@ -4536,7 +4536,7 @@ export default function BuilderPortal() {
                   value={portalUnlockShares}
                   onChange={(e) => setPortalUnlockShares(e.target.value)}
                   placeholder={portalUnlockTarget.shares.toFixed(2)}
-                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/10 rounded font-mono text-sm focus:outline-none focus:border-amber-500"
+                  className="w-full mt-1 px-3 py-2 bg-foreground/5 border border-foreground/5 rounded font-mono text-sm focus:outline-none focus:border-amber-500"
                   data-testid="input-portal-unlock-shares"
                   min="0"
                   max={portalUnlockTarget.shares}
@@ -4557,7 +4557,7 @@ export default function BuilderPortal() {
               </div>
               <div className="flex gap-2">
                 {[25, 50, 75, 100].map(pct => (
-                  <button key={pct} onClick={() => setPortalUnlockShares(String(portalUnlockTarget.shares * pct / 100))} className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/10 rounded font-mono text-xs hover:bg-foreground/10 transition-colors" data-testid={`button-portal-sell-pct-${pct}`}>{pct}%</button>
+                  <button key={pct} onClick={() => setPortalUnlockShares(String(portalUnlockTarget.shares * pct / 100))} className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/5 rounded font-mono text-xs hover:bg-foreground/10 transition-colors" data-testid={`button-portal-sell-pct-${pct}`}>{pct}%</button>
                 ))}
               </div>
               {portalUnlockMutation.isError && <p className="font-mono text-xs text-red-400">{(portalUnlockMutation.error as Error)?.message || "Failed"}</p>}

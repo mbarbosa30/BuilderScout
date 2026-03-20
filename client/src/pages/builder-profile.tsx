@@ -125,7 +125,7 @@ function InfoTip({ text }: { text: string }) {
   return (
     <span className="relative group cursor-help" data-testid="info-tip">
       <Info className="h-3 w-3 text-muted-foreground/30 hover:text-muted-foreground/60 transition-colors inline" />
-      <span className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1.5 bg-popover border border-border text-popover-foreground text-[10px] font-sans font-normal normal-case tracking-normal rounded shadow-lg w-48 text-center opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity whitespace-normal">
+      <span className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1.5 bg-popover border border-foreground/5 text-popover-foreground text-[10px] font-sans font-normal normal-case tracking-normal rounded shadow-lg w-48 text-center opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity whitespace-normal">
         {text}
       </span>
     </span>
@@ -763,7 +763,7 @@ export default function BuilderProfilePage() {
                     }
                     setShowLock(true);
                   }}
-                  className="flex-1 sm:flex-none px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold rounded transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-w-[80px]"
+                  className="flex-1 sm:flex-none px-4 py-2 border border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/10 font-mono text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-w-[80px]"
                   data-testid="button-profile-lock"
                 >
                   <Lock className="h-3 w-3" /> Lock
@@ -1234,7 +1234,7 @@ export default function BuilderProfilePage() {
                   if (num > 0) lockMutation.mutate({ builderId: builder.id, amount: num });
                 }}
                 disabled={!lockAmount || parseFloat(lockAmount) <= 0 || lockMutation.isPending}
-                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-mono text-sm font-bold rounded transition-colors"
+                className="w-full py-2.5 border border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/10 disabled:opacity-40 font-mono text-sm font-bold transition-colors"
                 data-testid="button-confirm-profile-lock"
               >
                 {lockMutation.isPending ? "Locking..." : `Lock ${lockAmount || "0"} SCOUT`}

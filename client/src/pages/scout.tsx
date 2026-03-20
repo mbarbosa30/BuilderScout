@@ -164,7 +164,7 @@ function formatUsd(val: number | null | undefined): string {
 }
 
 
-const CARD = "bg-card border border-border p-4";
+const CARD = "border border-foreground/5 p-4";
 
 function PriceChange({ value }: { value: number | null }) {
   if (value == null) return <span className="text-muted-foreground font-mono text-xs">{"\u2014"}</span>;
@@ -210,8 +210,8 @@ function ScoutSwapDialog({ open, onClose }: { open: boolean; onClose: () => void
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-swap-scout">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
-      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-border rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/5 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
           <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Buy $SCOUT</h3>
           <button
             onClick={onClose}
@@ -256,7 +256,7 @@ function ScoutSwapDialog({ open, onClose }: { open: boolean; onClose: () => void
             </div>
           )}
         </div>
-        <div className="px-4 py-3 border-t border-border">
+        <div className="px-4 py-3 border-t border-foreground/5">
           <p className="text-[11px] text-muted-foreground/60 font-mono text-center">
             Powered by Uniswap on Base. Swap fees apply.
           </p>
@@ -393,7 +393,7 @@ function MiniChart({ data, dataKey, color = "currentColor", height = 48, bands }
       </svg>
       {hoverIndex !== null && (
         <div
-          className="absolute top-0 pointer-events-none bg-background/90 border border-border px-2 py-1 font-mono text-xs z-10"
+          className="absolute top-0 pointer-events-none bg-background/90 border border-foreground/5 px-2 py-1 font-mono text-xs z-10"
           style={{
             left: `${(pointCoords[hoverIndex].x / w) * 100}%`,
             transform: "translateX(-50%)",
@@ -803,7 +803,7 @@ export default function ScoutPage() {
                 {sortedPairs.map((pair, idx) => (
                   <div
                     key={pair.pairAddress}
-                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-border first:border-t-0 hover:bg-foreground/[0.03] transition-colors"
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-foreground/5 first:border-t-0 hover:bg-foreground/[0.03] transition-colors"
                     data-testid={`row-pool-${idx}`}
                   >
                     <div className="flex items-center gap-3">
@@ -915,7 +915,7 @@ export default function ScoutPage() {
                     return (
                       <div
                         key={item.id}
-                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-border first:border-t-0 hover:bg-foreground/[0.03] transition-colors"
+                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-foreground/5 first:border-t-0 hover:bg-foreground/[0.03] transition-colors"
                         data-testid={`row-portfolio-${item.id}`}
                       >
                         <div>
@@ -1088,15 +1088,15 @@ export default function ScoutPage() {
                     <SectionHeader title={`Builder Revenue (${(br.builderFeeShare * 100).toFixed(0)}% Fee Share)`} description="Estimated revenue earned by builders from trading fees on their tokens." />
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
-                    <div className="bg-foreground/[0.03] border border-border p-3" data-testid="stat-daily-revenue">
+                    <div className="bg-foreground/[0.03] border border-foreground/5 p-3" data-testid="stat-daily-revenue">
                       <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Daily Revenue</p>
                       <p className="font-mono text-sm font-medium text-green-500">{formatUsd(br.totalDailyRevenue)}</p>
                     </div>
-                    <div className="bg-foreground/[0.03] border border-border p-3" data-testid="stat-annual-revenue">
+                    <div className="bg-foreground/[0.03] border border-foreground/5 p-3" data-testid="stat-annual-revenue">
                       <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Annualized</p>
                       <p className="font-mono text-sm font-medium">{formatUsd(br.totalAnnualizedRevenue)}</p>
                     </div>
-                    <div className="bg-foreground/[0.03] border border-border p-3" data-testid="stat-ecosystem-fees">
+                    <div className="bg-foreground/[0.03] border border-foreground/5 p-3" data-testid="stat-ecosystem-fees">
                       <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Ecosystem Fees/Day</p>
                       <p className="font-mono text-sm font-medium">{formatUsd(br.scoutEcosystemDailyFees)}</p>
                     </div>
@@ -1168,7 +1168,7 @@ export default function ScoutPage() {
                         {holders.holders.slice(0, 20).map((h, i) => {
                           const truncAddr = `${h.address.slice(0, 6)}...${h.address.slice(-4)}`;
                           return (
-                            <div key={i} className="flex items-center gap-2 py-1 border-t border-border first:border-t-0" data-testid={`row-holder-${i}`}>
+                            <div key={i} className="flex items-center gap-2 py-1 border-t border-foreground/5 first:border-t-0" data-testid={`row-holder-${i}`}>
                               <span className="font-mono text-[10px] text-muted-foreground/60 w-5 text-right">{i + 1}</span>
                               <span className="font-mono text-[11px] text-muted-foreground w-24 truncate">{truncAddr}</span>
                               <div className="flex-1 h-2 bg-foreground/5 overflow-hidden">
