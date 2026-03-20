@@ -1469,16 +1469,15 @@ function registerBuilderRoutes(app: Express) {
         return res.status(404).json({ message: "Project not found" });
       }
 
-      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
       const symbol = req.body.tokenSymbol || project.name.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 6);
 
-      const platformWallet = process.env.SCOUT_POOL_WALLET || "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2";
+      const platformFeeWallet = process.env.BANKR_FEE_WALLET || process.env.SCOUT_POOL_WALLET || "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2";
       const result = await bankr.simulateToken({
         tokenName: project.name,
         tokenSymbol: symbol,
         description: project.description || `${project.name} — launched via BuilderScout`,
         websiteUrl: project.websiteUrl || undefined,
-        feeRecipient: { type: "wallet" as const, value: platformWallet },
+        feeRecipient: { type: "wallet" as const, value: platformFeeWallet },
       });
       res.json(result);
     } catch (error: unknown) {
@@ -1514,16 +1513,15 @@ function registerBuilderRoutes(app: Express) {
 
       launchingProjects.add(projectId);
 
-      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
       const symbol = req.body.tokenSymbol || project.name.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 6);
 
-      const platformWallet = process.env.SCOUT_POOL_WALLET || "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2";
+      const platformFeeWallet = process.env.BANKR_FEE_WALLET || process.env.SCOUT_POOL_WALLET || "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2";
       const result = await bankr.deployToken({
         tokenName: project.name,
         tokenSymbol: symbol,
         description: project.description || `${project.name} — launched via BuilderScout`,
         websiteUrl: project.websiteUrl || undefined,
-        feeRecipient: { type: "wallet" as const, value: platformWallet },
+        feeRecipient: { type: "wallet" as const, value: platformFeeWallet },
       });
 
       if (result.tokenAddress) {
