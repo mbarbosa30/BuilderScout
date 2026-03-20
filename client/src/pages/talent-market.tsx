@@ -1354,6 +1354,9 @@ export default function TalentMarketPage() {
                     <div className="flex items-center justify-between pl-[30px] font-mono text-[11px] flex-wrap gap-y-1 min-w-0">
                       <span className="text-muted-foreground/60">{entry.stats.sharePrice.toFixed(3)}</span>
                       <span className={`font-medium ${pc >= 0 ? "text-green-500" : "text-red-500"}`}>{pc >= 0 ? "+" : ""}{pc.toFixed(1)}%</span>
+                      {entry.sparkline7d && entry.sparkline7d.length > 1 && (
+                        <MiniSparkline data={entry.sparkline7d} color={entry.sparkline7d[entry.sparkline7d.length - 1] >= entry.sparkline7d[0] ? "#22c55e" : "#ef4444"} />
+                      )}
                       <span className="text-muted-foreground/60">{formatNum(entry.stats.totalScoutLocked)} locked</span>
                       <button
                         onClick={() => requireAuth(() => setLockTarget(entry))}
@@ -1436,7 +1439,7 @@ export default function TalentMarketPage() {
                         <td className="py-2.5 px-2 text-right text-xs hidden lg:table-cell" data-testid={`text-market-backers-${entry.builder.id}`}>{entry.stats.backersCount}</td>
                         <td className="py-2.5 px-2 text-right hidden lg:table-cell">
                           {entry.sparkline7d && entry.sparkline7d.length > 1 && (
-                            <MiniSparkline data={entry.sparkline7d} color={pc >= 0 ? "#22c55e" : "#ef4444"} />
+                            <MiniSparkline data={entry.sparkline7d} color={entry.sparkline7d[entry.sparkline7d.length - 1] >= entry.sparkline7d[0] ? "#22c55e" : "#ef4444"} />
                           )}
                         </td>
                         <td className="py-2.5 pl-2 text-right">
