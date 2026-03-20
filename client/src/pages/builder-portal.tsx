@@ -677,6 +677,7 @@ export default function BuilderPortal() {
   const [simulatingId, setSimulatingId] = useState<number | null>(null);
   const [dismissedWelcome, setDismissedWelcome] = useState(false);
   const [onboardingCollapsed, setOnboardingCollapsed] = useState<boolean | null>(null);
+  const [showTokenLaunchPrompt, setShowTokenLaunchPrompt] = useState(false);
   const [simulationResult, setSimulationResult] = useState<any>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [aiMessages, setAiMessages] = useState<AiMessage[]>([]);
@@ -1093,6 +1094,19 @@ export default function BuilderPortal() {
       bankrScrollRef.current.scrollTop = bankrScrollRef.current.scrollHeight;
     }
   }, [bankrMessages]);
+
+  useEffect(() => {
+    if (activeTab !== "dashboard") return;
+    if (!profile?.builderCode) return;
+    if (!marketStats || marketStats.totalScoutLocked <= 0) return;
+    if (projectsLoading) return;
+    const hasToken = projects.some(p => p.tokenAddress);
+    if (hasToken) { setShowTokenLaunchPrompt(false); return; }
+    const dismissed = localStorage.getItem(`token-launch-prompt-dismissed-${profile.id}`);
+    if (dismissed) return;
+    const timer = setTimeout(() => setShowTokenLaunchPrompt(true), 1500);
+    return () => clearTimeout(timer);
+  }, [activeTab, profile, marketStats, projects, projectsLoading]);
 
   const createProjectMutation = useMutation({
     mutationFn: async (data: typeof projectForm) => {
@@ -4344,6 +4358,78 @@ export default function BuilderPortal() {
         </main>
       </div>
       </div>
+
+      {showTokenLaunchPrompt && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-token-launch-prompt">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => { setShowTokenLaunchPrompt(false); if (profile) localStorage.setItem(`token-launch-prompt-dismissed-${profile.id}`, "1"); }} />
+          <div className="relative w-full sm:max-w-lg mx-0 sm:mx-4 bg-background border border-foreground/10 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10 shrink-0 gap-2">
+              <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2 min-w-0">
+                <Rocket className="h-4 w-4 text-emerald-500 shrink-0" />
+                <span className="truncate">Launch Your Project Token</span>
+              </h3>
+              <button onClick={() => { setShowTokenLaunchPrompt(false); if (profile) localStorage.setItem(`token-launch-prompt-dismissed-${profile.id}`, "1"); }} className="text-muted-foreground hover:text-foreground shrink-0" data-testid="button-close-token-launch-prompt">×</button>
+            </div>
+            <div className="p-4 sm:p-6 space-y-4 overflow-y-auto pb-[env(safe-area-inset-bottom,16px)]">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-emerald-500/[0.04] border border-emerald-500/20 p-3">
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">SCOUT Locked</p>
+                  <p className="font-mono text-lg font-bold text-emerald-500" data-testid="text-prompt-scout-locked">{Math.round(marketStats?.totalScoutLocked ?? 0).toLocaleString()}</p>
+                </div>
+                <div className="bg-emerald-500/[0.04] border border-emerald-500/20 p-3">
+                  <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Backers</p>
+                  <p className="font-mono text-lg font-bold text-emerald-500" data-testid="text-prompt-backers">{marketStats?.backersCount ?? 0}</p>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <p className="text-sm text-foreground/90">
+                  Your community is backing you with SCOUT — that's real conviction. You can also launch your own project token to create an additional, independent revenue stream from trading fees.
+                </p>
+                <div className="space-y-2">
+                  <div className="flex items-start gap-2">
+                    <DollarSign className="h-3.5 w-3.5 text-emerald-500 mt-0.5 shrink-0" />
+                    <p className="text-xs text-muted-foreground">Earn trading fees every time your token is traded — a separate income stream from your SCOUT backing.</p>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <TrendingUp className="h-3.5 w-3.5 text-emerald-500 mt-0.5 shrink-0" />
+                    <p className="text-xs text-muted-foreground">Your token can eventually graduate and pair with $SCOUT for deeper liquidity.</p>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <Shield className="h-3.5 w-3.5 text-emerald-500 mt-0.5 shrink-0" />
+                    <p className="text-xs text-muted-foreground">Trading fees are initially managed by BuilderScout. After verification with our team, fees can be transferred to your wallet.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  onClick={() => {
+                    setShowTokenLaunchPrompt(false);
+                    if (profile) localStorage.setItem(`token-launch-prompt-dismissed-${profile.id}`, "1");
+                    setActiveTab("projects");
+                    setShowProjectForm(true);
+                  }}
+                  className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-sm rounded transition-colors flex items-center justify-center gap-2"
+                  data-testid="button-prompt-setup-project"
+                >
+                  <Rocket className="h-3.5 w-3.5" /> Set Up a Project
+                </button>
+                <button
+                  onClick={() => {
+                    setShowTokenLaunchPrompt(false);
+                    if (profile) localStorage.setItem(`token-launch-prompt-dismissed-${profile.id}`, "1");
+                  }}
+                  className="px-4 py-2.5 border border-foreground/10 hover:bg-foreground/5 font-mono text-sm rounded transition-colors text-muted-foreground"
+                  data-testid="button-prompt-maybe-later"
+                >
+                  Maybe Later
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {portalLockTarget && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-portal-lock">

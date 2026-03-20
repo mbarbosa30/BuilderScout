@@ -1472,19 +1472,18 @@ function registerBuilderRoutes(app: Express) {
       const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
       const symbol = req.body.tokenSymbol || project.name.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 6);
 
+      const platformWallet = process.env.SCOUT_POOL_WALLET || "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2";
       const result = await bankr.simulateToken({
         tokenName: project.name,
         tokenSymbol: symbol,
         description: project.description || `${project.name} — launched via BuilderScout`,
         websiteUrl: project.websiteUrl || undefined,
-        feeRecipient: builder?.mainWallet
-          ? { type: "wallet" as const, value: builder.mainWallet }
-          : undefined,
+        feeRecipient: { type: "wallet" as const, value: platformWallet },
       });
       res.json(result);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Simulate token error:", error);
-      res.status(500).json({ error: error.message || "Simulation failed" });
+      res.status(500).json({ error: error instanceof Error ? error.message : "Simulation failed" });
     }
   });
 
@@ -1518,14 +1517,13 @@ function registerBuilderRoutes(app: Express) {
       const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
       const symbol = req.body.tokenSymbol || project.name.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 6);
 
+      const platformWallet = process.env.SCOUT_POOL_WALLET || "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2";
       const result = await bankr.deployToken({
         tokenName: project.name,
         tokenSymbol: symbol,
         description: project.description || `${project.name} — launched via BuilderScout`,
         websiteUrl: project.websiteUrl || undefined,
-        feeRecipient: builder?.mainWallet
-          ? { type: "wallet" as const, value: builder.mainWallet }
-          : undefined,
+        feeRecipient: { type: "wallet" as const, value: platformWallet },
       });
 
       if (result.tokenAddress) {
@@ -1546,9 +1544,9 @@ function registerBuilderRoutes(app: Express) {
       }
 
       res.status(201).json(result);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Launch token error:", error);
-      res.status(500).json({ error: "Launch failed" });
+      res.status(500).json({ error: error instanceof Error ? error.message : "Launch failed" });
     } finally {
       const projectId = parseInt(req.params.id);
       if (!isNaN(projectId)) launchingProjects.delete(projectId);
