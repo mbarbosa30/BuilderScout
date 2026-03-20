@@ -1360,7 +1360,7 @@ export default function TalentMarketPage() {
                         className="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold transition-colors inline-flex items-center gap-0.5 cursor-pointer rounded"
                         data-testid={`button-lock-mobile-${entry.builder.id}`}
                       >
-                        Buy
+                        Lock
                       </button>
                     </div>
                   </div>
@@ -1445,7 +1445,7 @@ export default function TalentMarketPage() {
                             className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded transition-colors inline-flex items-center gap-1 opacity-70 group-hover:opacity-100 cursor-pointer"
                             data-testid={`button-lock-${entry.builder.id}`}
                           >
-                            Buy
+                            Lock
                           </button>
                         </td>
                       </tr>
