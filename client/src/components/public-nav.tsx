@@ -1,22 +1,15 @@
 import { useState } from "react";
 import { Sun, Moon, Menu, X, User } from "lucide-react";
-import { useAccount, useDisconnect, useSwitchChain } from "wagmi";
-import { base } from "wagmi/chains";
 import { useAppKit } from "@reown/appkit/react";
 import { useAuth } from "@/hooks/use-auth";
-import { AlertTriangle } from "lucide-react";
 
 const LINK_CLASS = "font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors cursor-pointer";
 
 export function PublicNav({ currentPage }: { currentPage?: string }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { isConnected, chainId } = useAccount();
   const { open: openAppKit } = useAppKit();
-  const { disconnect } = useDisconnect();
-  const { switchChain } = useSwitchChain();
   const { user, isAuthenticated } = useAuth();
   const isBuilder = isAuthenticated && user?.role === "builder";
-  const isWrongChain = isConnected && chainId !== base.id;
 
   const builderImage = user?.builder?.imageUrl || null;
 
@@ -30,17 +23,6 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
           )}
         </div>
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {isWrongChain && (
-            <button
-              onClick={() => switchChain({ chainId: base.id })}
-              className="h-8 px-3 sm:px-4 font-mono text-[10px] uppercase tracking-[0.1em] bg-amber-600 text-white hover:bg-amber-500 rounded-md inline-flex items-center gap-1 sm:gap-1.5 transition-colors"
-              data-testid="button-nav-switch-chain"
-            >
-              <AlertTriangle className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Switch to Base</span>
-              <span className="sm:hidden">Base</span>
-            </button>
-          )}
           {isBuilder ? (
             <a
               href="/portal"
@@ -62,17 +44,11 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
             </a>
           ) : (
             <button
-              onClick={() => {
-                if (isConnected) {
-                  disconnect();
-                } else {
-                  openAppKit();
-                }
-              }}
+              onClick={() => openAppKit()}
               className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
               data-testid="button-nav-connect"
             >
-              {isConnected ? "Disconnect" : "Connect"}
+              Connect
             </button>
           )}
           <button
