@@ -167,7 +167,7 @@ function formatDate(ts: string): string {
   return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-const CHART_BG = "bg-card border border-border";
+const CHART_BG = "border border-foreground/5";
 const PRIMARY_HEX = "hsl(var(--primary))";
 
 function InfoTip({ text }: { text: string }) {
@@ -201,8 +201,7 @@ function StatCard({ label, value, sub, icon: Icon, trend }: {
   return (
     <div className={`${CHART_BG} p-4`}>
       <div className="flex items-center gap-2 mb-1">
-        {Icon && <Icon className="h-4 w-4 text-primary" />}
-        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">{label}</p>
+        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/40">{label}</p>
         {tip && <InfoTip text={tip} />}
       </div>
       <div className="flex items-baseline gap-2 min-w-0">
@@ -1141,7 +1140,7 @@ export default function TalentMarketPage() {
 
   const SortHeader = ({ field, label, className = "" }: { field: typeof sortField; label: string; className?: string }) => (
     <th
-      className={`py-2 px-2 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium cursor-pointer hover:text-muted-foreground transition-colors select-none ${className}`}
+      className={`py-2 px-2 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/30 font-medium cursor-pointer hover:text-muted-foreground transition-colors select-none ${className}`}
       onClick={() => handleSort(field)}
       data-testid={`sort-${field}`}
     >
@@ -1244,7 +1243,7 @@ export default function TalentMarketPage() {
           <StatCard label="SCOUT Burned" value={`${formatNum(overview?.totalBurned || 0)} SCOUT`} icon={Flame} />
         </div>
 
-        <div className="flex items-center gap-1 mb-6 border-b border-border overflow-x-auto">
+        <div className="flex items-center gap-1 mb-6 border-b border-foreground/5 overflow-x-auto">
           {tabs.map(tab => (
             <button
               key={tab.id}
@@ -1311,7 +1310,7 @@ export default function TalentMarketPage() {
                               volume24h: 0,
                               builderFeeEarned: 0,
                             }))}
-                            className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold rounded transition-colors cursor-pointer"
+                            className="px-2 py-1 border border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/10 font-mono text-[10px] uppercase tracking-wider transition-colors cursor-pointer"
                             data-testid={`button-lock-search-${b.id}`}
                           >
                             Lock
@@ -1333,7 +1332,7 @@ export default function TalentMarketPage() {
                 return (
                   <div
                     key={entry.builder.id}
-                    className="border border-border p-3 hover:bg-foreground/[0.02] transition-colors"
+                    className="border-b border-foreground/5 py-3 hover:bg-foreground/[0.02] transition-colors"
                     data-testid={`card-market-builder-mobile-${entry.builder.id}`}
                   >
                     <div className="flex items-center gap-2.5 mb-2">
@@ -1360,7 +1359,7 @@ export default function TalentMarketPage() {
                       <span className="text-muted-foreground/60">{formatNum(entry.stats.totalScoutLocked)} locked</span>
                       <button
                         onClick={() => requireAuth(() => setLockTarget(entry))}
-                        className="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold transition-colors inline-flex items-center gap-0.5 cursor-pointer rounded"
+                        className="px-1.5 py-0.5 border border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/10 text-[10px] transition-colors inline-flex items-center gap-0.5 cursor-pointer"
                         data-testid={`button-lock-mobile-${entry.builder.id}`}
                       >
                         Lock
@@ -1374,9 +1373,9 @@ export default function TalentMarketPage() {
             <div className="hidden sm:block overflow-x-auto">
               <table className="w-full font-mono text-sm" data-testid="table-market-builders">
                 <thead>
-                  <tr className="border-b border-border">
-                    <th className="text-left py-2 pr-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium w-8">#</th>
-                    <th className="text-left py-2 pr-3 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium min-w-[140px]">Builder</th>
+                  <tr className="border-b border-foreground/5">
+                    <th className="text-left py-2 pr-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/30 font-medium w-8">#</th>
+                    <th className="text-left py-2 pr-3 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/30 font-medium min-w-[140px]">Builder</th>
                     <SortHeader field="score" label="Score" className="text-right" />
                     <SortHeader field="price" label="Price" className="text-right" />
                     <SortHeader field="change" label="24h" className="text-right hidden sm:table-cell" />
@@ -1384,8 +1383,8 @@ export default function TalentMarketPage() {
                     <SortHeader field="mcap" label="Mkt Cap" className="text-right hidden md:table-cell" />
                     <SortHeader field="volume" label="24h Vol" className="text-right hidden md:table-cell" />
                     <SortHeader field="backers" label="Backers" className="text-right hidden lg:table-cell" />
-                    <th className="py-2 px-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium hidden lg:table-cell">7d</th>
-                    <th className="py-2 pl-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 font-medium w-20"></th>
+                    <th className="py-2 px-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/30 font-medium hidden lg:table-cell">7d</th>
+                    <th className="py-2 pl-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/30 font-medium w-20"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1394,7 +1393,7 @@ export default function TalentMarketPage() {
                     return (
                       <tr
                         key={entry.builder.id}
-                        className="border-b border-foreground/5 hover:bg-foreground/[0.03] transition-colors group"
+                        className="border-b border-foreground/5 hover:bg-foreground/[0.02] transition-colors group"
                         data-testid={`row-market-builder-${entry.builder.id}`}
                       >
                         <td className="py-2.5 pr-1 text-xs text-muted-foreground/40" data-testid={`text-rank-${entry.builder.id}`}>{i + 1}</td>
@@ -1445,7 +1444,7 @@ export default function TalentMarketPage() {
                         <td className="py-2.5 pl-2 text-right">
                           <button
                             onClick={() => requireAuth(() => setLockTarget(entry))}
-                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded transition-colors inline-flex items-center gap-1 opacity-70 group-hover:opacity-100 cursor-pointer"
+                            className="px-2 py-1 border border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/10 text-[10px] uppercase tracking-wider transition-colors inline-flex items-center gap-1 opacity-70 group-hover:opacity-100 cursor-pointer"
                             data-testid={`button-lock-${entry.builder.id}`}
                           >
                             Lock

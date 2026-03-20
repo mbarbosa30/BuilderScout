@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { PublicNav, PublicFooter } from "@/components/public-nav";
-import { Loader2, AlertCircle, Wallet, Flame, Lock, Users, Gift, ArrowRight } from "lucide-react";
+import { Loader2, AlertCircle, Wallet, Flame, Lock, Gift, ArrowRight } from "lucide-react";
 import { useAccount, useDisconnect, useSignMessage } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
 
@@ -296,33 +296,33 @@ export default function Landing() {
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-14 sm:py-20 md:py-28">
             <div className="max-w-4xl">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6 sm:mb-8" data-testid="text-badge">Builders Infrastructure &middot; DeFi Primitive</p>
-              <h1 className="text-[clamp(1.75rem,6vw,4.25rem)] font-bold tracking-[-0.04em] leading-[1.15] mb-6 sm:mb-8" data-testid="text-headline">
+              <h1 className="text-[clamp(1.75rem,6vw,4.25rem)] font-light tracking-[-0.04em] leading-[1.15] mb-6 sm:mb-8" data-testid="text-headline">
                 Builders Capital.<br />
-                <span className="font-medium italic text-primary">Powered by Conviction.</span>
+                <span className="font-medium italic text-foreground/50">Powered by Conviction.</span>
               </h1>
               <p className="text-sm sm:text-lg text-muted-foreground max-w-2xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
                 Lock $SCOUT on builders you believe in. When they improve, your position grows.
               </p>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-4 mb-10 sm:mb-14">
-                <Button size="lg" onClick={() => scrollTo("auth")} className="h-12 px-8 font-mono text-sm uppercase tracking-[0.1em] w-full sm:w-auto" data-testid="button-hero-cta">
+                <button onClick={() => scrollTo("auth")} className="px-5 py-2.5 border border-emerald-500/30 text-emerald-400/90 hover:bg-emerald-500/5 transition-colors font-mono text-sm uppercase tracking-[0.1em] w-full sm:w-auto" data-testid="button-hero-cta">
                   Get Started
-                </Button>
-                <a href="/market" className="h-10 sm:h-12 px-4 font-mono text-sm uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors inline-flex items-center justify-center border border-foreground/15 sm:border-0" data-testid="button-hero-market">
+                </button>
+                <a href="/market" className="h-10 sm:h-12 px-4 font-mono text-sm uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors inline-flex items-center justify-center border border-foreground/5 sm:border-0" data-testid="button-hero-market">
                   Enter Market
                 </a>
               </div>
 
-              <div className="flex flex-wrap items-baseline gap-6 sm:gap-0 font-mono border-t border-foreground/15 pt-5 sm:pt-6">
+              <div className="flex flex-wrap items-baseline gap-6 sm:gap-0 font-mono border-t border-foreground/5 pt-5 sm:pt-6">
                 <div className="sm:pr-10" data-testid="stat-total-locked">
                   <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">SCOUT Locked</p>
                   <span className="text-lg sm:text-2xl font-bold text-foreground">{formatScoutAmount(marketOverview?.totalScoutLocked)}</span>
                 </div>
-                <span className="text-foreground/35 hidden sm:inline self-center">|</span>
+                <span className="text-foreground/15 hidden sm:inline self-center">|</span>
                 <div className="sm:px-10" data-testid="stat-active-builders">
                   <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders</p>
                   <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalBuilders ?? "—"}</span>
                 </div>
-                <span className="text-foreground/35 hidden sm:inline self-center">|</span>
+                <span className="text-foreground/15 hidden sm:inline self-center">|</span>
                 <div className="sm:px-10" data-testid="stat-positions">
                   <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Positions</p>
                   <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalPositions ?? "—"}</span>
@@ -334,11 +334,10 @@ export default function Landing() {
 
         {/* Top Builders Leaderboard */}
         {(topBuilders.length > 0 || topBuildersError) && (
-          <section className="border-t border-foreground/15" data-testid="section-top-builders">
+          <section className="border-t border-foreground/5" data-testid="section-top-builders">
             <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 md:py-14">
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
-                  <Users className="h-4 w-4 text-emerald-500" />
                   <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-top-builders">Top Builders</p>
                 </div>
                 <a
@@ -362,7 +361,7 @@ export default function Landing() {
                     <a
                       key={entry.builder.id}
                       href={`/builder/${entry.builder.id}`}
-                      className="block border border-foreground/10 p-3 hover:bg-foreground/[0.02] transition-colors"
+                      className="block border border-foreground/5 p-3 hover:bg-foreground/[0.02] transition-colors"
                       data-testid={`card-top-builder-mobile-${entry.builder.id}`}
                     >
                       <div className="flex items-center gap-3 mb-2">
@@ -398,7 +397,7 @@ export default function Landing() {
               <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full font-mono text-sm" data-testid="table-top-builders">
                   <thead>
-                    <tr className="border-b border-foreground/10">
+                    <tr className="border-b border-foreground/5">
                       <th className="text-left py-2 pr-2 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium w-8">#</th>
                       <th className="text-left py-2 pr-4 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Builder</th>
                       <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Score</th>
@@ -463,7 +462,7 @@ export default function Landing() {
         )}
 
         {/* How It Works */}
-        <section id="how-it-works" className="border-t border-foreground/15" data-testid="section-how-it-works">
+        <section id="how-it-works" className="border-t border-foreground/5" data-testid="section-how-it-works">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-how-it-works">How It Works</p>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-how-title">
@@ -501,7 +500,7 @@ export default function Landing() {
                   description: "Unlock anytime to receive $SCOUT at the current value. 1% is permanently burned on every unlock — reducing total supply and making remaining $SCOUT scarcer over time.",
                 },
               ].map((item) => (
-                <div key={item.step} className="border-t border-foreground/10 py-6 sm:py-8 flex items-start gap-4 sm:gap-8 md:gap-12" data-testid={`card-step-${item.step}`}>
+                <div key={item.step} className="border-t border-foreground/5 py-6 sm:py-8 flex items-start gap-4 sm:gap-8 md:gap-12" data-testid={`card-step-${item.step}`}>
                   <span className="font-mono text-2xl sm:text-3xl md:text-4xl font-bold text-foreground/15 shrink-0 w-10 sm:w-16">{item.step}</span>
                   <div className="min-w-0">
                     <h3 className="text-lg font-semibold mb-2">{item.title}</h3>
@@ -509,7 +508,7 @@ export default function Landing() {
                   </div>
                 </div>
               ))}
-              <div className="border-t border-foreground/10 pt-6">
+              <div className="border-t border-foreground/5 pt-6">
                 <a href="/how-it-works" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-hiw-full">
                   Full walkthrough with worked examples →
                 </a>
@@ -519,7 +518,7 @@ export default function Landing() {
         </section>
 
         {/* Economic Flywheel */}
-        <section className="border-t border-foreground/15" data-testid="section-flywheel">
+        <section className="border-t border-foreground/5" data-testid="section-flywheel">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-flywheel">Economics</p>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-flywheel-title">
@@ -530,7 +529,7 @@ export default function Landing() {
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-0">
-              <div className="border-t border-foreground/10 py-6 sm:py-8 pr-0 sm:pr-8" data-testid="card-flywheel-demand">
+              <div className="border-t border-foreground/5 py-6 sm:py-8 pr-0 sm:pr-8" data-testid="card-flywheel-demand">
                 <div className="flex items-center gap-2 mb-3">
                   <Lock className="h-4 w-4 text-emerald-500" />
                   <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500">Lock — Fund Builders</span>
@@ -545,7 +544,7 @@ export default function Landing() {
                   <span className="text-[10px] text-muted-foreground">on every lock</span>
                 </div>
               </div>
-              <div className="border-t border-foreground/10 py-6 sm:py-8 pr-0 sm:pr-8" data-testid="card-flywheel-supply">
+              <div className="border-t border-foreground/5 py-6 sm:py-8 pr-0 sm:pr-8" data-testid="card-flywheel-supply">
                 <div className="flex items-center gap-2 mb-3">
                   <Flame className="h-4 w-4 text-orange-500" />
                   <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500">Unlock — Burn Supply</span>
@@ -565,7 +564,7 @@ export default function Landing() {
         </section>
 
         {/* Auth Section */}
-        <section id="auth" className="border-t border-foreground/15" data-testid="section-auth">
+        <section id="auth" className="border-t border-foreground/5" data-testid="section-auth">
           <div className="max-w-md mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
             <div>
               <div className="text-center mb-8">
