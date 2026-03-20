@@ -1537,7 +1537,7 @@ export default function BuilderPortal() {
 
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden" data-testid="builder-portal">
-      <PublicNav currentPage="Profile" />
+      <PublicNav currentPage="Dashboard" />
       <div className="pt-14 flex">
       {isMobileMenuOpen && (
         <div className="fixed inset-0 bg-black/50 z-40 lg:hidden cursor-pointer" onClick={() => setIsMobileMenuOpen(false)} />

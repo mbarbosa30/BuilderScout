@@ -21,6 +21,12 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
           {currentPage !== "Market" && (
             <a href="/market" className={LINK_CLASS} data-testid="link-nav-market">Market</a>
           )}
+          {currentPage !== "Market" && currentPage !== "Dashboard" && (
+            <span className="text-foreground/20 select-none" aria-hidden="true">|</span>
+          )}
+          {currentPage !== "Dashboard" && (
+            <a href="/portal" className={LINK_CLASS} data-testid="link-nav-dashboard">Dashboard</a>
+          )}
         </div>
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {isBuilder ? (
@@ -66,7 +72,10 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
           {currentPage !== "Market" && (
             <a href="/market" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-market">Market</a>
           )}
-          {isBuilder && currentPage !== "Profile" && (
+          {currentPage !== "Dashboard" && (
+            <a href="/portal" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-dashboard">Dashboard</a>
+          )}
+          {isBuilder && currentPage !== "Profile" && currentPage !== "Dashboard" && (
             <a href="/portal" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-profile">Profile</a>
           )}
         </div>
