@@ -603,9 +603,9 @@ export default function Landing() {
                       <a
                         href="/portal"
                         className="h-12 font-mono text-xs uppercase tracking-[0.1em] bg-primary text-primary-foreground hover:bg-primary/90 rounded-md inline-flex items-center justify-center gap-2 transition-colors"
-                        data-testid="link-go-to-portal"
+                        data-testid="link-go-to-profile"
                       >
-                        My Portal
+                        My Profile
                       </a>
                       <a
                         href="/market"
