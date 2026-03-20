@@ -931,7 +931,7 @@ export default function TalentMarketPage() {
   const { isConnected } = useAccount();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"market" | "discover" | "positions" | "scouts" | "ecosystem">("market");
+  const [activeTab, setActiveTab] = useState<"market" | "positions" | "scouts" | "ecosystem">("market");
   const [searchQuery, setSearchQuery] = useState("");
   const [lockTarget, setLockTarget] = useState<LeaderboardEntry | null>(null);
   const [unlockTarget, setUnlockTarget] = useState<PositionEntry | null>(null);
@@ -1157,7 +1157,6 @@ export default function TalentMarketPage() {
 
   const tabs = [
     { id: "market" as const, label: "Market", icon: BarChart3 },
-    { id: "discover" as const, label: "Discover", icon: Compass },
     { id: "positions" as const, label: "My Positions", icon: Wallet },
     { id: "scouts" as const, label: "Top Scouts", icon: Trophy },
     { id: "ecosystem" as const, label: "Ecosystem", icon: Zap },
@@ -1472,91 +1471,83 @@ export default function TalentMarketPage() {
                 <p className="font-mono text-xs text-muted-foreground/40 mt-1">Search for a builder and lock SCOUT to get started</p>
               </div>
             )}
-          </div>
-        )}
 
-        {activeTab === "discover" && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 mb-2">
-              <Compass className="h-4 w-4 text-primary" />
-              <p className="font-mono text-xs text-muted-foreground/60">
-                High-reputation builders with no market activity yet — be the first to back them
-              </p>
-            </div>
-            {discoverBuilders.length === 0 ? (
-              <div className="text-center py-16">
-                <Compass className="h-12 w-12 mx-auto text-muted-foreground/20 mb-4" />
-                <p className="font-mono text-sm text-muted-foreground/60">No undiscovered builders right now</p>
-                <p className="font-mono text-xs text-muted-foreground/40 mt-1">All scored builders are already in the market</p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {discoverBuilders.map(entry => (
-                  <div
-                    key={entry.builder.id}
-                    className={`${CHART_BG} p-4 flex items-center justify-between gap-4`}
-                    data-testid={`discover-builder-${entry.builder.id}`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <Link href={`/builder/${entry.builder.id}`} data-testid={`link-discover-avatar-${entry.builder.id}`}>
-                        {entry.builder.imageUrl ? (
-                          <img src={entry.builder.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover hover:ring-2 hover:ring-primary/50 transition-all" />
-                        ) : (
-                          <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center font-mono text-sm font-bold text-primary hover:ring-2 hover:ring-primary/50 transition-all">
-                            {entry.builder.displayName.charAt(0)}
+            {discoverBuilders.length > 0 && (
+              <div className="space-y-3 mt-6">
+                <div className="flex items-center gap-2">
+                  <Compass className="h-4 w-4 text-primary" />
+                  <p className="font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground/60">
+                    Undiscovered — be the first to back them
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  {discoverBuilders.map(entry => (
+                    <div
+                      key={entry.builder.id}
+                      className={`${CHART_BG} p-4 flex items-center justify-between gap-4`}
+                      data-testid={`discover-builder-${entry.builder.id}`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <Link href={`/builder/${entry.builder.id}`} data-testid={`link-discover-avatar-${entry.builder.id}`}>
+                          {entry.builder.imageUrl ? (
+                            <img src={entry.builder.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover hover:ring-2 hover:ring-primary/50 transition-all" />
+                          ) : (
+                            <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center font-mono text-sm font-bold text-primary hover:ring-2 hover:ring-primary/50 transition-all">
+                              {entry.builder.displayName.charAt(0)}
+                            </div>
+                          )}
+                        </Link>
+                        <div className="min-w-0">
+                          <Link href={`/builder/${entry.builder.id}`}>
+                            <p className="font-mono text-sm font-medium truncate hover:text-primary transition-colors" data-testid={`text-discover-name-${entry.builder.id}`}>
+                              {entry.builder.displayName}
+                            </p>
+                          </Link>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            {entry.builder.mainRole && (
+                              <span className="font-mono text-[10px] text-muted-foreground/50 truncate">{entry.builder.mainRole}</span>
+                            )}
+                            {entry.archetype && (
+                              <span className="font-mono text-[10px] px-1.5 py-0.5 bg-primary/10 text-primary rounded">{entry.archetype}</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4 shrink-0">
+                        <div className="text-right">
+                          <p className="font-mono text-xs text-muted-foreground/50">Reputation</p>
+                          <p className="font-mono text-sm font-semibold" data-testid={`text-discover-score-${entry.builder.id}`}>{entry.reputationScore}</p>
+                        </div>
+                        {entry.bqiScore != null && (
+                          <div className="text-right">
+                            <p className="font-mono text-xs text-muted-foreground/50">BQI</p>
+                            <p className="font-mono text-sm font-semibold" data-testid={`text-discover-bqi-${entry.builder.id}`}>{entry.bqiScore}</p>
                           </div>
                         )}
-                      </Link>
-                      <div className="min-w-0">
-                        <Link href={`/builder/${entry.builder.id}`}>
-                          <p className="font-mono text-sm font-medium truncate hover:text-primary transition-colors" data-testid={`text-discover-name-${entry.builder.id}`}>
-                            {entry.builder.displayName}
-                          </p>
-                        </Link>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          {entry.builder.mainRole && (
-                            <span className="font-mono text-[10px] text-muted-foreground/50 truncate">{entry.builder.mainRole}</span>
-                          )}
-                          {entry.archetype && (
-                            <span className="font-mono text-[10px] px-1.5 py-0.5 bg-primary/10 text-primary rounded">{entry.archetype}</span>
-                          )}
-                        </div>
+                        <button
+                          onClick={() => requireAuth(() => {
+                            const fakeEntry: LeaderboardEntry = {
+                              stats: { id: 0, builderId: entry.builder.id, totalScoutLocked: 0, totalShares: 0, sharePrice: 1, normalizedScore: 0, backersCount: 0 },
+                              builder: entry.builder,
+                              priceChange24h: 0,
+                              sparkline7d: [],
+                              scoreHistory7d: [],
+                              talentScore: entry.builder.score ?? 0,
+                              marketCap: 0,
+                              volume24h: 0,
+                              builderFeeEarned: 0,
+                            };
+                            setLockTarget(fakeEntry);
+                          })}
+                          className="px-3 py-1.5 bg-primary/10 text-primary font-mono text-xs rounded hover:bg-primary/20 transition-colors flex items-center gap-1 cursor-pointer"
+                          data-testid={`btn-discover-lock-${entry.builder.id}`}
+                        >
+                          <Lock className="h-3 w-3" /> Lock
+                        </button>
                       </div>
                     </div>
-                    <div className="flex items-center gap-4 shrink-0">
-                      <div className="text-right">
-                        <p className="font-mono text-xs text-muted-foreground/50">Reputation</p>
-                        <p className="font-mono text-sm font-semibold" data-testid={`text-discover-score-${entry.builder.id}`}>{entry.reputationScore}</p>
-                      </div>
-                      {entry.bqiScore != null && (
-                        <div className="text-right">
-                          <p className="font-mono text-xs text-muted-foreground/50">BQI</p>
-                          <p className="font-mono text-sm font-semibold" data-testid={`text-discover-bqi-${entry.builder.id}`}>{entry.bqiScore}</p>
-                        </div>
-                      )}
-                      <button
-                        onClick={() => requireAuth(() => {
-                          const fakeEntry: LeaderboardEntry = {
-                            stats: { id: 0, builderId: entry.builder.id, totalScoutLocked: 0, totalShares: 0, sharePrice: 1, normalizedScore: 0, backersCount: 0 },
-                            builder: entry.builder,
-                            priceChange24h: 0,
-                            sparkline7d: [],
-                            scoreHistory7d: [],
-                            talentScore: entry.builder.score ?? 0,
-                            marketCap: 0,
-                            volume24h: 0,
-                            builderFeeEarned: 0,
-                          };
-                          setLockTarget(fakeEntry);
-                        })}
-                        className="px-3 py-1.5 bg-primary/10 text-primary font-mono text-xs rounded hover:bg-primary/20 transition-colors flex items-center gap-1 cursor-pointer"
-                        data-testid={`btn-discover-lock-${entry.builder.id}`}
-                      >
-                        <Lock className="h-3 w-3" /> Lock
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             )}
           </div>

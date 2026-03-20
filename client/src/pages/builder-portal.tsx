@@ -654,7 +654,7 @@ export default function BuilderPortal() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"dashboard" | "profile" | "projects" | "market" | "community" | "assistant" | "settings" | "status">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "profile" | "projects" | "community" | "assistant" | "settings" | "status">("dashboard");
   const [marketSort, setMarketSort] = useState<{ col: string; dir: "asc" | "desc" }>({ col: "score", dir: "desc" });
   const [portalLockTarget, setPortalLockTarget] = useState<{ builderId: number; name: string; sharePrice: number; normalizedScore: number } | null>(null);
   const [portalLockAmount, setPortalLockAmount] = useState("");
@@ -830,7 +830,7 @@ export default function BuilderPortal() {
       if (!res.ok) return [];
       return res.json();
     },
-    enabled: activeTab === "market" || activeTab === "dashboard" || activeTab === "status" || activeTab === "profile",
+    enabled: activeTab === "dashboard" || activeTab === "status" || activeTab === "profile",
     staleTime: 60_000,
   });
 
@@ -845,7 +845,7 @@ export default function BuilderPortal() {
       if (!res.ok) throw new Error("Failed");
       return res.json();
     },
-    enabled: activeTab === "market" || activeTab === "dashboard" || activeTab === "status",
+    enabled: activeTab === "dashboard" || activeTab === "status",
     staleTime: 60_000,
   });
 
@@ -856,7 +856,7 @@ export default function BuilderPortal() {
       if (!res.ok) return { balance: 0 };
       return res.json();
     },
-    enabled: activeTab === "market",
+    enabled: activeTab === "dashboard",
   });
 
   const { data: marketPositions = [], isLoading: positionsLoading } = useQuery<MarketPosition[]>({
@@ -866,7 +866,7 @@ export default function BuilderPortal() {
       if (!res.ok) return [];
       return res.json();
     },
-    enabled: activeTab === "market",
+    enabled: activeTab === "dashboard",
   });
 
   const sortedLeaderboard = [...marketLeaderboard].sort((a, b) => {
@@ -1525,12 +1525,11 @@ export default function BuilderPortal() {
 
   const unreadCount = notificationsData?.unreadCount || 0;
 
-  const navItems: Array<{ key: "dashboard" | "profile" | "projects" | "market" | "community" | "assistant" | "settings" | "status"; label: string; icon: typeof User; badge?: number }> = [
+  const navItems: Array<{ key: "dashboard" | "profile" | "projects" | "community" | "assistant" | "settings" | "status"; label: string; icon: typeof User; badge?: number }> = [
     { key: "dashboard", label: "Dashboard", icon: User },
     { key: "profile", label: "Account", icon: Edit3 },
-    { key: "status", label: "Status", icon: Activity },
+    { key: "status", label: "Scores", icon: Activity },
     { key: "projects", label: "Projects", icon: FolderOpen },
-    { key: "market", label: "Exposure", icon: LineChart },
     { key: "community", label: "Community", icon: Users, badge: unreadCount },
     { key: "assistant", label: "AI Assistant", icon: Sparkles },
     { key: "settings", label: "Settings", icon: Settings },
@@ -1784,6 +1783,72 @@ export default function BuilderPortal() {
                     );
                   })()}
 
+                  {pipelineStatus && (
+                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-pipeline">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                        <Activity className="h-4 w-4" /> Builder Pipeline
+                      </h2>
+                      <PipelineIndicator status={pipelineStatus} />
+                    </section>
+                  )}
+
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-market-overview">
+                    <div className="flex items-center justify-between mb-3">
+                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                        <LineChart className="h-4 w-4" /> Market Exposure
+                      </h2>
+                      <a href="/market" className="font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-500 hover:text-emerald-400 flex items-center gap-1 transition-colors" data-testid="link-view-market">
+                        View Market <ArrowRight className="h-3 w-3" />
+                      </a>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                      <div className="border border-foreground/5 p-3" data-testid="stat-total-locked">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Total Locked</p>
+                        <p className="font-mono text-lg font-bold text-emerald-500">{marketOverview ? Math.round(marketOverview.totalScoutLocked).toLocaleString() : "—"}</p>
+                      </div>
+                      <div className="border border-foreground/5 p-3" data-testid="stat-your-balance">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Your Balance</p>
+                        <p className="font-mono text-lg font-bold">{marketBalance ? Math.round(marketBalance.balance).toLocaleString() : "—"} <span className="text-xs text-muted-foreground">SCOUT</span></p>
+                      </div>
+                      <div className="border border-foreground/5 p-3" data-testid="stat-your-positions">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Positions</p>
+                        <p className="font-mono text-lg font-bold">{marketPositions.length}</p>
+                      </div>
+                      <div className="border border-foreground/5 p-3" data-testid="stat-builders-listed">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Builders</p>
+                        <p className="font-mono text-lg font-bold">{marketOverview?.totalBuilders ?? "—"}</p>
+                      </div>
+                    </div>
+                    {marketPositions.length > 0 && (
+                      <div className="space-y-2">
+                        {marketPositions.slice(0, 3).map((pos) => (
+                          <div key={pos.position.id} className="border border-foreground/5 p-3 flex items-center justify-between gap-3" data-testid={`card-position-${pos.position.builderId}`}>
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {pos.builder.imageUrl ? (
+                                <img src={pos.builder.imageUrl} alt="" className="h-7 w-7 rounded-full object-cover shrink-0" />
+                              ) : (
+                                <div className="h-7 w-7 rounded-full bg-emerald-500/20 flex items-center justify-center text-[9px] font-bold text-emerald-500 shrink-0">{pos.builder.displayName.charAt(0)}</div>
+                              )}
+                              <div className="min-w-0">
+                                <p className="font-mono text-sm font-medium truncate">{pos.builder.displayName}</p>
+                                <p className="font-mono text-[10px] text-muted-foreground">{pos.position.shares.toFixed(1)} units</p>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p className="font-mono text-sm font-medium">{pos.currentValue.toFixed(1)} <span className="text-xs text-muted-foreground">SCOUT</span></p>
+                              <p className={`font-mono text-[10px] ${pos.pnl >= 0 ? "text-emerald-500" : "text-red-400"}`}>
+                                {pos.pnl >= 0 ? "+" : ""}{pos.pnl.toFixed(1)} ({pos.pnlPercent >= 0 ? "+" : ""}{pos.pnlPercent.toFixed(1)}%)
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                        {marketPositions.length > 3 && (
+                          <p className="font-mono text-[10px] text-muted-foreground/50 text-center pt-1">+{marketPositions.length - 3} more positions</p>
+                        )}
+                      </div>
+                    )}
+                  </section>
+
                   <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-profile">
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
                       <div className="flex items-center gap-4">
@@ -1976,7 +2041,7 @@ export default function BuilderPortal() {
                   <section className="border border-foreground/5 p-3 sm:p-4" data-testid="section-score-summary">
                     <div className="flex items-center justify-between mb-3">
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
-                        <Activity className="h-4 w-4" /> Status
+                        <Activity className="h-4 w-4" /> Scores
                       </h2>
                       <button onClick={() => setActiveTab("status")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-500 hover:text-emerald-400 flex items-center gap-1 transition-colors" data-testid="link-view-status">
                         View Details <ArrowRight className="h-3 w-3" />
@@ -2015,15 +2080,6 @@ export default function BuilderPortal() {
                       </div>
                     </div>
                   </section>
-
-                  {pipelineStatus && (
-                    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-pipeline">
-                      <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
-                        <Activity className="h-4 w-4" /> Builder Pipeline
-                      </h2>
-                      <PipelineIndicator status={pipelineStatus} />
-                    </section>
-                  )}
 
                   {(feeEarnings || feeHistory) && (
                     <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-fee-summary">
@@ -3368,223 +3424,6 @@ export default function BuilderPortal() {
                       </div>
                     </section>
                   )}
-                </>
-              )}
-
-              {activeTab === "market" && (
-                <>
-                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-market-overview">
-                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
-                      <LineChart className="h-4 w-4" /> Conviction Market
-                    </h2>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-                      <div className="border border-foreground/5 p-3" data-testid="stat-total-locked">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Total SCOUT Locked</p>
-                        <p className="font-mono text-lg font-bold text-emerald-500">{marketOverview ? Math.round(marketOverview.totalScoutLocked).toLocaleString() : "—"}</p>
-                      </div>
-                      <div className="border border-foreground/5 p-3" data-testid="stat-builders-listed">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Builders Listed</p>
-                        <p className="font-mono text-lg font-bold">{marketOverview?.totalBuilders ?? "—"}</p>
-                      </div>
-                      <div className="border border-foreground/5 p-3" data-testid="stat-your-balance">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Your Balance</p>
-                        <p className="font-mono text-lg font-bold">{marketBalance ? Math.round(marketBalance.balance).toLocaleString() : "—"} <span className="text-xs text-muted-foreground">SCOUT</span></p>
-                      </div>
-                      <div className="border border-foreground/5 p-3" data-testid="stat-your-positions">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Your Positions</p>
-                        <p className="font-mono text-lg font-bold">{marketPositions.length}</p>
-                      </div>
-                    </div>
-
-                    {marketLeaderboardLoading ? (
-                      <div className="space-y-2">
-                        {Array.from({ length: 8 }).map((_, i) => (
-                          <div key={i} className="h-10 bg-foreground/5 animate-pulse" />
-                        ))}
-                      </div>
-                    ) : sortedLeaderboard.length === 0 ? (
-                      <div className="text-center py-12" data-testid="text-market-empty">
-                        <LineChart className="h-8 w-8 mx-auto mb-3 text-muted-foreground/40" />
-                        <p className="text-sm text-muted-foreground font-mono">No builders in the market yet.</p>
-                        <p className="text-xs text-muted-foreground/60 mt-1">Builders need a builder code to appear in the conviction market.</p>
-                      </div>
-                    ) : (
-                      <div>
-                      <div className="sm:hidden space-y-2" data-testid="cards-market-mobile">
-                        {sortedLeaderboard.map((entry, idx) => {
-                          const priceChange = entry.priceChange24h ?? 0;
-                          const isPositive = priceChange >= 0;
-                          return (
-                            <button
-                              key={entry.stats.builderId}
-                              onClick={() => setPortalLockTarget({ builderId: entry.stats.builderId, name: entry.builder.displayName, sharePrice: entry.stats.sharePrice, normalizedScore: entry.stats.normalizedScore })}
-                              className="w-full text-left border border-foreground/5 p-3 hover:bg-foreground/[0.02] transition-colors"
-                              data-testid={`card-market-builder-mobile-${entry.stats.builderId}`}
-                            >
-                              <div className="flex items-center gap-2.5 mb-2">
-                                <span className="font-mono text-xs text-muted-foreground/40 w-5 shrink-0">{idx + 1}</span>
-                                {entry.builder.imageUrl ? (
-                                  <img src={entry.builder.imageUrl} alt="" className="h-7 w-7 rounded-full object-cover shrink-0" />
-                                ) : (
-                                  <div className="h-7 w-7 rounded-full bg-emerald-500/20 flex items-center justify-center text-[9px] font-bold text-emerald-500 shrink-0">{entry.builder.displayName.charAt(0)}</div>
-                                )}
-                                <div className="min-w-0 flex-1">
-                                  <p className="font-mono text-sm font-medium truncate" data-testid={`text-builder-name-mobile-${entry.stats.builderId}`}>{entry.builder.displayName}</p>
-                                  {entry.builder.builderCode && <p className="text-[9px] text-muted-foreground/60 font-mono tracking-wider">{entry.builder.builderCode}</p>}
-                                </div>
-                                <span className="text-emerald-500 font-mono font-semibold text-sm">{entry.stats.normalizedScore.toFixed(1)}</span>
-                              </div>
-                              <div className="flex items-center justify-between pl-[30px] font-mono text-[11px] flex-wrap gap-y-1 min-w-0">
-                                <span className="text-muted-foreground/60">{entry.stats.sharePrice.toFixed(3)}</span>
-                                <span className={`font-medium ${isPositive ? "text-emerald-500" : "text-red-400"}`}>
-                                  {isPositive ? "+" : ""}{priceChange.toFixed(1)}%
-                                </span>
-                                <span className="text-muted-foreground/60">{Math.round(entry.stats.totalScoutLocked).toLocaleString()} locked</span>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {/* Desktop table layout */}
-                      <div className="hidden sm:block overflow-x-auto">
-                        <table className="w-full text-xs font-mono" data-testid="table-market-stock">
-                          <thead>
-                            <tr className="border-b border-foreground/5">
-                              <th className="text-left py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium w-8">#</th>
-                              <th className="text-left py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("name")}>
-                                <span className="flex items-center gap-1">Builder {marketSort.col === "name" && <ArrowUpDown className="h-3 w-3" />}</span>
-                              </th>
-                              <th className="text-center py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium w-[72px]">7d</th>
-                              <th className="text-right py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("price")}>
-                                <span className="flex items-center gap-1 justify-end">Price {marketSort.col === "price" && <ArrowUpDown className="h-3 w-3" />}</span>
-                              </th>
-                              <th className="text-right py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("locked")}>
-                                <span className="flex items-center gap-1 justify-end">SCOUT Locked {marketSort.col === "locked" && <ArrowUpDown className="h-3 w-3" />}</span>
-                              </th>
-                              <th className="text-right py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("score")}>
-                                <span className="flex items-center gap-1 justify-end">Score {marketSort.col === "score" && <ArrowUpDown className="h-3 w-3" />}</span>
-                              </th>
-                              <th className="text-right py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("backers")}>
-                                <span className="flex items-center gap-1 justify-end">Backers {marketSort.col === "backers" && <ArrowUpDown className="h-3 w-3" />}</span>
-                              </th>
-                              <th className="text-right py-2 px-2 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium cursor-pointer hover:text-foreground select-none" onClick={() => toggleSort("change")}>
-                                <span className="flex items-center gap-1 justify-end">24h Change {marketSort.col === "change" && <ArrowUpDown className="h-3 w-3" />}</span>
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {sortedLeaderboard.map((entry, idx) => {
-                              const priceChange = entry.priceChange24h ?? 0;
-                              const isPositive = priceChange >= 0;
-                              return (
-                                <tr key={entry.stats.builderId} className="border-b border-foreground/5 hover:bg-foreground/[0.03] cursor-pointer transition-colors" onClick={() => setPortalLockTarget({ builderId: entry.stats.builderId, name: entry.builder.displayName, sharePrice: entry.stats.sharePrice, normalizedScore: entry.stats.normalizedScore })} data-testid={`row-market-builder-${entry.stats.builderId}`}>
-                                  <td className="py-2.5 px-2 text-muted-foreground">{idx + 1}</td>
-                                  <td className="py-2.5 px-2">
-                                    <div className="flex items-center gap-2">
-                                      {entry.builder.imageUrl ? (
-                                        <img src={entry.builder.imageUrl} alt="" className="h-6 w-6 rounded-full object-cover shrink-0" />
-                                      ) : (
-                                        <div className="h-6 w-6 rounded-full bg-emerald-500/20 flex items-center justify-center text-[9px] font-bold text-emerald-500 shrink-0">{entry.builder.displayName.charAt(0)}</div>
-                                      )}
-                                      <div className="min-w-0">
-                                        <p className="truncate max-w-[140px] font-medium" data-testid={`text-builder-name-${entry.stats.builderId}`}>{entry.builder.displayName}</p>
-                                        {entry.builder.builderCode && <p className="text-[9px] text-muted-foreground/60 font-mono tracking-wider" data-testid={`text-builder-code-${entry.stats.builderId}`}>{entry.builder.builderCode}</p>}
-                                      </div>
-                                    </div>
-                                  </td>
-                                  <td className="py-2.5 px-2 text-center">
-                                    <PriceSparkline data={entry.sparkline7d} builderId={entry.stats.builderId} />
-                                  </td>
-                                  <td className={`py-2.5 px-2 text-right font-medium ${isPositive ? "text-emerald-500" : "text-red-400"}`}>{entry.stats.sharePrice.toFixed(3)}</td>
-                                  <td className="py-2.5 px-2 text-right">{Math.round(entry.stats.totalScoutLocked).toLocaleString()}</td>
-                                  <td className="py-2.5 px-2 text-right font-medium">{entry.stats.normalizedScore.toFixed(2)}</td>
-                                  <td className="py-2.5 px-2 text-right">{entry.stats.backersCount}</td>
-                                  <td className={`py-2.5 px-2 text-right font-medium ${isPositive ? "text-emerald-500" : "text-red-400"}`}>
-                                    <span className="flex items-center gap-0.5 justify-end">
-                                      {isPositive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                                      {isPositive ? "+" : ""}{priceChange.toFixed(1)}%
-                                    </span>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                      </div>
-                    )}
-                  </section>
-
-                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-my-positions">
-                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
-                      <Wallet className="h-4 w-4" /> Your Positions
-                    </h2>
-                    {positionsLoading ? (
-                      <div className="space-y-3">
-                        {[1, 2].map(i => (
-                          <div key={i} className="border border-foreground/5 p-3 animate-pulse">
-                            <div className="flex items-center gap-3">
-                              <div className="h-8 w-8 rounded-full bg-muted" />
-                              <div className="space-y-1.5 flex-1">
-                                <div className="h-3 w-24 bg-muted rounded" />
-                                <div className="h-2 w-16 bg-muted rounded" />
-                              </div>
-                              <div className="space-y-1.5 text-right">
-                                <div className="h-3 w-16 bg-muted rounded ml-auto" />
-                                <div className="h-2 w-12 bg-muted rounded ml-auto" />
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : marketPositions.length === 0 ? (
-                      <p className="text-xs text-muted-foreground font-mono" data-testid="text-no-positions">You haven't backed any builders yet. Click a builder row above to lock SCOUT on them.</p>
-                    ) : (
-                      <div className="space-y-3">
-                        {marketPositions.map((pos) => (
-                          <div key={pos.position.id} className="border border-foreground/5 p-3" data-testid={`card-position-${pos.position.builderId}`}>
-                            <div className="flex items-center justify-between gap-3 mb-2">
-                              <div className="flex items-center gap-3 min-w-0">
-                                {pos.builder.imageUrl ? (
-                                  <img src={pos.builder.imageUrl} alt="" className="h-8 w-8 rounded-full object-cover shrink-0" />
-                                ) : (
-                                  <div className="h-8 w-8 rounded-full bg-emerald-500/20 flex items-center justify-center text-xs font-bold text-emerald-500 shrink-0">{pos.builder.displayName.charAt(0)}</div>
-                                )}
-                                <div className="min-w-0">
-                                  <p className="font-mono text-sm font-medium truncate">{pos.builder.displayName}</p>
-                                  <p className="font-mono text-[10px] text-muted-foreground">{pos.position.shares.toFixed(1)} conviction units · avg {pos.position.avgEntryPrice.toFixed(3)}</p>
-                                </div>
-                              </div>
-                              <div className="text-right shrink-0">
-                                <p className="font-mono text-sm font-medium">{pos.currentValue.toFixed(1)} <span className="text-xs text-muted-foreground">SCOUT</span></p>
-                                <p className={`font-mono text-[10px] flex items-center justify-end gap-0.5 ${pos.pnl >= 0 ? "text-emerald-500" : "text-red-400"}`}>
-                                  {pos.pnl >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                                  {pos.pnl >= 0 ? "+" : ""}{pos.pnl.toFixed(1)} ({pos.pnlPercent >= 0 ? "+" : ""}{pos.pnlPercent.toFixed(1)}%)
-                                </p>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2 pt-2 border-t border-foreground/5">
-                              <button
-                                className="flex-1 h-7 font-mono text-[10px] uppercase tracking-[0.1em] border border-emerald-500/30 text-emerald-500 hover:bg-emerald-500/10 transition-colors flex items-center justify-center gap-1"
-                                onClick={() => setPortalLockTarget({ builderId: pos.position.builderId, name: pos.builder.displayName, sharePrice: pos.currentPrice, normalizedScore: 0 })}
-                                data-testid={`button-lock-${pos.position.builderId}`}
-                              >
-                                <Lock className="h-3 w-3" /> Lock More
-                              </button>
-                              <button
-                                className="flex-1 h-7 font-mono text-[10px] uppercase tracking-[0.1em] border border-amber-500/30 text-amber-500 hover:bg-amber-500/10 transition-colors flex items-center justify-center gap-1"
-                                onClick={() => setPortalUnlockTarget({ builderId: pos.position.builderId, name: pos.builder.displayName, shares: pos.position.shares, currentValue: pos.currentValue, currentPrice: pos.currentPrice, pnl: pos.pnl })}
-                                data-testid={`button-unlock-${pos.position.builderId}`}
-                              >
-                                <Unlock className="h-3 w-3" /> Unlock
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </section>
                 </>
               )}
 
