@@ -427,3 +427,73 @@ export const campaignClaims = pgTable("campaign_claims", {
 export const insertCampaignClaimSchema = createInsertSchema(campaignClaims).omit({ id: true, claimedAt: true });
 export type InsertCampaignClaim = z.infer<typeof insertCampaignClaimSchema>;
 export type CampaignClaim = typeof campaignClaims.$inferSelect;
+
+export const inferenceLogs = pgTable("inference_logs", {
+  id: serial("id").primaryKey(),
+  model: text("model").notNull(),
+  promptTokens: integer("prompt_tokens").notNull().default(0),
+  completionTokens: integer("completion_tokens").notNull().default(0),
+  totalTokens: integer("total_tokens").notNull().default(0),
+  estimatedCostUsd: real("estimated_cost_usd").notNull().default(0),
+  purpose: text("purpose").notNull().default("general"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_inference_logs_created").on(table.createdAt),
+]);
+
+export const insertInferenceLogSchema = createInsertSchema(inferenceLogs).omit({ id: true, createdAt: true });
+export type InsertInferenceLog = z.infer<typeof insertInferenceLogSchema>;
+export type InferenceLog = typeof inferenceLogs.$inferSelect;
+
+export const revenueEvents = pgTable("revenue_events", {
+  id: serial("id").primaryKey(),
+  type: text("type").notNull(),
+  amountUsd: real("amount_usd").notNull().default(0),
+  amountEth: real("amount_eth"),
+  description: text("description").notNull(),
+  txHash: text("tx_hash"),
+  tokenAddress: text("token_address"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_revenue_events_created").on(table.createdAt),
+]);
+
+export const insertRevenueEventSchema = createInsertSchema(revenueEvents).omit({ id: true, createdAt: true });
+export type InsertRevenueEvent = z.infer<typeof insertRevenueEventSchema>;
+export type RevenueEvent = typeof revenueEvents.$inferSelect;
+
+export const apiKeys = pgTable("api_keys", {
+  id: serial("id").primaryKey(),
+  keyHash: text("key_hash").notNull().unique(),
+  name: text("name").notNull(),
+  tier: text("tier").notNull().default("free"),
+  requestCount: integer("request_count").notNull().default(0),
+  lastUsedAt: timestamp("last_used_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_api_keys_hash").on(table.keyHash),
+]);
+
+export const insertApiKeySchema = createInsertSchema(apiKeys).omit({ id: true, createdAt: true });
+export type InsertApiKey = z.infer<typeof insertApiKeySchema>;
+export type ApiKey = typeof apiKeys.$inferSelect;
+
+export const swapLogs = pgTable("swap_logs", {
+  id: serial("id").primaryKey(),
+  txHash: text("tx_hash").notNull().unique(),
+  tokenIn: text("token_in").notNull(),
+  tokenOut: text("token_out").notNull(),
+  amountIn: text("amount_in").notNull(),
+  amountOut: text("amount_out"),
+  walletAddress: text("wallet_address").notNull(),
+  builderCode: text("builder_code"),
+  chainId: integer("chain_id").notNull().default(8453),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_swap_logs_created").on(table.createdAt),
+  uniqueIndex("idx_swap_logs_tx_hash_unique").on(table.txHash),
+]);
+
+export const insertSwapLogSchema = createInsertSchema(swapLogs).omit({ id: true, createdAt: true });
+export type InsertSwapLog = z.infer<typeof insertSwapLogSchema>;
+export type SwapLog = typeof swapLogs.$inferSelect;

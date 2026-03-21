@@ -6,6 +6,7 @@ import { setupAuth, registerAuthRoutes } from "./auth";
 import { startSnapshotService } from "./services/token-snapshots";
 import { startBuilderSnapshotService } from "./services/builder-snapshots";
 import { refreshAllNormalizedScores, startMarketSnapshotService } from "./services/talent-market";
+import { startRevenuePolling } from "./services/inference-tracker";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { db } from "./db";
 import path from "path";
@@ -121,6 +122,7 @@ app.use((req, res, next) => {
       startSnapshotService();
       startBuilderSnapshotService();
       startMarketSnapshotService();
+      startRevenuePolling();
       refreshAllNormalizedScores().then(count => {
         log(`Market scores recalculated for ${count} builders (blended conviction + reputation)`, "market");
       }).catch(err => {

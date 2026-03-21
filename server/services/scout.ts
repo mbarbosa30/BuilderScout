@@ -4,6 +4,7 @@ import * as talent from "./talent";
 import * as github from "./github";
 import { storage } from "../storage";
 import { log } from "../index";
+import { trackInference } from "./inference-tracker";
 
 const xai = new OpenAI({
   apiKey: process.env.XAI_API_KEY,
@@ -262,6 +263,16 @@ If no tweets meet the threshold, return an empty array: []`;
       max_tokens: 1500,
       temperature: 0.3,
     });
+
+    const usage = completion.usage;
+    if (usage) {
+      trackInference({
+        model,
+        promptTokens: usage.prompt_tokens,
+        completionTokens: usage.completion_tokens,
+        purpose: "tweet-scoring",
+      }).catch(() => {});
+    }
 
     const raw = completion.choices[0]?.message?.content || "[]";
     const cleaned = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();

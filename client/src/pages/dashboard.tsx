@@ -18,6 +18,7 @@ import {
   PanelLeft,
   HelpCircle,
   Compass,
+  TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +36,7 @@ import {
   MarketPanel,
   SettingsPanel,
   IntelligenceTab,
+  EconomicsPanel,
 } from "@/components/dashboard";
 
 export default function Dashboard() {
@@ -84,6 +86,7 @@ export default function Dashboard() {
     { id: "feed", label: "Scout Feed", icon: Radar, count: scouts.length },
     { id: "market", label: "Market", icon: Activity, count: null },
     { id: "intelligence", label: "Intelligence", icon: Compass, count: null },
+    { id: "economics", label: "Economics", icon: TrendingUp, count: null },
     { id: "chat", label: "Chat", icon: MessageSquare, count: null },
     { id: "settings", label: "Settings", icon: Settings, count: null },
   ];
@@ -242,6 +245,7 @@ export default function Dashboard() {
               {activeTab === "chat" && <ChatPanel />}
               {activeTab === "market" && <MarketPanel />}
               {activeTab === "intelligence" && <IntelligenceTab />}
+              {activeTab === "economics" && <EconomicsPanel />}
               {activeTab === "settings" && <SettingsPanel isAdmin={user?.isAdmin} />}
             </div>
           </div>

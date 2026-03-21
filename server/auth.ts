@@ -1684,6 +1684,17 @@ Keep responses under 300 words. Focus on actionable next steps.`;
         max_tokens: 500,
       });
 
+      if (completion.usage) {
+        const { trackInference } = await import("./services/inference-tracker");
+        trackInference({
+          model: "grok-3-mini-fast",
+          promptTokens: completion.usage.prompt_tokens,
+          completionTokens: completion.usage.completion_tokens,
+          totalTokens: completion.usage.total_tokens,
+          purpose: "advisor-chat",
+        }).catch(() => {});
+      }
+
       const answer = completion.choices?.[0]?.message?.content || "I couldn't generate a response. Please try again.";
 
       await storage.addAdvisorMessage({ builderId: user.builderId, role: "assistant", text: answer });

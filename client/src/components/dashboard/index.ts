@@ -15,6 +15,7 @@ export { ChatPanel } from "./chat-panel";
 export { MarketPanel } from "./market-panel";
 export { SettingsPanel } from "./settings-panel";
 export { IntelligenceTab } from "./intelligence-tab";
+export { EconomicsPanel } from "./economics-panel";
 export {
   SkeletonRow,
   PriceChange,

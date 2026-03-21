@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import crypto from "crypto";
 import { storage } from "../storage";
+import { trackInference } from "./inference-tracker";
 import type { Builder, BuilderSnapshot, RadarExplanation } from "@shared/schema";
 import {
   computeBqi, buildPopulationArrays, buildPredictivePopulation,
@@ -192,6 +193,15 @@ export async function generateRadarExplanation(
     max_tokens: 1500,
     temperature: 0.3,
   });
+
+  if (completion.usage) {
+    trackInference({
+      model,
+      promptTokens: completion.usage.prompt_tokens,
+      completionTokens: completion.usage.completion_tokens,
+      purpose: "radar-explanation",
+    }).catch(() => {});
+  }
 
   const raw = completion.choices[0]?.message?.content || "";
   const parsed = parseExplanationResponse(raw);

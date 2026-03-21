@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import * as twitter from "./twitter";
 import * as github from "./github";
 import { storage } from "../storage";
+import { trackInference } from "./inference-tracker";
 import type { Builder, BuilderReview } from "@shared/schema";
 
 const xai = new OpenAI({
@@ -51,6 +52,15 @@ export async function deepReviewBuilder(builder: Builder): Promise<BuilderReview
     max_tokens: 2000,
     temperature: 0.3,
   });
+
+  if (completion.usage) {
+    trackInference({
+      model,
+      promptTokens: completion.usage.prompt_tokens,
+      completionTokens: completion.usage.completion_tokens,
+      purpose: "builder-review",
+    }).catch(() => {});
+  }
 
   const raw = completion.choices[0]?.message?.content || "";
   const scores = parseReviewResponse(raw, !!builder.twitterHandle, !!builder.githubHandle);

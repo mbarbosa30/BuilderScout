@@ -29,6 +29,13 @@
       "when": 1773862807447,
       "tag": "0003_ancient_adam_warlock",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1774056500000,
+      "tag": "0004_synthesis_economics",
+      "breakpoints": true
     }
   ]
 }

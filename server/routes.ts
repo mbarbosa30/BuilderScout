@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema, builders as buildersTable, marketTransactions } from "@shared/schema";
@@ -29,6 +29,9 @@ import {
   hasCredential as sharedHasCredential, ARCHETYPE_COLORS, CREDENTIAL_KEYS_FULL,
   type PopulationArrays, type BqiResult,
 } from "./services/scoring";
+import { trackInference, getEconomicsSummary } from "./services/inference-tracker";
+import * as uniswapSwap from "./services/uniswap-swap";
+import * as crypto from "crypto";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -2358,6 +2361,19 @@ export async function registerRoutes(
         } else {
           console.warn("[bankr-signals] Deploy succeeded but no txHash returned — skipping signal publish and on-chain feed post");
         }
+
+        const partnerFee = result.feeDistribution?.partner;
+        if (partnerFee || result.tokenAddress) {
+          const feePercent = partnerFee?.percentage ?? 0;
+          storage.createRevenueEvent({
+            type: "token_launch_fee",
+            amountUsd: 0,
+            amountEth: null,
+            description: `Token launch partner fee: ${deployParams.tokenName} (${deployParams.tokenSymbol || ""}) — ${feePercent}% of swap fees on Base. Fee accrues as swaps occur.`,
+            txHash: result.txHash || null,
+            tokenAddress: result.tokenAddress || null,
+          }).catch(e => console.error("[revenue] Failed to log token launch revenue:", e));
+        }
       }
 
       res.status(201).json(result);
@@ -3417,6 +3433,331 @@ export async function registerRoutes(
     }
   });
 
+  // --- Uniswap Swap API ---
+  app.post("/api/uniswap/quote", isAuthenticated, async (req, res) => {
+    try {
+      const { tokenIn, tokenOut, amount, type, slippageTolerance, recipient, builderCode } = req.body;
+      if (!tokenIn || !tokenOut || !amount || !recipient) {
+        return res.status(400).json({ error: "tokenIn, tokenOut, amount, and recipient are required" });
+      }
+      const quote = await uniswapSwap.getSwapQuote({
+        tokenIn,
+        tokenOut,
+        amount,
+        type: type || "EXACT_INPUT",
+        slippageTolerance: slippageTolerance ? Number(slippageTolerance) : 0.5,
+        recipient,
+        builderCode,
+      });
+      if (!quote) {
+        return res.status(503).json({ error: "Failed to get swap quote from Uniswap" });
+      }
+      res.json(quote);
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get swap quote") });
+    }
+  });
+
+  app.post("/api/uniswap/swap-receipt", isAuthenticated, async (req, res) => {
+    try {
+      const { txHash, tokenIn, tokenOut, amountIn, amountOut, walletAddress, builderCode, chainId } = req.body;
+      if (!txHash || !tokenIn || !tokenOut || !amountIn || !walletAddress) {
+        return res.status(400).json({ error: "txHash, tokenIn, tokenOut, amountIn, and walletAddress are required" });
+      }
+      const log = await storage.createSwapLog({
+        txHash,
+        tokenIn,
+        tokenOut,
+        amountIn: String(amountIn),
+        amountOut: amountOut ? String(amountOut) : null,
+        walletAddress,
+        builderCode: builderCode || null,
+        chainId: chainId ? Number(chainId) : 8453,
+      });
+      res.status(201).json(log);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to log swap receipt";
+      const isDuplicate = msg.includes("duplicate") || msg.includes("unique") || msg.includes("tx_hash");
+      if (isDuplicate) {
+        return res.status(409).json({ error: "Swap receipt already logged for this transaction" });
+      }
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  app.get("/api/synthesis/stats", async (_req, res) => {
+    try {
+      const [swapsExecuted, queriesServed, economics] = await Promise.all([
+        storage.getSwapCount(),
+        storage.getTotalApiQueryCount(),
+        getEconomicsSummary(),
+      ]);
+      res.json({
+        swapsExecuted,
+        queriesServed,
+        inferenceCallCount: economics.inferenceCallCount,
+        totalRevenueUsd: economics.totalRevenueUsd,
+        totalCostUsd: economics.totalCostUsd,
+        netPnl: economics.netPnl,
+        revenueEventCount: economics.revenueEventCount,
+      });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get synthesis stats") });
+    }
+  });
+
+  // --- Self-Funding Economics ---
+  app.get("/api/economics/public", async (_req, res) => {
+    try {
+      const summary = await getEconomicsSummary();
+      res.json({
+        totalRevenueUsd: summary.totalRevenueUsd,
+        totalCostUsd: summary.totalCostUsd,
+        netPnl: summary.netPnl,
+        revenueEventCount: summary.revenueEventCount,
+        inferenceCallCount: summary.inferenceCallCount,
+      });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get economics") });
+    }
+  });
+
+  app.get("/api/economics/daily-chart", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const [revenueEvents, inferenceLogs] = await Promise.all([
+        storage.getRevenueEvents(500),
+        storage.getInferenceLogs(500),
+      ]);
+
+      const DAYS = 14;
+      const now = new Date();
+      const dailyData: { date: string; revenueUsd: number; costUsd: number }[] = [];
+
+      for (let i = DAYS - 1; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(d.getDate() - i);
+        const dateStr = d.toISOString().split("T")[0];
+        dailyData.push({ date: dateStr, revenueUsd: 0, costUsd: 0 });
+      }
+
+      for (const ev of revenueEvents) {
+        const dateStr = new Date(ev.createdAt).toISOString().split("T")[0];
+        const day = dailyData.find(d => d.date === dateStr);
+        if (day) day.revenueUsd += ev.amountUsd || 0;
+      }
+
+      for (const log of inferenceLogs) {
+        const dateStr = new Date(log.createdAt).toISOString().split("T")[0];
+        const day = dailyData.find(d => d.date === dateStr);
+        if (day) day.costUsd += Number(log.estimatedCostUsd) || 0;
+      }
+
+      res.json(dailyData);
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get chart data") });
+    }
+  });
+
+  app.get("/api/economics/summary", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const summary = await getEconomicsSummary();
+      res.json(summary);
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get economics summary") });
+    }
+  });
+
+  app.get("/api/economics/inference-logs", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
+      const logs = await storage.getInferenceLogs(limit);
+      res.json(logs);
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get inference logs") });
+    }
+  });
+
+  app.get("/api/economics/revenue-events", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
+      const events = await storage.getRevenueEvents(limit);
+      res.json(events);
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get revenue events") });
+    }
+  });
+
+  app.post("/api/economics/revenue-event", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const { type, amountUsd, amountEth, description, txHash, tokenAddress } = req.body;
+      if (!type || !description || amountUsd == null) {
+        return res.status(400).json({ error: "type, description, and amountUsd are required" });
+      }
+      const event = await storage.createRevenueEvent({ type, amountUsd: Number(amountUsd), amountEth: amountEth ? Number(amountEth) : null, description, txHash: txHash || null, tokenAddress: tokenAddress || null });
+      res.status(201).json(event);
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to create revenue event") });
+    }
+  });
+
+  // --- API Key Management ---
+  app.get("/api/admin/api-keys", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const keys = await storage.getApiKeys();
+      res.json(keys.map(k => ({ ...k, keyHash: k.keyHash.slice(0, 8) + "..." })));
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get API keys") });
+    }
+  });
+
+  app.post("/api/admin/api-keys", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const { name, tier } = req.body;
+      if (!name) return res.status(400).json({ error: "name is required" });
+      const rawKey = `bs_${crypto.randomBytes(24).toString("hex")}`;
+      const keyHash = crypto.createHash("sha256").update(rawKey).digest("hex");
+      const apiKey = await storage.createApiKey({ keyHash, name, tier: tier || "free", requestCount: 0, lastUsedAt: null });
+      res.status(201).json({ ...apiKey, rawKey, keyHash: keyHash.slice(0, 8) + "..." });
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to create API key") });
+    }
+  });
+
+  // --- Public Scout Service API ---
+  function extractRawApiKey(req: Request): string | null {
+    const authHeader = req.headers["authorization"];
+    const headerKey = req.headers["x-api-key"];
+    const queryKey = req.query["api_key"];
+    if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) return authHeader.slice(7);
+    if (typeof headerKey === "string" && headerKey.length > 0) return headerKey;
+    if (typeof queryKey === "string" && queryKey.length > 0) return queryKey;
+    return null;
+  }
+
+  async function authenticatePublicApiKey(req: Request): Promise<{ authenticated: boolean; tier: string }> {
+    const rawKey = extractRawApiKey(req);
+    if (!rawKey) return { authenticated: false, tier: "free" };
+    const keyHash = crypto.createHash("sha256").update(rawKey).digest("hex");
+    const found = await storage.getApiKeyByHash(keyHash);
+    if (!found) return { authenticated: false, tier: "free" };
+    storage.incrementApiKeyUsage(found.id).catch(() => {});
+    return { authenticated: true, tier: found.tier || "free" };
+  }
+
+  app.get("/api/public/scout-service", async (_req, res) => {
+    res.json({
+      name: "BuilderScout Public API",
+      description: "AI-powered builder evaluation and talent radar data on Base",
+      version: "1.0.0",
+      endpoints: {
+        "/api/public/scout-service": "This endpoint — service discovery",
+        "/api/public/scout-service/builders": "Top builders with scores and evaluations (requires API key for premium data)",
+        "/api/public/scout-service/scouts": "Recent scout evaluations",
+        "/api/public/scout-service/stats": "Platform statistics",
+      },
+      authentication: "Pass API key via X-API-Key header or ?api_key= query param for premium access",
+      chain: "Base (8453)",
+      contact: "https://builderscout.ai",
+    });
+  });
+
+  app.get("/api/public/scout-service/stats", async (_req, res) => {
+    try {
+      const [buildersStats, scouts, winners] = await Promise.all([
+        storage.getBuildersStats(),
+        storage.getScouts(),
+        storage.getWinners(),
+      ]);
+      res.json({
+        totalBuilders: buildersStats.total,
+        buildersWithTwitter: buildersStats.withTwitter,
+        buildersWithGithub: buildersStats.withGithub,
+        totalScouts: scouts.length,
+        totalLaunches: winners.length,
+        chain: "Base",
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (err: unknown) {
+      res.status(500).json({ error: "Failed to get stats" });
+    }
+  });
+
+  const publicRateLimit = rateLimit({
+    windowMs: 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Rate limit exceeded. Get an API key at builderscout.ai for higher limits." },
+  });
+
+  app.get("/api/public/scout-service/builders", publicRateLimit, async (req, res) => {
+    try {
+      const auth = await authenticatePublicApiKey(req);
+      const isPremium = auth.authenticated && auth.tier === "premium";
+      const limit = Math.min(parseInt(req.query.limit as string || "20") || 20, isPremium ? 100 : 10);
+      const minScore = parseInt(req.query.min_score as string || "0") || 0;
+
+      const builders = await storage.getBuilders({
+        ranked: true,
+        limit,
+        minScore: minScore || undefined,
+      });
+
+      const publicBuilders = builders.map(b => ({
+        id: b.id,
+        displayName: b.displayName,
+        mainRole: b.mainRole,
+        score: b.score,
+        rankPosition: b.rankPosition,
+        twitterHandle: b.twitterHandle,
+        githubHandle: isPremium ? b.githubHandle : undefined,
+        builderCode: b.builderCode,
+        tags: b.tags,
+        humanVerified: b.humanCheckmark,
+        discoveredAt: b.discoveredAt,
+      }));
+
+      res.json({
+        builders: publicBuilders,
+        total: publicBuilders.length,
+        tier: auth.authenticated ? auth.tier : "free",
+        note: isPremium ? null : "Free tier limited to 10 results. Use tier=premium API key for full access.",
+      });
+    } catch (err: unknown) {
+      res.status(500).json({ error: "Failed to get builders" });
+    }
+  });
+
+  app.get("/api/public/scout-service/scouts", publicRateLimit, async (req, res) => {
+    try {
+      const auth = await authenticatePublicApiKey(req);
+      const isPremium = auth.authenticated && auth.tier === "premium";
+      const limit = Math.min(parseInt(req.query.limit as string || "10") || 10, isPremium ? 50 : 10);
+
+      const scouts = await storage.getScouts();
+      const recentScouts = scouts.slice(0, limit).map(s => ({
+        id: s.id,
+        project: s.project,
+        author: s.author,
+        score: s.score,
+        ticker: s.ticker,
+        description: s.description,
+        status: s.status,
+        agentNote: isPremium ? s.agentNote : undefined,
+        tweetUrl: s.tweetUrl,
+        createdAt: s.createdAt,
+      }));
+
+      res.json({
+        scouts: recentScouts,
+        total: recentScouts.length,
+        tier: auth.authenticated ? auth.tier : "free",
+      });
+    } catch (err: unknown) {
+      res.status(500).json({ error: "Failed to get scouts" });
+    }
+  });
+
   return httpServer;
 }
 
@@ -3522,6 +3863,16 @@ async function generateGrokResponse(userText: string): Promise<string> {
     max_tokens: 400,
     temperature: 0.7,
   });
+
+  const usage = completion.usage;
+  if (usage) {
+    trackInference({
+      model,
+      promptTokens: usage.prompt_tokens,
+      completionTokens: usage.completion_tokens,
+      purpose: "chat",
+    }).catch(() => {});
+  }
 
   return completion.choices[0]?.message?.content || "I couldn't generate a response. Please try again.";
 }

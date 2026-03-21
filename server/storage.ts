@@ -10,6 +10,10 @@ import {
   type BuilderSnapshot, type InsertBuilderSnapshot, builderSnapshots,
   type AdvisorMessage, type InsertAdvisorMessage, advisorMessages,
   type RadarExplanation, type InsertRadarExplanation, radarExplanations,
+  type InferenceLog, type InsertInferenceLog, inferenceLogs,
+  type RevenueEvent, type InsertRevenueEvent, revenueEvents,
+  type ApiKey, type InsertApiKey, apiKeys,
+  type SwapLog, type InsertSwapLog, swapLogs,
   builderProjects
 } from "@shared/schema";
 import { db } from "./db";
@@ -88,6 +92,24 @@ export interface IStorage {
   getRadarExplanationByHash(builderId: number, inputHash: string): Promise<RadarExplanation | undefined>;
   upsertRadarExplanation(data: InsertRadarExplanation): Promise<RadarExplanation>;
   deleteRadarExplanation(builderId: number): Promise<void>;
+
+  logInference(data: InsertInferenceLog): Promise<InferenceLog>;
+  getInferenceStats(since?: Date): Promise<{ totalCostUsd: number; totalTokens: number; callCount: number }>;
+  getInferenceLogs(limit?: number): Promise<InferenceLog[]>;
+
+  createRevenueEvent(data: InsertRevenueEvent): Promise<RevenueEvent>;
+  getRevenueStats(since?: Date): Promise<{ totalRevenueUsd: number; eventCount: number }>;
+  getRevenueEvents(limit?: number): Promise<RevenueEvent[]>;
+
+  getApiKeyByHash(hash: string): Promise<ApiKey | undefined>;
+  createApiKey(data: InsertApiKey): Promise<ApiKey>;
+  incrementApiKeyUsage(id: number): Promise<void>;
+  getApiKeys(): Promise<ApiKey[]>;
+  getTotalApiQueryCount(): Promise<number>;
+
+  createSwapLog(data: InsertSwapLog): Promise<SwapLog>;
+  getSwapLogs(limit?: number): Promise<SwapLog[]>;
+  getSwapCount(): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -616,6 +638,93 @@ export class DatabaseStorage implements IStorage {
 
   async deleteRadarExplanation(builderId: number): Promise<void> {
     await db.delete(radarExplanations).where(eq(radarExplanations.builderId, builderId));
+  }
+
+  async logInference(data: InsertInferenceLog): Promise<InferenceLog> {
+    const [result] = await db.insert(inferenceLogs).values(data).returning();
+    return result;
+  }
+
+  async getInferenceStats(since?: Date): Promise<{ totalCostUsd: number; totalTokens: number; callCount: number }> {
+    const query = db.select({
+      totalCostUsd: sql<number>`COALESCE(SUM(${inferenceLogs.estimatedCostUsd}), 0)`,
+      totalTokens: sql<number>`COALESCE(SUM(${inferenceLogs.totalTokens}), 0)`,
+      callCount: sql<number>`COUNT(*)`,
+    }).from(inferenceLogs);
+    const [result] = since
+      ? await query.where(gte(inferenceLogs.createdAt, since))
+      : await query;
+    return {
+      totalCostUsd: Number(result?.totalCostUsd ?? 0),
+      totalTokens: Number(result?.totalTokens ?? 0),
+      callCount: Number(result?.callCount ?? 0),
+    };
+  }
+
+  async getInferenceLogs(limit = 50): Promise<InferenceLog[]> {
+    return db.select().from(inferenceLogs).orderBy(desc(inferenceLogs.createdAt)).limit(limit);
+  }
+
+  async createRevenueEvent(data: InsertRevenueEvent): Promise<RevenueEvent> {
+    const [result] = await db.insert(revenueEvents).values(data).returning();
+    return result;
+  }
+
+  async getRevenueStats(since?: Date): Promise<{ totalRevenueUsd: number; eventCount: number }> {
+    const query = db.select({
+      totalRevenueUsd: sql<number>`COALESCE(SUM(${revenueEvents.amountUsd}), 0)`,
+      eventCount: sql<number>`COUNT(*)`,
+    }).from(revenueEvents);
+    const [result] = since
+      ? await query.where(gte(revenueEvents.createdAt, since))
+      : await query;
+    return {
+      totalRevenueUsd: Number(result?.totalRevenueUsd ?? 0),
+      eventCount: Number(result?.eventCount ?? 0),
+    };
+  }
+
+  async getRevenueEvents(limit = 50): Promise<RevenueEvent[]> {
+    return db.select().from(revenueEvents).orderBy(desc(revenueEvents.createdAt)).limit(limit);
+  }
+
+  async getApiKeyByHash(hash: string): Promise<ApiKey | undefined> {
+    const [found] = await db.select().from(apiKeys).where(eq(apiKeys.keyHash, hash));
+    return found;
+  }
+
+  async createApiKey(data: InsertApiKey): Promise<ApiKey> {
+    const [result] = await db.insert(apiKeys).values(data).returning();
+    return result;
+  }
+
+  async incrementApiKeyUsage(id: number): Promise<void> {
+    await db.update(apiKeys)
+      .set({ requestCount: sql`${apiKeys.requestCount} + 1`, lastUsedAt: new Date() })
+      .where(eq(apiKeys.id, id));
+  }
+
+  async getApiKeys(): Promise<ApiKey[]> {
+    return db.select().from(apiKeys).orderBy(desc(apiKeys.createdAt));
+  }
+
+  async getTotalApiQueryCount(): Promise<number> {
+    const [row] = await db.select({ total: sql<string>`COALESCE(SUM(${apiKeys.requestCount}), 0)` }).from(apiKeys);
+    return Number(row?.total ?? 0);
+  }
+
+  async createSwapLog(data: InsertSwapLog): Promise<SwapLog> {
+    const [result] = await db.insert(swapLogs).values(data).returning();
+    return result;
+  }
+
+  async getSwapLogs(limit = 50): Promise<SwapLog[]> {
+    return db.select().from(swapLogs).orderBy(desc(swapLogs.createdAt)).limit(limit);
+  }
+
+  async getSwapCount(): Promise<number> {
+    const [row] = await db.select({ count: drizzleCount() }).from(swapLogs);
+    return row?.count ?? 0;
   }
 }
 
