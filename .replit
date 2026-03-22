@@ -66,7 +66,6 @@ integrations = ["javascript_log_in_with_replit:2.0.0"]
 BANKR_DEPLOY_WALLET = "0xe5bc104d05c99799dc18e896dd1e444070faa2c7"
 BANKR_FEE_WALLET = "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2"
 BANKR_FEE_SPLIT = "50"
-SYNTHESIS_API_KEY = "sk-synth-bd3a7b345452209f3666f133a6ac4df830d1fb86d14268bd"
 
 [postMerge]
 path = "scripts/post-merge.sh"
