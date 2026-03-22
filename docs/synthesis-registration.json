@@ -57,7 +57,8 @@
     { "step": "POST /projects", "status": "completed", "note": "Draft project submitted to 5 tracks, HTTP 201" },
     { "step": "POST /participants/me/transfer/init", "status": "completed", "note": "Self-custody transfer initiated" },
     { "step": "POST /participants/me/transfer/confirm", "status": "completed", "note": "Self-custody transfer confirmed, txHash 0x951f3d5a7ee18a6124727483c4f55bba3844e08cebbe6f0b53abb9084595a9ed" },
-    { "step": "POST /projects/:uuid/publish", "status": "completed", "note": "Project published and visible to judges" }
+    { "step": "POST /projects/3184ba06c3d34c189b7897158676c8a6/publish", "status": "completed", "note": "Project published and visible to judges" },
+    { "step": "GET /projects/3184ba06c3d34c189b7897158676c8a6 (verify)", "status": "completed", "note": "Confirmed status=published at 2026-03-22T16:23:44.868Z" }
   ],
   "selfCustody": {
     "ownerAddress": "0x3fE8269BB22Ea3901DFE4db18b241a87807F95D2",
