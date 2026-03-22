@@ -129,7 +129,13 @@ export async function getSwapQuote(params: SwapQuoteParams): Promise<SwapQuoteRe
       gasEstimate: data.gasEstimate,
     };
   } catch (err) {
-    console.error("[uniswap] Swap quote error:", err);
+    const message = err instanceof Error ? err.message : String(err);
+    const cause = (err as { cause?: { code?: string } })?.cause;
+    if (cause?.code === "ENOTFOUND" || cause?.code === "ECONNREFUSED") {
+      console.error(`[uniswap] Swap quote network error (${cause.code}): Cannot reach Uniswap Trading API`);
+    } else {
+      console.error("[uniswap] Swap quote error:", message);
+    }
     return null;
   }
 }

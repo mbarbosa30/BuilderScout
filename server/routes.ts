@@ -915,16 +915,18 @@ export async function registerRoutes(
       const address = req.params.address;
       if (!address) return res.status(400).json({ error: "Token address required" });
 
+      const PLATFORM_BUILDER_CODE = "bc_h8a7i5lp";
+
       const result = await storage.getBuilderCodeForToken(address);
       if (!result) {
         const globalConfig = await storage.getConfig();
-        const globalCode = globalConfig.find(c => c.key === "builderCode")?.value || null;
+        const globalCode = globalConfig.find(c => c.key === "builderCode")?.value || PLATFORM_BUILDER_CODE;
         return res.json({ builderCode: globalCode, builderName: null, twitterHandle: null, source: "global" });
       }
 
       if (!result.builderCode) {
         const globalConfig = await storage.getConfig();
-        const globalCode = globalConfig.find(c => c.key === "builderCode")?.value || null;
+        const globalCode = globalConfig.find(c => c.key === "builderCode")?.value || PLATFORM_BUILDER_CODE;
         return res.json({
           builderCode: globalCode,
           builderName: result.builderName,

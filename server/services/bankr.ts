@@ -156,13 +156,43 @@ export interface BankrJobStatus {
 }
 
 export async function getUserInfo(): Promise<BankrUserInfo> {
-  const raw = await request<any>("/agent/user-info");
+  let profile: Record<string, unknown> | null = null;
+  try {
+    profile = await request<Record<string, unknown>>("/agent/profile");
+  } catch {
+    profile = null;
+  }
+
+  const wallets: Array<{ address: string; chain: string }> = [];
+  const socialAccounts: Array<{ platform: string; username: string }> = [];
+
+  if (profile) {
+    if (typeof profile.twitterUsername === "string" && profile.twitterUsername) {
+      socialAccounts.push({ platform: "twitter", username: profile.twitterUsername });
+    }
+    if (typeof profile.tokenChainId === "string" && typeof profile.tokenAddress === "string") {
+      wallets.push({ address: profile.tokenAddress, chain: profile.tokenChainId });
+    }
+  }
+
+  const balances = await getBalances();
+  if (balances.balances && typeof balances.balances === "object") {
+    for (const chain of Object.keys(balances.balances)) {
+      const chainData = balances.balances[chain] as Record<string, unknown> | undefined;
+      if (chainData && typeof chainData.nativeBalance === "string" && chainData.nativeBalance !== "0") {
+        if (!wallets.some(w => w.chain === chain)) {
+          wallets.push({ address: "available", chain });
+        }
+      }
+    }
+  }
+
   return {
-    wallets: Array.isArray(raw.wallets) ? raw.wallets : [],
-    socialAccounts: Array.isArray(raw.socialAccounts) ? raw.socialAccounts : [],
-    bankrClub: raw.bankrClub || null,
-    refCode: raw.refCode,
-    leaderboard: raw.leaderboard,
+    wallets,
+    socialAccounts,
+    bankrClub: null,
+    refCode: undefined,
+    leaderboard: undefined,
   };
 }
 
