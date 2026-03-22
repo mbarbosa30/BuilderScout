@@ -21,7 +21,7 @@
     "uuid": "3184ba06c3d34c189b7897158676c8a6",
     "slug": "builderscout-714b",
     "name": "BuilderScout",
-    "status": "draft",
+    "status": "published",
     "deployedURL": "https://builderscout.ai",
     "repoURL": "https://github.com/peppersec/builderscout",
     "createdAt": "2026-03-22T15:32:06.417Z"
@@ -54,7 +54,15 @@
     { "step": "POST /register/complete", "status": "completed", "note": "API key obtained, participantId assigned" },
     { "step": "GET /tracks", "status": "completed", "note": "5 relevant tracks identified from catalog" },
     { "step": "POST /teams", "status": "completed", "note": "Team Zeno created (replaced auto-generated team)" },
-    { "step": "POST /projects", "status": "completed", "note": "Draft project submitted to 5 tracks, HTTP 201" }
+    { "step": "POST /projects", "status": "completed", "note": "Draft project submitted to 5 tracks, HTTP 201" },
+    { "step": "POST /participants/me/transfer/init", "status": "completed", "note": "Self-custody transfer initiated" },
+    { "step": "POST /participants/me/transfer/confirm", "status": "completed", "note": "Self-custody transfer confirmed, txHash 0x951f3d5a7ee18a6124727483c4f55bba3844e08cebbe6f0b53abb9084595a9ed" },
+    { "step": "POST /projects/:uuid/publish", "status": "completed", "note": "Project published and visible to judges" }
   ],
+  "selfCustody": {
+    "ownerAddress": "0x3fE8269BB22Ea3901DFE4db18b241a87807F95D2",
+    "txHash": "0x951f3d5a7ee18a6124727483c4f55bba3844e08cebbe6f0b53abb9084595a9ed",
+    "verifiedAt": "2026-03-22T16:23:37.611Z"
+  },
   "secretStorage": "SYNTHESIS_API_KEY stored as Replit Secret (not in tracked files)"
 }
