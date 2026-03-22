@@ -1,10 +1,38 @@
 # BuilderScout
 
+[![Base](https://img.shields.io/badge/Chain-Base-0052FF?logo=coinbase)](https://base.org)
+[![Uniswap](https://img.shields.io/badge/Swaps-Uniswap-FF007A?logo=uniswap)](https://uniswap.org)
+[![Bankr](https://img.shields.io/badge/Agent-Bankr-000000)](https://bankr.bot)
+[![ERC-8021](https://img.shields.io/badge/Attribution-ERC--8021-627EEA)](https://eips.ethereum.org/EIPS/eip-8021)
+[![ERC-8004](https://img.shields.io/badge/Identity-ERC--8004-627EEA)](https://eips.ethereum.org/EIPS/eip-8004)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Synthesis Hackathon](https://img.shields.io/badge/Synthesis-Hackathon-blueviolet)](https://synthesis.devfolio.co/projects/builderscout-a203)
+
 **A DeFi primitive for builder capital allocation on Base.**
 
 Early backers of improving builders profit. Builders earn ongoing income from lock fees. The platform pays for its own AI inference through swap fee revenue.
 
 **[builderscout.ai](https://builderscout.ai)** | **[Synthesis Hackathon Submission](https://synthesis.devfolio.co/projects/builderscout-a203)** | **Team Zeno**
+
+### Key Stats
+
+| Metric | Value |
+|--------|-------|
+| **Hackathon Tracks** | 5 (Bankr, Uniswap, Base, ERC-8004, Open) |
+| **API Integrations** | 8 (Bankr, Uniswap, Talent Protocol, xAI Grok, X, GitHub, DexScreener, Alchemy) |
+| **Builder Tasks** | 140+ human-agent collaboration tasks |
+| **On-chain Proofs** | ERC-8004 identity + self-custody transfer on Base Mainnet |
+| **Campaign** | 100K SCOUT per user, 10-month linear vesting |
+
+---
+
+## Quick Judge Path (2 minutes)
+
+1. **Live app:** [builderscout.ai](https://builderscout.ai) — landing page, market, leaderboard
+2. **Bankr integration proof:** `server/services/bankr.ts` (Partner API), `server/services/bankr-signals.ts` (Signal publishing)
+3. **Uniswap integration proof:** `server/services/uniswap-swap.ts` (Trading API + ERC-8021 attribution)
+4. **On-chain identity:** [ERC-8004 tx](https://basescan.org/tx/0x6d2cbdf79179e36abc553c1eaf17ddfd56cef3f4d70739a301d78a66c972fe8a)
+5. **Self-funding economics:** `server/services/inference-tracker.ts` — every AI call tracked with USD cost vs. fee revenue
 
 ---
 
