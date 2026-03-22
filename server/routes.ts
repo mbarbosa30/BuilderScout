@@ -2877,7 +2877,8 @@ export async function registerRoutes(
     try {
       const userId = req.session.userId!;
       const balance = await talentMarket.getOrCreateBalance(userId);
-      res.json(balance);
+      const vesting = await talentMarket.getCampaignVesting(userId);
+      res.json({ ...balance, vesting });
     } catch (err: unknown) {
       res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get balance") });
     }

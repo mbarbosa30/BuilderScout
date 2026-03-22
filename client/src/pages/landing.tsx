@@ -97,7 +97,7 @@ export function CampaignStrip() {
     refetchInterval: 60000,
   });
 
-  const { data: balance } = useQuery<{ balance: number; campaignBalance: number }>({
+  const { data: balance } = useQuery<{ balance: number; campaignBalance: number; vesting?: { vestedAmount: number; unvestedAmount: number; monthsElapsed: number; totalMonths: number; nextVestDate: string | null; fullyVested: boolean } }>({
     queryKey: ["/api/market/balance"],
     queryFn: async () => {
       const res = await fetch("/api/market/balance", { credentials: "include" });
@@ -128,7 +128,7 @@ export function CampaignStrip() {
         <div className="sm:hidden flex items-center justify-center gap-2 font-mono text-[10px] text-muted-foreground/50" data-testid="text-campaign-mobile">
           {hasClaimed ? (
             <a href="/market" className="hover:text-muted-foreground/70 transition-colors">
-              {formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT backing budget — <span className="underline">Back Builders</span>
+              {formatScoutAmount(balance?.vesting?.vestedAmount ?? 0)}/{formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT vested — <span className="underline">Back Builders</span>
             </a>
           ) : (
             <a href="/market" className="hover:text-muted-foreground/70 transition-colors">
@@ -147,7 +147,12 @@ export function CampaignStrip() {
             <span className="text-foreground/15">|</span>
             <div className="flex items-center gap-3 font-mono text-[11px] text-muted-foreground/70 min-w-0">
               {hasClaimed ? (
-                <span data-testid="text-campaign-balance">{formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT backing budget</span>
+                <span data-testid="text-campaign-balance">
+                  {formatScoutAmount(balance?.vesting?.vestedAmount ?? 0)} of {formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT vested
+                  {balance?.vesting && !balance.vesting.fullyVested && (
+                    <span className="text-muted-foreground/40 ml-1">({balance.vesting.monthsElapsed}/{balance.vesting.totalMonths} mo)</span>
+                  )}
+                </span>
               ) : (
                 <span data-testid="text-campaign-description">Back the builders you believe in</span>
               )}

@@ -3805,7 +3805,7 @@ export default function BuilderPortal() {
                         <Sparkles className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
                           <p className="text-sm font-medium">SCOUT Backing Campaign</p>
-                          <p className="text-xs text-muted-foreground mt-1">Every user with a Talent Protocol profile receives 100K non-withdrawable $SCOUT as a backing budget. These tokens can only be locked on builders — they cannot be withdrawn. This bootstraps conviction and gives every verified user a stake in the ecosystem.</p>
+                          <p className="text-xs text-muted-foreground mt-1">Every user with a Talent Protocol profile receives 100K $SCOUT as a backing budget. These tokens vest linearly at 10K per month over 10 months. During vesting, SCOUT can be locked on builders but not withdrawn. After vesting, it becomes fully yours.</p>
                         </div>
                       </div>
 
@@ -3890,11 +3890,11 @@ export default function BuilderPortal() {
                         { q: "What is the conviction market?", a: "The conviction market is a global pool where users lock $SCOUT tokens on builders they believe in. Each builder's conviction price is based on their normalized score — as their score improves, early backers profit. It's a zero-sum system: improving builders gain value, declining builders lose." },
                         { q: "How does the scoring work?", a: "Your composite score is 55% conviction share (how much SCOUT is locked on you relative to others) and 45% intelligence score (a blend of BQI, Talent Radar prediction, Talent Protocol score, and snapshot growth). You can also earn bonus points: up to +10 from lock activity and up to +5 from SCOUT holdings." },
                         { q: "What fees do I earn as a builder?", a: "Every time someone locks SCOUT on you, a 1% builder fee goes directly to you. When someone unlocks, 1% is burned — making $SCOUT deflationary. The more conviction you attract, the more you earn." },
-                        { q: "What is the SCOUT Backing Campaign?", a: "Every user with a Talent Protocol profile receives 100,000 non-withdrawable $SCOUT as a backing budget. These tokens can only be locked on builders — they cannot be transferred or withdrawn. This bootstraps the ecosystem so every verified user has a stake." },
+                        { q: "What is the SCOUT Backing Campaign?", a: "Every user with a Talent Protocol profile receives 100,000 $SCOUT as a backing budget. These tokens vest linearly at 10,000 per month over 10 months. During vesting, they can be locked on builders but not withdrawn. After full vesting, the SCOUT becomes yours to withdraw." },
                         { q: "How are Builder Quality Index archetypes determined?", a: "The BQI model classifies builders into five archetypes: Full Stack, Code-First, Social Builder, Onchain Native, and Emerging. Your archetype is based on your credential distribution across GitHub, onchain activity, social presence, and verification status. Each archetype has different scoring weights." },
                         { q: "How do I improve my score?", a: "Build in public — push to GitHub, ship onchain, grow your social presence. Get your Talent Protocol profile verified with credentials. Attract backers who lock SCOUT on you. Request an AI Deep Review in the Status tab for personalized feedback." },
                         { q: "What is a builder code?", a: "Your builder code (ERC-8021) is a unique identifier embedded in swap transactions for your tokens. It enables onchain attribution so the protocol knows which builder benefits from each trade." },
-                        { q: "Can I withdraw campaign SCOUT?", a: "No. Campaign balance is non-withdrawable — it can only be used to lock on builders. Your withdrawable balance is your total balance minus the campaign amount." },
+                        { q: "Can I withdraw campaign SCOUT?", a: "Yes, as it vests. Campaign SCOUT vests at 10,000 per month over 10 months from your claim date. Vested SCOUT becomes part of your withdrawable balance. Unvested SCOUT can still be locked on builders but cannot be withdrawn yet." },
                       ].map((item, idx) => (
                         <div key={idx} className="border border-foreground/5" data-testid={`faq-item-${idx}`}>
                           <button

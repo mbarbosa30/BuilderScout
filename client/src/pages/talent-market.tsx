@@ -75,13 +75,26 @@ interface PositionEntry {
   pnlPercent: number;
 }
 
+interface CampaignVesting {
+  campaignBalance: number;
+  vestedAmount: number;
+  unvestedAmount: number;
+  monthsElapsed: number;
+  totalMonths: number;
+  nextVestDate: string | null;
+  fullyVested: boolean;
+  claimedAt: string | null;
+}
+
 interface ScoutBalance {
   id: number;
   userId: string;
   balance: number;
+  campaignBalance?: number;
   totalDeposited: number;
   totalWithdrawn: number;
   lastClaimedAt: string | null;
+  vesting?: CampaignVesting;
 }
 
 interface MarketOverview {
@@ -757,7 +770,8 @@ function WithdrawDialog({ onClose, balance }: {
   const [amount, setAmount] = useState("");
   const [step, setStep] = useState<"input" | "done" | "error">("input");
   const [errorMsg, setErrorMsg] = useState("");
-  const withdrawable = Math.max(0, balance.balance - (balance.campaignBalance ?? 0));
+  const unvested = balance.vesting?.unvestedAmount ?? (balance.campaignBalance ?? 0);
+  const withdrawable = Math.max(0, balance.balance - unvested);
 
   const withdrawMutation = useMutation({
     mutationFn: (data: { amount: number; walletAddress: string }) =>
@@ -799,9 +813,12 @@ function WithdrawDialog({ onClose, balance }: {
               <div className={`${CHART_BG} p-3`}>
                 <p className="font-mono text-[10px] text-muted-foreground/50 uppercase mb-1">Withdrawable Balance</p>
                 <p className="font-mono text-lg font-semibold text-primary" data-testid="text-withdraw-balance">{formatNum(withdrawable)} SCOUT</p>
-                {(balance.campaignBalance ?? 0) > 0 && (
+                {unvested > 0 && (
                   <p className="font-mono text-[10px] text-muted-foreground/40 mt-1" data-testid="text-campaign-locked-note">
-                    {formatNum(balance.campaignBalance)} SCOUT backing budget is reserved for builder locks only
+                    {formatNum(unvested)} SCOUT still vesting from campaign
+                    {balance.vesting && !balance.vesting.fullyVested && (
+                      <span> ({balance.vesting.monthsElapsed}/{balance.vesting.totalMonths} months elapsed)</span>
+                    )}
                   </p>
                 )}
               </div>
@@ -1199,9 +1216,9 @@ export default function TalentMarketPage() {
               <div className="font-mono text-xs sm:text-sm min-w-0 truncate">
                 <span className="text-muted-foreground/60">Balance:</span>{" "}
                 <span className="font-semibold text-primary" data-testid="text-scout-balance">{formatNum(balance.balance)} SCOUT</span>
-                {(balance.campaignBalance ?? 0) > 0 && (
+                {balance.vesting && balance.vesting.unvestedAmount > 0 && (
                   <span className="text-[10px] text-muted-foreground/40 ml-1 hidden sm:inline" data-testid="text-campaign-balance-hint">
-                    ({formatNum(balance.campaignBalance)} backing budget)
+                    ({formatNum(balance.vesting.vestedAmount)}/{formatNum(balance.vesting.campaignBalance)} vested)
                   </span>
                 )}
               </div>
@@ -1215,7 +1232,7 @@ export default function TalentMarketPage() {
                 </button>
                 <button
                   onClick={() => setShowWithdraw(true)}
-                  disabled={Math.max(0, balance.balance - (balance.campaignBalance ?? 0)) <= 0}
+                  disabled={Math.max(0, balance.balance - (balance.vesting?.unvestedAmount ?? (balance.campaignBalance ?? 0))) <= 0}
                   className="px-2 sm:px-3 py-1.5 bg-amber-600/10 hover:bg-amber-600/20 text-amber-500 font-mono text-[10px] sm:text-xs rounded transition-colors flex items-center gap-1 disabled:opacity-40"
                   data-testid="button-open-withdraw"
                 >

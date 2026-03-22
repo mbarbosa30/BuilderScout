@@ -1451,9 +1451,12 @@ export async function requestWithdrawal(
       .for("update");
 
     if (!balance) throw new Error("No balance record found");
-    const withdrawable = round4(Math.max(0, balance.balance - (balance.campaignBalance ?? 0)));
+
+    const vesting = await getCampaignVesting(userId);
+    const unvested = vesting.unvestedAmount;
+    const withdrawable = round4(Math.max(0, balance.balance - unvested));
     if (withdrawable < roundedAmount) {
-      throw new Error(`Insufficient withdrawable balance. Available: ${withdrawable.toFixed(2)} SCOUT (campaign balance of ${(balance.campaignBalance ?? 0).toFixed(0)} SCOUT is reserved for backing builders)`);
+      throw new Error(`Insufficient withdrawable balance. Available: ${withdrawable.toFixed(2)} SCOUT (${unvested.toFixed(0)} SCOUT still vesting from campaign)`);
     }
 
     const result = await tx.update(scoutBalances).set({
@@ -1462,7 +1465,7 @@ export async function requestWithdrawal(
       updatedAt: new Date(),
     }).where(and(
       eq(scoutBalances.userId, userId),
-      sql`${scoutBalances.balance} - ${scoutBalances.campaignBalance} >= ${roundedAmount}`,
+      sql`${scoutBalances.balance} >= ${roundedAmount + unvested}`,
     )).returning();
 
     if (result.length === 0) throw new Error("Insufficient balance (concurrent update detected)");
@@ -1584,6 +1587,48 @@ async function sendScoutTokens(toAddress: string, amount: number): Promise<strin
 
 const CAMPAIGN_PER_USER_AMOUNT = 100000;
 const CAMPAIGN_TOTAL_ALLOCATION = 100000000;
+const CAMPAIGN_VEST_PER_MONTH = 10000;
+const CAMPAIGN_VEST_MONTHS = 10;
+
+export interface CampaignVesting {
+  campaignBalance: number;
+  vestedAmount: number;
+  unvestedAmount: number;
+  monthsElapsed: number;
+  totalMonths: number;
+  nextVestDate: string | null;
+  fullyVested: boolean;
+  claimedAt: string | null;
+}
+
+export async function getCampaignVesting(userId: string): Promise<CampaignVesting> {
+  const [balance] = await db.select().from(scoutBalances).where(eq(scoutBalances.userId, userId));
+  const campaignBal = balance?.campaignBalance ?? 0;
+  if (campaignBal <= 0) {
+    return { campaignBalance: 0, vestedAmount: 0, unvestedAmount: 0, monthsElapsed: 0, totalMonths: CAMPAIGN_VEST_MONTHS, nextVestDate: null, fullyVested: true, claimedAt: null };
+  }
+
+  const [claim] = await db.select().from(campaignClaims).where(eq(campaignClaims.userId, userId));
+  if (!claim) {
+    return { campaignBalance: campaignBal, vestedAmount: 0, unvestedAmount: campaignBal, monthsElapsed: 0, totalMonths: CAMPAIGN_VEST_MONTHS, nextVestDate: null, fullyVested: false, claimedAt: null };
+  }
+
+  const claimedAt = claim.claimedAt;
+  const now = new Date();
+  const diffMs = now.getTime() - claimedAt.getTime();
+  const monthsElapsed = Math.min(CAMPAIGN_VEST_MONTHS, Math.floor(diffMs / (30 * 24 * 60 * 60 * 1000)));
+  const vestedAmount = Math.min(campaignBal, monthsElapsed * CAMPAIGN_VEST_PER_MONTH);
+  const unvestedAmount = Math.max(0, campaignBal - vestedAmount);
+  const fullyVested = monthsElapsed >= CAMPAIGN_VEST_MONTHS;
+
+  let nextVestDate: string | null = null;
+  if (!fullyVested) {
+    const next = new Date(claimedAt.getTime() + (monthsElapsed + 1) * 30 * 24 * 60 * 60 * 1000);
+    nextVestDate = next.toISOString();
+  }
+
+  return { campaignBalance: campaignBal, vestedAmount, unvestedAmount, monthsElapsed, totalMonths: CAMPAIGN_VEST_MONTHS, nextVestDate, fullyVested, claimedAt: claimedAt.toISOString() };
+}
 
 export async function getCampaignConfig() {
   const totalClaimedResult = await db.select({
