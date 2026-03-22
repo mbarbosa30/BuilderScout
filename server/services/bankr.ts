@@ -175,16 +175,20 @@ export async function getUserInfo(): Promise<BankrUserInfo> {
     }
   }
 
-  const balances = await getBalances();
-  if (balances.balances && typeof balances.balances === "object") {
-    for (const chain of Object.keys(balances.balances)) {
-      const chainData = balances.balances[chain] as Record<string, unknown> | undefined;
-      if (chainData && typeof chainData.nativeBalance === "string" && chainData.nativeBalance !== "0") {
+  try {
+    const balances = await getBalances();
+    if (balances.balances && typeof balances.balances === "object") {
+      const evmChains = ["base", "mainnet", "polygon", "unichain"];
+      const evmAddress = wallets.find(w => evmChains.includes(w.chain))?.address;
+      for (const chain of Object.keys(balances.balances)) {
         if (!wallets.some(w => w.chain === chain)) {
-          wallets.push({ address: "available", chain });
+          if (evmChains.includes(chain) && evmAddress) {
+            wallets.push({ address: evmAddress, chain });
+          }
         }
       }
     }
+  } catch {
   }
 
   return {
