@@ -1,0 +1,327 @@
+# BuilderScout
+
+**A DeFi primitive for builder capital allocation on Base.**
+
+Early backers of improving builders profit. Builders earn ongoing income from lock fees. The platform pays for its own AI inference through swap fee revenue.
+
+**[builderscout.ai](https://builderscout.ai)** | **[Synthesis Hackathon Submission](https://synthesis.devfolio.co/projects/builderscout-a203)** | **Team Zeno**
+
+---
+
+## How It Works
+
+BuilderScout creates a **conviction market** where community members lock SCOUT tokens on builders they believe in. The system uses score-ratio-based pricing — when a builder improves, early backers profit; when a builder declines, late backers lose. This zero-sum mechanism aligns incentives between builders and their supporters.
+
+```
+AI Scouting (xAI Grok)
+        |
+        v
+Builder Discovery ──> Token Launch (Bankr Partner API)
+        |                       |
+        v                       v
+Conviction Market        Swap Fees (Uniswap Trading API)
+   (lock/unlock)                |
+        |                       v
+        v               Revenue splits back to platform
+  1% fee to builder     ──> covers AI inference costs
+  1% burn (deflationary)     = self-funding flywheel
+```
+
+---
+
+## Bankr Integration
+
+BuilderScout uses three Bankr services to create a self-sustaining revenue loop.
+
+### Partner API — Token Deployment
+
+Programmatic token launches on Base with configurable fee recipients and partner fee splits.
+
+```
+POST /token-launches/deploy
+├── tokenName, tokenSymbol, description
+├── feeRecipient: { type: "x", value: "@builderhandle" }
+└── Partner fee split: 50% of partner share → platform revenue
+```
+
+Every token launched through BuilderScout generates ongoing swap fee revenue. This revenue covers the platform's AI inference costs (xAI Grok for builder evaluation, deep reviews, and traction analysis), making the platform self-funding.
+
+**Files:** `server/services/bankr.ts` — `deployToken()`, `simulateToken()`
+
+### LLM Gateway — Agent Chat
+
+Natural language interface to the Bankr agent for wallet monitoring, balance queries, token lookups, and on-chain operations.
+
+```
+POST /agent/prompt   → Submit command
+GET  /agent/job/:id  → Poll for response
+GET  /agent/user-info → Wallet & social data
+GET  /agent/balances  → Token balances across chains
+```
+
+The agent chat is exposed in the admin dashboard and builder portal, allowing both operators and builders to interact with the Bankr agent directly.
+
+**Files:** `server/services/bankr.ts` — `submitPrompt()`, `getJobStatus()`, `getUserInfo()`, `getBalances()`
+
+### Bankr Signals — Verified Trade Publishing
+
+When a new token is launched, BuilderScout automatically publishes a verified LONG signal to [bankrsignals.com](https://bankrsignals.com).
+
+```
+1. Register as signal provider (cryptographic signature via /agent/sign)
+2. On each token launch:
+   - Sign signal message with agent wallet
+   - Publish LONG signal with tx hash proof
+   - Signal includes token address, reasoning, and tags
+```
+
+All signals are transaction-verified — the tx hash proves the trade actually happened on-chain.
+
+**Files:** `server/services/bankr-signals.ts` — `registerProvider()`, `publishLaunchSignal()`, `signMessage()`
+
+### Self-Funding Economics
+
+```
+Token Launch (Bankr Partner API)
+    └── Trading fees generated
+        └── Fee split: Creator / Bankr / Partner / Ecosystem / Protocol
+            └── Partner share (50%) → BuilderScout platform
+                └── Covers AI inference costs
+                    └── xAI Grok: scouting, reviews, traction analysis
+                        └── Every call tracked with token usage + USD cost
+```
+
+The inference tracker (`server/services/inference-tracker.ts`) logs every AI call with model, token count, and estimated cost. The economics summary shows total inference spend vs. fee revenue.
+
+---
+
+## Uniswap Integration
+
+BuilderScout integrates the Uniswap Trading API for programmatic swap execution on Base, with full ERC-8021 builder code attribution.
+
+### Trading API — Swap Quotes
+
+Server-side quote fetching from Uniswap's Trading API, targeting the Universal Router on Base.
+
+```typescript
+const quote = await getSwapQuote({
+  tokenIn: "ETH",
+  tokenOut: "0x...",        // builder token address
+  amount: "1000000000000000", // wei
+  type: "EXACT_INPUT",
+  recipient: "0x...",
+  builderCode: "bc_...",    // ERC-8021 attribution
+});
+// Returns: calldata, value, to (Universal Router), gasEstimate
+```
+
+**Universal Router:** `0x2626664c2603336E57B271c5C0b26F421741e481` (Base)
+
+**Files:** `server/services/uniswap-swap.ts` — `getSwapQuote()`
+
+### ERC-8021 Builder Code Attribution
+
+Every swap executed through BuilderScout includes on-chain attribution via the ERC-8021 standard. The builder code is appended as a data suffix to the Universal Router calldata.
+
+```typescript
+import { Attribution } from "ox/erc8021";
+
+const suffix = Attribution.toDataSuffix({ codes: [builderCode] });
+calldata = calldata + suffix.slice(2); // append to Universal Router calldata
+```
+
+**Code resolution hierarchy:**
+1. Builder-specific code (assigned to the token's builder)
+2. Global platform builder code (configured in admin settings)
+3. No attribution (fallback)
+
+Builder codes are stored in the `builders` and `winners` tables and can be managed by admins or builders themselves.
+
+**Files:** `client/src/lib/builder-code.ts`, `server/routes.ts` (builder code endpoints)
+
+### Swap Receipts
+
+After every successful swap, a receipt is logged server-side for analytics and attribution tracking.
+
+```
+POST /api/uniswap/swap-receipt
+├── txHash (deduplicated — no double-counting)
+├── tokenIn, tokenOut, amountIn, amountOut
+├── builderCode used for attribution
+└── Stored in swap_logs table
+```
+
+### Uniswap v4 LP Positions
+
+Graduated builder tokens are paired with SCOUT in Uniswap v4 pools. The platform tracks LP position NFT IDs and monitors pool health through the admin dashboard.
+
+---
+
+## Conviction Market
+
+The core economic mechanism. A single global SCOUT pool where users lock tokens on builders they back.
+
+| Mechanism | Detail |
+|-----------|--------|
+| **Pricing** | Score-ratio-based — each builder's conviction unit price is proportional to their normalized score |
+| **Zero-sum** | Score changes redistribute pool value. Improving builders → early backers profit. Declining builders → late backers lose |
+| **Lock fee** | 1% paid to the builder (ongoing income stream) |
+| **Unlock fee** | 1% burned (deflationary pressure on SCOUT supply) |
+| **Scoring** | 55% conviction unit share + 45% Builder Intelligence Score (BQI + TalentRadar + Talent Protocol + snapshot growth) |
+| **Campaign** | 100K SCOUT per user with Talent Protocol profile, 10-month linear vesting at 10K/month |
+| **Deposits** | Real ERC20 SCOUT transfers → on-chain verification via Alchemy RPC → internal balance credit |
+| **Withdrawals** | Automated processing via pool wallet private key signing ERC20 transfers |
+
+---
+
+## Architecture
+
+```
+client/                     server/
+├── src/                    ├── services/
+│   ├── pages/              │   ├── bankr.ts          ← Bankr Agent + Partner API
+│   │   ├── landing.tsx     │   ├── bankr-signals.ts  ← Verified signal publishing
+│   │   ├── talent-market   │   ├── uniswap-swap.ts   ← Uniswap Trading API
+│   │   ├── builder-portal  │   ├── talent-market.ts   ← Conviction market logic
+│   │   └── scout.tsx       │   ├── scout.ts           ← AI scouting (xAI Grok)
+│   ├── components/         │   ├── review.ts          ← Deep builder reviews
+│   │   └── dashboard/      │   ├── traction.ts        ← Social traction analysis
+│   │       ├── trade-      │   ├── talentRadar.ts     ← Predictive model
+│   │       │   dialog.tsx  │   ├── scoring.ts         ← BQI + archetype engine
+│   │       ├── bankr-      │   ├── twitter.ts         ← X API integration
+│   │       │   panel.tsx   │   ├── talent.ts          ← Talent Protocol API
+│   │       └── launch-     │   ├── dexscreener.ts     ← Market data
+│   │           token.tsx   │   └── inference-tracker   ← Cost tracking
+│   └── lib/                ├── routes.ts              ← REST API (~3800 lines)
+│       └── builder-code    ├── storage.ts             ← Database operations
+│                           └── auth.ts                ← SIWE + admin auth
+shared/
+└── schema.ts               ← Drizzle ORM models
+```
+
+### Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| **Frontend** | React 18, Vite, Wouter, TanStack React Query |
+| **Backend** | Node.js, Express 5, RESTful JSON API |
+| **Database** | PostgreSQL, Drizzle ORM, drizzle-zod |
+| **Auth** | SIWE (Sign-In with Ethereum) for builders, email/password for admins |
+| **Web3** | wagmi v2, viem, OnchainKit (Coinbase) |
+| **Chain** | Base (Chain ID 8453) |
+| **AI** | xAI Grok API |
+| **UI** | shadcn/ui, Radix UI, Tailwind CSS v4 |
+
+---
+
+## API Endpoints
+
+### Bankr
+
+| Endpoint | Method | Auth | Description |
+|----------|--------|------|-------------|
+| `/api/bankr/status` | GET | User | Check if Bankr API is configured |
+| `/api/bankr/info` | GET | User | Agent wallet and social account info |
+| `/api/bankr/balances` | GET | User | Token balances (optional `?chain=`) |
+| `/api/bankr/prompt` | POST | Admin | Submit agent prompt |
+| `/api/bankr/job/:jobId` | GET | User | Poll prompt job status |
+| `/api/bankr/partner-status` | GET | User | Partner config (wallets, fee split) |
+| `/api/bankr/signals-status` | GET | Admin | Signal provider registration status |
+| `/api/bankr/signals-register` | POST | Admin | Register as signal provider |
+| `/api/bankr/simulate` | POST | Admin | Simulate token launch |
+| `/api/bankr/deploy` | POST | Admin | Execute token launch + auto-publish signal |
+
+### Uniswap
+
+| Endpoint | Method | Auth | Description |
+|----------|--------|------|-------------|
+| `/api/uniswap/quote` | POST | User | Get swap quote with ERC-8021 attribution |
+| `/api/uniswap/swap-receipt` | POST | User | Log completed swap for analytics |
+| `/api/token/:address/builder-code` | GET | Public | Resolve builder code for a token |
+| `/api/builders/:id/builder-code` | POST | Admin | Assign builder code |
+
+### Public Agent API
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/public/scout-service` | GET | Discoverable agent service (tiered API key access) |
+| `/.well-known/ai-plugin.json` | GET | AI plugin manifest |
+| `/llms.txt` | GET | LLM-readable platform description |
+
+---
+
+## Environment Variables
+
+```env
+# Bankr
+BANKR_API_KEY=          # Agent chat, wallet monitoring
+BANKR_PARTNER_KEY=      # Token deployment (Partner API)
+BANKR_DEPLOY_WALLET=    # Deployment wallet address
+BANKR_FEE_WALLET=       # Fee recipient address
+BANKR_FEE_SPLIT=        # Partner fee percentage (default: 50)
+
+# Blockchain
+ALCHEMY_API_KEY=        # On-chain verification (Base RPC)
+POOL_WALLET_PRIVATE_KEY= # SCOUT withdrawal processing
+
+# AI
+XAI_API_KEY=            # xAI Grok (scouting, reviews, chat)
+
+# Social
+X_BEARER_TOKEN=         # Twitter/X read access
+X_API_KEY=              # Twitter/X write access
+X_API_SECRET=
+X_ACCESS_TOKEN=
+X_ACCESS_SECRET=
+
+# Data
+TALENT_API_KEY=         # Talent Protocol builder scores
+DATABASE_URL=           # PostgreSQL connection
+```
+
+---
+
+## Setup
+
+```bash
+# Install dependencies
+npm install
+
+# Push database schema
+npm run db:push
+
+# Start development server
+npm run dev
+```
+
+The app runs on port 5000 by default (serves both API and frontend).
+
+---
+
+## Synthesis Hackathon
+
+BuilderScout is submitted to the **Synthesis Hackathon** under **Team Zeno**.
+
+| Track | Description |
+|-------|-------------|
+| **Best Bankr LLM Gateway Use** | Agent chat, token deployment, signal publishing, self-funding economics |
+| **Agentic Finance (Best Uniswap API Integration)** | Trading API swaps, ERC-8021 attribution, swap receipts |
+| **Agent Services on Base** | Full-stack agent service on Base with public API |
+| **Agents With Receipts (ERC-8004)** | On-chain agent identity minted on Base |
+| **Synthesis Open Track** | Complete DeFi primitive for builder capital allocation |
+
+**On-chain identity:** [ERC-8004 registration tx](https://basescan.org/tx/0x6d2cbdf79179e36abc553c1eaf17ddfd56cef3f4d70739a301d78a66c972fe8a) | [Self-custody transfer tx](https://basescan.org/tx/0x951f3d5a7ee18a6124727483c4f55bba3844e08cebbe6f0b53abb9084595a9ed)
+
+---
+
+## Suggested Repository Metadata
+
+**Description:** DeFi primitive for builder capital allocation on Base — conviction market, AI scouting, Bankr token launches, Uniswap swaps with ERC-8021 attribution
+
+**Topics:** `defi` `base` `uniswap` `bankr` `erc-8021` `erc-8004` `ai-agents` `talent-protocol` `conviction-market` `scout-token` `builder-economy` `typescript` `react` `express` `postgresql`
+
+---
+
+## License
+
+MIT
