@@ -19,12 +19,14 @@
   },
   "project": {
     "uuid": "3184ba06c3d34c189b7897158676c8a6",
-    "slug": "builderscout-714b",
+    "slug": "builderscout-a203",
     "name": "BuilderScout",
     "status": "published",
     "deployedURL": "https://builderscout.ai",
-    "repoURL": "https://github.com/peppersec/builderscout",
-    "createdAt": "2026-03-22T15:32:06.417Z"
+    "repoURL": "https://github.com/mbarbosa30/BuilderScout",
+    "coverImageURL": "https://builderscout.ai/cover.png",
+    "createdAt": "2026-03-22T15:32:06.417Z",
+    "updatedAt": "2026-03-23T05:48:43.791Z"
   },
   "tracks": [
     {
