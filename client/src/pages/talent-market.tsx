@@ -948,7 +948,22 @@ export default function TalentMarketPage() {
   const { isConnected } = useAccount();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"market" | "positions" | "scouts" | "ecosystem">("market");
+  const validTabs = ["market", "positions", "scouts", "ecosystem"] as const;
+  type TabId = typeof validTabs[number];
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlTab = urlParams.get("tab") as TabId | null;
+  const initialTab: TabId = urlTab && validTabs.includes(urlTab) ? urlTab : "market";
+  const [activeTab, setActiveTabState] = useState<TabId>(initialTab);
+  const setActiveTab = (tab: TabId) => {
+    setActiveTabState(tab);
+    const url = new URL(window.location.href);
+    if (tab === "market") {
+      url.searchParams.delete("tab");
+    } else {
+      url.searchParams.set("tab", tab);
+    }
+    window.history.replaceState({}, "", url.toString());
+  };
   const [searchQuery, setSearchQuery] = useState("");
   const [lockTarget, setLockTarget] = useState<LeaderboardEntry | null>(null);
   const [unlockTarget, setUnlockTarget] = useState<PositionEntry | null>(null);
