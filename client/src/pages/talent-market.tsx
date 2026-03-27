@@ -1112,7 +1112,12 @@ export default function TalentMarketPage() {
             variant: "destructive",
           });
         });
-      } else if (!isConnected) {
+      } else if (isSiweSigningIn) {
+        toast({
+          title: "Signing in...",
+          description: "Please complete the wallet signature and try again.",
+        });
+      } else {
         toast({
           title: "Wallet required",
           description: "Connect your wallet to lock SCOUT on builders.",
