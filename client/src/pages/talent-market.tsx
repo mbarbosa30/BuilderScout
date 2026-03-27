@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { usePageMeta } from "@/hooks/use-page-meta";
+import { useSiweSignIn } from "@/hooks/use-siwe-sign-in";
 import { PublicNav, PublicFooter } from "@/components/public-nav";
 import { apiRequest } from "@/lib/queryClient";
 import { formatPrice as formatPriceUsd } from "@/lib/utils";
@@ -947,6 +948,7 @@ export default function TalentMarketPage() {
   const { user, isAuthenticated } = useAuth();
   const { isConnected } = useAccount();
   const { toast } = useToast();
+  const { signIn: siweSignIn, isSigning: isSiweSigningIn } = useSiweSignIn({ autoSign: true });
   const queryClient = useQueryClient();
   const validTabs = ["market", "positions", "scouts", "ecosystem"] as const;
   type TabId = typeof validTabs[number];
@@ -1100,13 +1102,23 @@ export default function TalentMarketPage() {
 
   const requireAuth = (action: () => void) => {
     if (!isAuthenticated) {
-      toast({
-        title: "Sign in required",
-        description: isConnected
-          ? "Your wallet is connected, but you need to sign in first. Go to the homepage and click \"Sign & Enter\"."
-          : "Connect your wallet and sign in to lock SCOUT on builders.",
-        variant: "destructive",
-      });
+      if (isConnected && !isSiweSigningIn) {
+        siweSignIn().then((user) => {
+          if (user) action();
+        }).catch(() => {
+          toast({
+            title: "Sign in failed",
+            description: "Could not complete wallet sign-in. Please try again.",
+            variant: "destructive",
+          });
+        });
+      } else if (!isConnected) {
+        toast({
+          title: "Wallet required",
+          description: "Connect your wallet to lock SCOUT on builders.",
+          variant: "destructive",
+        });
+      }
       return;
     }
     action();

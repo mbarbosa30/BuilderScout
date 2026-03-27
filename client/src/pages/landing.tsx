@@ -6,9 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { usePageMeta } from "@/hooks/use-page-meta";
+import { useSiweSignIn } from "@/hooks/use-siwe-sign-in";
 import { PublicNav, PublicFooter } from "@/components/public-nav";
 import { Loader2, AlertCircle, Wallet, Flame, Lock, Gift, ArrowRight } from "lucide-react";
-import { useAccount, useDisconnect, useSignMessage } from "wagmi";
+import { useAccount, useDisconnect } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
 
 interface MarketOverview {
@@ -223,9 +224,6 @@ export default function Landing() {
   const [lastName, setLastName] = useState("");
   const [error, setError] = useState("");
   const [showAdminLogin, setShowAdminLogin] = useState(false);
-  const [walletError, setWalletError] = useState("");
-  const [isSigning, setIsSigning] = useState(false);
-
   const { login, register, isLoggingIn, isRegistering, user, isAuthenticated } = useAuth();
   const isSubmitting = isLoggingIn || isRegistering;
   const isAuthenticatedBuilder = isAuthenticated && user?.role === "builder";
@@ -235,43 +233,16 @@ export default function Landing() {
   const { address, isConnected } = useAccount();
   const { open: openAppKit } = useAppKit();
   const { disconnect } = useDisconnect();
-  const { signMessageAsync } = useSignMessage();
 
-  async function handleWalletSign() {
-    if (!address) return;
-    setWalletError("");
-    setIsSigning(true);
-    try {
-      const nonceRes = await fetch("/api/auth/nonce", { credentials: "include" });
-      if (!nonceRes.ok) throw new Error("Failed to get nonce");
-      const { nonce } = await nonceRes.json();
-      const domain = window.location.host;
-      const message = `BuilderScout wants you to sign in with your Ethereum account:\n${address}\n\nSign in to BuilderScout\n\nURI: ${window.location.origin}\nVersion: 1\nChain ID: 8453\nNonce: ${nonce}`;
-      const signature = await signMessageAsync({ message });
-      const verifyRes = await fetch("/api/auth/wallet", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ walletAddress: address, signature, domain }),
-      });
-      if (!verifyRes.ok) {
-        const err = await verifyRes.json();
-        throw new Error(err.message || "Wallet verification failed");
-      }
-      const verifiedUser = await verifyRes.json();
-      queryClient.setQueryData(["/api/auth/user"], verifiedUser);
-      await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+  const { signIn: handleWalletSign, isSigning, error: walletError, clearError: clearWalletError } = useSiweSignIn({
+    onSuccess: (verifiedUser) => {
       if (verifiedUser?.needsOnboarding) {
         navigate("/onboarding");
       } else {
         navigate("/portal");
       }
-    } catch (err: unknown) {
-      setWalletError(err instanceof Error ? err.message : "Signing failed");
-    } finally {
-      setIsSigning(false);
-    }
-  }
+    },
+  });
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -649,7 +620,7 @@ export default function Landing() {
                         </span>
                       </div>
                       <button
-                        onClick={() => { disconnect(); setWalletError(""); }}
+                        onClick={() => { disconnect(); clearWalletError(); }}
                         className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
                         data-testid="button-disconnect-wallet"
                       >
