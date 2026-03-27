@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -229,7 +229,6 @@ export default function Landing() {
   const isAuthenticatedBuilder = isAuthenticated && user?.role === "builder";
 
   const [, navigate] = useLocation();
-  const queryClient = useQueryClient();
   const { address, isConnected } = useAccount();
   const { open: openAppKit } = useAppKit();
   const { disconnect } = useDisconnect();
@@ -628,7 +627,7 @@ export default function Landing() {
                       </button>
                     </div>
                     <Button
-                      onClick={handleWalletSign}
+                      onClick={() => handleWalletSign().catch(() => {})}
                       disabled={isSigning}
                       className="w-full h-12 font-mono text-xs uppercase tracking-[0.1em]"
                       data-testid="button-sign-enter"
