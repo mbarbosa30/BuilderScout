@@ -3,7 +3,12 @@ import { useAccount, useSignMessage } from "wagmi";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "./use-auth";
 
-export function useSiweSignIn(options?: { autoSign?: boolean; onSuccess?: (user: any) => void }) {
+interface SiweSignInOptions {
+  autoSign?: boolean;
+  onSuccess?: (user: Record<string, unknown>) => void;
+}
+
+export function useSiweSignIn(options?: SiweSignInOptions) {
   const { address, isConnected } = useAccount();
   const { signMessageAsync } = useSignMessage();
   const { isAuthenticated } = useAuth();
