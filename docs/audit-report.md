@@ -130,7 +130,7 @@ The following endpoints are intentionally public (read-only market data):
 - **Impact:** Designed to handle floating-point dust. Maximum extractable excess is ~0.1% of a single position — negligible for economic attacks.
 - **Recommendation:** Document this tolerance. Consider tightening to `1.0001` (0.01%).
 
-### 4.5 Pool Wallet Private Key — PASS
+### 4.6 Pool Wallet Private Key — PASS
 - `POOL_WALLET_PRIVATE_KEY` accessed only in `server/services/talent-market.ts:1546`.
 - Never logged, never included in responses, never exposed to frontend.
 - Used solely for signing ERC20 transfer transactions for withdrawal processing.
@@ -192,9 +192,10 @@ The following endpoints are intentionally public (read-only market data):
 ## 7. Frontend Security
 
 ### [HIGH] 7.1 No CORS Configuration
-- **Issue:** No explicit CORS middleware is configured. The application relies on same-origin policy from Vite's proxy setup.
-- **Impact:** In production (Replit deployment), the Express API and Vite frontend are served from the same origin, so same-origin policy applies by default. However, if the API were ever exposed on a separate subdomain or consumed by external clients, there would be no restriction on cross-origin requests.
-- **Reproduction:** Run `curl -H "Origin: https://evil.com" -v https://<deployed-url>/api/market/leaderboard` — check if `Access-Control-Allow-Origin` is returned. Currently no CORS headers are sent (browser enforces same-origin, but explicit configuration is best practice).
+- **Issue:** No explicit CORS middleware is configured.
+- **Current deployment risk:** LOW — on Replit, the Express API and frontend are served from the same origin, so the browser's same-origin policy prevents cross-origin API access by default.
+- **Future architecture risk:** HIGH — if the API is ever exposed on a separate subdomain, consumed by mobile apps, or accessed by third-party clients, any origin could make authenticated requests (cookies are sent automatically for same-site requests).
+- **Reproduction:** Run `curl -H "Origin: https://evil.com" -v https://<deployed-url>/api/market/leaderboard` — no `Access-Control-Allow-Origin` header is returned. The browser blocks cross-origin requests, but explicit CORS configuration provides defense-in-depth.
 - **Fix:** Add `cors` middleware with an explicit allowlist of the production domain.
 
 ### [HIGH] 7.2 No Security Headers (Helmet)
