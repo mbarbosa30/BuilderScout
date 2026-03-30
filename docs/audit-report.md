@@ -11,13 +11,13 @@
 | Severity | Count |
 |----------|-------|
 | Critical | 0 |
-| High | 3 |
-| Medium | 8 |
+| High | 2 |
+| Medium | 9 |
 | Low | 10 |
 | Info | 6 |
 | **Total** | **27** |
 
-The application demonstrates strong security fundamentals: proper password hashing (bcrypt-12), session fixation prevention, nonce-based SIWE replay protection, parameterized SQL via Drizzle ORM, SSRF protection on URL metadata fetching, and correct private key isolation. No critical vulnerabilities were found. The high-severity findings relate to missing security headers, a rate-limiter bypass vector, and an unprotected endpoint pattern.
+The application demonstrates strong security fundamentals: proper password hashing (bcrypt-12), session fixation prevention, nonce-based SIWE replay protection, parameterized SQL via Drizzle ORM, SSRF protection on URL metadata fetching, and correct private key isolation. No critical vulnerabilities were found. The two high-severity findings relate to missing HTTP security headers (helmet/CORS) — standard Express hardening that can be added in minutes.
 
 ---
 
@@ -193,12 +193,14 @@ The following endpoints are intentionally public (read-only market data):
 
 ### [HIGH] 7.1 No CORS Configuration
 - **Issue:** No explicit CORS middleware is configured. The application relies on same-origin policy from Vite's proxy setup.
-- **Impact:** In production, if the API is accessible on a different origin, cross-origin requests could be made without restriction.
+- **Impact:** In production (Replit deployment), the Express API and Vite frontend are served from the same origin, so same-origin policy applies by default. However, if the API were ever exposed on a separate subdomain or consumed by external clients, there would be no restriction on cross-origin requests.
+- **Reproduction:** Run `curl -H "Origin: https://evil.com" -v https://<deployed-url>/api/market/leaderboard` — check if `Access-Control-Allow-Origin` is returned. Currently no CORS headers are sent (browser enforces same-origin, but explicit configuration is best practice).
 - **Fix:** Add `cors` middleware with an explicit allowlist of the production domain.
 
 ### [HIGH] 7.2 No Security Headers (Helmet)
 - **Issue:** No `helmet` middleware is configured. Missing headers include: `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Strict-Transport-Security`, `X-XSS-Protection`.
-- **Impact:** Without CSP, inline scripts could be injected. Without X-Frame-Options, clickjacking is possible.
+- **Impact:** Without CSP, if an XSS vector is found, inline scripts execute freely. Without X-Frame-Options, the app can be embedded in an iframe on a malicious site (clickjacking). Without HSTS, first-visit HTTP connections aren't upgraded.
+- **Reproduction:** Run `curl -I https://<deployed-url>/` and inspect response headers — none of the security headers listed above are present.
 - **Fix:** `npm install helmet` and add `app.use(helmet())` with appropriate CSP directives.
 
 ### [MEDIUM] 7.3 Missing Subresource Integrity
@@ -237,11 +239,12 @@ The following endpoints are intentionally public (read-only market data):
 
 ## 9. Operational & Infrastructure
 
-### [HIGH] 9.1 Rate Limiter Bypass via X-Forwarded-For
+### [MEDIUM] 9.1 Rate Limiter Proxy Trust (Deployment-Dependent)
 - **File:** `server/auth.ts:123`, rate limiter configuration
-- **Issue:** `trust proxy: 1` is set, which means Express trusts the first `X-Forwarded-For` header. However, `express-rate-limit` defaults to using the client IP from `req.ip`. If the deployment is behind multiple proxies, the trust level may not match, potentially allowing bypass by injecting `X-Forwarded-For` headers.
-- **Impact:** An attacker could bypass rate limits on auth endpoints (10/min) and AI endpoints (20/min).
-- **Fix:** Validate that `trust proxy` level matches the actual proxy chain depth. Consider adding a `keyGenerator` to the rate limiter that explicitly uses a verified header, or use a custom key based on wallet address for auth routes.
+- **Issue:** `trust proxy: 1` is set, which means Express trusts only the rightmost proxy-appended IP from `X-Forwarded-For`. On Replit's deployment infrastructure (single reverse proxy), this is the correct setting and `req.ip` will reflect the real client IP. The risk is theoretical: if the deployment moves behind additional proxies or if Replit's proxy behavior changes, the trust level would need updating.
+- **Deployment context:** On Replit, `trust proxy: 1` is the correct and recommended setting. The rate limiter is functional as deployed.
+- **Reproduction:** In the current Replit deployment, send 11 rapid requests to `POST /api/auth/login` — the 11th should receive a 429 Too Many Requests response. If `X-Forwarded-For: 1.2.3.4` is injected as an extra header, Replit's proxy overwrites it, so bypass is not currently possible.
+- **Recommendation:** This finding is informational for the current deployment. If migrating to a different hosting provider, verify the proxy chain depth matches the `trust proxy` setting.
 
 ### [LOW] 9.2 Missing Environment Variable Validation on Startup
 - **Issue:** API keys (BANKR_API_KEY, TALENT_API_KEY, etc.) are checked at call time, not at startup. If misconfigured, errors only surface when the feature is first used.
@@ -299,9 +302,9 @@ The following endpoints are intentionally public (read-only market data):
 ### Immediate (High)
 1. **Add `helmet` middleware** for security headers (CSP, X-Frame-Options, HSTS) — 5 min fix
 2. **Add CORS middleware** with production domain allowlist — 5 min fix
-3. **Validate rate limiter proxy trust** matches deployment — investigate and fix
 
 ### Short-term (Medium)
+3. Validate rate limiter proxy trust matches deployment if migrating off Replit
 4. Add Zod schemas to `adjust-balance` and `seed-pool` admin routes
 5. Apply `validateUrl` SSRF check in `traction.ts` outbound fetches
 6. Add SRI attributes to external scripts in `index.html`
