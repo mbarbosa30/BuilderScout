@@ -6,6 +6,7 @@ import { getBuilderMarketData } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import Sparkline from "@/components/Sparkline";
 import LockDialog from "@/components/LockDialog";
+import BuilderProfileCard from "@/components/BuilderProfileCard";
 
 function formatNum(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
@@ -60,29 +61,15 @@ export default function BuilderDetailPage() {
         ← Back
       </button>
 
-      <div className="px-4 pt-4 pb-3 text-center">
-        <div className="w-16 h-16 rounded-full bg-zinc-800 overflow-hidden mx-auto mb-3">
-          {builder.imageUrl ? (
-            <img src={builder.imageUrl} alt={builder.displayName} className="w-full h-full object-cover" />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-zinc-400 text-xl">
-              {builder.displayName.charAt(0)}
-            </div>
-          )}
-        </div>
-        <h1 className="text-lg font-semibold text-white" data-testid="text-builder-name">{builder.displayName}</h1>
-        {builder.mainRole && <p className="text-xs text-zinc-500 mt-0.5">{builder.mainRole}</p>}
-        {builder.twitterHandle && (
-          <a
-            href={`https://x.com/${builder.twitterHandle}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs text-zinc-500 hover:text-emerald-400 mt-1 inline-block"
-            data-testid="link-twitter"
-          >
-            @{builder.twitterHandle}
-          </a>
-        )}
+      <div className="px-4 pt-4 pb-3">
+        <BuilderProfileCard
+          displayName={builder.displayName}
+          imageUrl={builder.imageUrl}
+          score={builder.score}
+          talentScore={talentScore}
+          twitterHandle={builder.twitterHandle}
+          mainRole={builder.mainRole}
+        />
       </div>
 
       <div className="px-4 py-3 flex justify-center">
@@ -99,27 +86,53 @@ export default function BuilderDetailPage() {
         </div>
         <div className="bg-zinc-900 px-3 py-2.5">
           <div className="text-[10px] text-zinc-500">Market Cap</div>
-          <div className="text-sm font-mono text-white">{formatNum(marketCap)}</div>
+          <div className="text-sm font-mono text-white" data-testid="text-market-cap">{formatNum(marketCap)}</div>
         </div>
         <div className="bg-zinc-900 px-3 py-2.5">
           <div className="text-[10px] text-zinc-500">Locked</div>
-          <div className="text-sm font-mono text-white">{formatNum(stats.totalScoutLocked)} SCOUT</div>
+          <div className="text-sm font-mono text-white" data-testid="text-locked">{formatNum(stats.totalScoutLocked)} SCOUT</div>
+        </div>
+        <div className="bg-zinc-900 px-3 py-2.5">
+          <div className="text-[10px] text-zinc-500">Backers</div>
+          <div className="text-sm font-mono text-white" data-testid="text-backers">{stats.backersCount ?? "—"}</div>
         </div>
         <div className="bg-zinc-900 px-3 py-2.5">
           <div className="text-[10px] text-zinc-500">24h Volume</div>
-          <div className="text-sm font-mono text-white">{formatNum(volume24h)}</div>
+          <div className="text-sm font-mono text-white" data-testid="text-volume">{formatNum(volume24h)}</div>
         </div>
         <div className="bg-zinc-900 px-3 py-2.5">
-          <div className="text-[10px] text-zinc-500">Talent Score</div>
-          <div className="text-sm font-mono text-white">{talentScore || "—"}</div>
+          <div className="text-[10px] text-zinc-500">Normalized Score</div>
+          <div className="text-sm font-mono text-white" data-testid="text-norm-score">{stats.normalizedScore?.toFixed(2) ?? "—"}</div>
         </div>
         <div className="bg-zinc-900 px-3 py-2.5">
-          <div className="text-[10px] text-zinc-500">Builder Score</div>
-          <div className="text-sm font-mono text-white">{builder.score ?? "—"}</div>
+          <div className="text-[10px] text-zinc-500">Total Shares</div>
+          <div className="text-sm font-mono text-white" data-testid="text-total-shares">{formatNum(stats.totalShares)}</div>
         </div>
-        <div className="bg-zinc-900 px-3 py-2.5 col-span-2">
+        <div className="bg-zinc-900 px-3 py-2.5">
           <div className="text-[10px] text-zinc-500">Fees Earned</div>
-          <div className="text-sm font-mono text-white">{formatNum(builderFeeEarned)} SCOUT</div>
+          <div className="text-sm font-mono text-white" data-testid="text-fees">{formatNum(builderFeeEarned)} SCOUT</div>
+        </div>
+      </div>
+
+      <div className="mx-4 mb-4 bg-zinc-900 border border-zinc-800 rounded p-3">
+        <div className="text-[10px] text-zinc-500 uppercase tracking-wider mb-2">Score Breakdown</div>
+        <div className="grid grid-cols-2 gap-2 text-[11px]">
+          <div className="flex justify-between">
+            <span className="text-zinc-500">Builder Score (BQI)</span>
+            <span className="font-mono text-white">{builder.score ?? "—"}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-zinc-500">Talent Protocol</span>
+            <span className="font-mono text-white">{talentScore || "—"}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-zinc-500">Conviction Score</span>
+            <span className="font-mono text-white">{stats.normalizedScore?.toFixed(2) ?? "—"}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-zinc-500">Builder Code</span>
+            <span className="font-mono text-emerald-400 text-[10px]">{builder.builderCode ?? "—"}</span>
+          </div>
         </div>
       </div>
 

@@ -23,6 +23,7 @@ export interface LeaderboardEntry {
     totalShares: number;
     sharePrice: number;
     normalizedScore: number;
+    backersCount: number;
   };
   builder: {
     id: number;

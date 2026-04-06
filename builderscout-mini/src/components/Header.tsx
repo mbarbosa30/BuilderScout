@@ -1,14 +1,16 @@
 "use client";
 import { useAuth } from "@/hooks/useAuth";
-import { useConnect, useDisconnect } from "wagmi";
-import { injected } from "wagmi/connectors";
+import {
+  Wallet,
+  ConnectWallet,
+  WalletDropdown,
+  WalletDropdownDisconnect,
+} from "@coinbase/onchainkit/wallet";
+import { Avatar, Name, Identity } from "@coinbase/onchainkit/identity";
+import { base } from "wagmi/chains";
 
 export default function Header() {
-  const { isConnected, address, isAuthenticated, isSigning, signIn } = useAuth();
-  const { connect } = useConnect();
-  const { disconnect } = useDisconnect();
-
-  const shortAddr = address ? `${address.slice(0, 6)}…${address.slice(-4)}` : "";
+  const { isAuthenticated, isSigning, signIn, isConnected, address } = useAuth();
 
   return (
     <header className="sticky top-0 z-50 bg-zinc-950/90 backdrop-blur border-b border-zinc-800" data-testid="header">
@@ -18,16 +20,8 @@ export default function Header() {
           <span className="font-semibold text-white text-sm">BuilderScout</span>
         </div>
 
-        <div>
-          {!isConnected ? (
-            <button
-              onClick={() => connect({ connector: injected() })}
-              className="px-3 py-1.5 text-xs font-medium rounded border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 transition-colors"
-              data-testid="button-connect"
-            >
-              Connect
-            </button>
-          ) : !isAuthenticated ? (
+        <div className="flex items-center gap-2">
+          {isConnected && !isAuthenticated && (
             <button
               onClick={signIn}
               disabled={isSigning}
@@ -36,15 +30,25 @@ export default function Header() {
             >
               {isSigning ? "Signing…" : "Sign In"}
             </button>
-          ) : (
-            <button
-              onClick={() => disconnect()}
-              className="px-3 py-1.5 text-xs font-mono text-zinc-400 rounded border border-zinc-700 hover:border-zinc-600 transition-colors"
-              data-testid="button-wallet"
-            >
-              {shortAddr}
-            </button>
           )}
+
+          <Wallet>
+            <ConnectWallet className="!bg-transparent !border !border-emerald-500/30 !text-emerald-400 !text-xs !rounded !px-3 !py-1.5 hover:!bg-emerald-500/10">
+              {address && (
+                <Identity address={address} chain={base} className="!bg-transparent !p-0">
+                  <Avatar className="w-5 h-5" />
+                  <Name className="text-xs" />
+                </Identity>
+              )}
+            </ConnectWallet>
+            <WalletDropdown>
+              <Identity address={address} chain={base} className="px-4 pt-3 pb-2">
+                <Avatar />
+                <Name />
+              </Identity>
+              <WalletDropdownDisconnect />
+            </WalletDropdown>
+          </Wallet>
         </div>
       </div>
     </header>
