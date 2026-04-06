@@ -78,3 +78,6 @@ The project is a full-stack TypeScript application.
 - **Bankr Agent API**: Wallet monitoring, natural language agent interaction.
 - **Bankr Signals API**: Transaction-verified trading signal publishing.
 - **SelfClaw API**: AI agent registry and Proof of Contribution (PoC) scores.
+
+## BuilderScout MiniApp (`builderscout-mini/`)
+A standalone Next.js Base MiniApp (mobile-first, runs in Warpcast/Farcaster) that acts as a thin client over the existing BuilderScout API. Features: Builder Leaderboard, Lock/Unlock SCOUT, My Positions, SCOUT Swap (Uniswap deep link). Uses Next.js 15+, OnchainKit, Wagmi, Tailwind v4, React Query, SIWE auth. Deployed separately — needs `NEXT_PUBLIC_API_URL` set to the BuilderScout API domain, and the API needs `CORS_ORIGINS` env var to include the MiniApp's origin.

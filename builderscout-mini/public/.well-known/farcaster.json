@@ -1,0 +1,16 @@
+{
+  "accountAssociation": {
+    "header": "",
+    "payload": "",
+    "signature": ""
+  },
+  "frame": {
+    "version": "1",
+    "name": "BuilderScout",
+    "iconUrl": "",
+    "homeUrl": "",
+    "splashImageUrl": "",
+    "splashBackgroundColor": "#09090b",
+    "webhookUrl": ""
+  }
+}
