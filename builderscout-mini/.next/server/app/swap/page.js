@@ -1,0 +1,13 @@
+var R=require("../../chunks/ssr/[turbopack]_runtime.js")("server/app/swap/page.js")
+R.c("server/chunks/ssr/[root-of-the-server]__01l3v28._.js")
+R.c("server/chunks/ssr/node_modules_next_dist_esm_build_templates_app-page_04~t6p2.js")
+R.c("server/chunks/ssr/[root-of-the-server]__0dh1k6d._.js")
+R.c("server/chunks/ssr/[root-of-the-server]__0ih8gb-._.js")
+R.c("server/chunks/ssr/builderscout-mini_src_0690do-._.js")
+R.c("server/chunks/ssr/node_modules_next_dist_client_components_0inhx6q._.js")
+R.c("server/chunks/ssr/node_modules_next_dist_client_components_builtin_forbidden_0ghu-f7.js")
+R.c("server/chunks/ssr/node_modules_next_dist_client_components_builtin_unauthorized_0cjv-23.js")
+R.c("server/chunks/ssr/node_modules_next_dist_client_components_builtin_global-error_0lgvd_..js")
+R.c("server/chunks/ssr/builderscout-mini__next-internal_server_app_swap_page_actions_04an8dw.js")
+R.m(630897)
+module.exports=R.m(630897).exports

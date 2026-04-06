@@ -1,0 +1,8 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/builder/[id]/page": "/builder/[id]",
+  "/page": "/",
+  "/positions/page": "/positions",
+  "/swap/page": "/swap"
+}
