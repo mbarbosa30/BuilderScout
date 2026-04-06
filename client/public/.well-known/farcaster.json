@@ -1,8 +1,8 @@
 {
   "accountAssociation": {
-    "header": "eyJmaWQiOjAsInR5cGUiOiJjdXN0b2R5Iiwia2V5IjoiMHgwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIn0",
-    "payload": "eyJkb21haW4iOiJidWlsZGVyc2NvdXQuYWkifQ",
-    "signature": "REPLACE_WITH_SIGNED_ASSOCIATION"
+    "header": "REPLACE_HEADER",
+    "payload": "REPLACE_PAYLOAD",
+    "signature": "REPLACE_SIGNATURE"
   },
   "frame": {
     "version": "1",
