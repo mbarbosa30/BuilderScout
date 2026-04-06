@@ -3761,6 +3761,41 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/webhook", async (req, res) => {
+    res.status(200).json({ success: true });
+
+    try {
+      const event = req.body?.event;
+      if (!event) return;
+
+      const fid = req.body?.fid;
+      const eventType = event?.event;
+
+      console.log(`[Farcaster webhook] event=${eventType} fid=${fid}`);
+
+      switch (eventType) {
+        case "miniapp_added":
+          if (event.notificationDetails) {
+            console.log(`[Farcaster webhook] miniapp_added fid=${fid} token=${event.notificationDetails.token?.slice(0, 8)}...`);
+          }
+          break;
+        case "miniapp_removed":
+          console.log(`[Farcaster webhook] miniapp_removed fid=${fid}`);
+          break;
+        case "notifications_enabled":
+          console.log(`[Farcaster webhook] notifications_enabled fid=${fid}`);
+          break;
+        case "notifications_disabled":
+          console.log(`[Farcaster webhook] notifications_disabled fid=${fid}`);
+          break;
+        default:
+          console.log(`[Farcaster webhook] unknown event: ${eventType}`);
+      }
+    } catch (err) {
+      console.error("[Farcaster webhook] processing error:", err);
+    }
+  });
+
   return httpServer;
 }
 

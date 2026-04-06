@@ -7,10 +7,14 @@
   "frame": {
     "version": "1",
     "name": "BuilderScout",
+    "subtitle": "Back Builders with Conviction",
+    "description": "Lock $SCOUT on builders you believe in. Early backers of improving builders profit. A DeFi primitive on Base.",
     "iconUrl": "https://builderscout.ai/favicon.png",
     "homeUrl": "https://builderscout.ai",
     "splashImageUrl": "https://builderscout.ai/opengraph.png",
     "splashBackgroundColor": "#09090b",
-    "webhookUrl": "https://builderscout.ai/api/webhook"
+    "webhookUrl": "https://builderscout.ai/api/webhook",
+    "primaryCategory": "finance",
+    "tags": ["defi", "base", "builders", "conviction-market"]
   }
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -183,6 +183,17 @@ export function CampaignStrip() {
 }
 
 export default function Landing() {
+  useEffect(() => {
+    import("@farcaster/miniapp-sdk").then((mod) => {
+      const sdk = mod.default;
+      sdk.isInMiniApp().then((inMiniApp: boolean) => {
+        if (inMiniApp) {
+          sdk.actions.ready({});
+        }
+      });
+    }).catch(() => {});
+  }, []);
+
   usePageMeta({
     title: "BuilderScout — Builders Conviction Market on Base | Back Builders, Earn $SCOUT",
     description: "Lock $SCOUT on builders you believe in. Early backers of improving builders profit from the zero-sum global pool. AI-powered builder discovery, 1% builder fee, 1% deflationary burn. A DeFi primitive on Base by Zeno × Talent Protocol.",
