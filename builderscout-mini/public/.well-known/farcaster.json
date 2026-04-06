@@ -1,16 +1,16 @@
 {
   "accountAssociation": {
-    "header": "",
-    "payload": "",
-    "signature": ""
+    "header": "eyJmaWQiOjAsInR5cGUiOiJjdXN0b2R5Iiwia2V5IjoiMHgwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIn0",
+    "payload": "eyJkb21haW4iOiJidWlsZGVyc2NvdXQucmVwbGl0LmFwcCJ9",
+    "signature": "REPLACE_WITH_SIGNED_ASSOCIATION"
   },
   "frame": {
     "version": "1",
     "name": "BuilderScout",
-    "iconUrl": "",
-    "homeUrl": "",
-    "splashImageUrl": "",
+    "iconUrl": "https://builderscout.replit.app/icon.png",
+    "homeUrl": "https://builderscout.replit.app",
+    "splashImageUrl": "https://builderscout.replit.app/splash.png",
     "splashBackgroundColor": "#09090b",
-    "webhookUrl": ""
+    "webhookUrl": "https://builderscout.replit.app/api/webhook"
   }
 }

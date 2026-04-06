@@ -69,6 +69,10 @@ export default function BuilderDetailPage() {
           talentScore={talentScore}
           twitterHandle={builder.twitterHandle}
           mainRole={builder.mainRole}
+          builderCode={builder.builderCode}
+          onLock={isAuthenticated ? () => setLockOpen(true) : undefined}
+          lockDisabled={!isConnected || !isAuthenticated}
+          lockLabel={`Lock SCOUT on ${builder.displayName}`}
         />
       </div>
 

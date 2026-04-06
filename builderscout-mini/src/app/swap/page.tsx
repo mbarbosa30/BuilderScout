@@ -9,7 +9,9 @@ import {
 } from "@coinbase/onchainkit/swap";
 import type { Token } from "@coinbase/onchainkit/token";
 import { SCOUT_TOKEN, WETH_BASE, USDC_BASE } from "@/lib/constants";
+import { getBuilderCodeSuffix } from "@/lib/builder-code";
 import { useAccount } from "wagmi";
+import { useMemo } from "react";
 
 const scoutToken: Token = {
   address: SCOUT_TOKEN.address,
@@ -54,6 +56,8 @@ const uniswapUrl = `https://app.uniswap.org/swap?outputCurrency=${SCOUT_TOKEN.ad
 export default function SwapPage() {
   const { isConnected } = useAccount();
 
+  const builderCodeSuffix = useMemo(() => getBuilderCodeSuffix(), []);
+
   return (
     <div className="px-4 py-6" data-testid="page-swap">
       <h2 className="text-base font-semibold text-white mb-1">Swap SCOUT</h2>
@@ -79,6 +83,23 @@ export default function SwapPage() {
             <SwapMessage />
             <SwapToast />
           </Swap>
+
+          {builderCodeSuffix && (
+            <div className="mt-3 bg-zinc-900 border border-zinc-800 rounded p-3">
+              <div className="text-[10px] text-zinc-500 uppercase tracking-wider mb-1">ERC-8021 Attribution</div>
+              <div className="flex justify-between text-[11px]">
+                <span className="text-zinc-500">Builder Code</span>
+                <span className="font-mono text-emerald-400">bc_1ef2e021</span>
+              </div>
+              <div className="flex justify-between text-[11px] mt-1">
+                <span className="text-zinc-500">Data Suffix</span>
+                <span className="font-mono text-zinc-400 text-[9px] truncate max-w-[180px]">{builderCodeSuffix}</span>
+              </div>
+              <p className="text-[9px] text-zinc-600 mt-1.5">
+                This suffix is appended to swap transaction calldata for onchain fee attribution
+              </p>
+            </div>
+          )}
         </div>
       ) : (
         <div className="text-center py-12" data-testid="swap-connect-prompt">
@@ -117,10 +138,6 @@ export default function SwapPage() {
           </div>
         </div>
       </div>
-
-      <p className="text-[10px] text-zinc-600 text-center mt-3">
-        Swaps include ERC-8021 builder code attribution for fee tracking
-      </p>
     </div>
   );
 }

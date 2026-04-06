@@ -10,6 +10,10 @@ interface BuilderProfileCardProps {
   talentScore: number;
   twitterHandle: string | null;
   mainRole: string | null;
+  builderCode: string | null;
+  onLock?: () => void;
+  lockDisabled?: boolean;
+  lockLabel?: string;
 }
 
 export default function BuilderProfileCard({
@@ -20,7 +24,13 @@ export default function BuilderProfileCard({
   talentScore,
   twitterHandle,
   mainRole,
+  builderCode,
+  onLock,
+  lockDisabled,
+  lockLabel = "Lock SCOUT",
 }: BuilderProfileCardProps) {
+  const githubHandle = twitterHandle;
+
   return (
     <div className="bg-zinc-900 border border-zinc-800 rounded p-4" data-testid="builder-profile-card">
       <div className="flex items-start gap-3">
@@ -75,6 +85,12 @@ export default function BuilderProfileCard({
                 <span className="font-mono text-emerald-400">{talentScore}</span>
               </div>
             )}
+            {builderCode && (
+              <div className="text-[10px]">
+                <span className="text-zinc-500">Code </span>
+                <span className="font-mono text-emerald-400">{builderCode}</span>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -88,8 +104,30 @@ export default function BuilderProfileCard({
             className="text-[10px] text-zinc-500 hover:text-emerald-400 transition-colors"
             data-testid="link-twitter"
           >
-            @{twitterHandle} ↗
+            𝕏 @{twitterHandle}
           </a>
+        )}
+        {twitterHandle && (
+          <a
+            href={`https://github.com/${twitterHandle}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[10px] text-zinc-500 hover:text-emerald-400 transition-colors"
+            data-testid="link-github"
+          >
+            GitHub ↗
+          </a>
+        )}
+
+        {onLock && (
+          <button
+            onClick={onLock}
+            disabled={lockDisabled}
+            className="ml-auto px-3 py-1 text-[10px] font-medium rounded border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 transition-colors disabled:opacity-40"
+            data-testid="button-profile-lock"
+          >
+            {lockLabel}
+          </button>
         )}
       </div>
     </div>
