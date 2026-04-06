@@ -10,6 +10,13 @@ export function serveStatic(app: Express) {
     );
   }
 
+  app.get("/", (_req, res) => {
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Surrogate-Control", "no-store");
+    res.setHeader("Pragma", "no-cache");
+    res.sendFile(path.resolve(distPath, "index.html"));
+  });
+
   app.use(express.static(distPath, { dotfiles: "allow" }));
 
   app.get("/.well-known/farcaster.json", (_req, res) => {
@@ -25,6 +32,9 @@ export function serveStatic(app: Express) {
 
   // fall through to index.html if the file doesn't exist
   app.use("/{*path}", (_req, res) => {
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Surrogate-Control", "no-store");
+    res.setHeader("Pragma", "no-cache");
     res.sendFile(path.resolve(distPath, "index.html"));
   });
 }
