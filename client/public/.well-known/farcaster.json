@@ -1,0 +1,16 @@
+{
+  "accountAssociation": {
+    "header": "eyJmaWQiOjAsInR5cGUiOiJjdXN0b2R5Iiwia2V5IjoiMHgwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIn0",
+    "payload": "eyJkb21haW4iOiJidWlsZGVyc2NvdXQuYWkifQ",
+    "signature": "REPLACE_WITH_SIGNED_ASSOCIATION"
+  },
+  "frame": {
+    "version": "1",
+    "name": "BuilderScout",
+    "iconUrl": "https://builderscout.ai/favicon.png",
+    "homeUrl": "https://builderscout.ai",
+    "splashImageUrl": "https://builderscout.ai/opengraph.png",
+    "splashBackgroundColor": "#09090b",
+    "webhookUrl": "https://builderscout.ai/api/webhook"
+  }
+}
