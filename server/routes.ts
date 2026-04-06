@@ -3765,31 +3765,41 @@ export async function registerRoutes(
     res.status(200).json({ success: true });
 
     try {
-      const event = req.body?.event;
-      if (!event) return;
+      const body = req.body;
+      if (!body) return;
 
-      const fid = req.body?.fid;
-      const eventType = event?.event;
+      const fid = body.fid;
+      const appFid = body.appFid;
+      const eventData = body.event;
+      if (!eventData) return;
 
-      console.log(`[Farcaster webhook] event=${eventType} fid=${fid}`);
+      const eventType = typeof eventData === "string" ? eventData : eventData.event;
+
+      console.log(`[Farcaster webhook] event=${eventType} fid=${fid} appFid=${appFid}`);
 
       switch (eventType) {
-        case "miniapp_added":
-          if (event.notificationDetails) {
-            console.log(`[Farcaster webhook] miniapp_added fid=${fid} token=${event.notificationDetails.token?.slice(0, 8)}...`);
+        case "miniapp_added": {
+          const details = typeof eventData === "object" ? eventData.notificationDetails : null;
+          if (details) {
+            console.log(`[Farcaster webhook] miniapp_added fid=${fid} token=${details.token?.slice(0, 8)}... url=${details.url}`);
           }
           break;
+        }
         case "miniapp_removed":
           console.log(`[Farcaster webhook] miniapp_removed fid=${fid}`);
           break;
-        case "notifications_enabled":
-          console.log(`[Farcaster webhook] notifications_enabled fid=${fid}`);
+        case "notifications_enabled": {
+          const notifDetails = typeof eventData === "object" ? eventData.notificationDetails : null;
+          if (notifDetails) {
+            console.log(`[Farcaster webhook] notifications_enabled fid=${fid} token=${notifDetails.token?.slice(0, 8)}...`);
+          }
           break;
+        }
         case "notifications_disabled":
           console.log(`[Farcaster webhook] notifications_disabled fid=${fid}`);
           break;
         default:
-          console.log(`[Farcaster webhook] unknown event: ${eventType}`);
+          console.log(`[Farcaster webhook] unknown event: ${eventType} body: ${JSON.stringify(body).slice(0, 200)}`);
       }
     } catch (err) {
       console.error("[Farcaster webhook] processing error:", err);
