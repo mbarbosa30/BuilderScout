@@ -9,6 +9,7 @@ interface BuilderProfileCardProps {
   score: number | null;
   talentScore: number;
   twitterHandle: string | null;
+  githubHandle: string | null;
   mainRole: string | null;
   builderCode: string | null;
   onLock?: () => void;
@@ -23,14 +24,13 @@ export default function BuilderProfileCard({
   score,
   talentScore,
   twitterHandle,
+  githubHandle,
   mainRole,
   builderCode,
   onLock,
   lockDisabled,
   lockLabel = "Lock SCOUT",
 }: BuilderProfileCardProps) {
-  const githubHandle = twitterHandle;
-
   return (
     <div className="bg-zinc-900 border border-zinc-800 rounded p-4" data-testid="builder-profile-card">
       <div className="flex items-start gap-3">
@@ -104,18 +104,18 @@ export default function BuilderProfileCard({
             className="text-[10px] text-zinc-500 hover:text-emerald-400 transition-colors"
             data-testid="link-twitter"
           >
-            𝕏 @{twitterHandle}
+            @{twitterHandle}
           </a>
         )}
-        {twitterHandle && (
+        {githubHandle && (
           <a
-            href={`https://github.com/${twitterHandle}`}
+            href={`https://github.com/${githubHandle}`}
             target="_blank"
             rel="noopener noreferrer"
             className="text-[10px] text-zinc-500 hover:text-emerald-400 transition-colors"
             data-testid="link-github"
           >
-            GitHub ↗
+            GitHub
           </a>
         )}
 

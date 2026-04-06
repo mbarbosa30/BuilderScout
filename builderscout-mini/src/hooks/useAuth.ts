@@ -3,7 +3,16 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount, useSignMessage } from "wagmi";
 import { useCallback, useRef, useState } from "react";
 import { getNonce, walletAuth, getAuthUser } from "@/lib/api";
-import { SiweMessage } from "siwe";
+import { API_URL } from "@/lib/constants";
+
+function getApiOrigin(): string {
+  try {
+    const url = new URL(API_URL);
+    return url.origin;
+  } catch {
+    return API_URL;
+  }
+}
 
 export function useAuth() {
   const { address, isConnected } = useAccount();
@@ -24,18 +33,11 @@ export function useAuth() {
     setSigning(true);
     try {
       const { nonce } = await getNonce();
-      const siweMessage = new SiweMessage({
-        domain: window.location.host,
-        address,
-        statement: "Sign in to BuilderScout Mini",
-        uri: window.location.origin,
-        version: "1",
-        chainId: 8453,
-        nonce,
-      });
-      const message = siweMessage.prepareMessage();
+      const origin = getApiOrigin();
+      const message = `BuilderScout wants you to sign in with your Ethereum account:\n${address}\n\nSign in to BuilderScout\n\nURI: ${origin}\nVersion: 1\nChain ID: 8453\nNonce: ${nonce}`;
+
       const signature = await signMessageAsync({ message });
-      await walletAuth(message, signature);
+      await walletAuth(address, signature);
       await queryClient.invalidateQueries({ queryKey: ["auth-user"] });
     } finally {
       signingRef.current = false;

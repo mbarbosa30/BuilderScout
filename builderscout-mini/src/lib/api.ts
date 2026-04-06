@@ -33,6 +33,7 @@ export interface LeaderboardEntry {
     twitterHandle: string | null;
     mainRole: string | null;
     builderCode: string | null;
+    githubHandle: string | null;
   };
   priceChange24h: number;
   sparkline7d: number[];
@@ -128,10 +129,10 @@ export function getNonce() {
   return apiFetch<{ nonce: string }>("/api/auth/nonce");
 }
 
-export function walletAuth(message: string, signature: string) {
+export function walletAuth(walletAddress: string, signature: string) {
   return apiFetch<{ user: { id: string; walletAddress: string } }>("/api/auth/wallet", {
     method: "POST",
-    body: JSON.stringify({ message, signature }),
+    body: JSON.stringify({ walletAddress, signature }),
   });
 }
 

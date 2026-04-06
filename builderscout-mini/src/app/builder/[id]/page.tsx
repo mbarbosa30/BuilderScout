@@ -68,6 +68,7 @@ export default function BuilderDetailPage() {
           score={builder.score}
           talentScore={talentScore}
           twitterHandle={builder.twitterHandle}
+          githubHandle={(builder as { githubHandle?: string | null }).githubHandle ?? null}
           mainRole={builder.mainRole}
           builderCode={builder.builderCode}
           onLock={isAuthenticated ? () => setLockOpen(true) : undefined}
