@@ -110,7 +110,7 @@ export const builders = pgTable("builders", {
 }, (table) => [
   index("idx_builders_twitter").on(table.twitterHandle),
   index("idx_builders_wallet").on(table.mainWallet),
-  index("idx_builders_score").on(table.score.desc()).where(sql`score IS NOT NULL`),
+  index("idx_builders_score").on(table.score).where(sql`score IS NOT NULL`),
 ]);
 
 export const insertBuilderSchema = createInsertSchema(builders).omit({ id: true, discoveredAt: true, updatedAt: true });
@@ -145,7 +145,7 @@ export const tokenSnapshots = pgTable("token_snapshots", {
   priceChange24h: real("price_change_24h"),
   snapshotAt: timestamp("snapshot_at").defaultNow().notNull(),
 }, (table) => [
-  index("idx_token_snapshots_token_at").on(table.tokenAddress, table.snapshotAt.desc()),
+  index("idx_token_snapshots_token_at").on(table.tokenAddress, table.snapshotAt),
 ]);
 
 export const insertTokenSnapshotSchema = createInsertSchema(tokenSnapshots).omit({ id: true, snapshotAt: true });
