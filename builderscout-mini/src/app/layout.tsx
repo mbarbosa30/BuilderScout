@@ -12,6 +12,9 @@ export const metadata: Metadata = {
     description: "Back the builders you believe in. Lock SCOUT, earn conviction.",
     type: "website",
   },
+  other: {
+    "base:app_id": "69d3f5970e11f62f2693be70",
+  },
 };
 
 export const viewport: Viewport = {
