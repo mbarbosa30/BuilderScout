@@ -6,6 +6,7 @@ import { base } from "wagmi/chains";
 import { parseEther } from "viem";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { API_URL } from "@/lib/constants";
+import { useAuth } from "@/hooks/useAuth";
 import {
   Swap,
   SwapAmountInput,
@@ -62,6 +63,7 @@ export default function SwapPage() {
   const { isConnected, address, chainId } = useAccount();
   const { switchChain } = useSwitchChain();
   const { sendTransaction, isPending, isSuccess, error: txError, data: txData, reset } = useSendTransaction();
+  const { isAuthenticated, signIn, isSigning } = useAuth();
 
   const [ethAmount, setEthAmount] = useState("0.001");
   const [isQuoting, setIsQuoting] = useState(false);
@@ -203,6 +205,18 @@ export default function SwapPage() {
           {!isConnected ? (
             <div className="text-center py-12">
               <p className="text-zinc-500 text-sm mb-3">Connect your wallet to swap tokens</p>
+            </div>
+          ) : !isAuthenticated ? (
+            <div className="text-center py-12">
+              <p className="text-zinc-500 text-sm mb-3">Sign in to use the attributed swap</p>
+              <button
+                onClick={signIn}
+                disabled={isSigning}
+                className="px-4 py-2 rounded text-xs font-medium border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-50"
+                data-testid="button-signin-to-swap"
+              >
+                {isSigning ? "Signing in…" : "Sign In"}
+              </button>
             </div>
           ) : txHash ? (
             <div className="bg-zinc-900 border border-emerald-500/30 rounded p-4 space-y-3">
