@@ -313,7 +313,7 @@ function App() {
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
         <OnchainKitProvider chain={base}>
-          <MiniKitProvider enabled={true}>
+          <MiniKitProvider enabled={typeof window !== "undefined" && window.self !== window.top}>
             <TooltipProvider>
               <GridOverlay />
               <Toaster />
