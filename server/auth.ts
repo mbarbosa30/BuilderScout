@@ -673,12 +673,15 @@ export function registerAuthRoutes(app: Express) {
     }
     try {
       const { code } = req.body;
-      if (!code || typeof code !== "string" || code.length !== 6) {
+      if (!code || typeof code !== "string") {
+        return res.status(400).json({ message: "A 6-digit code is required" });
+      }
+      const trimmedCode = code.trim();
+      if (trimmedCode.length !== 6 || !/^\d{6}$/.test(trimmedCode)) {
         return res.status(400).json({ message: "A 6-digit code is required" });
       }
 
       const userId = req.session.userId;
-      const trimmedCode = code.trim();
 
       const now = Date.now();
       const attempt = verifyAttempts.get(userId);
@@ -710,7 +713,7 @@ export function registerAuthRoutes(app: Express) {
           console.error(`[email-verify] No verification records found for userId=${userId}`);
         } else {
           const reasons: string[] = [];
-          if (anyForUser.code !== trimmedCode) reasons.push(`code mismatch (input=${trimmedCode}, stored=${anyForUser.code})`);
+          if (anyForUser.code !== trimmedCode) reasons.push("code mismatch");
           if (anyForUser.usedAt) reasons.push(`already used at ${anyForUser.usedAt.toISOString()}`);
           if (anyForUser.expiresAt < new Date()) reasons.push(`expired at ${anyForUser.expiresAt.toISOString()}`);
           console.error(`[email-verify] Verification failed for userId=${userId}: ${reasons.join(", ") || "unknown reason"}`);
