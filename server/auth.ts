@@ -718,6 +718,20 @@ export function registerAuthRoutes(app: Express) {
     }
   });
 
+  app.post("/api/auth/clear-email-verified", async (req, res) => {
+    if (!req.session.userId) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+    try {
+      await db.update(users)
+        .set({ emailVerified: false, updatedAt: new Date() })
+        .where(eq(users.id, req.session.userId));
+      res.json({ message: "Email verification cleared" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to clear verification" });
+    }
+  });
+
   let publicStatsCache: { data: any; expiresAt: number } | null = null;
   app.get("/api/public/stats", async (_req, res) => {
     try {
@@ -1240,6 +1254,10 @@ function registerBuilderRoutes(app: Express) {
       const [user] = await db.select().from(users).where(eq(users.id, userId));
       if (!user?.builderId) {
         return res.status(404).json({ error: "Builder profile not found" });
+      }
+
+      if (!user.emailVerified) {
+        return res.status(403).json({ error: "Please verify your email before updating your profile." });
       }
 
       const updates: Record<string, string | null> = {};

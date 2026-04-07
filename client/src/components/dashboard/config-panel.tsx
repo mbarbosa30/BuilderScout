@@ -609,6 +609,7 @@ function UserManagement() {
     firstName: string | null;
     lastName: string | null;
     isAdmin: boolean;
+    emailVerified: boolean;
     createdAt: string | null;
   };
 
@@ -721,6 +722,11 @@ function UserManagement() {
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium truncate">{u.email}</span>
                       {u.isAdmin && <Badge variant="default" className="text-[10px] h-5 px-1.5">Admin</Badge>}
+                      {u.emailVerified ? (
+                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 border-emerald-500/30 text-emerald-500">Verified</Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 border-amber-500/30 text-amber-500">Unverified</Badge>
+                      )}
                     </div>
                     {(u.firstName || u.lastName) && (
                       <p className="text-xs text-muted-foreground truncate">{[u.firstName, u.lastName].filter(Boolean).join(" ")}</p>

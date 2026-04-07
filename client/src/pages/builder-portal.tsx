@@ -725,7 +725,13 @@ function EmailVerificationSection() {
             <span className="text-[10px] text-emerald-500/60 font-mono uppercase">Verified</span>
           </div>
           <button
-            onClick={() => { setChanging(true); setEmail(""); setCodeSent(false); setCode(""); }}
+            onClick={async () => {
+              try {
+                await fetch("/api/auth/clear-email-verified", { method: "POST", credentials: "include" });
+                await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+              } catch {}
+              setChanging(true); setEmail(""); setCodeSent(false); setCode("");
+            }}
             className="text-[10px] font-mono text-muted-foreground hover:text-foreground transition-colors uppercase tracking-[0.1em]"
             data-testid="button-change-email"
           >
