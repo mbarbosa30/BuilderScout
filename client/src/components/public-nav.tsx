@@ -1,14 +1,20 @@
 import { useState } from "react";
 import { Sun, Moon, Menu, X, User } from "lucide-react";
 import { useAppKit } from "@reown/appkit/react";
+import { useAccount } from "wagmi";
 import { useAuth } from "@/hooks/use-auth";
 
 const LINK_CLASS = "font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors cursor-pointer";
+
+function truncateAddress(addr: string): string {
+  return `${addr.slice(0, 6)}...${addr.slice(-4)}`;
+}
 
 export function PublicNav({ currentPage }: { currentPage?: string }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { open: openAppKit } = useAppKit();
   const { user, isAuthenticated } = useAuth();
+  const { address, isConnected } = useAccount();
   const isBuilder = isAuthenticated && user?.role === "builder";
 
   const builderImage = user?.builder?.imageUrl || null;
@@ -48,6 +54,14 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
                 </div>
               )}
             </a>
+          ) : isConnected && address ? (
+            <button
+              onClick={() => openAppKit()}
+              className="font-mono text-[11px] uppercase tracking-[0.1em] text-foreground/70 hover:text-foreground transition-colors cursor-pointer"
+              data-testid="button-nav-wallet"
+            >
+              {truncateAddress(address)}
+            </button>
           ) : (
             <button
               onClick={() => openAppKit()}
