@@ -946,9 +946,9 @@ export default function TalentMarketPage() {
   });
 
   const { user, isAuthenticated } = useAuth();
-  const { isConnected } = useAccount();
+  const { isConnected, address } = useAccount();
   const { toast } = useToast();
-  const { signIn: siweSignIn, isSigning: isSiweSigningIn } = useSiweSignIn({ autoSign: true });
+  const { signIn: siweSignIn, isSigning: isSiweSigningIn } = useSiweSignIn();
   const queryClient = useQueryClient();
   const validTabs = ["market", "positions", "scouts", "ecosystem"] as const;
   type TabId = typeof validTabs[number];
@@ -977,8 +977,14 @@ export default function TalentMarketPage() {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   const { data: balance } = useQuery<ScoutBalance>({
-    queryKey: ["/api/market/balance"],
-    enabled: isAuthenticated,
+    queryKey: ["/api/market/balance", address],
+    queryFn: async () => {
+      const url = isAuthenticated ? "/api/market/balance" : `/api/market/balance?address=${address}`;
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: isConnected && !!address,
   });
 
   const { data: leaderboard = [], isError: leaderboardError, isLoading: leaderboardLoading } = useQuery<LeaderboardEntry[]>({
@@ -987,8 +993,14 @@ export default function TalentMarketPage() {
   });
 
   const { data: positions = [] } = useQuery<PositionEntry[]>({
-    queryKey: ["/api/market/positions"],
-    enabled: isAuthenticated,
+    queryKey: ["/api/market/positions", address],
+    queryFn: async () => {
+      const url = isAuthenticated ? "/api/market/positions" : `/api/market/positions?address=${address}`;
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: isConnected && !!address,
     refetchInterval: 30000,
   });
 
@@ -1040,8 +1052,14 @@ export default function TalentMarketPage() {
   });
 
   const { data: transactions = [] } = useQuery<ScoutTransactionEntry[]>({
-    queryKey: ["/api/market/transactions"],
-    enabled: isAuthenticated,
+    queryKey: ["/api/market/transactions", address],
+    queryFn: async () => {
+      const url = isAuthenticated ? "/api/market/transactions" : `/api/market/transactions?address=${address}`;
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: isConnected && !!address,
   });
 
   const { data: ecosystemSnapshots = [], isLoading: ecosystemLoading } = useQuery<Array<{ date: string; avgScore: number; totalLocked: number; activeBuilders: number }>>({
@@ -1243,7 +1261,7 @@ export default function TalentMarketPage() {
               </div>
             )}
           </div>
-          {isAuthenticated && balance && (
+          {isConnected && balance && (
             <div className="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
               <div className="font-mono text-xs sm:text-sm min-w-0 truncate">
                 <span className="text-muted-foreground/60">Balance:</span>{" "}
@@ -1256,14 +1274,14 @@ export default function TalentMarketPage() {
               </div>
               <div className="flex items-center gap-1.5">
                 <button
-                  onClick={() => setShowDeposit(true)}
+                  onClick={() => requireAuth(() => setShowDeposit(true))}
                   className="px-2 sm:px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary font-mono text-[10px] sm:text-xs rounded transition-colors flex items-center gap-1"
                   data-testid="button-open-deposit"
                 >
                   <Download className="h-3 w-3" /> Deposit
                 </button>
                 <button
-                  onClick={() => setShowWithdraw(true)}
+                  onClick={() => requireAuth(() => setShowWithdraw(true))}
                   disabled={Math.max(0, balance.balance - (balance.vesting?.unvestedAmount ?? (balance.campaignBalance ?? 0))) <= 0}
                   className="px-2 sm:px-3 py-1.5 bg-amber-600/10 hover:bg-amber-600/20 text-amber-500 font-mono text-[10px] sm:text-xs rounded transition-colors flex items-center gap-1 disabled:opacity-40"
                   data-testid="button-open-withdraw"
@@ -1280,7 +1298,7 @@ export default function TalentMarketPage() {
           <StatCard label="Total Positions" value={String(overview?.totalPositions || 0)} icon={Target} />
           <StatCard
             label="Your Portfolio"
-            value={isAuthenticated ? `${formatNum(totalPortfolioValue)} SCOUT` : "--"}
+            value={isConnected ? `${formatNum(totalPortfolioValue)} SCOUT` : "--"}
             icon={Wallet}
             trend={totalPortfolioValue > 0 ? (totalPnl / totalPortfolioValue) * 100 : null}
           />
@@ -1604,7 +1622,7 @@ export default function TalentMarketPage() {
 
         {activeTab === "positions" && (
           <div className="space-y-6">
-            {!isAuthenticated ? (
+            {!isConnected ? (
               <div className="text-center py-16">
                 <Wallet className="h-12 w-12 mx-auto text-muted-foreground/20 mb-4" />
                 <p className="font-mono text-sm text-muted-foreground/60">Connect your wallet to view positions</p>

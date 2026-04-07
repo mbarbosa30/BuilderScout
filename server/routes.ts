@@ -2875,9 +2875,15 @@ export async function registerRoutes(
   });
 
   // --- Conviction Market ---
-  app.get("/api/market/balance", isAuthenticated, async (req, res) => {
+  app.get("/api/market/balance", async (req, res) => {
     try {
-      const userId = req.session.userId!;
+      let userId = req.session.userId;
+      if (!userId && req.query.address) {
+        const addr = (req.query.address as string).toLowerCase();
+        const [user] = await db.select().from(users).where(sql`lower(${users.walletAddress}) = ${addr}`);
+        if (user) userId = user.id;
+      }
+      if (!userId) return res.status(401).json({ message: "Connect wallet or sign in" });
       const balance = await talentMarket.getOrCreateBalance(userId);
       const vesting = await talentMarket.getCampaignVesting(userId);
       res.json({ ...balance, vesting });
@@ -3021,9 +3027,15 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/market/positions", isAuthenticated, async (req, res) => {
+  app.get("/api/market/positions", async (req, res) => {
     try {
-      const userId = req.session.userId!;
+      let userId = req.session.userId;
+      if (!userId && req.query.address) {
+        const addr = (req.query.address as string).toLowerCase();
+        const [user] = await db.select().from(users).where(sql`lower(${users.walletAddress}) = ${addr}`);
+        if (user) userId = user.id;
+      }
+      if (!userId) return res.status(401).json({ message: "Connect wallet or sign in" });
       const positions = await talentMarket.getUserPositions(userId);
       res.json(positions);
     } catch (err: unknown) {
@@ -3157,9 +3169,15 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/market/transactions", isAuthenticated, async (req, res) => {
+  app.get("/api/market/transactions", async (req, res) => {
     try {
-      const userId = req.session.userId!;
+      let userId = req.session.userId;
+      if (!userId && req.query.address) {
+        const addr = (req.query.address as string).toLowerCase();
+        const [user] = await db.select().from(users).where(sql`lower(${users.walletAddress}) = ${addr}`);
+        if (user) userId = user.id;
+      }
+      if (!userId) return res.status(401).json({ message: "Connect wallet or sign in" });
       const transactions = await talentMarket.getUserTransactions(userId);
       res.json(transactions);
     } catch (err: unknown) {

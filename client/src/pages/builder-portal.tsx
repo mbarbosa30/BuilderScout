@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
+import { useAccount } from "wagmi";
 import { apiRequest } from "@/lib/queryClient";
 import { formatPrice } from "@/lib/utils";
 import { PublicNav } from "@/components/public-nav";
@@ -651,6 +652,7 @@ function PipelineIndicator({ status }: { status: PipelineStatus }) {
 
 export default function BuilderPortal() {
   const { user, logout } = useAuth();
+  const { address } = useAccount();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -691,13 +693,14 @@ export default function BuilderPortal() {
   const bankrScrollRef = useRef<HTMLDivElement>(null);
 
   const { data: profile, isLoading: profileLoading, isError: profileError } = useQuery<BuilderProfile>({
-    queryKey: ["/api/builder/profile"],
+    queryKey: ["/api/builder/profile", address],
     queryFn: async () => {
-      const res = await fetch("/api/builder/profile", { credentials: "include" });
+      const url = user?.role === "builder" ? "/api/builder/profile" : `/api/builder/profile?address=${address}`;
+      const res = await fetch(url, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch profile");
       return res.json();
     },
-    enabled: user?.role === "builder",
+    enabled: user?.role === "builder" || !!address,
   });
 
   const { data: feed = [], isLoading: feedLoading } = useQuery<FeedPost[]>({

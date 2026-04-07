@@ -783,9 +783,15 @@ export function registerAuthRoutes(app: Express) {
 }
 
 function registerBuilderRoutes(app: Express) {
-  app.get("/api/builder/profile", isAuthenticated, async (req, res) => {
+  app.get("/api/builder/profile", async (req, res) => {
     try {
-      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
+      let user;
+      if (req.session.userId) {
+        [user] = await db.select().from(users).where(eq(users.id, req.session.userId));
+      } else if (req.query.address) {
+        const addr = (req.query.address as string).toLowerCase();
+        [user] = await db.select().from(users).where(sql`lower(${users.walletAddress}) = ${addr}`);
+      }
       if (!user || user.role !== "builder" || !user.builderId) {
         return res.status(403).json({ message: "Builder access required" });
       }
