@@ -633,11 +633,17 @@ export function registerAuthRoutes(app: Express) {
         .where(and(
           eq(emailVerifications.userId, userId),
           gte(emailVerifications.createdAt, new Date(Date.now() - 60 * 1000)),
-          isNull(emailVerifications.usedAt),
         ));
       if (recentCode) {
         return res.status(429).json({ message: "Please wait 60 seconds before requesting another code" });
       }
+
+      await db.update(emailVerifications)
+        .set({ usedAt: new Date() })
+        .where(and(
+          eq(emailVerifications.userId, userId),
+          isNull(emailVerifications.usedAt),
+        ));
 
       const { randomInt } = await import("crypto");
       const code = String(randomInt(100000, 1000000));
