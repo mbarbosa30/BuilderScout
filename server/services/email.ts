@@ -2,7 +2,7 @@ import { Resend } from "resend";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-const FROM_EMAIL = "BuilderScout <onboarding@resend.dev>";
+const FROM_EMAIL = "BuilderScout <noreply@updates.builderscout.ai>";
 
 export async function sendVerificationEmail(to: string, code: string): Promise<void> {
   const { error } = await resend.emails.send({
