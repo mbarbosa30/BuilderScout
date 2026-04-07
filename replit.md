@@ -33,7 +33,7 @@ The project is a full-stack TypeScript application.
 - **Frontend**: React 18, Vite, Wouter for routing, TanStack React Query for server state management.
 - **Backend**: Node.js with Express 5, providing a RESTful JSON API.
 - **Database**: PostgreSQL, managed with Drizzle ORM and `drizzle-zod`.
-- **Authentication**: Dual system with email/password for admins and SIWE wallet auth for builders, with session storage in PostgreSQL.
+- **Authentication**: Dual system with email/password for admins and SIWE wallet auth for builders, with session storage in PostgreSQL. Email verification via Resend OTP (6-digit code, 10min expiry) required before claiming campaign SCOUT.
 - **Security**: RBAC with `isAdmin` and `isBuilder` middleware, rate limiting on critical endpoints, and idempotency locks for token launches.
 - **SEO & Discoverability**: Comprehensive SEO setup including `robots.txt`, `sitemap.xml`, `llms.txt`, `.well-known/ai-plugin.json`, JSON-LD structured data, and OpenGraph/Twitter Card optimization.
 - **Onchain Integration**: Wagmi v2 with injected connector, focusing on the Base chain, supporting ERC-8021 Builder Codes.

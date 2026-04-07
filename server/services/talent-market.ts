@@ -118,6 +118,11 @@ export async function getOrCreateBalance(userId: string): Promise<ScoutBalance> 
 }
 
 export async function claimInitialBalance(userId: string): Promise<ScoutBalance> {
+  const { users } = await import("@shared/models/auth");
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
+  if (!user || !user.emailVerified) {
+    throw new Error("Please verify your email address before claiming SCOUT tokens.");
+  }
   const bal = await getOrCreateBalance(userId);
   if (bal.lastClaimedAt) {
     throw new Error("Already claimed initial balance");
@@ -1659,6 +1664,12 @@ export async function checkCampaignEligibility(userId: string, walletAddress: st
     return { eligible: false, reason: "no_wallet" };
   }
 
+  const { users } = await import("@shared/models/auth");
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
+  if (!user || !user.emailVerified) {
+    return { eligible: false, reason: "email_not_verified" };
+  }
+
   const [existing] = await db.select().from(campaignClaims)
     .where(eq(campaignClaims.userId, userId));
   if (existing) {
@@ -1703,6 +1714,7 @@ export async function claimCampaignScout(
   if (!eligibility.eligible) {
     const messages: Record<string, string> = {
       no_wallet: "Connect a wallet first",
+      email_not_verified: "Please verify your email address before claiming SCOUT tokens.",
       already_claimed: "You have already activated your SCOUT backing budget",
       wallet_already_claimed: "This wallet has already been used to activate a backing budget",
       campaign_ended: "Campaign has ended or allocation is fully distributed",

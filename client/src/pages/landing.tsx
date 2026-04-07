@@ -87,7 +87,7 @@ interface CampaignConfig {
 }
 
 export function CampaignStrip() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { data: campaign, isLoading, isError } = useQuery<CampaignConfig>({
     queryKey: ["/api/campaign/config"],
     queryFn: async () => {
@@ -131,6 +131,10 @@ export function CampaignStrip() {
             <a href="/market" className="hover:text-muted-foreground/70 transition-colors">
               {formatScoutAmount(balance?.vesting?.vestedAmount ?? 0)}/{formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT vested — <span className="underline">Back Builders</span>
             </a>
+          ) : isAuthenticated && !user?.emailVerified ? (
+            <a href="/portal" className="hover:text-muted-foreground/70 transition-colors">
+              Free 100K $SCOUT — <span className="underline">Verify email to claim</span>
+            </a>
           ) : (
             <a href="/market" className="hover:text-muted-foreground/70 transition-colors">
               Free 100K $SCOUT — Connect wallet to claim
@@ -166,6 +170,14 @@ export function CampaignStrip() {
               data-testid="button-campaign-cta"
             >
               Back Builders <ArrowRight className="h-3 w-3" />
+            </a>
+          ) : isAuthenticated && !user?.emailVerified ? (
+            <a
+              href="/portal"
+              className="inline-flex items-center gap-1.5 shrink-0 font-mono text-xs font-medium text-amber-500 hover:text-amber-400 transition-colors uppercase tracking-[0.1em] cursor-pointer"
+              data-testid="button-campaign-cta"
+            >
+              Verify Email <ArrowRight className="h-3 w-3" />
             </a>
           ) : (
             <a

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, User, Twitter, Github } from "lucide-react";
+import { Loader2, User, Twitter, Github, Mail, CheckCircle2 } from "lucide-react";
 
 export default function OnboardingPage() {
   const { user } = useAuth();
@@ -22,7 +22,13 @@ export default function OnboardingPage() {
   );
   const [twitterHandle, setTwitterHandle] = useState(user?.builder?.twitterHandle || "");
   const [githubHandle, setGithubHandle] = useState(user?.builder?.githubHandle || "");
+  const [email, setEmail] = useState(user?.email || "");
+  const [verificationCode, setVerificationCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSendingCode, setIsSendingCode] = useState(false);
+  const [codeSent, setCodeSent] = useState(false);
+  const [emailVerified, setEmailVerified] = useState(user?.emailVerified || false);
+  const [isVerifying, setIsVerifying] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   function validate(): boolean {
@@ -33,8 +39,68 @@ export default function OnboardingPage() {
     if (!twitterHandle.trim() && !githubHandle.trim()) {
       newErrors.social = "At least one social handle (X/Twitter or GitHub) is required";
     }
+    if (!emailVerified) {
+      newErrors.email = "Please verify your email address";
+    }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
+  }
+
+  async function handleSendCode() {
+    if (!email.trim()) {
+      setErrors((prev) => ({ ...prev, email: "Email is required" }));
+      return;
+    }
+    setIsSendingCode(true);
+    setErrors((prev) => ({ ...prev, email: "" }));
+    try {
+      const res = await fetch("/api/auth/send-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to send code");
+      setCodeSent(true);
+      toast({ title: "Code sent", description: `Check ${email.trim()} for your verification code` });
+    } catch (err) {
+      setErrors((prev) => ({
+        ...prev,
+        email: err instanceof Error ? err.message : "Failed to send code",
+      }));
+    } finally {
+      setIsSendingCode(false);
+    }
+  }
+
+  async function handleVerifyCode() {
+    if (!verificationCode.trim() || verificationCode.length !== 6) {
+      setErrors((prev) => ({ ...prev, email: "Enter the 6-digit code" }));
+      return;
+    }
+    setIsVerifying(true);
+    setErrors((prev) => ({ ...prev, email: "" }));
+    try {
+      const res = await fetch("/api/auth/verify-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ code: verificationCode }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to verify");
+      setEmailVerified(true);
+      await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      toast({ title: "Email verified", description: "Your email has been verified successfully" });
+    } catch (err) {
+      setErrors((prev) => ({
+        ...prev,
+        email: err instanceof Error ? err.message : "Failed to verify code",
+      }));
+    } finally {
+      setIsVerifying(false);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -109,6 +175,87 @@ export default function OnboardingPage() {
               )}
             </div>
 
+            <div className="space-y-2">
+              <Label htmlFor="email" className="flex items-center gap-2">
+                <Mail className="h-4 w-4" />
+                Email <span className="text-destructive">*</span>
+              </Label>
+              {emailVerified ? (
+                <div className="flex items-center gap-2 px-3 py-2 bg-emerald-500/10 border border-emerald-500/20 rounded text-sm" data-testid="text-email-verified">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                  <span className="text-emerald-400 font-mono text-xs">{email}</span>
+                  <span className="text-emerald-500/60 text-xs ml-auto">Verified</span>
+                </div>
+              ) : codeSent ? (
+                <div className="space-y-2">
+                  <p className="text-xs text-muted-foreground">
+                    Code sent to <span className="font-mono text-foreground">{email}</span>
+                  </p>
+                  <div className="flex gap-2">
+                    <Input
+                      id="verificationCode"
+                      data-testid="input-verification-code"
+                      placeholder="6-digit code"
+                      value={verificationCode}
+                      onChange={(e) => {
+                        const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+                        setVerificationCode(v);
+                        if (errors.email) setErrors((prev) => ({ ...prev, email: "" }));
+                      }}
+                      maxLength={6}
+                      className="font-mono tracking-[0.3em] text-center"
+                    />
+                    <Button
+                      type="button"
+                      onClick={handleVerifyCode}
+                      disabled={verificationCode.length !== 6 || isVerifying}
+                      data-testid="button-verify-code"
+                      className="shrink-0"
+                    >
+                      {isVerifying ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verify"}
+                    </Button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { setCodeSent(false); setVerificationCode(""); }}
+                    className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                    data-testid="button-change-email"
+                  >
+                    Change email or resend code
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <Input
+                    id="email"
+                    data-testid="input-email"
+                    type="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (errors.email) setErrors((prev) => ({ ...prev, email: "" }));
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    onClick={handleSendCode}
+                    disabled={!email.trim() || isSendingCode}
+                    data-testid="button-send-code"
+                    variant="outline"
+                    className="shrink-0"
+                  >
+                    {isSendingCode ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send Code"}
+                  </Button>
+                </div>
+              )}
+              {errors.email && (
+                <p className="text-sm text-destructive" data-testid="text-error-email">
+                  {errors.email}
+                </p>
+              )}
+            </div>
+
             <div className="space-y-4">
               <div>
                 <p className="text-sm font-medium mb-1">Social Handles</p>
@@ -163,7 +310,7 @@ export default function OnboardingPage() {
             <Button
               type="submit"
               className="w-full"
-              disabled={isSubmitting}
+              disabled={isSubmitting || !emailVerified}
               data-testid="button-submit-onboarding"
             >
               {isSubmitting ? (

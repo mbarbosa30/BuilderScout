@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import type { Express, RequestHandler } from "express";
 import { db } from "./db";
-import { users, type User } from "@shared/models/auth";
+import { users, emailVerifications, type User } from "@shared/models/auth";
 import { builders, builderPosts, postLikes, postComments, builderProjects, builderNotifications, tokenSnapshots, winners, scouts } from "@shared/schema";
 import { storage } from "./storage";
 import { eq, count, desc, sql, and, or, gte, asc, isNotNull, isNull } from "drizzle-orm";
@@ -596,6 +596,126 @@ export function registerAuthRoutes(app: Express) {
       res.clearCookie("connect.sid");
       res.json({ message: "Logged out" });
     });
+  });
+
+  const emailVerifyLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 3,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many requests, please wait before requesting another code" },
+  });
+
+  app.post("/api/auth/send-verification", emailVerifyLimiter, async (req, res) => {
+    if (!req.session.userId) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+    try {
+      const { email } = req.body;
+      if (!email || typeof email !== "string") {
+        return res.status(400).json({ message: "Email is required" });
+      }
+      const emailStr = email.trim().toLowerCase();
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(emailStr)) {
+        return res.status(400).json({ message: "Invalid email format" });
+      }
+
+      const userId = req.session.userId;
+
+      const [existingWithEmail] = await db.select().from(users)
+        .where(and(eq(users.email, emailStr), sql`${users.id} != ${userId}`));
+      if (existingWithEmail) {
+        return res.status(409).json({ message: "This email is already used by another account" });
+      }
+
+      const [recentCode] = await db.select().from(emailVerifications)
+        .where(and(
+          eq(emailVerifications.userId, userId),
+          gte(emailVerifications.createdAt, new Date(Date.now() - 60 * 1000)),
+          isNull(emailVerifications.usedAt),
+        ));
+      if (recentCode) {
+        return res.status(429).json({ message: "Please wait 60 seconds before requesting another code" });
+      }
+
+      const { randomInt } = await import("crypto");
+      const code = String(randomInt(100000, 1000000));
+      const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+      await db.insert(emailVerifications).values({
+        userId,
+        email: emailStr,
+        code,
+        expiresAt,
+      });
+
+      const { sendVerificationEmail } = await import("./services/email");
+      await sendVerificationEmail(emailStr, code);
+
+      res.json({ message: "Verification code sent", email: emailStr });
+    } catch (error) {
+      console.error("[email-verify] Error sending code:", error);
+      res.status(500).json({ message: "Failed to send verification email" });
+    }
+  });
+
+  const verifyAttempts = new Map<string, { count: number; resetAt: number }>();
+  app.post("/api/auth/verify-email", async (req, res) => {
+    if (!req.session.userId) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+    try {
+      const { code } = req.body;
+      if (!code || typeof code !== "string" || code.length !== 6) {
+        return res.status(400).json({ message: "A 6-digit code is required" });
+      }
+
+      const userId = req.session.userId;
+
+      const now = Date.now();
+      const attempt = verifyAttempts.get(userId);
+      if (attempt && now < attempt.resetAt && attempt.count >= 5) {
+        return res.status(429).json({ message: "Too many attempts. Please request a new code." });
+      }
+      if (!attempt || now >= attempt.resetAt) {
+        verifyAttempts.set(userId, { count: 1, resetAt: now + 10 * 60 * 1000 });
+      } else {
+        attempt.count++;
+      }
+
+      const [verification] = await db.select().from(emailVerifications)
+        .where(and(
+          eq(emailVerifications.userId, userId),
+          eq(emailVerifications.code, code),
+          isNull(emailVerifications.usedAt),
+          gte(emailVerifications.expiresAt, new Date()),
+        ))
+        .orderBy(desc(emailVerifications.createdAt))
+        .limit(1);
+
+      if (!verification) {
+        return res.status(400).json({ message: "Invalid or expired code" });
+      }
+
+      await db.update(emailVerifications)
+        .set({ usedAt: new Date() })
+        .where(eq(emailVerifications.id, verification.id));
+
+      await db.update(users)
+        .set({
+          email: verification.email,
+          emailVerified: true,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, userId));
+
+      verifyAttempts.delete(userId);
+      res.json({ message: "Email verified successfully", email: verification.email });
+    } catch (error) {
+      console.error("[email-verify] Error verifying code:", error);
+      res.status(500).json({ message: "Failed to verify email" });
+    }
   });
 
   let publicStatsCache: { data: any; expiresAt: number } | null = null;

@@ -64,6 +64,7 @@ import {
   Twitter,
   Github,
   Tag,
+  Mail,
 } from "lucide-react";
 
 function InfoTip({ text }: { text: string }) {
@@ -646,6 +647,146 @@ function PipelineIndicator({ status }: { status: PipelineStatus }) {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function EmailVerificationSection() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [email, setEmail] = useState(user?.email || "");
+  const [code, setCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [error, setError] = useState("");
+
+  const verified = user?.emailVerified;
+
+  async function handleSend() {
+    if (!email.trim()) return;
+    setSending(true);
+    setError("");
+    try {
+      const res = await fetch("/api/auth/send-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message);
+      setCodeSent(true);
+      toast({ title: "Code sent", description: `Check ${email.trim()}` });
+    } catch (err: any) {
+      setError(err.message || "Failed to send code");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function handleVerify() {
+    if (code.length !== 6) return;
+    setVerifying(true);
+    setError("");
+    try {
+      const res = await fetch("/api/auth/verify-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message);
+      await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      setChanging(false);
+      setCodeSent(false);
+      setCode("");
+      toast({ title: "Email verified" });
+    } catch (err: any) {
+      setError(err.message || "Failed to verify");
+    } finally {
+      setVerifying(false);
+    }
+  }
+
+  if (verified && !changing) {
+    return (
+      <div data-testid="field-email">
+        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1">
+          <Mail className="h-3 w-3" /> Email
+        </p>
+        <div className="border border-foreground/5 p-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Check className="h-3.5 w-3.5 text-emerald-500" />
+            <span className="text-sm font-mono text-foreground">{user?.email}</span>
+            <span className="text-[10px] text-emerald-500/60 font-mono uppercase">Verified</span>
+          </div>
+          <button
+            onClick={() => { setChanging(true); setEmail(""); setCodeSent(false); setCode(""); }}
+            className="text-[10px] font-mono text-muted-foreground hover:text-foreground transition-colors uppercase tracking-[0.1em]"
+            data-testid="button-change-email"
+          >
+            Change
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div data-testid="field-email">
+      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1">
+        <Mail className="h-3 w-3" /> Email {!verified && <span className="text-amber-500">(required)</span>}
+      </p>
+      {codeSent ? (
+        <div className="border border-foreground/5 p-3 space-y-2">
+          <p className="text-xs text-muted-foreground">Code sent to <span className="font-mono text-foreground">{email}</span></p>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={code}
+              onChange={(e) => { setCode(e.target.value.replace(/\D/g, "").slice(0, 6)); setError(""); }}
+              placeholder="6-digit code"
+              className="flex-1 bg-background border border-foreground/5 px-3 py-2 text-sm font-mono tracking-[0.3em] text-center focus:outline-none focus:border-foreground/30"
+              maxLength={6}
+              data-testid="input-email-code"
+            />
+            <Button size="sm" onClick={handleVerify} disabled={code.length !== 6 || verifying} data-testid="button-verify-email-code">
+              {verifying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Verify"}
+            </Button>
+          </div>
+          <button
+            type="button"
+            onClick={() => { setCodeSent(false); setCode(""); }}
+            className="text-[10px] font-mono text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Change email or resend
+          </button>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => { setEmail(e.target.value); setError(""); }}
+            placeholder="you@example.com"
+            className="flex-1 bg-background border border-foreground/5 px-3 py-2.5 text-sm font-mono focus:outline-none focus:border-foreground/30"
+            data-testid="input-email-address"
+          />
+          <Button size="sm" variant="outline" onClick={handleSend} disabled={!email.trim() || sending} data-testid="button-send-email-code">
+            {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Send Code"}
+          </Button>
+          {changing && (
+            <Button size="sm" variant="ghost" onClick={() => setChanging(false)} data-testid="button-cancel-change-email">
+              Cancel
+            </Button>
+          )}
+        </div>
+      )}
+      {error && <p className="text-xs text-destructive mt-1" data-testid="text-email-error">{error}</p>}
     </div>
   );
 }
@@ -2235,6 +2376,8 @@ export default function BuilderPortal() {
                     </div>
 
                     <div className="space-y-4">
+                      <EmailVerificationSection />
+
                       <div data-testid="field-bio">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5">Bio</p>
                         {profileEditing ? (

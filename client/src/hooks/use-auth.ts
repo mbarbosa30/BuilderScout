@@ -6,6 +6,7 @@ type SafeUser = {
   firstName: string | null;
   lastName: string | null;
   isAdmin: boolean;
+  emailVerified: boolean;
   createdAt: string | null;
   updatedAt: string | null;
   walletAddress: string | null;
