@@ -110,7 +110,7 @@ export const builders = pgTable("builders", {
 }, (table) => [
   index("idx_builders_twitter").on(table.twitterHandle),
   index("idx_builders_wallet").on(table.mainWallet),
-  index("idx_builders_score").on(table.score).where(sql`score IS NOT NULL`),
+  index("idx_builders_score").on(table.score),
 ]);
 
 export const insertBuilderSchema = createInsertSchema(builders).omit({ id: true, discoveredAt: true, updatedAt: true });
