@@ -948,7 +948,7 @@ export default function TalentMarketPage() {
   const { user, isAuthenticated } = useAuth();
   const { isConnected } = useAccount();
   const { toast } = useToast();
-  const { signIn: siweSignIn, isSigning: isSiweSigningIn } = useSiweSignIn();
+  const { signIn: siweSignIn, isSigning: isSiweSigningIn } = useSiweSignIn({ autoSign: true });
   const queryClient = useQueryClient();
   const validTabs = ["market", "positions", "scouts", "ecosystem"] as const;
   type TabId = typeof validTabs[number];

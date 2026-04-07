@@ -2,13 +2,15 @@ import { Switch, Route, Redirect } from "wouter";
 import React, { useState, useEffect, useRef, Suspense, Component } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { WagmiProvider } from "wagmi";
+import { WagmiProvider, useAccount } from "wagmi";
 import { wagmiConfig } from "./lib/web3";
 import { OnchainKitProvider } from "@coinbase/onchainkit";
 import { base } from "wagmi/chains";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/use-auth";
+import { useSiweSignIn } from "@/hooks/use-siwe-sign-in";
+import { useAppKit } from "@reown/appkit/react";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 
@@ -151,6 +153,72 @@ function LazyFallback() {
   );
 }
 
+function AuthGate({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated } = useAuth();
+  const { isConnected } = useAccount();
+  const { signIn, isSigning, error } = useSiweSignIn({ autoSign: true });
+  const { open: openAppKit } = useAppKit();
+
+  if (isAuthenticated) {
+    return <>{children}</>;
+  }
+
+  if (isSigning) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background" data-testid="auth-gate-signing">
+        <div className="flex flex-col items-center gap-4 max-w-sm text-center px-6">
+          <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
+          <p className="font-mono text-sm text-muted-foreground">Signing in...</p>
+          <p className="font-mono text-[10px] text-muted-foreground/50">Please confirm the signature in your wallet</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background" data-testid="auth-gate-prompt">
+      <div className="flex flex-col items-center gap-6 max-w-sm text-center px-6">
+        <div className="rounded-full bg-emerald-400/10 p-4">
+          <Loader2 className="h-10 w-10 text-emerald-400" style={{ animation: "none" }} />
+        </div>
+        <div className="space-y-2">
+          <h1 className="text-xl font-semibold text-foreground font-mono">
+            {isConnected ? "Sign in to continue" : "Connect your wallet"}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {isConnected
+              ? "Sign a message to verify your wallet and access your dashboard."
+              : "Connect your wallet to access your builder dashboard."}
+          </p>
+        </div>
+        {error && (
+          <p className="font-mono text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded px-3 py-2 w-full" data-testid="auth-gate-error">{error}</p>
+        )}
+        {isConnected ? (
+          <button
+            onClick={() => signIn().catch(() => {})}
+            className="px-6 py-2.5 bg-emerald-400 text-black font-mono text-sm font-medium hover:bg-emerald-300 transition-colors cursor-pointer"
+            data-testid="button-auth-sign-in"
+          >
+            Sign In
+          </button>
+        ) : (
+          <button
+            onClick={() => openAppKit()}
+            className="px-6 py-2.5 bg-emerald-400 text-black font-mono text-sm font-medium hover:bg-emerald-300 transition-colors cursor-pointer"
+            data-testid="button-auth-connect"
+          >
+            Connect Wallet
+          </button>
+        )}
+        <a href="/" className="font-mono text-xs text-muted-foreground hover:text-foreground transition-colors" data-testid="link-auth-home">
+          Back to home
+        </a>
+      </div>
+    </div>
+  );
+}
+
 function Router() {
   const { user, isAuthenticated, isLoading } = useAuth();
 
@@ -213,6 +281,9 @@ function Router() {
         <Route path="/analytics"><Redirect to="/market" /></Route>
         <Route path="/market" component={LazyTalentMarket} />
         <Route path="/builder/:id" component={LazyBuilderProfile} />
+        <Route path="/portal">
+          <LazyFallback />
+        </Route>
         <Route path="/admin">
           <LazyFallback />
         </Route>
@@ -300,6 +371,13 @@ function Router() {
       <Route path="/analytics"><Redirect to="/market" /></Route>
       <Route path="/market" component={LazyTalentMarket} />
       <Route path="/builder/:id" component={LazyBuilderProfile} />
+      <Route path="/portal">
+        <AuthGate>
+          <Suspense fallback={<LazyFallback />}>
+            <BuilderPortal />
+          </Suspense>
+        </AuthGate>
+      </Route>
       <Route path="/admin" component={Landing} />
       <Route path="/" component={Landing} />
       <Route component={NotFound} />
