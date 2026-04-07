@@ -1815,6 +1815,19 @@ export default function BuilderPortal() {
                 <>
                   <CampaignStrip />
 
+                  {!user?.emailVerified && (
+                    <section className="border border-amber-500/20 bg-amber-500/[0.02] p-4 sm:p-5" data-testid="section-dashboard-email-verify">
+                      <div className="flex items-start gap-3 mb-3">
+                        <Mail className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                        <div>
+                          <h3 className="font-mono text-xs uppercase tracking-[0.15em] font-medium text-foreground">Verify your email</h3>
+                          <p className="text-[10px] text-muted-foreground/60 mt-1 leading-relaxed">Required to claim campaign SCOUT and update your profile.</p>
+                        </div>
+                      </div>
+                      <EmailVerificationSection />
+                    </section>
+                  )}
+
                   {pipelineStatus && (() => {
                     const hasTalentProfile = pipelineStatus.scored || (profile.score != null && profile.score > 0);
                     const hasBuilderCode = !!profile.builderCode;

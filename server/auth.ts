@@ -678,6 +678,7 @@ export function registerAuthRoutes(app: Express) {
       }
 
       const userId = req.session.userId;
+      const trimmedCode = code.trim();
 
       const now = Date.now();
       const attempt = verifyAttempts.get(userId);
@@ -693,7 +694,7 @@ export function registerAuthRoutes(app: Express) {
       const [verification] = await db.select().from(emailVerifications)
         .where(and(
           eq(emailVerifications.userId, userId),
-          eq(emailVerifications.code, code),
+          eq(emailVerifications.code, trimmedCode),
           isNull(emailVerifications.usedAt),
           gte(emailVerifications.expiresAt, new Date()),
         ))
@@ -701,6 +702,19 @@ export function registerAuthRoutes(app: Express) {
         .limit(1);
 
       if (!verification) {
+        const [anyForUser] = await db.select().from(emailVerifications)
+          .where(eq(emailVerifications.userId, userId))
+          .orderBy(desc(emailVerifications.createdAt))
+          .limit(1);
+        if (!anyForUser) {
+          console.error(`[email-verify] No verification records found for userId=${userId}`);
+        } else {
+          const reasons: string[] = [];
+          if (anyForUser.code !== trimmedCode) reasons.push(`code mismatch (input=${trimmedCode}, stored=${anyForUser.code})`);
+          if (anyForUser.usedAt) reasons.push(`already used at ${anyForUser.usedAt.toISOString()}`);
+          if (anyForUser.expiresAt < new Date()) reasons.push(`expired at ${anyForUser.expiresAt.toISOString()}`);
+          console.error(`[email-verify] Verification failed for userId=${userId}: ${reasons.join(", ") || "unknown reason"}`);
+        }
         return res.status(400).json({ message: "Invalid or expired code" });
       }
 
