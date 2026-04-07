@@ -19,7 +19,7 @@ import {
   BarChart3, Users, Trophy, Wallet, ChevronDown, ChevronUp, ArrowUpDown,
   Flame, Target, ArrowUpRight, ArrowDownRight, Zap,
   Download, Upload, ExternalLink, Clock, CheckCircle2, XCircle, Loader2,
-  Compass, Info,
+  Compass, Info, Mail,
 } from "lucide-react";
 import { useAccount, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
 import { parseUnits, type Address } from "viem";
@@ -1080,6 +1080,10 @@ export default function TalentMarketPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
     },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : "Claim failed";
+      toast({ title: "Claim failed", description: msg, variant: "destructive" });
+    },
   });
 
   const lockMutation = useMutation({
@@ -1292,6 +1296,17 @@ export default function TalentMarketPage() {
             </div>
           )}
         </div>
+        {isAuthenticated && user && !user.emailVerified && (
+          <div className="mb-4 border border-amber-500/20 bg-amber-500/[0.04] p-3 flex items-center justify-between gap-3" data-testid="banner-verify-email">
+            <div className="flex items-center gap-2 min-w-0">
+              <Mail className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+              <span className="font-mono text-xs text-amber-500/80">Verify your email to claim campaign SCOUT</span>
+            </div>
+            <a href="/portal" className="shrink-0 font-mono text-[10px] uppercase tracking-[0.1em] text-amber-500 hover:text-amber-400 transition-colors" data-testid="link-verify-email">
+              Verify Now →
+            </a>
+          </div>
+        )}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
           <StatCard label="Global Pool" value={`${formatNum(overview?.totalScoutLocked || 0)} SCOUT`} icon={Lock} />
           <StatCard label="Active Builders" value={String(overview?.totalBuilders || 0)} icon={Users} />
