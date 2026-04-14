@@ -59,7 +59,10 @@ export function useSiweSignIn(options?: SiweSignInOptions) {
   useEffect(() => {
     if (autoSign && isConnected && !isAuthenticated && address && !isSigning && !attemptedRef.current) {
       attemptedRef.current = true;
-      signIn().catch(() => {});
+      const timer = setTimeout(() => {
+        signIn().catch(() => {});
+      }, 500);
+      return () => clearTimeout(timer);
     }
   }, [autoSign, isConnected, isAuthenticated, address, isSigning, signIn]);
 

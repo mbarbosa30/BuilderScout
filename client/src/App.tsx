@@ -154,18 +154,21 @@ function LazyFallback() {
 }
 
 function AuthGate({ children }: { children: React.ReactNode }) {
-  const { isConnected } = useAccount();
+  const { isConnected, connector } = useAccount();
   const { isAuthenticated } = useAuth();
   const { open: openAppKit } = useAppKit();
   const { signIn, isSigning, error: siweError } = useSiweSignIn();
   const attemptedRef = useRef(false);
 
   useEffect(() => {
-    if (isConnected && !isAuthenticated && !isSigning && !attemptedRef.current) {
+    if (isConnected && connector && !isAuthenticated && !isSigning && !attemptedRef.current) {
       attemptedRef.current = true;
-      signIn().catch(() => {});
+      const timer = setTimeout(() => {
+        signIn().catch(() => {});
+      }, 500);
+      return () => clearTimeout(timer);
     }
-  }, [isConnected, isAuthenticated, isSigning, signIn]);
+  }, [isConnected, connector, isAuthenticated, isSigning, signIn]);
 
   useEffect(() => {
     if (!isConnected) {
