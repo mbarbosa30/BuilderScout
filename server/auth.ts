@@ -52,6 +52,15 @@ const updateSettingsSchema = z.object({
 });
 import { verifyMessage, createPublicClient, http } from "viem";
 import { base } from "viem/chains";
+
+const basePublicClient = createPublicClient({
+  chain: base,
+  transport: http(
+    process.env.ALCHEMY_API_KEY
+      ? `https://base-mainnet.g.alchemy.com/v2/${process.env.ALCHEMY_API_KEY}`
+      : "https://mainnet.base.org"
+  ),
+});
 import * as talent from "./services/talent";
 
 declare module "express-session" {
@@ -298,15 +307,6 @@ export function registerAuthRoutes(app: Express) {
       const origin = `${protocol}://${requestDomain}`;
       const message = `BuilderScout wants you to sign in with your Ethereum account:\n${walletAddress}\n\nSign in to BuilderScout\n\nURI: ${origin}\nVersion: 1\nChain ID: 8453\nNonce: ${nonce}`;
 
-      async function verifyEip1271(addr: `0x${string}`, msg: string, sig: `0x${string}`): Promise<boolean> {
-        const alchemyKey = process.env.ALCHEMY_API_KEY;
-        const rpcUrl = alchemyKey
-          ? `https://base-mainnet.g.alchemy.com/v2/${alchemyKey}`
-          : "https://mainnet.base.org";
-        const client = createPublicClient({ chain: base, transport: http(rpcUrl) });
-        return client.verifyMessage({ address: addr, message: msg, signature: sig });
-      }
-
       const addr = walletAddress as `0x${string}`;
       const sig = signature as `0x${string}`;
       let valid = false;
@@ -320,7 +320,7 @@ export function registerAuthRoutes(app: Express) {
       if (!valid) {
         console.log(`[auth] ECDSA ${ecdsaFailed ? "threw error" : "returned false"} for ${walletAddress}, trying EIP-1271`);
         try {
-          valid = await verifyEip1271(addr, message, sig);
+          valid = await basePublicClient.verifyMessage({ address: addr, message, signature: sig });
         } catch (eip1271Error) {
           console.error(`[auth] EIP-1271 also failed for ${walletAddress}:`, (eip1271Error as Error).message);
         }
