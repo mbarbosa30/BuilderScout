@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { useSiweSignIn } from "@/hooks/use-siwe-sign-in";
 import { PublicNav, PublicFooter } from "@/components/public-nav";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import { Loader2, AlertCircle, Wallet, Flame, Lock, Gift, ArrowRight } from "lucide-react";
 import { useAccount, useDisconnect } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
@@ -88,6 +90,9 @@ interface CampaignConfig {
 
 export function CampaignStrip() {
   const { isAuthenticated, user } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
   const { data: campaign, isLoading, isError } = useQuery<CampaignConfig>({
     queryKey: ["/api/campaign/config"],
     queryFn: async () => {
@@ -109,6 +114,31 @@ export function CampaignStrip() {
   });
 
   const hasClaimed = (balance?.campaignBalance ?? 0) > 0;
+
+  const { data: eligibility, isLoading: eligibilityLoading } = useQuery<{ eligible: boolean; reason: string }>({
+    queryKey: ["/api/campaign/eligibility"],
+    queryFn: async () => {
+      const res = await fetch("/api/campaign/eligibility", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: isAuthenticated && !!user?.emailVerified && campaign?.enabled === true && !hasClaimed,
+    staleTime: 30000,
+  });
+
+  const claimCampaignMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/campaign/claim"),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaign/config"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaign/eligibility"] });
+      toast({ title: "100K SCOUT claimed!", description: "Your campaign SCOUT backing budget is now active." });
+    },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : "Claim failed";
+      toast({ title: "Claim failed", description: msg, variant: "destructive" });
+    },
+  });
 
   if (isLoading || isError || !campaign) return null;
 
@@ -135,9 +165,27 @@ export function CampaignStrip() {
             <a href="/portal" className="hover:text-muted-foreground/70 transition-colors">
               Free 100K $SCOUT — <span className="underline">Verify email to claim</span>
             </a>
+          ) : isAuthenticated && eligibility?.reason === "no_talent_profile" ? (
+            <a href="https://passport.talentprotocol.com" target="_blank" rel="noopener noreferrer" className="hover:text-muted-foreground/70 transition-colors">
+              Free 100K $SCOUT — <span className="underline">Get Talent Passport</span>
+            </a>
+          ) : isAuthenticated && (eligibility?.reason === "wallet_already_claimed") ? (
+            <span>100K SCOUT — wallet already used for another account</span>
+          ) : isAuthenticated && (eligibility?.reason === "campaign_ended") ? (
+            <span>SCOUT campaign allocation fully distributed</span>
+          ) : isAuthenticated && eligibility?.eligible ? (
+            <button
+              onClick={() => claimCampaignMutation.mutate()}
+              disabled={claimCampaignMutation.isPending}
+              className="hover:text-muted-foreground/70 transition-colors disabled:opacity-60"
+            >
+              {claimCampaignMutation.isPending ? "Claiming 100K SCOUT..." : <>Free 100K $SCOUT — <span className="underline">Claim Now</span></>}
+            </button>
+          ) : isAuthenticated && eligibilityLoading ? (
+            <span>Free 100K $SCOUT — checking eligibility...</span>
           ) : (
             <a href="/market" className="hover:text-muted-foreground/70 transition-colors">
-              Free 100K $SCOUT — Connect wallet to claim
+              Free 100K $SCOUT — <span className="underline">Connect wallet to claim</span>
             </a>
           )}
         </div>
@@ -179,6 +227,41 @@ export function CampaignStrip() {
             >
               Verify Email <ArrowRight className="h-3 w-3" />
             </a>
+          ) : isAuthenticated && eligibility?.reason === "no_talent_profile" ? (
+            <a
+              href="https://passport.talentprotocol.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 shrink-0 font-mono text-xs font-medium text-emerald-500 hover:text-emerald-400 transition-colors uppercase tracking-[0.1em] cursor-pointer"
+              data-testid="button-campaign-cta"
+            >
+              Get Passport <ArrowRight className="h-3 w-3" />
+            </a>
+          ) : isAuthenticated && eligibility?.reason === "wallet_already_claimed" ? (
+            <span className="inline-flex items-center shrink-0 font-mono text-xs text-muted-foreground/40 uppercase tracking-[0.1em]" data-testid="button-campaign-cta">
+              Wallet already used
+            </span>
+          ) : isAuthenticated && eligibility?.reason === "campaign_ended" ? (
+            <span className="inline-flex items-center shrink-0 font-mono text-xs text-muted-foreground/40 uppercase tracking-[0.1em]" data-testid="button-campaign-cta">
+              Fully distributed
+            </span>
+          ) : isAuthenticated && eligibility?.eligible ? (
+            <button
+              onClick={() => claimCampaignMutation.mutate()}
+              disabled={claimCampaignMutation.isPending}
+              className="inline-flex items-center gap-1.5 shrink-0 font-mono text-xs font-medium text-emerald-500 hover:text-emerald-400 transition-colors uppercase tracking-[0.1em] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              data-testid="button-campaign-cta"
+            >
+              {claimCampaignMutation.isPending ? (
+                <><Loader2 className="h-3 w-3 animate-spin" /> Claiming...</>
+              ) : (
+                <>Claim Now <ArrowRight className="h-3 w-3" /></>
+              )}
+            </button>
+          ) : isAuthenticated && eligibilityLoading ? (
+            <span className="inline-flex items-center gap-1.5 shrink-0 font-mono text-xs text-muted-foreground/40 uppercase tracking-[0.1em]" data-testid="button-campaign-cta">
+              <Loader2 className="h-3 w-3 animate-spin" /> Checking...
+            </span>
           ) : (
             <a
               href="/market"

@@ -19,7 +19,7 @@ import {
   BarChart3, Users, Trophy, Wallet, ChevronDown, ChevronUp, ArrowUpDown,
   Flame, Target, ArrowUpRight, ArrowDownRight, Zap,
   Download, Upload, ExternalLink, Clock, CheckCircle2, XCircle, Loader2,
-  Compass, Info, Mail,
+  Compass, Info, Mail, Gift, ArrowRight,
 } from "lucide-react";
 import { useAccount, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
 import { parseUnits, type Address } from "viem";
@@ -1075,6 +1075,31 @@ export default function TalentMarketPage() {
     refetchInterval: 30000,
   });
 
+  const { data: campaignEligibility, isLoading: campaignEligibilityLoading } = useQuery<{ eligible: boolean; reason: string }>({
+    queryKey: ["/api/campaign/eligibility"],
+    queryFn: async () => {
+      const res = await fetch("/api/campaign/eligibility", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    enabled: isAuthenticated && !!user?.emailVerified && (balance?.campaignBalance ?? 0) === 0,
+    staleTime: 30000,
+  });
+
+  const claimCampaignMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/campaign/claim"),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaign/config"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/campaign/eligibility"] });
+      toast({ title: "100K SCOUT claimed!", description: "Your campaign SCOUT backing budget is now active. Start backing builders!" });
+    },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : "Claim failed";
+      toast({ title: "Claim failed", description: msg, variant: "destructive" });
+    },
+  });
+
   const claimMutation = useMutation({
     mutationFn: () => apiRequest("POST", "/api/market/claim"),
     onSuccess: () => {
@@ -1305,6 +1330,61 @@ export default function TalentMarketPage() {
             <a href="/portal" className="shrink-0 font-mono text-[10px] uppercase tracking-[0.1em] text-amber-500 hover:text-amber-400 transition-colors" data-testid="link-verify-email">
               Verify Now →
             </a>
+          </div>
+        )}
+        {isAuthenticated && user?.emailVerified && (balance?.campaignBalance ?? 0) === 0 && campaignEligibilityLoading && (
+          <div className="mb-4 border border-foreground/10 bg-foreground/[0.02] p-3 flex items-center gap-2" data-testid="banner-campaign-loading">
+            <Loader2 className="h-3.5 w-3.5 text-muted-foreground/40 shrink-0 animate-spin" />
+            <span className="font-mono text-xs text-muted-foreground/40">Checking campaign eligibility...</span>
+          </div>
+        )}
+        {isAuthenticated && user?.emailVerified && (balance?.campaignBalance ?? 0) === 0 && campaignEligibility?.eligible && (
+          <div className="mb-4 border border-emerald-500/20 bg-emerald-500/[0.04] p-3 flex items-center justify-between gap-3" data-testid="banner-campaign-claim">
+            <div className="flex items-center gap-2 min-w-0">
+              <Gift className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+              <span className="font-mono text-xs text-emerald-500/80">You are eligible for 100K SCOUT backing budget — claim it now and start backing builders!</span>
+            </div>
+            <button
+              onClick={() => claimCampaignMutation.mutate()}
+              disabled={claimCampaignMutation.isPending}
+              className="shrink-0 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-500 hover:text-emerald-400 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              data-testid="button-campaign-claim"
+            >
+              {claimCampaignMutation.isPending ? (
+                <><Loader2 className="h-3 w-3 animate-spin" /> Claiming...</>
+              ) : (
+                <>Claim 100K SCOUT <ArrowRight className="h-3 w-3" /></>
+              )}
+            </button>
+          </div>
+        )}
+        {isAuthenticated && user?.emailVerified && (balance?.campaignBalance ?? 0) === 0 && campaignEligibility?.reason === "no_talent_profile" && (
+          <div className="mb-4 border border-foreground/10 bg-foreground/[0.02] p-3 flex items-center justify-between gap-3" data-testid="banner-campaign-no-passport">
+            <div className="flex items-center gap-2 min-w-0">
+              <Gift className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
+              <span className="font-mono text-xs text-muted-foreground/60">Create a Talent Protocol passport to claim 100K SCOUT backing budget</span>
+            </div>
+            <a
+              href="https://passport.talentprotocol.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 hover:text-muted-foreground transition-colors"
+              data-testid="link-campaign-passport"
+            >
+              Get Passport →
+            </a>
+          </div>
+        )}
+        {isAuthenticated && user?.emailVerified && (balance?.campaignBalance ?? 0) === 0 && campaignEligibility?.reason === "wallet_already_claimed" && (
+          <div className="mb-4 border border-foreground/10 bg-foreground/[0.02] p-3 flex items-center gap-2" data-testid="banner-campaign-wallet-claimed">
+            <Gift className="h-3.5 w-3.5 text-muted-foreground/40 shrink-0" />
+            <span className="font-mono text-xs text-muted-foreground/50">This wallet address has already been used to claim campaign SCOUT on another account.</span>
+          </div>
+        )}
+        {isAuthenticated && user?.emailVerified && (balance?.campaignBalance ?? 0) === 0 && campaignEligibility?.reason === "campaign_ended" && (
+          <div className="mb-4 border border-foreground/10 bg-foreground/[0.02] p-3 flex items-center gap-2" data-testid="banner-campaign-ended">
+            <Gift className="h-3.5 w-3.5 text-muted-foreground/40 shrink-0" />
+            <span className="font-mono text-xs text-muted-foreground/50">The SCOUT campaign allocation has been fully distributed.</span>
           </div>
         )}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
