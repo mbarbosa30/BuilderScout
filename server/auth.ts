@@ -135,7 +135,7 @@ export function setupAuth(app: Express) {
   let sessionSecret = process.env.SESSION_SECRET;
   if (!sessionSecret) {
     if (process.env.NODE_ENV === "production") {
-      console.error("[auth] WARNING: SESSION_SECRET not set in production — sessions will not persist across restarts!");
+      throw new Error("[auth] FATAL: SESSION_SECRET is not set. Sessions cannot persist across restarts in production. Set SESSION_SECRET as an environment secret.");
     }
     sessionSecret = require("crypto").randomBytes(32).toString("hex");
   }
