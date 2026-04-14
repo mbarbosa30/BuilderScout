@@ -298,58 +298,37 @@ export function registerAuthRoutes(app: Express) {
       const origin = `${protocol}://${requestDomain}`;
       const message = `BuilderScout wants you to sign in with your Ethereum account:\n${walletAddress}\n\nSign in to BuilderScout\n\nURI: ${origin}\nVersion: 1\nChain ID: 8453\nNonce: ${nonce}`;
 
+      async function verifyEip1271(addr: `0x${string}`, msg: string, sig: `0x${string}`): Promise<boolean> {
+        const alchemyKey = process.env.ALCHEMY_API_KEY;
+        const rpcUrl = alchemyKey
+          ? `https://base-mainnet.g.alchemy.com/v2/${alchemyKey}`
+          : "https://mainnet.base.org";
+        const client = createPublicClient({ chain: base, transport: http(rpcUrl) });
+        return client.verifyMessage({ address: addr, message: msg, signature: sig });
+      }
+
+      const addr = walletAddress as `0x${string}`;
+      const sig = signature as `0x${string}`;
       let valid = false;
+      let ecdsaFailed = false;
       try {
-        valid = await verifyMessage({
-          address: walletAddress as `0x${string}`,
-          message,
-          signature: signature as `0x${string}`,
-        });
-      } catch (ecdsaError) {
-        console.log(`[auth] ECDSA verification failed for ${walletAddress}, trying EIP-1271 smart wallet verification`);
+        valid = await verifyMessage({ address: addr, message, signature: sig });
+      } catch {
+        ecdsaFailed = true;
+      }
+
+      if (!valid) {
+        console.log(`[auth] ECDSA ${ecdsaFailed ? "threw error" : "returned false"} for ${walletAddress}, trying EIP-1271`);
         try {
-          const alchemyKey = process.env.ALCHEMY_API_KEY;
-          const rpcUrl = alchemyKey
-            ? `https://base-mainnet.g.alchemy.com/v2/${alchemyKey}`
-            : "https://mainnet.base.org";
-          const publicClient = createPublicClient({
-            chain: base,
-            transport: http(rpcUrl),
-          });
-          valid = await publicClient.verifyMessage({
-            address: walletAddress as `0x${string}`,
-            message,
-            signature: signature as `0x${string}`,
-          });
+          valid = await verifyEip1271(addr, message, sig);
         } catch (eip1271Error) {
-          console.error(`[auth] Both ECDSA and EIP-1271 verification failed for ${walletAddress}:`, (eip1271Error as Error).message);
-          return res.status(401).json({ message: "Invalid signature" });
+          console.error(`[auth] EIP-1271 also failed for ${walletAddress}:`, (eip1271Error as Error).message);
         }
       }
 
       if (!valid) {
-        console.log(`[auth] ECDSA returned valid=false for ${walletAddress}, trying EIP-1271 smart wallet verification`);
-        try {
-          const alchemyKey = process.env.ALCHEMY_API_KEY;
-          const rpcUrl = alchemyKey
-            ? `https://base-mainnet.g.alchemy.com/v2/${alchemyKey}`
-            : "https://mainnet.base.org";
-          const client = createPublicClient({
-            chain: base,
-            transport: http(rpcUrl),
-          });
-          valid = await client.verifyMessage({
-            address: walletAddress as `0x${string}`,
-            message,
-            signature: signature as `0x${string}`,
-          });
-        } catch (eip1271Error) {
-          console.error(`[auth] EIP-1271 fallback also failed for ${walletAddress}:`, (eip1271Error as Error).message);
-        }
-        if (!valid) {
-          console.error(`[auth] All signature verification methods failed for ${walletAddress}`);
-          return res.status(401).json({ message: "Invalid signature" });
-        }
+        console.error(`[auth] All signature verification methods failed for ${walletAddress}`);
+        return res.status(401).json({ message: "Invalid signature" });
       }
 
       delete req.session.walletNonce;
