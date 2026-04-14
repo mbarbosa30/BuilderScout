@@ -50,7 +50,8 @@ const updateSettingsSchema = z.object({
   displayScore: z.boolean().optional(),
   bankrConfirmed: z.boolean().optional(),
 });
-import { verifyMessage } from "viem";
+import { verifyMessage, createPublicClient, http } from "viem";
+import { base } from "viem/chains";
 import * as talent from "./services/talent";
 
 declare module "express-session" {
@@ -131,7 +132,13 @@ export function setupAuth(app: Express) {
     tableName: "sessions",
   });
 
-  const sessionSecret = process.env.SESSION_SECRET || require("crypto").randomBytes(32).toString("hex");
+  let sessionSecret = process.env.SESSION_SECRET;
+  if (!sessionSecret) {
+    if (process.env.NODE_ENV === "production") {
+      console.error("[auth] WARNING: SESSION_SECRET not set in production — sessions will not persist across restarts!");
+    }
+    sessionSecret = require("crypto").randomBytes(32).toString("hex");
+  }
   app.use(
     session({
       secret: sessionSecret,
@@ -298,12 +305,30 @@ export function registerAuthRoutes(app: Express) {
           message,
           signature: signature as `0x${string}`,
         });
-      } catch (e) {
-        console.error("Signature verification error:", e);
-        return res.status(401).json({ message: "Invalid signature" });
+      } catch (ecdsaError) {
+        console.log(`[auth] ECDSA verification failed for ${walletAddress}, trying EIP-1271 smart wallet verification`);
+        try {
+          const alchemyKey = process.env.ALCHEMY_API_KEY;
+          const rpcUrl = alchemyKey
+            ? `https://base-mainnet.g.alchemy.com/v2/${alchemyKey}`
+            : "https://mainnet.base.org";
+          const publicClient = createPublicClient({
+            chain: base,
+            transport: http(rpcUrl),
+          });
+          valid = await publicClient.verifyMessage({
+            address: walletAddress as `0x${string}`,
+            message,
+            signature: signature as `0x${string}`,
+          });
+        } catch (eip1271Error) {
+          console.error(`[auth] Both ECDSA and EIP-1271 verification failed for ${walletAddress}:`, (eip1271Error as Error).message);
+          return res.status(401).json({ message: "Invalid signature" });
+        }
       }
 
       if (!valid) {
+        console.error(`[auth] Signature valid=false for ${walletAddress}`);
         return res.status(401).json({ message: "Invalid signature" });
       }
 
