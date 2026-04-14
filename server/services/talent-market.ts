@@ -420,7 +420,10 @@ export async function lockScout(userId: string, builderId: number, amount: numbe
   return await db.transaction(async (tx) => {
     const [bal] = await tx.select().from(scoutBalances).where(eq(scoutBalances.userId, userId)).for("update");
     if (!bal) throw new Error("No balance record. Claim initial balance first.");
-    if (bal.balance < amount) throw new Error("Insufficient SCOUT balance");
+    if (bal.balance < amount) {
+      console.log(`[lock] Insufficient balance: userId=${userId}, balance=${bal.balance}, amount=${amount}, builderId=${builderId}`);
+      throw new Error("Insufficient SCOUT balance");
+    }
 
     const allStats = await tx.select().from(builderMarketStats).orderBy(asc(builderMarketStats.id)).for("update");
 

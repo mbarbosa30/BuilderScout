@@ -3003,6 +3003,7 @@ export async function registerRoutes(
       const parsed = lockSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
       const userId = req.session.userId!;
+      console.log(`[lock-route] userId=${userId}, builderId=${parsed.data.builderId}, amount=${parsed.data.amount}`);
       const result = await talentMarket.lockScout(userId, parsed.data.builderId, parsed.data.amount);
       res.json(result);
     } catch (err: unknown) {
