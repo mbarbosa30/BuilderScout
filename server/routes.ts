@@ -832,7 +832,7 @@ export async function registerRoutes(
       const builder = await storage.getBuilderById(id);
       if (!builder) return res.status(404).json({ error: "Builder not found" });
 
-      const { builderCode } = req.body;
+      const { builderCode, codeWallet } = req.body;
       if (!builderCode || typeof builderCode !== "string") {
         return res.status(400).json({ error: "builderCode is required" });
       }
@@ -840,7 +840,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Builder code must start with 'bc_'" });
       }
 
-      const updated = await storage.updateBuilderCode(id, builderCode);
+      const updated = await storage.updateBuilderCode(id, builderCode, codeWallet);
 
       if (builder.twitterHandle) {
         const allWinners = await storage.getWinners();

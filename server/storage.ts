@@ -63,7 +63,7 @@ export interface IStorage {
   updateBuilderTraction(id: number, traction: any): Promise<Builder | undefined>;
   updateBuilderCredentials(id: number, credentials: any): Promise<Builder | undefined>;
   getBuilderByWallet(wallet: string): Promise<Builder | undefined>;
-  updateBuilderCode(id: number, builderCode: string): Promise<Builder | undefined>;
+  updateBuilderCode(id: number, builderCode: string, codeWallet?: string): Promise<Builder | undefined>;
   updateBuilderWalletVerified(id: number, wallet: string, verified: boolean): Promise<Builder | undefined>;
   getBuilderCodeForToken(tokenAddress: string): Promise<{ builderCode: string | null; builderName: string | null; twitterHandle: string | null } | null>;
 
@@ -337,9 +337,11 @@ export class DatabaseStorage implements IStorage {
     return foundUpper;
   }
 
-  async updateBuilderCode(id: number, builderCode: string): Promise<Builder | undefined> {
+  async updateBuilderCode(id: number, builderCode: string, codeWallet?: string): Promise<Builder | undefined> {
+    const updates: Record<string, any> = { builderCode, updatedAt: new Date() };
+    if (codeWallet) updates.codeWallet = codeWallet;
     const [updated] = await db.update(builders)
-      .set({ builderCode, updatedAt: new Date() })
+      .set(updates)
       .where(eq(builders.id, id))
       .returning();
     return updated;
