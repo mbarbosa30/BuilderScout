@@ -95,6 +95,23 @@ app.use((req, res, next) => {
     }
   }
 
+  // One-time fix: Ruben Dinis builder code (id=1085) — wrong wallet was used
+  try {
+    const { builders } = await import("@shared/schema");
+    const { eq } = await import("drizzle-orm");
+    const [ruben] = await db.select({ id: builders.id, builderCode: builders.builderCode }).from(builders).where(eq(builders.id, 1085));
+    if (ruben && ruben.builderCode === "bc_bdcbd0c0") {
+      await db.update(builders).set({
+        builderCode: "bc_c8b74c37",
+        codeWallet: "0xc8b74c37bd25e6ca8cb6ddf2e01058c45d341182",
+        updatedAt: new Date(),
+      }).where(eq(builders.id, 1085));
+      log("Fixed Ruben Dinis builder code: bc_bdcbd0c0 → bc_c8b74c37", "data-fix");
+    }
+  } catch (e) {
+    log(`Data fix skipped: ${e instanceof Error ? e.message : e}`, "data-fix");
+  }
+
   setupAuth(app);
   registerAuthRoutes(app);
   await registerRoutes(httpServer, app);
