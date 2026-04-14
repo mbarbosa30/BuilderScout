@@ -1497,7 +1497,7 @@ export default function BuilderPortal() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/builder/profile"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
       setShowCodeWalletInput(false);
       setCodeWalletInput("");
     },
@@ -2191,12 +2191,39 @@ export default function BuilderPortal() {
                         )}
                       </div>
                     ) : (
-                      <div className="mt-3 border border-foreground/5 bg-foreground/[0.02] p-3" data-testid="info-no-builder-code">
+                      <div className="mt-3 border border-amber-500/20 bg-amber-500/5 p-4 space-y-3" data-testid="info-no-builder-code">
+                        <p className="text-xs text-amber-400 font-medium">Builder code required</p>
                         <p className="text-xs text-muted-foreground">
-                          Your builder code is auto-generated when you connect a wallet linked to a{" "}
-                          <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors" data-testid="link-talent-no-code">Talent Protocol</a>{" "}
-                          profile. It enables onchain fee attribution for every trade involving your tokens.
+                          A builder code is required to be listed as a builder and enables onchain fee attribution for every trade involving your tokens. Create one by entering your wallet address below.
                         </p>
+                        <div className="space-y-2">
+                          <p className="text-[10px] text-muted-foreground/60 uppercase tracking-[0.1em] font-mono">Enter wallet address to generate your code:</p>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={codeWalletInput}
+                              onChange={(e) => setCodeWalletInput(e.target.value)}
+                              placeholder="0x..."
+                              className="flex-1 font-mono text-xs bg-muted border border-foreground/5 px-3 py-1.5 focus:outline-none focus:border-foreground"
+                              data-testid="input-code-wallet-create"
+                            />
+                          </div>
+                          {updateBuilderCodeMutation.isError && (
+                            <p className="text-[10px] text-red-500">{updateBuilderCodeMutation.error?.message}</p>
+                          )}
+                          <button
+                            onClick={() => {
+                              if (codeWalletInput.trim()) {
+                                updateBuilderCodeMutation.mutate(codeWalletInput.trim());
+                              }
+                            }}
+                            disabled={!codeWalletInput.trim() || updateBuilderCodeMutation.isPending}
+                            className="font-mono text-[10px] uppercase tracking-[0.1em] border border-emerald-500/30 text-emerald-500 px-3 py-1 hover:bg-emerald-500/10 disabled:opacity-50 transition-all"
+                            data-testid="button-create-code"
+                          >
+                            {updateBuilderCodeMutation.isPending ? "Creating..." : "Create builder code"}
+                          </button>
+                        </div>
                       </div>
                     )}
                   </section>

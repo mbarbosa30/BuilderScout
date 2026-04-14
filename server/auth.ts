@@ -342,13 +342,6 @@ export function registerAuthRoutes(app: Express) {
         .where(eq(users.walletAddress, normalizedWallet));
 
       if (existingUser) {
-        if (existingUser.builderId) {
-          const [bldr] = await db.select().from(builders).where(eq(builders.id, existingUser.builderId));
-          if (bldr && !bldr.builderCode && bldr.talentId && !bldr.talentId.startsWith("wallet_")) {
-            const code = await generateBuilderCode(normalizedWallet);
-            await db.update(builders).set({ builderCode: code, codeWallet: normalizedWallet, updatedAt: new Date() }).where(eq(builders.id, bldr.id));
-          }
-        }
         const responseData = await safeUserWithBuilder(existingUser);
         return new Promise<void>((resolve, reject) => {
           req.session.regenerate((err) => {
@@ -465,7 +458,6 @@ export function registerAuthRoutes(app: Express) {
             }
           } catch {}
 
-          const autoCode = await generateBuilderCode(normalizedWallet);
           const [newBuilder] = await db
             .insert(builders)
             .values({
@@ -477,8 +469,6 @@ export function registerAuthRoutes(app: Express) {
               mainWallet: normalizedWallet,
               humanCheckmark: humanVerified,
               walletVerified: true,
-              builderCode: autoCode,
-              codeWallet: normalizedWallet,
               tags: talentProfile.tags || [],
               mainRole: talentProfile.mainRole,
               rankPosition: talentProfile.rankPosition,
@@ -508,10 +498,6 @@ export function registerAuthRoutes(app: Express) {
         const updates: Record<string, any> = {};
         if (!builder.walletVerified) {
           updates.walletVerified = true;
-        }
-        if (!builder.builderCode && builder.talentId && !builder.talentId.startsWith("wallet_")) {
-          updates.builderCode = await generateBuilderCode(normalizedWallet);
-          updates.codeWallet = normalizedWallet;
         }
         if (Object.keys(updates).length > 0) {
           updates.updatedAt = new Date();
@@ -1410,12 +1396,8 @@ function registerBuilderRoutes(app: Express) {
         }
       } catch {}
 
-      let builderCode = builder.builderCode;
-      let codeWallet = builder.codeWallet;
-      if (!builderCode && walletForLookup) {
-        builderCode = await generateBuilderCode(walletForLookup);
-        codeWallet = walletForLookup;
-      }
+      const builderCode = builder.builderCode;
+      const codeWallet = builder.codeWallet;
 
       const finalCredentials = updateFields.credentials
         ? updateFields.credentials
@@ -1971,10 +1953,21 @@ Keep responses under 300 words. Focus on actionable next steps.`;
 
       const normalizedWallet = wallet.toLowerCase();
 
-      const [builder] = await db.select({ builderCode: builders.builderCode }).from(builders).where(eq(builders.id, user.builderId));
-      const oldCode = builder?.builderCode;
+      const [builder] = await db.select({ builderCode: builders.builderCode, codeWallet: builders.codeWallet }).from(builders).where(eq(builders.id, user.builderId));
 
-      const newCode = await generateBuilderCode(normalizedWallet);
+      if (builder?.builderCode && builder.codeWallet === normalizedWallet) {
+        return res.json({ builderCode: builder.builderCode, codeWallet: normalizedWallet });
+      }
+
+      const [existingWithCode] = await db.select({ builderCode: builders.builderCode, id: builders.id })
+        .from(builders)
+        .where(eq(builders.codeWallet, normalizedWallet));
+      if (existingWithCode?.builderCode && existingWithCode.id !== user.builderId) {
+        return res.status(409).json({ message: "This wallet is already linked to another builder's code" });
+      }
+
+      const oldCode = builder?.builderCode;
+      const newCode = existingWithCode?.builderCode || await generateBuilderCode(normalizedWallet);
 
       await db.update(builders).set({
         builderCode: newCode,
@@ -1982,7 +1975,7 @@ Keep responses under 300 words. Focus on actionable next steps.`;
         updatedAt: new Date(),
       }).where(eq(builders.id, user.builderId));
 
-      if (oldCode) {
+      if (oldCode && oldCode !== newCode) {
         await db.update(winners).set({
           builderCode: newCode,
         }).where(eq(winners.builderCode, oldCode));
