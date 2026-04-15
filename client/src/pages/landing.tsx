@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { usePageMeta } from "@/hooks/use-page-meta";
+import { smoothPath } from "@/lib/dashboard-utils";
 import { useSiweSignIn } from "@/hooks/use-siwe-sign-in";
 import { PublicNav, PublicFooter } from "@/components/public-nav";
 import { apiRequest } from "@/lib/queryClient";
@@ -63,7 +64,7 @@ function MiniSparkline({ data, color = "#10b981" }: { data: number[]; color?: st
   }).join(" ");
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="inline-block">
-      <polyline points={points} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+      <path d={smoothPath(points)} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
     </svg>
   );
 }

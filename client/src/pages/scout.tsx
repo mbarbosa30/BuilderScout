@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { formatPrice } from "@/lib/utils";
+import { smoothPath, smoothFillPath } from "@/lib/dashboard-utils";
 
 const ETH_TOKEN: Token = {
   address: "",
@@ -348,9 +349,9 @@ function MiniChart({ data, dataKey, color = "currentColor", height = 48, bands }
     const lowerPoints = bands.map((b, i) => `${(i / (bands.length - 1)) * w},${toY(b.lower)}`).join(" ");
     bandPolylines = (
       <>
-        <polyline points={smaPoints} fill="none" stroke="#94a3b8" strokeWidth="1.5" strokeLinejoin="round" opacity="0.5" />
-        <polyline points={upperPoints} fill="none" stroke="#94a3b8" strokeWidth="1" strokeLinejoin="round" strokeDasharray="4,3" opacity="0.3" />
-        <polyline points={lowerPoints} fill="none" stroke="#94a3b8" strokeWidth="1" strokeLinejoin="round" strokeDasharray="4,3" opacity="0.3" />
+        <path d={smoothPath(smaPoints)} fill="none" stroke="#94a3b8" strokeWidth="1.5" strokeLinejoin="round" opacity="0.5" />
+        <path d={smoothPath(upperPoints)} fill="none" stroke="#94a3b8" strokeWidth="1" strokeLinejoin="round" strokeDasharray="4,3" opacity="0.3" />
+        <path d={smoothPath(lowerPoints)} fill="none" stroke="#94a3b8" strokeWidth="1" strokeLinejoin="round" strokeDasharray="4,3" opacity="0.3" />
       </>
     );
   }
@@ -372,10 +373,10 @@ function MiniChart({ data, dataKey, color = "currentColor", height = 48, bands }
             <stop offset="100%" stopColor={trending ? "#16a34a" : "#dc2626"} stopOpacity="0" />
           </linearGradient>
         </defs>
-        <polygon points={areaPoints} fill={`url(#${gradientId})`} />
+        <path d={smoothFillPath(points, height)} fill={`url(#${gradientId})`} />
         {bandPolylines}
-        <polyline
-          points={points}
+        <path
+          d={smoothPath(points)}
           fill="none"
           stroke={lineColor}
           strokeWidth="2"
@@ -448,8 +449,8 @@ function LiquidityFlowChart({ data, height = 64 }: { data: LiquidityFlowPoint[];
         <polygon points={aboveArea} fill="url(#lf-green)" />
         <polygon points={belowArea} fill="url(#lf-red)" />
         <line x1={0} y1={midY} x2={w} y2={midY} stroke="#94a3b8" strokeWidth="0.5" opacity="0.3" />
-        <polyline
-          points={allCoords.map(c => `${c.x},${c.y}`).join(" ")}
+        <path
+          d={smoothPath(allCoords.map(c => `${c.x},${c.y}`).join(" "))}
           fill="none"
           stroke={netFlow >= 0 ? "#16a34a" : "#dc2626"}
           strokeWidth="1.5"
@@ -1069,8 +1070,8 @@ export default function ScoutPage() {
                         <stop offset="100%" stopColor="#16a34a" stopOpacity="0.05" />
                       </linearGradient>
                     </defs>
-                    <polygon points={areaPoints} fill={`url(#${feeGradientId})`} />
-                    <polyline points={points} fill="none" stroke="#16a34a" strokeWidth="1.5" strokeLinejoin="round" />
+                    <path d={smoothFillPath(points, h)} fill={`url(#${feeGradientId})`} />
+                    <path d={smoothPath(points)} fill="none" stroke="#16a34a" strokeWidth="1.5" strokeLinejoin="round" />
                   </svg>
                 </div>
               );

@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useAccount } from "wagmi";
 import { apiRequest } from "@/lib/queryClient";
 import { formatPrice } from "@/lib/utils";
+import { smoothPath, smoothFillPath } from "@/lib/dashboard-utils";
 import { PublicNav } from "@/components/public-nav";
 import { CampaignStrip } from "@/pages/landing";
 import { Button } from "@/components/ui/button";
@@ -510,8 +511,8 @@ function SparklineChart({ data, height = 60 }: { data: TokenHistoryPoint[]; heig
   const color = trend ? "rgb(34,197,94)" : "rgb(239,68,68)";
   return (
     <svg viewBox={`0 0 ${w} ${height}`} className="w-full" preserveAspectRatio="none" data-testid="chart-sparkline">
-      <polyline fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" points={points.join(" ")} />
-      <polyline fill={trend ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.1)"} stroke="none" points={`0,${height} ${points.join(" ")} ${w},${height}`} />
+      <path d={smoothPath(points.join(" "))} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
+      <path d={smoothFillPath(points.join(" "), height, 0, w)} fill={trend ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.1)"} />
     </svg>
   );
 }
@@ -537,8 +538,8 @@ function FeeAreaChart({ data, dataKey, color, label }: { data: FeeHistoryDay[]; 
   return (
     <div data-testid={`chart-${dataKey}`}>
       <svg viewBox={`0 0 ${w} ${h}`} className="w-full" preserveAspectRatio="none">
-        <polyline fill={color.replace("rgb", "rgba").replace(")", ",0.1)")} stroke="none" points={fillPoints} />
-        <polyline fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" points={points.join(" ")} />
+        <path d={smoothFillPath(points.join(" "), h - pad, pad, pad + chartW)} fill={color.replace("rgb", "rgba").replace(")", ",0.1)")} />
+        <path d={smoothPath(points.join(" "))} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
       </svg>
       <div className="flex justify-between mt-1">
         <span className="font-mono text-[9px] text-muted-foreground">{data[0]?.date?.slice(5)}</span>
@@ -561,8 +562,8 @@ function MiniSparkline({ data, color }: { data: number[]; color: string }) {
   });
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-full" preserveAspectRatio="none" data-testid="chart-mini-sparkline">
-      <polyline fill={color.replace("rgb", "rgba").replace(")", ",0.08)")} stroke="none" points={`0,${h} ${points.join(" ")} ${w},${h}`} />
-      <polyline fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" points={points.join(" ")} />
+      <path d={smoothFillPath(points.join(" "), h, 0, w)} fill={color.replace("rgb", "rgba").replace(")", ",0.08)")} />
+      <path d={smoothPath(points.join(" "))} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -944,8 +945,8 @@ export default function BuilderPortal() {
       .join(" ");
     return (
       <svg width={width} height={height} className="inline-block" data-testid={`sparkline-7d-${builderId}`}>
-        <polyline
-          points={points}
+        <path
+          d={smoothPath(points)}
           fill="none"
           stroke={isUp ? "#10b981" : "#f87171"}
           strokeWidth="1.5"
@@ -3297,7 +3298,7 @@ export default function BuilderPortal() {
                                 <span className="font-mono text-xs font-medium">{values[values.length - 1]?.toLocaleString()}</span>
                               </div>
                               <svg width="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="w-full">
-                                <polyline points={svgPoints} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                                <path d={smoothPath(svgPoints)} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                               </svg>
                             </div>
                           );

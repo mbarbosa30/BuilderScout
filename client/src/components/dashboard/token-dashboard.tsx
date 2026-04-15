@@ -10,6 +10,7 @@ import {
   BarChart3, Coins, Copy, MoreVertical, Pencil, Trash2, ArrowUpRight,
 } from "lucide-react";
 import { formatUsd, formatPrice } from "@/lib/utils";
+import { smoothPath, smoothFillPath } from "@/lib/dashboard-utils";
 import { PriceChange, HealthBadge, SkeletonRow } from "@/components/dashboard/shared";
 import { TradeDialog } from "@/components/dashboard/trade-dialog";
 import { Button } from "@/components/ui/button";
@@ -288,7 +289,7 @@ export function MiniChart({ data, dataKey, color = "currentColor", height = 48, 
   const strokeColor = color === "currentColor" ? (trending ? "#16a34a" : "#dc2626") : color;
   const gradId = `grad-${dataKey}-${trending ? "up" : "down"}`;
 
-  const areaPoints = `0,${height} ${points} ${w},${height}`;
+  const areaFillD = smoothFillPath(points, height, 0, w);
 
   const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
     if (!svgRef.current) return;
@@ -337,18 +338,18 @@ export function MiniChart({ data, dataKey, color = "currentColor", height = 48, 
             <stop offset="100%" stopColor={trending ? "#16a34a" : "#dc2626"} stopOpacity="0" />
           </linearGradient>
         </defs>
-        <polygon points={areaPoints} fill={`url(#${gradId})`} />
+        <path d={areaFillD} fill={`url(#${gradId})`} />
         {bandsData && bandUpperPoints && (
-          <polyline points={bandUpperPoints} fill="none" stroke="#6366f1" strokeWidth="1" strokeDasharray="4,3" opacity="0.4" />
+          <path d={smoothPath(bandUpperPoints)} fill="none" stroke="#6366f1" strokeWidth="1" strokeDasharray="4,3" opacity="0.4" />
         )}
         {bandsData && bandLowerPoints && (
-          <polyline points={bandLowerPoints} fill="none" stroke="#6366f1" strokeWidth="1" strokeDasharray="4,3" opacity="0.4" />
+          <path d={smoothPath(bandLowerPoints)} fill="none" stroke="#6366f1" strokeWidth="1" strokeDasharray="4,3" opacity="0.4" />
         )}
         {bandsData && bandSmaPoints && (
-          <polyline points={bandSmaPoints} fill="none" stroke="#6366f1" strokeWidth="1.5" opacity="0.5" strokeLinejoin="round" />
+          <path d={smoothPath(bandSmaPoints)} fill="none" stroke="#6366f1" strokeWidth="1.5" opacity="0.5" strokeLinejoin="round" />
         )}
-        <polyline
-          points={points}
+        <path
+          d={smoothPath(points)}
           fill="none"
           stroke={strokeColor}
           strokeWidth="2"
