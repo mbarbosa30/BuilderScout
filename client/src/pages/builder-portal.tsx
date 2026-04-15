@@ -533,8 +533,6 @@ function FeeAreaChart({ data, dataKey, color, label }: { data: FeeHistoryDay[]; 
     return `${x},${y}`;
   });
 
-  const fillPoints = `${pad},${h - pad} ${points.join(" ")} ${pad + chartW},${h - pad}`;
-
   return (
     <div data-testid={`chart-${dataKey}`}>
       <svg viewBox={`0 0 ${w} ${h}`} className="w-full" preserveAspectRatio="none">

@@ -312,7 +312,6 @@ function MiniChart({ data, dataKey, color = "currentColor", height = 48, bands }
   }));
 
   const points = pointCoords.map(p => `${p.x},${p.y}`).join(" ");
-  const areaPoints = `${pointCoords[0].x},${height} ${points} ${pointCoords[pointCoords.length - 1].x},${height}`;
 
   const lastVal = values[values.length - 1];
   const firstVal = values[0];
@@ -1053,7 +1052,6 @@ export default function ScoutPage() {
               const toX = (i: number) => (i / (n - 1)) * w;
               const toY = (v: number) => h - ((v - frMin) / frRange) * (h - 8) - 4;
               const points = cumulativeValues.map((v, i) => `${toX(i)},${toY(v)}`).join(" ");
-              const areaPoints = `${toX(0)},${h} ${points} ${toX(n - 1)},${h}`;
               const totalCumulative = cumulativeValues[cumulativeValues.length - 1];
               return (
                 <div className={CARD} data-testid="section-fee-revenue">
