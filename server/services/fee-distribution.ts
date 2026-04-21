@@ -23,12 +23,6 @@ function todayUtcDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function extractTxHash(text: string | undefined): string | null {
-  if (!text) return null;
-  const m = text.match(/0x[a-fA-F0-9]{64}/);
-  return m ? m[0] : null;
-}
-
 function extractAllTxHashes(text: string | undefined): string[] {
   if (!text) return [];
   const matches = text.match(/0x[a-fA-F0-9]{64}/g);
