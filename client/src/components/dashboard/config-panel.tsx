@@ -611,6 +611,7 @@ function FeeDistributionSection() {
     wethToA: number | null;
     scoutToB: number | null;
     wethToB: number | null;
+    claimTxHash: string | null;
     transferATxHash: string | null;
     transferBTxHash: string | null;
     error: string | null;
@@ -706,6 +707,14 @@ function FeeDistributionSection() {
                     </a>
                   ) : "—"}
                 </div>
+                {r.claimTxHash && (
+                  <div className="col-span-12 text-[10px] text-muted-foreground font-mono pl-1 pt-0.5">
+                    claim:{" "}
+                    <a href={`https://basescan.org/tx/${r.claimTxHash}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1" data-testid={`link-claim-tx-${r.id}`}>
+                      {r.claimTxHash.slice(0, 6)}...{r.claimTxHash.slice(-4)} <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                  </div>
+                )}
                 {r.error && (
                   <div className="col-span-12 text-[10px] text-red-400/80 font-mono pl-1 pt-1">⚠ {r.error}</div>
                 )}

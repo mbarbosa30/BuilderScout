@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS "fee_distribution_runs" (
         "status" text DEFAULT 'pending' NOT NULL,
         "claim_job_id" text,
         "claim_response" text,
+        "claim_tx_hash" text,
         "scout_claimed" real,
         "weth_claimed" real,
         "scout_balance" real,

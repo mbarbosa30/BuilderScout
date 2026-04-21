@@ -105,17 +105,20 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
       return run;
     }
 
-    // STEP 1: claim
-    if (!run.claimJobId || run.status === "pending" || run.status === "claim_failed") {
+    // STEP 1: claim — resumes a stuck "claiming" run by re-polling its stored job id
+    if (run.status === "pending" || run.status === "claim_failed" || (run.status === "claiming" && !run.claimJobId)) {
       const claimPrompt = `Claim all available trading fees from every Uniswap v4 position the wallet ${FEE_WALLET} owns where ${SCOUT_TOKEN_ADDRESS} (SCOUT) is one of the pool tokens, on Base. Collect both SCOUT and WETH fees into the wallet. After claiming, reply with the transaction hash.`;
       log(`fee-distribution: submitting claim prompt (manual=${!!opts.manual})`, "fees");
       const job = await submitPrompt(claimPrompt);
       run = await patch(run.id, { status: "claiming", claimJobId: job.jobId });
-      const result = await pollJob(job.jobId);
+    }
+    if (run.status === "claiming" && run.claimJobId) {
+      log(`fee-distribution: polling claim job ${run.claimJobId}`, "fees");
+      const result = await pollJob(run.claimJobId);
       if (!isJobOk(result.status)) {
         return await patch(run.id, { status: "claim_failed", claimResponse: result.response, error: `Claim job ${result.status}` });
       }
-      run = await patch(run.id, { status: "claimed", claimResponse: result.response });
+      run = await patch(run.id, { status: "claimed", claimResponse: result.response, claimTxHash: extractTxHash(result.response) });
     }
 
     // STEP 1.5: read CANONICAL on-chain balances of fee wallet (source of truth)
@@ -153,8 +156,8 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
       }
     }
 
-    // STEP 2: transfer to A
-    if (run.status === "balances_read" || run.status === "transfer_a_failed") {
+    // STEP 2: transfer to A — resumes a stuck "transferring_a" run by re-polling
+    if (run.status === "balances_read" || run.status === "transfer_a_failed" || (run.status === "transferring_a" && !run.transferAJobId)) {
       const scoutToA = run.scoutToA ?? 0;
       const wethToA = run.wethToA ?? 0;
       const parts: string[] = [];
@@ -164,16 +167,18 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
       log(`fee-distribution: submitting transfer A prompt`, "fees");
       const jobA = await submitPrompt(transferAPrompt);
       run = await patch(run.id, { status: "transferring_a", transferAJobId: jobA.jobId });
-      const resA = await pollJob(jobA.jobId);
+    }
+    if (run.status === "transferring_a" && run.transferAJobId) {
+      log(`fee-distribution: polling transfer A job ${run.transferAJobId}`, "fees");
+      const resA = await pollJob(run.transferAJobId);
       if (!isJobOk(resA.status)) {
         return await patch(run.id, { status: "transfer_a_failed", transferAResponse: resA.response, error: `Transfer A ${resA.status}` });
       }
-      const txA = extractTxHash(resA.response);
-      run = await patch(run.id, { status: "transferred_a", transferAResponse: resA.response, transferATxHash: txA });
+      run = await patch(run.id, { status: "transferred_a", transferAResponse: resA.response, transferATxHash: extractTxHash(resA.response) });
     }
 
-    // STEP 3: transfer to B
-    if (run.status === "transferred_a" || run.status === "transfer_b_failed") {
+    // STEP 3: transfer to B — resumes a stuck "transferring_b" run by re-polling
+    if (run.status === "transferred_a" || run.status === "transfer_b_failed" || (run.status === "transferring_b" && !run.transferBJobId)) {
       const scoutToB = run.scoutToB ?? 0;
       const wethToB = run.wethToB ?? 0;
       const partsB: string[] = [];
@@ -183,15 +188,17 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
       log(`fee-distribution: submitting transfer B prompt`, "fees");
       const jobB = await submitPrompt(transferBPrompt);
       run = await patch(run.id, { status: "transferring_b", transferBJobId: jobB.jobId });
-      const resB = await pollJob(jobB.jobId);
+    }
+    if (run.status === "transferring_b" && run.transferBJobId) {
+      log(`fee-distribution: polling transfer B job ${run.transferBJobId}`, "fees");
+      const resB = await pollJob(run.transferBJobId);
       if (!isJobOk(resB.status)) {
         return await patch(run.id, { status: "transfer_b_failed", transferBResponse: resB.response, error: `Transfer B ${resB.status}` });
       }
-      const txB = extractTxHash(resB.response);
       run = await patch(run.id, {
         status: "completed",
         transferBResponse: resB.response,
-        transferBTxHash: txB,
+        transferBTxHash: extractTxHash(resB.response),
         completedAt: new Date(),
         error: null,
       });
@@ -229,7 +236,9 @@ export function startFeeDistributionScheduler() {
       if (utcHour < FEE_DIST_HOUR_UTC) return;
       const date = todayUtcDate();
       const [existing] = await db.select().from(feeDistributionRuns).where(eq(feeDistributionRuns.runDate, date));
-      if (existing && existing.status === "completed") return;
+      // Scheduler only auto-starts a fresh day. Same-day failures wait for next
+      // day or a manual "Run Now" trigger — we do not auto-retry every 10min.
+      if (existing) return;
       if (inFlight) return;
       log(`fee-distribution: triggering scheduled run for ${date}`, "fees");
       await runFeeDistribution({ manual: false });

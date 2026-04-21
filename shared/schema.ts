@@ -504,6 +504,7 @@ export const feeDistributionRuns = pgTable("fee_distribution_runs", {
   status: text("status").notNull().default("pending"),
   claimJobId: text("claim_job_id"),
   claimResponse: text("claim_response"),
+  claimTxHash: text("claim_tx_hash"),
   scoutClaimed: real("scout_claimed"),
   wethClaimed: real("weth_claimed"),
   scoutBalance: real("scout_balance"),
