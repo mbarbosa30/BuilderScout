@@ -264,11 +264,16 @@ export async function registerRoutes(
     }
   });
 
+  const feeDistributionRunsQuerySchema = z.object({
+    limit: z.coerce.number().int().min(1).max(100).default(30),
+  });
+
   app.get("/api/admin/fee-distribution/runs", isAuthenticated, isAdmin, async (req, res) => {
+    const parsed = feeDistributionRunsQuerySchema.safeParse(req.query);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
     try {
-      const limit = Math.min(parseInt(String(req.query.limit || "30"), 10) || 30, 100);
       const { listFeeDistributionRuns } = await import("./services/fee-distribution");
-      const runs = await listFeeDistributionRuns(limit);
+      const runs = await listFeeDistributionRuns(parsed.data.limit);
       res.json(runs);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

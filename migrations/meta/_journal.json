@@ -43,6 +43,13 @@
       "when": 1775528749007,
       "tag": "0005_thin_alex_power",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1776789600000,
+      "tag": "0006_fee_distribution_runs",
+      "breakpoints": true
     }
   ]
 }

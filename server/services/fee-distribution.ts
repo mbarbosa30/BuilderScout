@@ -11,6 +11,7 @@ const FEE_DIST_DUST_SCOUT = parseFloat(process.env.FEE_DIST_DUST_SCOUT || "1");
 const FEE_DIST_DUST_WETH = parseFloat(process.env.FEE_DIST_DUST_WETH || "0.0001");
 
 const SCOUT_TOKEN_ADDRESS = "0x8fe435d4f6900bbbe6b48431b91833f69beacba3";
+const WETH_BASE_ADDRESS = "0x4200000000000000000000000000000000000006";
 const FEE_WALLET = "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2";
 
 const POLL_INTERVAL_MS = 8_000;
@@ -26,16 +27,6 @@ function extractTxHash(text: string | undefined): string | null {
   if (!text) return null;
   const m = text.match(/0x[a-fA-F0-9]{64}/);
   return m ? m[0] : null;
-}
-
-function extractAmount(text: string | undefined, symbol: string): number | null {
-  if (!text) return null;
-  // Match patterns like "1234.56 SCOUT" or "0.123 WETH"
-  const re = new RegExp(`([0-9][0-9,]*\\.?[0-9]*)\\s*${symbol}\\b`, "i");
-  const m = text.match(re);
-  if (!m) return null;
-  const n = parseFloat(m[1].replace(/,/g, ""));
-  return Number.isFinite(n) ? n : null;
 }
 
 async function pollJob(jobId: string): Promise<{ status: string; response?: string }> {
@@ -54,6 +45,32 @@ async function pollJob(jobId: string): Promise<{ status: string; response?: stri
   return { status: "timeout" };
 }
 
+function isJobOk(status: string): boolean {
+  return status === "completed" || status === "succeeded" || status === "success" || status === "done";
+}
+
+async function readErc20Balance(tokenAddress: string, owner: string): Promise<number> {
+  const alchemyKey = process.env.ALCHEMY_API_KEY;
+  const rpcUrl = alchemyKey ? `https://base-mainnet.g.alchemy.com/v2/${alchemyKey}` : "https://mainnet.base.org";
+  const ownerPadded = owner.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+  const data = "0x70a08231" + ownerPadded; // balanceOf(address)
+  const res = await fetch(rpcUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "eth_call",
+      params: [{ to: tokenAddress, data }, "latest"],
+    }),
+  });
+  const json = await res.json() as { result?: string; error?: { message: string } };
+  if (json.error) throw new Error(`balanceOf failed for ${tokenAddress}: ${json.error.message}`);
+  if (!json.result || json.result === "0x") return 0;
+  const raw = BigInt(json.result);
+  return Number(raw) / 1e18;
+}
+
 export async function getOrCreateTodayRun(): Promise<FeeDistributionRun> {
   const date = todayUtcDate();
   const [existing] = await db.select().from(feeDistributionRuns).where(eq(feeDistributionRuns.runDate, date));
@@ -66,7 +83,9 @@ export async function listFeeDistributionRuns(limit = 30): Promise<FeeDistributi
   return db.select().from(feeDistributionRuns).orderBy(desc(feeDistributionRuns.startedAt)).limit(limit);
 }
 
-async function patch(id: number, data: Partial<FeeDistributionRun>): Promise<FeeDistributionRun> {
+type RunPatch = Partial<Omit<FeeDistributionRun, "id" | "startedAt">>;
+
+async function patch(id: number, data: RunPatch): Promise<FeeDistributionRun> {
   const [updated] = await db.update(feeDistributionRuns).set(data).where(eq(feeDistributionRuns.id, id)).returning();
   return updated;
 }
@@ -88,57 +107,75 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
 
     // STEP 1: claim
     if (!run.claimJobId || run.status === "pending" || run.status === "claim_failed") {
-      const claimPrompt = `Claim all available trading fees from every Uniswap v4 position the wallet ${FEE_WALLET} owns where ${SCOUT_TOKEN_ADDRESS} (SCOUT) is one of the pool tokens, on Base. Collect both SCOUT and WETH fees into the wallet. Then reply with: "Claimed X SCOUT and Y WETH" and the transaction hash.`;
+      const claimPrompt = `Claim all available trading fees from every Uniswap v4 position the wallet ${FEE_WALLET} owns where ${SCOUT_TOKEN_ADDRESS} (SCOUT) is one of the pool tokens, on Base. Collect both SCOUT and WETH fees into the wallet. After claiming, reply with the transaction hash.`;
       log(`fee-distribution: submitting claim prompt (manual=${!!opts.manual})`, "fees");
       const job = await submitPrompt(claimPrompt);
       run = await patch(run.id, { status: "claiming", claimJobId: job.jobId });
       const result = await pollJob(job.jobId);
-      const scoutClaimed = extractAmount(result.response, "SCOUT") ?? 0;
-      const wethClaimed = extractAmount(result.response, "WETH") ?? 0;
-      if (result.status !== "completed" && result.status !== "succeeded" && result.status !== "success" && result.status !== "done") {
-        run = await patch(run.id, { status: "claim_failed", claimResponse: result.response, error: `Claim job ${result.status}` });
-        return run;
+      if (!isJobOk(result.status)) {
+        return await patch(run.id, { status: "claim_failed", claimResponse: result.response, error: `Claim job ${result.status}` });
       }
-      run = await patch(run.id, { status: "claimed", claimResponse: result.response, scoutClaimed, wethClaimed });
+      run = await patch(run.id, { status: "claimed", claimResponse: result.response });
     }
 
-    // STEP 2: split + transfer to A
-    const scoutTotal = run.scoutClaimed ?? 0;
-    const wethTotal = run.wethClaimed ?? 0;
-    const scoutToA = scoutTotal >= FEE_DIST_DUST_SCOUT ? scoutTotal / 2 : 0;
-    const wethToA = wethTotal >= FEE_DIST_DUST_WETH ? wethTotal / 2 : 0;
-    const scoutToB = scoutToA;
-    const wethToB = wethToA;
+    // STEP 1.5: read CANONICAL on-chain balances of fee wallet (source of truth)
+    if (run.status === "claimed") {
+      log(`fee-distribution: reading on-chain balances of ${FEE_WALLET}`, "fees");
+      const [scoutBalance, wethBalance] = await Promise.all([
+        readErc20Balance(SCOUT_TOKEN_ADDRESS, FEE_WALLET),
+        readErc20Balance(WETH_BASE_ADDRESS, FEE_WALLET),
+      ]);
 
-    if (scoutToA === 0 && wethToA === 0) {
+      const scoutSkippedDust = scoutBalance < FEE_DIST_DUST_SCOUT;
+      const wethSkippedDust = wethBalance < FEE_DIST_DUST_WETH;
+      const scoutToA = scoutSkippedDust ? 0 : scoutBalance / 2;
+      const wethToA = wethSkippedDust ? 0 : wethBalance / 2;
+      const scoutToB = scoutToA;
+      const wethToB = wethToA;
+
       run = await patch(run.id, {
-        status: "completed",
+        scoutBalance,
+        wethBalance,
+        scoutClaimed: scoutBalance,
+        wethClaimed: wethBalance,
         scoutToA, wethToA, scoutToB, wethToB,
-        completedAt: new Date(),
-        error: "No funds above dust thresholds; nothing to transfer",
+        scoutSkippedDust,
+        wethSkippedDust,
+        status: "balances_read",
       });
-      return run;
+
+      if (scoutToA === 0 && wethToA === 0) {
+        return await patch(run.id, {
+          status: "completed",
+          completedAt: new Date(),
+          error: "Both SCOUT and WETH balances below dust thresholds; nothing to transfer",
+        });
+      }
     }
 
-    if (run.status === "claimed" || run.status === "transfer_a_failed") {
+    // STEP 2: transfer to A
+    if (run.status === "balances_read" || run.status === "transfer_a_failed") {
+      const scoutToA = run.scoutToA ?? 0;
+      const wethToA = run.wethToA ?? 0;
       const parts: string[] = [];
       if (scoutToA > 0) parts.push(`${scoutToA} SCOUT (${SCOUT_TOKEN_ADDRESS})`);
       if (wethToA > 0) parts.push(`${wethToA} WETH`);
       const transferAPrompt = `From wallet ${FEE_WALLET} on Base, send ${parts.join(" and ")} to ${FEE_RECIPIENT_A}. Reply with the transaction hash for each transfer.`;
       log(`fee-distribution: submitting transfer A prompt`, "fees");
       const jobA = await submitPrompt(transferAPrompt);
-      run = await patch(run.id, { status: "transferring_a", transferAJobId: jobA.jobId, scoutToA, wethToA, scoutToB, wethToB });
+      run = await patch(run.id, { status: "transferring_a", transferAJobId: jobA.jobId });
       const resA = await pollJob(jobA.jobId);
-      const txA = extractTxHash(resA.response);
-      if (resA.status !== "completed" && resA.status !== "succeeded" && resA.status !== "success" && resA.status !== "done") {
-        run = await patch(run.id, { status: "transfer_a_failed", transferAResponse: resA.response, error: `Transfer A ${resA.status}` });
-        return run;
+      if (!isJobOk(resA.status)) {
+        return await patch(run.id, { status: "transfer_a_failed", transferAResponse: resA.response, error: `Transfer A ${resA.status}` });
       }
+      const txA = extractTxHash(resA.response);
       run = await patch(run.id, { status: "transferred_a", transferAResponse: resA.response, transferATxHash: txA });
     }
 
     // STEP 3: transfer to B
     if (run.status === "transferred_a" || run.status === "transfer_b_failed") {
+      const scoutToB = run.scoutToB ?? 0;
+      const wethToB = run.wethToB ?? 0;
       const partsB: string[] = [];
       if (scoutToB > 0) partsB.push(`${scoutToB} SCOUT (${SCOUT_TOKEN_ADDRESS})`);
       if (wethToB > 0) partsB.push(`${wethToB} WETH`);
@@ -147,17 +184,16 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
       const jobB = await submitPrompt(transferBPrompt);
       run = await patch(run.id, { status: "transferring_b", transferBJobId: jobB.jobId });
       const resB = await pollJob(jobB.jobId);
-      const txB = extractTxHash(resB.response);
-      if (resB.status !== "completed" && resB.status !== "succeeded" && resB.status !== "success" && resB.status !== "done") {
-        run = await patch(run.id, { status: "transfer_b_failed", transferBResponse: resB.response, error: `Transfer B ${resB.status}` });
-        return run;
+      if (!isJobOk(resB.status)) {
+        return await patch(run.id, { status: "transfer_b_failed", transferBResponse: resB.response, error: `Transfer B ${resB.status}` });
       }
+      const txB = extractTxHash(resB.response);
       run = await patch(run.id, {
         status: "completed",
         transferBResponse: resB.response,
         transferBTxHash: txB,
         completedAt: new Date(),
-        error: null as unknown as string,
+        error: null,
       });
     }
 
