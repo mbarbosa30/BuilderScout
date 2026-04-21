@@ -29,6 +29,23 @@ function extractTxHash(text: string | undefined): string | null {
   return m ? m[0] : null;
 }
 
+function extractAllTxHashes(text: string | undefined): string[] {
+  if (!text) return [];
+  const matches = text.match(/0x[a-fA-F0-9]{64}/g);
+  if (!matches) return [];
+  return Array.from(new Set(matches));
+}
+
+// Derive a resumable step-failed status from persisted fields when a row was
+// left in the generic "failed" state by the catch handler.
+function deriveResumeStatus(run: FeeDistributionRun): FeeDistributionRun["status"] {
+  if (run.status !== "failed") return run.status;
+  if (run.transferATxHash || run.transferAResponse) return "transfer_b_failed";
+  if (run.scoutBalance != null || run.wethBalance != null) return "transfer_a_failed";
+  if (run.claimResponse) return "claimed";
+  return "claim_failed";
+}
+
 async function pollJob(jobId: string): Promise<{ status: string; response?: string }> {
   const start = Date.now();
   while (Date.now() - start < POLL_TIMEOUT_MS) {
@@ -105,6 +122,14 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
       return run;
     }
 
+    // Recover from generic "failed" state by mapping to the appropriate
+    // step-failed status so the resume logic below picks it up.
+    if (run.status === "failed") {
+      const resumeFrom = deriveResumeStatus(run);
+      log(`fee-distribution: resuming failed run from ${resumeFrom}`, "fees");
+      run = await patch(run.id, { status: resumeFrom, error: null });
+    }
+
     // STEP 1: claim — resumes a stuck "claiming" run by re-polling its stored job id
     if (run.status === "pending" || run.status === "claim_failed" || (run.status === "claiming" && !run.claimJobId)) {
       const claimPrompt = `Claim all available trading fees from every Uniswap v4 position the wallet ${FEE_WALLET} owns where ${SCOUT_TOKEN_ADDRESS} (SCOUT) is one of the pool tokens, on Base. Collect both SCOUT and WETH fees into the wallet. After claiming, reply with the transaction hash.`;
@@ -118,7 +143,8 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
       if (!isJobOk(result.status)) {
         return await patch(run.id, { status: "claim_failed", claimResponse: result.response, error: `Claim job ${result.status}` });
       }
-      run = await patch(run.id, { status: "claimed", claimResponse: result.response, claimTxHash: extractTxHash(result.response) });
+      const claimHashes = extractAllTxHashes(result.response);
+      run = await patch(run.id, { status: "claimed", claimResponse: result.response, claimTxHash: claimHashes[0] ?? null, claimTxHashes: claimHashes });
     }
 
     // STEP 1.5: read CANONICAL on-chain balances of fee wallet (source of truth)
@@ -174,7 +200,8 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
       if (!isJobOk(resA.status)) {
         return await patch(run.id, { status: "transfer_a_failed", transferAResponse: resA.response, error: `Transfer A ${resA.status}` });
       }
-      run = await patch(run.id, { status: "transferred_a", transferAResponse: resA.response, transferATxHash: extractTxHash(resA.response) });
+      const aHashes = extractAllTxHashes(resA.response);
+      run = await patch(run.id, { status: "transferred_a", transferAResponse: resA.response, transferATxHash: aHashes[0] ?? null, transferATxHashes: aHashes });
     }
 
     // STEP 3: transfer to B — resumes a stuck "transferring_b" run by re-polling
@@ -195,10 +222,12 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
       if (!isJobOk(resB.status)) {
         return await patch(run.id, { status: "transfer_b_failed", transferBResponse: resB.response, error: `Transfer B ${resB.status}` });
       }
+      const bHashes = extractAllTxHashes(resB.response);
       run = await patch(run.id, {
         status: "completed",
         transferBResponse: resB.response,
-        transferBTxHash: extractTxHash(resB.response),
+        transferBTxHash: bHashes[0] ?? null,
+        transferBTxHashes: bHashes,
         completedAt: new Date(),
         error: null,
       });
@@ -229,12 +258,22 @@ export function startFeeDistributionScheduler() {
   schedulerStarted = true;
   log(`fee-distribution scheduler armed for ${FEE_DIST_HOUR_UTC}:00 UTC daily`, "fees");
 
+  // Per-day randomized jitter (±5 minutes) so the trigger doesn't always land on the
+  // exact hour boundary — picked once per UTC day.
+  let jitterDate: string | null = null;
+  let jitterMinutes = 0;
   const tick = async () => {
     try {
       const now = new Date();
       const utcHour = now.getUTCHours();
-      if (utcHour < FEE_DIST_HOUR_UTC) return;
+      const utcMin = now.getUTCMinutes();
       const date = todayUtcDate();
+      if (jitterDate !== date) {
+        jitterDate = date;
+        jitterMinutes = Math.floor(Math.random() * 11) - 5; // -5..+5
+      }
+      const targetMinutes = FEE_DIST_HOUR_UTC * 60 + jitterMinutes;
+      if (utcHour * 60 + utcMin < targetMinutes) return;
       const [existing] = await db.select().from(feeDistributionRuns).where(eq(feeDistributionRuns.runDate, date));
       // Scheduler only auto-starts a fresh day. Same-day failures wait for next
       // day or a manual "Run Now" trigger — we do not auto-retry every 10min.

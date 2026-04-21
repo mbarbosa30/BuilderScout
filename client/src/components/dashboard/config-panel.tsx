@@ -612,8 +612,11 @@ function FeeDistributionSection() {
     scoutToB: number | null;
     wethToB: number | null;
     claimTxHash: string | null;
+    claimTxHashes: string[] | null;
     transferATxHash: string | null;
+    transferATxHashes: string[] | null;
     transferBTxHash: string | null;
+    transferBTxHashes: string[] | null;
     error: string | null;
     startedAt: string;
     completedAt: string | null;
@@ -693,26 +696,36 @@ function FeeDistributionSection() {
                 </div>
                 <div className="col-span-2 text-right font-mono text-[11px]">{fmt(r.scoutClaimed)}</div>
                 <div className="col-span-2 text-right font-mono text-[11px]">{fmt(r.wethClaimed)}</div>
-                <div className="col-span-2 font-mono text-[11px]">
-                  {r.transferATxHash ? (
-                    <a href={`https://basescan.org/tx/${r.transferATxHash}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
-                      {r.transferATxHash.slice(0, 6)}...{r.transferATxHash.slice(-4)} <ExternalLink className="h-2.5 w-2.5" />
+                <div className="col-span-2 font-mono text-[11px] flex flex-col gap-0.5">
+                  {(r.transferATxHashes && r.transferATxHashes.length > 0
+                    ? r.transferATxHashes
+                    : r.transferATxHash ? [r.transferATxHash] : []
+                  ).map((h, i) => (
+                    <a key={i} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1" data-testid={`link-transfer-a-tx-${r.id}-${i}`}>
+                      {h.slice(0, 6)}...{h.slice(-4)} <ExternalLink className="h-2.5 w-2.5" />
                     </a>
-                  ) : "—"}
+                  ))}
+                  {!r.transferATxHash && (!r.transferATxHashes || r.transferATxHashes.length === 0) && "—"}
                 </div>
-                <div className="col-span-2 font-mono text-[11px]">
-                  {r.transferBTxHash ? (
-                    <a href={`https://basescan.org/tx/${r.transferBTxHash}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
-                      {r.transferBTxHash.slice(0, 6)}...{r.transferBTxHash.slice(-4)} <ExternalLink className="h-2.5 w-2.5" />
+                <div className="col-span-2 font-mono text-[11px] flex flex-col gap-0.5">
+                  {(r.transferBTxHashes && r.transferBTxHashes.length > 0
+                    ? r.transferBTxHashes
+                    : r.transferBTxHash ? [r.transferBTxHash] : []
+                  ).map((h, i) => (
+                    <a key={i} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1" data-testid={`link-transfer-b-tx-${r.id}-${i}`}>
+                      {h.slice(0, 6)}...{h.slice(-4)} <ExternalLink className="h-2.5 w-2.5" />
                     </a>
-                  ) : "—"}
+                  ))}
+                  {!r.transferBTxHash && (!r.transferBTxHashes || r.transferBTxHashes.length === 0) && "—"}
                 </div>
-                {r.claimTxHash && (
-                  <div className="col-span-12 text-[10px] text-muted-foreground font-mono pl-1 pt-0.5">
-                    claim:{" "}
-                    <a href={`https://basescan.org/tx/${r.claimTxHash}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1" data-testid={`link-claim-tx-${r.id}`}>
-                      {r.claimTxHash.slice(0, 6)}...{r.claimTxHash.slice(-4)} <ExternalLink className="h-2.5 w-2.5" />
-                    </a>
+                {(r.claimTxHashes && r.claimTxHashes.length > 0 ? r.claimTxHashes : r.claimTxHash ? [r.claimTxHash] : []).length > 0 && (
+                  <div className="col-span-12 text-[10px] text-muted-foreground font-mono pl-1 pt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
+                    <span>claim:</span>
+                    {(r.claimTxHashes && r.claimTxHashes.length > 0 ? r.claimTxHashes : [r.claimTxHash!]).map((h, i) => (
+                      <a key={i} href={`https://basescan.org/tx/${h}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1" data-testid={`link-claim-tx-${r.id}-${i}`}>
+                        {h.slice(0, 6)}...{h.slice(-4)} <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    ))}
                   </div>
                 )}
                 {r.error && (
