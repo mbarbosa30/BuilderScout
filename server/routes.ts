@@ -253,6 +253,29 @@ export async function registerRoutes(
 
   const configUpdateSchema = z.record(z.string().max(100), z.string().max(5000));
 
+  app.post("/api/admin/fee-distribution/run", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const { runFeeDistribution } = await import("./services/fee-distribution");
+      const run = await runFeeDistribution({ manual: true });
+      res.json(run);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  app.get("/api/admin/fee-distribution/runs", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const limit = Math.min(parseInt(String(req.query.limit || "30"), 10) || 30, 100);
+      const { listFeeDistributionRuns } = await import("./services/fee-distribution");
+      const runs = await listFeeDistributionRuns(limit);
+      res.json(runs);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
   app.put("/api/config", isAuthenticated, isAdmin, async (req, res) => {
     const parsed = configUpdateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });

@@ -52,6 +52,9 @@ The project is a full-stack TypeScript application.
 - **Global Pool**: All SCOUT in one pool; conviction units per builder priced by normalizedScore ratio.
 - **Zero-Sum**: Score changes redistribute pool value — improving builders gain, declining builders lose.
 
+### Daily Fee Distribution
+Automated daily SCOUT/WETH co-founder split via `server/services/fee-distribution.ts`. Scheduler ticks every 10min and at the configured UTC hour (default 12) runs: (1) Bankr prompt to claim all SCOUT/WETH trading fees into the fee wallet (`0x3fE8...95D2`), (2) 50/50 split transfer to Co-Founder A, (3) 50/50 split transfer to Co-Founder B. Each step persists to `fee_distribution_runs` table for idempotent resume on partial failure. Admin endpoints `POST /api/admin/fee-distribution/run` (manual trigger / resume) and `GET /api/admin/fee-distribution/runs` (history). Admin UI in System → Settings → Fees subsection with "Run now" + last-30-runs table with BaseScan tx links. Env vars: `FEE_RECIPIENT_A`, `FEE_RECIPIENT_B`, `FEE_DIST_HOUR_UTC` (default 12), `FEE_DIST_DUST_SCOUT` (default 1), `FEE_DIST_DUST_WETH` (default 0.0001). Skipped if `BANKR_API_KEY` is not set.
+
 ## External Dependencies
 
 ### Required Services

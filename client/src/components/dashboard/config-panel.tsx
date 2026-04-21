@@ -119,6 +119,7 @@ export function ConfigPanel({ configData, updateConfig, isAdmin }: ConfigPanelPr
     { id: "signals", label: "Signals" },
     { id: "pools", label: "Pools" },
   ];
+  if (isAdmin) configSections.push({ id: "fees", label: "Fees" });
   if (isAdmin) configSections.push({ id: "users", label: "Users" });
 
   const scrollToSection = (id: string) => {
@@ -383,6 +384,8 @@ export function ConfigPanel({ configData, updateConfig, isAdmin }: ConfigPanelPr
           </div>
         </div>
 
+        {isAdmin && <FeeDistributionSection />}
+
         {isAdmin && <SeedMarketSection />}
 
       </div>
@@ -587,6 +590,132 @@ function BankrSignalsSection() {
           >
             View Dashboard <ExternalLink className="h-3 w-3" />
           </a>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function FeeDistributionSection() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  type Run = {
+    id: number;
+    runDate: string;
+    status: string;
+    claimJobId: string | null;
+    scoutClaimed: number | null;
+    wethClaimed: number | null;
+    scoutToA: number | null;
+    wethToA: number | null;
+    scoutToB: number | null;
+    wethToB: number | null;
+    transferATxHash: string | null;
+    transferBTxHash: string | null;
+    error: string | null;
+    startedAt: string;
+    completedAt: string | null;
+  };
+
+  const { data: runs = [], isLoading } = useQuery<Run[]>({
+    queryKey: ["/api/admin/fee-distribution/runs"],
+    queryFn: () => apiRequest("GET", "/api/admin/fee-distribution/runs?limit=30").then(r => r.json()),
+    refetchInterval: 15000,
+  });
+
+  const runMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/admin/fee-distribution/run");
+      return res.json();
+    },
+    onSuccess: (data: Run) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/fee-distribution/runs"] });
+      toast({ title: "Run completed", description: `Status: ${data.status}` });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Run failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const latest = runs[0];
+  const fmt = (n: number | null) => n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 6 });
+  const statusColor = (s: string) => s === "completed" ? "bg-emerald-400" : s === "failed" || s.endsWith("_failed") ? "bg-red-400" : "bg-amber-400";
+
+  return (
+    <div id="config-fees" className="border-t border-foreground/10 py-6 scroll-mt-20">
+      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Fee Distribution — Daily SCOUT/WETH Co-Founder Split</p>
+      <div className="space-y-4">
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Each day at 12:00 UTC, the fee wallet claims accumulated SCOUT + WETH trading fees and splits them 50/50 between the two co-founder wallets via the Bankr agent. Use "Run now" to trigger or resume a run manually.
+        </p>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => runMutation.mutate()}
+            disabled={runMutation.isPending}
+            className="px-4 py-2 border border-emerald-400/40 text-emerald-400 hover:bg-emerald-400/5 font-mono text-[11px] uppercase tracking-[0.1em] transition-colors disabled:opacity-50"
+            data-testid="button-fee-dist-run"
+          >
+            {runMutation.isPending ? (
+              <span className="flex items-center gap-2"><Loader2 className="h-3 w-3 animate-spin" /> Running...</span>
+            ) : "Run Now"}
+          </button>
+          {latest && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <div className={`h-2 w-2 ${statusColor(latest.status)}`} />
+              <span className="font-mono text-[11px]">Last: {latest.runDate} — {latest.status}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="border border-foreground/10">
+          <div className="grid grid-cols-12 gap-2 px-3 py-2 border-b border-foreground/10 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+            <div className="col-span-2">Date</div>
+            <div className="col-span-2">Status</div>
+            <div className="col-span-2 text-right">SCOUT</div>
+            <div className="col-span-2 text-right">WETH</div>
+            <div className="col-span-2">Tx A</div>
+            <div className="col-span-2">Tx B</div>
+          </div>
+          {isLoading ? (
+            <div className="px-3 py-4 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin inline mr-2" />Loading...</div>
+          ) : runs.length === 0 ? (
+            <div className="px-3 py-4 text-xs text-muted-foreground">No runs yet.</div>
+          ) : (
+            runs.map(r => (
+              <div key={r.id} className="grid grid-cols-12 gap-2 px-3 py-2 border-b border-foreground/5 last:border-b-0 text-xs items-center" data-testid={`row-fee-run-${r.id}`}>
+                <div className="col-span-2 font-mono text-[11px]">{r.runDate}</div>
+                <div className="col-span-2 flex items-center gap-2">
+                  <div className={`h-1.5 w-1.5 ${statusColor(r.status)}`} />
+                  <span className="font-mono text-[10px]">{r.status}</span>
+                </div>
+                <div className="col-span-2 text-right font-mono text-[11px]">{fmt(r.scoutClaimed)}</div>
+                <div className="col-span-2 text-right font-mono text-[11px]">{fmt(r.wethClaimed)}</div>
+                <div className="col-span-2 font-mono text-[11px]">
+                  {r.transferATxHash ? (
+                    <a href={`https://basescan.org/tx/${r.transferATxHash}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
+                      {r.transferATxHash.slice(0, 6)}...{r.transferATxHash.slice(-4)} <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                  ) : "—"}
+                </div>
+                <div className="col-span-2 font-mono text-[11px]">
+                  {r.transferBTxHash ? (
+                    <a href={`https://basescan.org/tx/${r.transferBTxHash}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
+                      {r.transferBTxHash.slice(0, 6)}...{r.transferBTxHash.slice(-4)} <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                  ) : "—"}
+                </div>
+                {r.error && (
+                  <div className="col-span-12 text-[10px] text-red-400/80 font-mono pl-1 pt-1">⚠ {r.error}</div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+
+        <p className="text-[11px] text-muted-foreground">
+          Recipients & schedule are env-configurable via <span className="font-mono">FEE_RECIPIENT_A</span>, <span className="font-mono">FEE_RECIPIENT_B</span>, <span className="font-mono">FEE_DIST_HOUR_UTC</span>.
         </p>
       </div>
     </div>

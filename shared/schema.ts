@@ -497,3 +497,33 @@ export const swapLogs = pgTable("swap_logs", {
 export const insertSwapLogSchema = createInsertSchema(swapLogs).omit({ id: true, createdAt: true });
 export type InsertSwapLog = z.infer<typeof insertSwapLogSchema>;
 export type SwapLog = typeof swapLogs.$inferSelect;
+
+export const feeDistributionRuns = pgTable("fee_distribution_runs", {
+  id: serial("id").primaryKey(),
+  runDate: text("run_date").notNull(),
+  status: text("status").notNull().default("pending"),
+  claimJobId: text("claim_job_id"),
+  claimResponse: text("claim_response"),
+  scoutClaimed: real("scout_claimed"),
+  wethClaimed: real("weth_claimed"),
+  scoutToA: real("scout_to_a"),
+  wethToA: real("weth_to_a"),
+  scoutToB: real("scout_to_b"),
+  wethToB: real("weth_to_b"),
+  transferAJobId: text("transfer_a_job_id"),
+  transferATxHash: text("transfer_a_tx_hash"),
+  transferAResponse: text("transfer_a_response"),
+  transferBJobId: text("transfer_b_job_id"),
+  transferBTxHash: text("transfer_b_tx_hash"),
+  transferBResponse: text("transfer_b_response"),
+  error: text("error"),
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+}, (table) => [
+  uniqueIndex("idx_fee_distribution_runs_date").on(table.runDate),
+  index("idx_fee_distribution_runs_started").on(table.startedAt),
+]);
+
+export const insertFeeDistributionRunSchema = createInsertSchema(feeDistributionRuns).omit({ id: true, startedAt: true, completedAt: true });
+export type InsertFeeDistributionRun = z.infer<typeof insertFeeDistributionRunSchema>;
+export type FeeDistributionRun = typeof feeDistributionRuns.$inferSelect;
