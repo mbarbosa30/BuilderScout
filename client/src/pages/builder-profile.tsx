@@ -1094,8 +1094,8 @@ export default function BuilderProfilePage() {
                   <XAxis dataKey="date" tick={{ fontSize: 10, fill: "rgba(255,255,255,0.3)" }} />
                   <YAxis tick={{ fontSize: 10, fill: "rgba(255,255,255,0.3)" }} />
                   <Tooltip content={<CustomTooltip />} />
-                  <Line type="monotone" dataKey="score" stroke="#10b981" strokeWidth={2} dot={false} name="Talent Score" />
-                  <Line type="monotone" dataKey="bqi" stroke="#3b82f6" strokeWidth={2} dot={false} name="BQI" />
+                  <Line type="basis" dataKey="score" stroke="#10b981" strokeWidth={2} dot={false} name="Talent Score" />
+                  <Line type="basis" dataKey="bqi" stroke="#3b82f6" strokeWidth={2} dot={false} name="BQI" />
                 </LineChart>
               </ResponsiveContainer>
             </div>
