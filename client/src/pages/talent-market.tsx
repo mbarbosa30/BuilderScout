@@ -51,7 +51,7 @@ interface LeaderboardEntry {
   scoreHistory7d: number[];
   talentScore: number;
   marketCap: number;
-  volume24h: number;
+  volume7d: number;
   builderFeeEarned: number;
 }
 
@@ -974,7 +974,7 @@ export default function TalentMarketPage() {
   const [showDeposit, setShowDeposit] = useState(false);
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [showTxHistory, setShowTxHistory] = useState(false);
-  const [sortField, setSortField] = useState<"score" | "price" | "locked" | "mcap" | "volume" | "backers" | "change">("score");
+  const [sortField, setSortField] = useState<"score" | "price" | "locked" | "volume" | "backers" | "change">("score");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   const { data: balance } = useQuery<ScoutBalance>({
@@ -1192,8 +1192,7 @@ export default function TalentMarketPage() {
         case "score": av = a.stats.normalizedScore ?? 0; bv = b.stats.normalizedScore ?? 0; break;
         case "price": av = a.stats.sharePrice ?? 0; bv = b.stats.sharePrice ?? 0; break;
         case "locked": av = a.stats.totalScoutLocked ?? 0; bv = b.stats.totalScoutLocked ?? 0; break;
-        case "mcap": av = a.marketCap ?? 0; bv = b.marketCap ?? 0; break;
-        case "volume": av = a.volume24h ?? 0; bv = b.volume24h ?? 0; break;
+        case "volume": av = a.volume7d ?? 0; bv = b.volume7d ?? 0; break;
         case "backers": av = a.stats.backersCount ?? 0; bv = b.stats.backersCount ?? 0; break;
         case "change": av = a.priceChange24h ?? 0; bv = b.priceChange24h ?? 0; break;
       }
@@ -1201,6 +1200,12 @@ export default function TalentMarketPage() {
     });
     return sorted;
   }, [leaderboard, searchQuery, sortField, sortDir]);
+
+  const positionByBuilderId = useMemo(() => {
+    const m = new Map<number, PositionEntry>();
+    for (const p of positions) m.set(p.position.builderId, p);
+    return m;
+  }, [positions]);
 
   const totalPortfolioValue = positions.reduce((s, p) => s + p.currentValue, 0);
   const totalPnl = positions.reduce((s, p) => s + p.pnl, 0);
@@ -1469,7 +1474,7 @@ export default function TalentMarketPage() {
                               sparkline7d: [],
                               talentScore: b.score ?? 0,
                               marketCap: 0,
-                              volume24h: 0,
+                              volume7d: 0,
                               builderFeeEarned: 0,
                             }))}
                             className="px-2 py-1 border border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/10 font-mono text-[10px] uppercase tracking-wider transition-colors cursor-pointer"
@@ -1491,6 +1496,7 @@ export default function TalentMarketPage() {
             <div className="sm:hidden space-y-2" data-testid="cards-market-builders-mobile">
               {filteredLeaderboard.map((entry, i) => {
                 const pc = entry.priceChange24h ?? 0;
+                const myPos = positionByBuilderId.get(entry.builder.id);
                 return (
                   <div
                     key={entry.builder.id}
@@ -1519,13 +1525,24 @@ export default function TalentMarketPage() {
                         <MiniSparkline data={entry.sparkline7d} color={entry.sparkline7d[entry.sparkline7d.length - 1] >= entry.sparkline7d[0] ? "#22c55e" : "#ef4444"} />
                       )}
                       <span className="text-muted-foreground/60">{formatNum(entry.stats.totalScoutLocked)} locked</span>
-                      <button
-                        onClick={() => requireAuth(() => setLockTarget(entry))}
-                        className="px-1.5 py-0.5 border border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/10 text-[10px] transition-colors inline-flex items-center gap-0.5 cursor-pointer"
-                        data-testid={`button-lock-mobile-${entry.builder.id}`}
-                      >
-                        Lock
-                      </button>
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          onClick={() => requireAuth(() => setLockTarget(entry))}
+                          className="px-1.5 py-0.5 border border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/10 text-[10px] transition-colors inline-flex items-center gap-0.5 cursor-pointer"
+                          data-testid={`button-lock-mobile-${entry.builder.id}`}
+                        >
+                          Lock
+                        </button>
+                        {myPos && (
+                          <button
+                            onClick={() => requireAuth(() => setUnlockTarget(myPos))}
+                            className="px-1.5 py-0.5 border border-amber-500/20 text-amber-400/80 hover:bg-amber-500/10 text-[10px] transition-colors inline-flex items-center gap-0.5 cursor-pointer"
+                            data-testid={`button-unlock-mobile-${entry.builder.id}`}
+                          >
+                            Unlock
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -1542,16 +1559,16 @@ export default function TalentMarketPage() {
                     <SortHeader field="price" label="Price" className="text-right" />
                     <SortHeader field="change" label="24h" className="text-right hidden sm:table-cell" />
                     <SortHeader field="locked" label="Locked" className="text-right hidden sm:table-cell" />
-                    <SortHeader field="mcap" label="Mkt Cap" className="text-right hidden md:table-cell" />
-                    <SortHeader field="volume" label="24h Vol" className="text-right hidden md:table-cell" />
+                    <SortHeader field="volume" label="7d Vol" className="text-right hidden md:table-cell" />
                     <SortHeader field="backers" label="Backers" className="text-right hidden lg:table-cell" />
                     <th className="py-2 px-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/30 font-medium hidden lg:table-cell">7d</th>
-                    <th className="py-2 pl-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/30 font-medium w-20"></th>
+                    <th className="py-2 pl-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/30 font-medium w-32"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredLeaderboard.map((entry, i) => {
                     const pc = entry.priceChange24h ?? 0;
+                    const myPos = positionByBuilderId.get(entry.builder.id);
                     return (
                       <tr
                         key={entry.builder.id}
@@ -1595,8 +1612,7 @@ export default function TalentMarketPage() {
                           </span>
                         </td>
                         <td className="py-2.5 px-2 text-right text-xs hidden sm:table-cell" data-testid={`text-market-locked-${entry.builder.id}`}>{formatNum(entry.stats.totalScoutLocked)}</td>
-                        <td className="py-2.5 px-2 text-right text-xs hidden md:table-cell" data-testid={`text-mcap-${entry.builder.id}`}>{scoutTokenData?.price ? `$${(entry.marketCap * parseFloat(scoutTokenData.price)).toFixed(2)}` : formatNum(entry.marketCap)}</td>
-                        <td className="py-2.5 px-2 text-right text-xs hidden md:table-cell" data-testid={`text-vol24-${entry.builder.id}`}>{formatNum(entry.volume24h)}</td>
+                        <td className="py-2.5 px-2 text-right text-xs hidden md:table-cell" data-testid={`text-vol7d-${entry.builder.id}`}>{formatNum(entry.volume7d)}</td>
                         <td className="py-2.5 px-2 text-right text-xs hidden lg:table-cell" data-testid={`text-market-backers-${entry.builder.id}`}>{entry.stats.backersCount}</td>
                         <td className="py-2.5 px-2 text-right hidden lg:table-cell">
                           {entry.sparkline7d && entry.sparkline7d.length > 1 && (
@@ -1604,13 +1620,24 @@ export default function TalentMarketPage() {
                           )}
                         </td>
                         <td className="py-2.5 pl-2 text-right">
-                          <button
-                            onClick={() => requireAuth(() => setLockTarget(entry))}
-                            className="px-2 py-1 border border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/10 text-[10px] uppercase tracking-wider transition-colors inline-flex items-center gap-1 opacity-70 group-hover:opacity-100 cursor-pointer"
-                            data-testid={`button-lock-${entry.builder.id}`}
-                          >
-                            Lock
-                          </button>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => requireAuth(() => setLockTarget(entry))}
+                              className="px-2 py-1 border border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/10 text-[10px] uppercase tracking-wider transition-colors inline-flex items-center gap-1 opacity-70 group-hover:opacity-100 cursor-pointer"
+                              data-testid={`button-lock-${entry.builder.id}`}
+                            >
+                              Lock
+                            </button>
+                            {myPos && (
+                              <button
+                                onClick={() => requireAuth(() => setUnlockTarget(myPos))}
+                                className="px-2 py-1 border border-amber-500/20 text-amber-400/80 hover:bg-amber-500/10 text-[10px] uppercase tracking-wider transition-colors inline-flex items-center gap-1 opacity-70 group-hover:opacity-100 cursor-pointer"
+                                data-testid={`button-unlock-${entry.builder.id}`}
+                              >
+                                Unlock
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1697,7 +1724,7 @@ export default function TalentMarketPage() {
                               scoreHistory7d: [],
                               talentScore: entry.builder.score ?? 0,
                               marketCap: 0,
-                              volume24h: 0,
+                              volume7d: 0,
                               builderFeeEarned: 0,
                             };
                             setLockTarget(fakeEntry);

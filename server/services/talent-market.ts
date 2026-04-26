@@ -700,7 +700,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
   scoreHistory7d: number[];
   talentScore: number;
   marketCap: number;
-  volume24h: number;
+  volume7d: number;
   builderFeeEarned: number;
 }>> {
   const rows = await db
@@ -728,7 +728,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
   const prevPriceMap = new Map<number, number>();
   const sparklineMap = new Map<number, number[]>();
   const scoreHistoryMap = new Map<number, number[]>();
-  const volume24hMap = new Map<number, number>();
+  const volume7dMap = new Map<number, number>();
   const feeEarnedMap = new Map<number, number>();
 
   if (builderIds.length > 0) {
@@ -773,7 +773,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
       prevPriceMap.set(hr.builder_id, hr.share_price);
     }
 
-    const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const since7d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const volumeRows = await db.select({
       builderId: marketTransactions.builderId,
       totalVolume: sql<number>`COALESCE(SUM(${marketTransactions.scoutAmount}), 0)`.as("total_volume"),
@@ -781,14 +781,14 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
       .where(
         and(
           sql`${marketTransactions.builderId} IN (${sql.join(builderIds.map(id => sql`${id}`), sql`, `)})`,
-          sql`${marketTransactions.createdAt} >= ${since24h}`,
+          sql`${marketTransactions.createdAt} >= ${since7d}`,
           sql`${marketTransactions.type} IN ('lock', 'unlock')`
         )
       )
       .groupBy(marketTransactions.builderId);
 
     for (const vr of volumeRows) {
-      volume24hMap.set(vr.builderId, Number(vr.totalVolume));
+      volume7dMap.set(vr.builderId, Number(vr.totalVolume));
     }
 
     const feeRows = await db.select({
@@ -834,7 +834,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
       scoreHistory7d: scoreHistoryMap.get(row.builderId) ?? [],
       talentScore: row.score ?? 0,
       marketCap: round4(row.stats.totalScoutLocked),
-      volume24h: volume24hMap.get(row.builderId) ?? 0,
+      volume7d: volume7dMap.get(row.builderId) ?? 0,
       builderFeeEarned: feeEarnedMap.get(row.builderId) ?? 0,
     };
   });
