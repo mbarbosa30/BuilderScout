@@ -239,8 +239,9 @@ function StatCard({ label, value, sub, icon: Icon, trend }: {
   );
 }
 
-function LockDialog({ builder, onClose, onLock, isPending, error }: {
+function LockDialog({ builder, availableBalance, onClose, onLock, isPending, error }: {
   builder: LeaderboardEntry | null;
+  availableBalance: number;
   onClose: () => void;
   onLock: (builderId: number, amount: number) => void;
   isPending?: boolean;
@@ -307,15 +308,15 @@ function LockDialog({ builder, onClose, onLock, isPending, error }: {
             )}
           </div>
           <div className="flex gap-2">
-            {[500, 2000, 5000, 10000].map(v => (
+            {[25, 50, 75, 100].map(pct => (
               <button
-                key={v}
-                onClick={() => setAmount(String(v))}
-                disabled={isPending}
+                key={pct}
+                onClick={() => setAmount((availableBalance * pct / 100).toFixed(2))}
+                disabled={isPending || availableBalance <= 0}
                 className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/5 rounded font-mono text-xs hover:bg-foreground/10 transition-colors cursor-pointer disabled:opacity-40"
-                data-testid={`button-preset-${v}`}
+                data-testid={`button-lock-pct-${pct}`}
               >
-                {v}
+                {pct}%
               </button>
             ))}
           </div>
@@ -2405,6 +2406,7 @@ export default function TalentMarketPage() {
 
       <LockDialog
         builder={lockTarget}
+        availableBalance={balance?.balance ?? 0}
         onClose={() => { setLockTarget(null); lockMutation.reset(); }}
         onLock={(id, amt) => lockMutation.mutate({ builderId: id, amount: amt })}
         isPending={lockMutation.isPending}
