@@ -279,6 +279,9 @@ function LockDialog({ builder, availableBalance, onClose, onLock, isPending, err
           </div>
           <div>
             <label className="font-mono text-xs text-muted-foreground/70 uppercase tracking-wide">Amount (SCOUT)</label>
+            <p className="font-mono text-[10px] text-muted-foreground/60 mt-0.5" data-testid="text-lock-available-balance">
+              Available: {formatNum(availableBalance)} SCOUT
+            </p>
             <input
               type="number"
               value={amount}
