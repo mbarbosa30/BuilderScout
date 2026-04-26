@@ -663,9 +663,9 @@ export default function BuilderProfilePage() {
                       iconType="line"
                       iconSize={10}
                     />
-                    <Line yAxisId="price" type="monotone" dataKey="sharePrice" stroke="#10b981" strokeWidth={2} dot={false} name="Conviction Unit Price" />
-                    <Line yAxisId="scout" type="monotone" dataKey="scoutLocked" stroke="#3b82f6" strokeWidth={2} dot={false} name="Pool Allocation" />
-                    <Line yAxisId="score" type="monotone" dataKey="marketScore" stroke="#f59e0b" strokeWidth={2} dot={false} name="Market Score" />
+                    <Line yAxisId="price" type="basis" dataKey="sharePrice" stroke="#10b981" strokeWidth={2} dot={false} name="Conviction Unit Price" />
+                    <Line yAxisId="scout" type="basis" dataKey="scoutLocked" stroke="#3b82f6" strokeWidth={2} dot={false} name="Pool Allocation" />
+                    <Line yAxisId="score" type="basis" dataKey="marketScore" stroke="#f59e0b" strokeWidth={2} dot={false} name="Market Score" />
                   </LineChart>
                 </ResponsiveContainer>
                 </div>
