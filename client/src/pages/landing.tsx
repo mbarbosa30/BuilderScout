@@ -396,14 +396,14 @@ export default function Landing() {
                   <span className="text-lg sm:text-2xl font-bold text-foreground">{formatScoutAmount(marketOverview?.totalBurned)}</span>
                 </div>
                 <span className="text-foreground/15 hidden sm:inline self-center">|</span>
-                <div className="sm:px-8" data-testid="stat-active-builders">
-                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders Listed</p>
-                  <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalBuilders ?? "—"}</span>
-                </div>
-                <span className="text-foreground/15 hidden sm:inline self-center">|</span>
                 <div className="sm:px-8" data-testid="stat-builders-tracked">
                   <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders Tracked</p>
                   <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalBuildersTracked ?? "—"}</span>
+                </div>
+                <span className="text-foreground/15 hidden sm:inline self-center">|</span>
+                <div className="sm:px-8" data-testid="stat-active-builders">
+                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders Listed</p>
+                  <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalBuilders ?? "—"}</span>
                 </div>
                 <span className="text-foreground/15 hidden sm:inline self-center">|</span>
                 <div className="sm:pl-8" data-testid="stat-positions">
