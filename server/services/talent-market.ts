@@ -934,6 +934,7 @@ export async function getTopScouts(limit = 50): Promise<Array<{
 export async function getMarketOverview(): Promise<{
   totalScoutLocked: number;
   totalBuilders: number;
+  totalBuildersTracked: number;
   totalPositions: number;
   totalBurned: number;
   totalBuilderFees: number;
@@ -946,6 +947,7 @@ export async function getMarketOverview(): Promise<{
   const activeStats = allStats.filter(s => s.totalScoutLocked > 0);
 
   const [posCount] = await db.select({ count: drizzleCount() }).from(marketPositions);
+  const [trackedRow] = await db.select({ count: drizzleCount() }).from(builders);
 
   const [burnRow] = await db.select({
     totalBurned: sql<number>`COALESCE(SUM(${marketTransactions.burnAmount}), 0)`,
@@ -983,6 +985,7 @@ export async function getMarketOverview(): Promise<{
   return {
     totalScoutLocked,
     totalBuilders: activeStats.length,
+    totalBuildersTracked: trackedRow?.count || 0,
     totalPositions: posCount?.count || 0,
     totalBurned: Number(burnRow?.totalBurned ?? 0),
     totalBuilderFees: Number(feeRow?.totalFees ?? 0),

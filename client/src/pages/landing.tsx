@@ -18,7 +18,9 @@ import { useAppKit } from "@reown/appkit/react";
 interface MarketOverview {
   totalScoutLocked: number;
   totalBuilders: number;
+  totalBuildersTracked: number;
   totalPositions: number;
+  totalBurned: number;
   topGainers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
   topLosers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
 }
@@ -384,17 +386,27 @@ export default function Landing() {
               </div>
 
               <div className="flex flex-wrap items-baseline gap-6 sm:gap-0 font-mono border-t border-foreground/5 pt-5 sm:pt-6">
-                <div className="sm:pr-10" data-testid="stat-total-locked">
+                <div className="sm:pr-8" data-testid="stat-total-locked">
                   <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">SCOUT Locked</p>
                   <span className="text-lg sm:text-2xl font-bold text-foreground">{formatScoutAmount(marketOverview?.totalScoutLocked)}</span>
                 </div>
                 <span className="text-foreground/15 hidden sm:inline self-center">|</span>
-                <div className="sm:px-10" data-testid="stat-active-builders">
-                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders</p>
+                <div className="sm:px-8" data-testid="stat-scout-burned">
+                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">SCOUT Burned</p>
+                  <span className="text-lg sm:text-2xl font-bold text-foreground">{formatScoutAmount(marketOverview?.totalBurned)}</span>
+                </div>
+                <span className="text-foreground/15 hidden sm:inline self-center">|</span>
+                <div className="sm:px-8" data-testid="stat-active-builders">
+                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders Listed</p>
                   <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalBuilders ?? "—"}</span>
                 </div>
                 <span className="text-foreground/15 hidden sm:inline self-center">|</span>
-                <div className="sm:px-10" data-testid="stat-positions">
+                <div className="sm:px-8" data-testid="stat-builders-tracked">
+                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders Tracked</p>
+                  <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalBuildersTracked ?? "—"}</span>
+                </div>
+                <span className="text-foreground/15 hidden sm:inline self-center">|</span>
+                <div className="sm:pl-8" data-testid="stat-positions">
                   <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Positions</p>
                   <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalPositions ?? "—"}</span>
                 </div>
