@@ -1533,7 +1533,7 @@ export default function TalentMarketPage() {
                         >
                           Lock
                         </button>
-                        {myPos && (
+                        {isAuthenticated && myPos && (
                           <button
                             onClick={() => requireAuth(() => setUnlockTarget(myPos))}
                             className="px-1.5 py-0.5 border border-amber-500/20 text-amber-400/80 hover:bg-amber-500/10 text-[10px] transition-colors inline-flex items-center gap-0.5 cursor-pointer"
@@ -1628,7 +1628,7 @@ export default function TalentMarketPage() {
                             >
                               Lock
                             </button>
-                            {myPos && (
+                            {isAuthenticated && myPos && (
                               <button
                                 onClick={() => requireAuth(() => setUnlockTarget(myPos))}
                                 className="px-2 py-1 border border-amber-500/20 text-amber-400/80 hover:bg-amber-500/10 text-[10px] uppercase tracking-wider transition-colors inline-flex items-center gap-1 opacity-70 group-hover:opacity-100 cursor-pointer"
