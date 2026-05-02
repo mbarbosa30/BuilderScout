@@ -25,6 +25,14 @@ import {
 import { useAccount, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
 import { parseUnits, type Address, type Hex } from "viem";
 import { useBuilderCodeSuffix } from "@/lib/builder-code";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface BuilderMarketStats {
   id: number;
@@ -240,33 +248,83 @@ function StatCard({ label, value, sub, icon: Icon, trend }: {
   );
 }
 
-function LockDialog({ builder, availableBalance, onClose, onLock, isPending, error }: {
+function LockDialog({ builder, availableBalance, open, onOpenChange, onLock, isPending, isSuccess, error }: {
   builder: LeaderboardEntry | null;
   availableBalance: number;
-  onClose: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onLock: (builderId: number, amount: number) => void;
   isPending?: boolean;
+  isSuccess?: boolean;
   error?: string | null;
 }) {
   const [amount, setAmount] = useState("");
+  // Synchronous click guard — flips to true the instant the user clicks
+  // "Confirm", before React Query has had a chance to flip isPending. This
+  // is what prevents a rapid double-tap from dispatching two mutations.
+  const [clickedAt, setClickedAt] = useState<number | null>(null);
+
+  // Reset internal state when the dialog opens for a new target.
+  useEffect(() => {
+    if (open) {
+      setAmount("");
+      setClickedAt(null);
+    }
+  }, [open, builder?.builder.id]);
+
+  // Once the mutation has actually started (isPending=true) or settled with
+  // an error, release the click guard so we don't stay locked forever.
+  useEffect(() => {
+    if (clickedAt && (isPending || error)) {
+      setClickedAt(null);
+    }
+  }, [isPending, error, clickedAt]);
+
+  // Auto-close after success so the user briefly sees the success state and
+  // the parent's awaited query invalidations finish before unmount.
+  useEffect(() => {
+    if (isSuccess && open) {
+      const t = setTimeout(() => onOpenChange(false), 700);
+      return () => clearTimeout(t);
+    }
+  }, [isSuccess, open, onOpenChange]);
+
   if (!builder) return null;
 
+  const isBusy = !!isPending || !!clickedAt || !!isSuccess;
+
   const handleSubmit = () => {
+    if (isBusy) return;
     const num = parseFloat(amount);
-    if (num > 0) onLock(builder.builder.id, num);
+    if (num > 0) {
+      setClickedAt(Date.now());
+      onLock(builder.builder.id, num);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-lock-scout">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
-      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/5 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
-          <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // Don't let backdrop/ESC close the dialog mid-transaction; the
+        // mutation is in flight and closing would orphan the success UI.
+        if (isPending && !next) return;
+        onOpenChange(next);
+      }}
+    >
+      <DialogContent
+        className="sm:max-w-md p-0 gap-0 border-foreground/5 bg-background"
+        data-testid="dialog-lock-scout"
+      >
+        <DialogHeader className="px-4 py-3 border-b border-foreground/5 space-y-0">
+          <DialogTitle className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
             <Lock className="h-4 w-4 text-primary" />
             Lock SCOUT on {builder.builder.displayName}
-          </h3>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground cursor-pointer" data-testid="button-close-lock">×</button>
-        </div>
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Lock SCOUT on {builder.builder.displayName} to receive conviction units in their pool. A 1% builder fee applies.
+          </DialogDescription>
+        </DialogHeader>
         <div className="p-4 space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className={`${CHART_BG} p-3`}>
@@ -292,7 +350,7 @@ function LockDialog({ builder, availableBalance, onClose, onLock, isPending, err
               data-testid="input-lock-amount"
               min="0"
               step="any"
-              disabled={isPending}
+              disabled={isBusy}
             />
             {parseFloat(amount) > 0 && (
               <div className="mt-2 space-y-1">
@@ -315,8 +373,9 @@ function LockDialog({ builder, availableBalance, onClose, onLock, isPending, err
             {[25, 50, 75, 100].map(pct => (
               <button
                 key={pct}
+                type="button"
                 onClick={() => setAmount((availableBalance * pct / 100).toFixed(2))}
-                disabled={isPending || availableBalance <= 0}
+                disabled={isBusy || availableBalance <= 0}
                 className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/5 rounded font-mono text-xs hover:bg-foreground/10 transition-colors cursor-pointer disabled:opacity-40"
                 data-testid={`button-lock-pct-${pct}`}
               >
@@ -327,50 +386,95 @@ function LockDialog({ builder, availableBalance, onClose, onLock, isPending, err
           {error && (
             <p className="font-mono text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded px-3 py-2" data-testid="text-lock-error">{error}</p>
           )}
-          <button
-            onClick={handleSubmit}
-            disabled={!amount || parseFloat(amount) <= 0 || isPending}
-            className="w-full py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors cursor-pointer flex items-center justify-center gap-2"
-            data-testid="button-confirm-lock"
-          >
-            {isPending ? (
-              <><Loader2 className="h-4 w-4 animate-spin" /> Locking...</>
-            ) : (
-              <>Lock {amount || "0"} SCOUT</>
-            )}
-          </button>
+          <DialogFooter className="sm:flex-col sm:space-x-0 sm:items-stretch">
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={!amount || parseFloat(amount) <= 0 || isBusy}
+              className="w-full py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors cursor-pointer flex items-center justify-center gap-2"
+              data-testid="button-confirm-lock"
+            >
+              {isSuccess ? (
+                <><CheckCircle2 className="h-4 w-4" /> Locked</>
+              ) : isBusy ? (
+                <><Loader2 className="h-4 w-4 animate-spin" /> Locking...</>
+              ) : (
+                <>Lock {amount || "0"} SCOUT</>
+              )}
+            </button>
+          </DialogFooter>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-function UnlockDialog({ position, onClose, onUnlock, isPending, error }: {
+function UnlockDialog({ position, open, onOpenChange, onUnlock, isPending, isSuccess, error }: {
   position: PositionEntry | null;
-  onClose: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onUnlock: (builderId: number, shares: number) => void;
   isPending?: boolean;
+  isSuccess?: boolean;
   error?: string | null;
 }) {
   const [shareAmount, setShareAmount] = useState("");
+  const [clickedAt, setClickedAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setShareAmount("");
+      setClickedAt(null);
+    }
+  }, [open, position?.position.builderId]);
+
+  useEffect(() => {
+    if (clickedAt && (isPending || error)) {
+      setClickedAt(null);
+    }
+  }, [isPending, error, clickedAt]);
+
+  useEffect(() => {
+    if (isSuccess && open) {
+      const t = setTimeout(() => onOpenChange(false), 700);
+      return () => clearTimeout(t);
+    }
+  }, [isSuccess, open, onOpenChange]);
+
   if (!position) return null;
 
+  const isBusy = !!isPending || !!clickedAt || !!isSuccess;
+
   const handleSubmit = () => {
+    if (isBusy) return;
     const num = parseFloat(shareAmount);
-    if (num > 0) onUnlock(position.position.builderId, num);
+    if (num > 0) {
+      setClickedAt(Date.now());
+      onUnlock(position.position.builderId, num);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-unlock-scout">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
-      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/5 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
-          <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (isPending && !next) return;
+        onOpenChange(next);
+      }}
+    >
+      <DialogContent
+        className="sm:max-w-md p-0 gap-0 border-foreground/5 bg-background"
+        data-testid="dialog-unlock-scout"
+      >
+        <DialogHeader className="px-4 py-3 border-b border-foreground/5 space-y-0">
+          <DialogTitle className="font-mono text-sm uppercase tracking-[0.15em] font-medium flex items-center gap-2">
             <Unlock className="h-4 w-4 text-amber-500" />
             Unlock from {position.builder.displayName}
-          </h3>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground cursor-pointer" data-testid="button-close-unlock">×</button>
-        </div>
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Sell some or all of your conviction units in {position.builder.displayName}'s pool. A 1% burn fee applies.
+          </DialogDescription>
+        </DialogHeader>
         <div className="p-4 space-y-4">
           <div className="grid grid-cols-3 gap-3">
             <div className={`${CHART_BG} p-3`}>
@@ -400,7 +504,7 @@ function UnlockDialog({ position, onClose, onUnlock, isPending, error }: {
               min="0"
               max={position.position.shares}
               step="any"
-              disabled={isPending}
+              disabled={isBusy}
             />
             {parseFloat(shareAmount) > 0 && (() => {
               const gross = parseFloat(shareAmount) * position.currentPrice;
@@ -428,8 +532,9 @@ function UnlockDialog({ position, onClose, onUnlock, isPending, error }: {
             {[25, 50, 75, 100].map(pct => (
               <button
                 key={pct}
+                type="button"
                 onClick={() => setShareAmount(String(position.position.shares * pct / 100))}
-                disabled={isPending}
+                disabled={isBusy}
                 className="flex-1 px-2 py-1.5 bg-foreground/5 border border-foreground/5 rounded font-mono text-xs hover:bg-foreground/10 transition-colors cursor-pointer disabled:opacity-40"
                 data-testid={`button-sell-pct-${pct}`}
               >
@@ -440,21 +545,26 @@ function UnlockDialog({ position, onClose, onUnlock, isPending, error }: {
           {error && (
             <p className="font-mono text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded px-3 py-2" data-testid="text-unlock-error">{error}</p>
           )}
-          <button
-            onClick={handleSubmit}
-            disabled={!shareAmount || parseFloat(shareAmount) <= 0 || isPending}
-            className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors cursor-pointer flex items-center justify-center gap-2"
-            data-testid="button-confirm-unlock"
-          >
-            {isPending ? (
-              <><Loader2 className="h-4 w-4 animate-spin" /> Unlocking...</>
-            ) : (
-              <>Unlock {shareAmount || "0"} Conviction Units</>
-            )}
-          </button>
+          <DialogFooter className="sm:flex-col sm:space-x-0 sm:items-stretch">
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={!shareAmount || parseFloat(shareAmount) <= 0 || isBusy}
+              className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors cursor-pointer flex items-center justify-center gap-2"
+              data-testid="button-confirm-unlock"
+            >
+              {isSuccess ? (
+                <><CheckCircle2 className="h-4 w-4" /> Unlocked</>
+              ) : isBusy ? (
+                <><Loader2 className="h-4 w-4 animate-spin" /> Unlocking...</>
+              ) : (
+                <>Unlock {shareAmount || "0"} Conviction Units</>
+              )}
+            </button>
+          </DialogFooter>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1124,14 +1234,19 @@ export default function TalentMarketPage() {
   const lockMutation = useMutation({
     mutationFn: (data: { builderId: number; amount: number }) =>
       apiRequest("POST", "/api/market/lock", data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/market/leaderboard"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/market/overview"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/market/builder-earnings"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/market/discover"] });
-      setLockTarget(null);
+    // Await invalidations so the dialog's brief success state has fresh
+    // balance / position data ready before the dialog auto-closes 700ms later.
+    // The dialog (not this callback) is responsible for closing — this avoids
+    // the stale-balance flash that happened when we closed eagerly.
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/leaderboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/overview"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/builder-earnings"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/discover"] }),
+      ]);
       toast({ title: "Locked successfully", description: "Your SCOUT has been locked on this builder." });
     },
     onError: (err: unknown) => {
@@ -1143,12 +1258,13 @@ export default function TalentMarketPage() {
   const unlockMutation = useMutation({
     mutationFn: (data: { builderId: number; shares: number }) =>
       apiRequest("POST", "/api/market/unlock", data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/market/leaderboard"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/market/overview"] });
-      setUnlockTarget(null);
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/leaderboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/overview"] }),
+      ]);
       toast({ title: "Unlocked successfully", description: "Your conviction units have been sold." });
     },
     onError: (err: unknown) => {
@@ -2415,16 +2531,30 @@ export default function TalentMarketPage() {
       <LockDialog
         builder={lockTarget}
         availableBalance={balance?.balance ?? 0}
-        onClose={() => { setLockTarget(null); lockMutation.reset(); }}
+        open={!!lockTarget}
+        onOpenChange={(next) => {
+          if (!next) {
+            setLockTarget(null);
+            lockMutation.reset();
+          }
+        }}
         onLock={(id, amt) => lockMutation.mutate({ builderId: id, amount: amt })}
         isPending={lockMutation.isPending}
+        isSuccess={lockMutation.isSuccess}
         error={lockMutation.isError ? ((lockMutation.error instanceof Error ? lockMutation.error.message : "Lock failed")) : null}
       />
       <UnlockDialog
         position={unlockTarget}
-        onClose={() => { setUnlockTarget(null); unlockMutation.reset(); }}
+        open={!!unlockTarget}
+        onOpenChange={(next) => {
+          if (!next) {
+            setUnlockTarget(null);
+            unlockMutation.reset();
+          }
+        }}
         onUnlock={(id, shares) => unlockMutation.mutate({ builderId: id, shares })}
         isPending={unlockMutation.isPending}
+        isSuccess={unlockMutation.isSuccess}
         error={unlockMutation.isError ? ((unlockMutation.error instanceof Error ? unlockMutation.error.message : "Unlock failed")) : null}
       />
       {showDeposit && marketConfig && <DepositDialog onClose={() => setShowDeposit(false)} config={marketConfig} />}
