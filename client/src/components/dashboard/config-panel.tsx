@@ -386,6 +386,8 @@ export function ConfigPanel({ configData, updateConfig, isAdmin }: ConfigPanelPr
 
         {isAdmin && <FeeDistributionSection />}
 
+        {isAdmin && <SystemHealthSection />}
+
         {isAdmin && <SeedMarketSection />}
 
       </div>
@@ -642,9 +644,24 @@ function FeeDistributionSection() {
     },
   });
 
+  const clearMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/admin/fee-distribution/clear-postcondition");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/fee-distribution/runs"] });
+      toast({ title: "Post-condition block cleared", description: "You can now retry the run." });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Clear failed", description: err.message, variant: "destructive" });
+    },
+  });
+
   const latest = runs[0];
   const fmt = (n: number | null) => n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 6 });
   const statusColor = (s: string) => s === "completed" ? "bg-emerald-400" : s === "failed" || s.endsWith("_failed") ? "bg-red-400" : "bg-amber-400";
+  const isPostCondBlocked = !!(latest?.error && latest.error.startsWith("[POSTCOND]"));
 
   return (
     <div id="config-fees" className="border-t border-foreground/10 py-6 scroll-mt-20">
@@ -671,7 +688,23 @@ function FeeDistributionSection() {
               <span className="font-mono text-[11px]">Last: {latest.runDate} — {latest.status}</span>
             </div>
           )}
+          {isPostCondBlocked && (
+            <button
+              onClick={() => clearMutation.mutate()}
+              disabled={clearMutation.isPending}
+              className="px-3 py-2 border border-amber-400/40 text-amber-400 hover:bg-amber-400/5 font-mono text-[11px] uppercase tracking-[0.1em] transition-colors disabled:opacity-50"
+              data-testid="button-clear-postcond"
+            >
+              {clearMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin inline" /> : "Clear Post-Condition Block"}
+            </button>
+          )}
         </div>
+
+        {isPostCondBlocked && (
+          <div className="border border-amber-400/30 bg-amber-400/5 px-3 py-2 text-[11px] text-amber-400/90 font-mono">
+            ⚠ Today's run is blocked by a post-condition mismatch. Verify the linked tx hashes on BaseScan first. Only clear once you confirm the on-chain state is acceptable — auto-retry is intentionally disabled.
+          </div>
+        )}
 
         <div className="border border-foreground/10">
           <div className="grid grid-cols-12 gap-2 px-3 py-2 border-b border-foreground/10 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
@@ -739,6 +772,92 @@ function FeeDistributionSection() {
         <p className="text-[11px] text-muted-foreground">
           Recipients & schedule are env-configurable via <span className="font-mono">FEE_RECIPIENT_A</span>, <span className="font-mono">FEE_RECIPIENT_B</span>, <span className="font-mono">FEE_DIST_HOUR_UTC</span>.
         </p>
+      </div>
+    </div>
+  );
+}
+
+function SystemHealthSection() {
+  type Driver = {
+    name: string;
+    status: "idle" | "healthy" | "degraded" | "unhealthy" | "disabled";
+    lastSuccessAt: number | null;
+    lastFailureAt: number | null;
+    lastError: string | null;
+    failureStreak: number;
+    successCount24h: number;
+    failureCount24h: number;
+    totalRuns: number;
+    lastDurationMs: number | null;
+    disabledReason: string | null;
+  };
+
+  const { data: drivers = [], isLoading } = useQuery<Driver[]>({
+    queryKey: ["/api/admin/system-health"],
+    queryFn: () => apiRequest("GET", "/api/admin/system-health").then(r => r.json()),
+    refetchInterval: 15000,
+  });
+
+  const statusColor = (s: Driver["status"]) =>
+    s === "healthy" ? "bg-emerald-400"
+    : s === "degraded" ? "bg-amber-400"
+    : s === "unhealthy" ? "bg-red-400"
+    : s === "disabled" ? "bg-muted-foreground/40"
+    : "bg-muted-foreground/30";
+
+  const fmtTime = (t: number | null) => {
+    if (!t) return "—";
+    const ago = Date.now() - t;
+    if (ago < 60_000) return `${Math.floor(ago / 1000)}s ago`;
+    if (ago < 60 * 60_000) return `${Math.floor(ago / 60_000)}m ago`;
+    if (ago < 24 * 60 * 60_000) return `${Math.floor(ago / 3_600_000)}h ago`;
+    return `${Math.floor(ago / 86_400_000)}d ago`;
+  };
+
+  return (
+    <div id="config-system-health" className="border-t border-foreground/10 py-6 scroll-mt-20">
+      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">System Health — Background Drivers</p>
+      <div className="space-y-3">
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Live status of every scheduled background driver. Failures use exponential backoff (capped at 1h) and never crash the process. Drivers marked "disabled" are missing required secrets or config.
+        </p>
+        <div className="border border-foreground/10">
+          <div className="grid grid-cols-12 gap-2 px-3 py-2 border-b border-foreground/10 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+            <div className="col-span-3">Driver</div>
+            <div className="col-span-2">Status</div>
+            <div className="col-span-2">Last Success</div>
+            <div className="col-span-2">Last Failure</div>
+            <div className="col-span-1 text-right">24h ✓</div>
+            <div className="col-span-1 text-right">24h ✗</div>
+            <div className="col-span-1 text-right">Streak</div>
+          </div>
+          {isLoading ? (
+            <div className="px-3 py-4 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin inline mr-2" />Loading...</div>
+          ) : drivers.length === 0 ? (
+            <div className="px-3 py-4 text-xs text-muted-foreground">No drivers reported yet.</div>
+          ) : (
+            drivers.map(d => (
+              <div key={d.name} className="grid grid-cols-12 gap-2 px-3 py-2 border-b border-foreground/5 last:border-b-0 text-xs items-center" data-testid={`row-driver-${d.name}`}>
+                <div className="col-span-3 font-mono text-[11px]">{d.name}</div>
+                <div className="col-span-2 flex items-center gap-2">
+                  <div className={`h-1.5 w-1.5 ${statusColor(d.status)}`} />
+                  <span className="font-mono text-[10px]">{d.status}</span>
+                </div>
+                <div className="col-span-2 font-mono text-[11px] text-muted-foreground">{fmtTime(d.lastSuccessAt)}</div>
+                <div className="col-span-2 font-mono text-[11px] text-muted-foreground">{fmtTime(d.lastFailureAt)}</div>
+                <div className="col-span-1 text-right font-mono text-[11px]">{d.successCount24h}</div>
+                <div className="col-span-1 text-right font-mono text-[11px]">{d.failureCount24h}</div>
+                <div className="col-span-1 text-right font-mono text-[11px]">{d.failureStreak}</div>
+                {d.disabledReason && (
+                  <div className="col-span-12 text-[10px] text-muted-foreground/80 font-mono pl-1 pt-0.5">disabled: {d.disabledReason}</div>
+                )}
+                {d.lastError && d.failureStreak > 0 && (
+                  <div className="col-span-12 text-[10px] text-red-400/80 font-mono pl-1 pt-0.5 break-all">⚠ {d.lastError}</div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
       </div>
     </div>
   );

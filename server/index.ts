@@ -10,6 +10,7 @@ import { startRevenuePolling } from "./services/inference-tracker";
 import { startFeeDistributionScheduler } from "./services/fee-distribution";
 import { startWithdrawalWorker } from "./services/withdrawal-worker";
 import { validateOnchainConfigOrThrow } from "./config/onchain";
+import { installProcessGuards, markDisabled } from "./services/system-health";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { db } from "./db";
 import path from "path";
@@ -87,6 +88,10 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Install process-wide guards before anything else so a stray
+  // unhandled rejection from boot code cannot kill the server.
+  installProcessGuards();
+
   try {
     validateOnchainConfigOrThrow();
     log("Onchain config validated", "boot");
@@ -94,8 +99,24 @@ app.use((req, res, next) => {
     const msg = err instanceof Error ? err.message : String(err);
     log(`Onchain config invalid: ${msg}`, "boot");
     if (process.env.NODE_ENV === "production") {
+      // Fail loud in prod: missing FEE_RECIPIENT_A/B or other required
+      // onchain config means we cannot safely run fee distribution.
       throw err;
     }
+  }
+
+  // Pre-mark drivers whose required secrets are missing so the System
+  // Health widget shows them as "disabled" rather than "idle" before
+  // the schedulers themselves get a chance to mark them.
+  if (!process.env.X_BEARER_TOKEN) {
+    markDisabled("x-follower-refresh", "X_BEARER_TOKEN missing");
+    log("X read API disabled (X_BEARER_TOKEN missing) — follower refresh will be skipped", "boot");
+  }
+  if (!process.env.BANKR_API_KEY) {
+    markDisabled("bankr-re-enrich", "BANKR_API_KEY missing");
+    markDisabled("inference-tracker", "BANKR_API_KEY missing");
+    markDisabled("fee-distribution", "BANKR_API_KEY missing");
+    log("Bankr-dependent drivers disabled (BANKR_API_KEY missing)", "boot");
   }
 
   if (process.env.NODE_ENV === "production" && process.env.RUN_MIGRATIONS === "true") {

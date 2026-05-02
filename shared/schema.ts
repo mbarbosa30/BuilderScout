@@ -526,6 +526,7 @@ export const feeDistributionRuns = pgTable("fee_distribution_runs", {
   transferBTxHash: text("transfer_b_tx_hash"),
   transferBTxHashes: text("transfer_b_tx_hashes").array(),
   transferBResponse: text("transfer_b_response"),
+  startBlockNumber: text("start_block_number"),
   error: text("error"),
   startedAt: timestamp("started_at").defaultNow().notNull(),
   completedAt: timestamp("completed_at"),

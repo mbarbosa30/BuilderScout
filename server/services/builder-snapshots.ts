@@ -5,6 +5,7 @@ import type { Builder, InsertBuilderSnapshot } from "@shared/schema";
 import { computeBqi as sharedComputeBqi, buildPopulationArrays } from "./scoring";
 import { getUserByUsername } from "./twitter";
 import { reEnrichUnknownTokens } from "./bankr";
+import { scheduleDriver, runWithTracking, markDisabled } from "./system-health";
 
 const DEFAULT_INTERVAL_HOURS = 24;
 const SNAPSHOT_INTERVAL_MS = (parseInt(process.env.BUILDER_SNAPSHOT_INTERVAL_HOURS || String(DEFAULT_INTERVAL_HOURS)) || DEFAULT_INTERVAL_HOURS) * 60 * 60 * 1000;
@@ -103,12 +104,12 @@ const X_REFRESH_DELAY_MS = 300;
 async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
   if (!process.env.X_BEARER_TOKEN) {
     log("Skipping X follower refresh — X_BEARER_TOKEN not set", "builder-snapshots");
+    markDisabled("x-follower-refresh", "X_BEARER_TOKEN missing");
     return;
   }
 
   const eligible = allBuilders.filter(b => b.builderCode != null && b.twitterHandle != null);
   if (eligible.length === 0) return;
-
   log(`Refreshing X followers for ${eligible.length} builders with builder codes`, "builder-snapshots");
   let updated = 0;
   let failed = 0;
@@ -140,18 +141,26 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
   }
 
   log(`X follower refresh complete: ${updated} updated, ${failed} failed out of ${eligible.length}`, "builder-snapshots");
+  // Sub-driver health bookkeeping: refreshXFollowers swallows per-item
+  // errors (we don't want one bad handle to abort the cycle), but the
+  // health tracker would otherwise show "healthy" even when every call
+  // failed. Throw if every eligible call failed so the sub-driver
+  // surfaces as degraded/unhealthy in the System Health widget.
+  if (updated === 0 && failed > 0) {
+    throw new Error(`X follower refresh failed for all ${failed} eligible builders`);
+  }
 }
 
 export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<{ total: number; captured: number; unchanged: number }> {
   const allBuilders = await getAllBuildersPaginated();
 
-  await refreshXFollowers(allBuilders);
-
-  try {
+  // Track sub-driver health independently so we can see in the UI when X
+  // throttling or Bankr re-enrichment is degraded without the parent
+  // builder-snapshots driver being marked unhealthy.
+  await runWithTracking("x-follower-refresh", () => refreshXFollowers(allBuilders));
+  await runWithTracking("bankr-re-enrich", async () => {
     await reEnrichUnknownTokens();
-  } catch (err: unknown) {
-    log(`Token re-enrichment failed: ${err instanceof Error ? err.message : String(err)}`, "builder-snapshots");
-  }
+  });
 
   const buildersToCapture = filterIds
     ? allBuilders.filter(b => filterIds.includes(b.id))
@@ -176,6 +185,14 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
 
 export function startBuilderSnapshotService() {
   log("Starting builder snapshot service (24h interval)", "builder-snapshots");
-  setTimeout(() => captureAllBuilderSnapshots(), 5000);
-  setInterval(captureAllBuilderSnapshots, SNAPSHOT_INTERVAL_MS);
+  if (!process.env.BANKR_API_KEY) {
+    markDisabled("bankr-re-enrich", "BANKR_API_KEY missing");
+  }
+  scheduleDriver("builder-snapshots", async () => {
+    await captureAllBuilderSnapshots();
+  }, {
+    intervalMs: SNAPSHOT_INTERVAL_MS,
+    initialDelayMs: 5000,
+    logSource: "builder-snapshots",
+  });
 }

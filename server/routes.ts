@@ -283,6 +283,28 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/admin/fee-distribution/clear-postcondition", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const { clearPostConditionBlock } = await import("./services/fee-distribution");
+      const run = await clearPostConditionBlock();
+      if (!run) return res.status(404).json({ error: "No run found for today" });
+      res.json(run);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  app.get("/api/admin/system-health", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const { getHealth } = await import("./services/system-health");
+      res.json(getHealth());
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
   app.put("/api/config", isAuthenticated, isAdmin, async (req, res) => {
     const parsed = configUpdateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });

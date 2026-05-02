@@ -20,6 +20,7 @@ import {
   ERC20_TRANSFER_TOPIC,
   DEPOSIT_MIN_CONFIRMATIONS,
 } from "../config/onchain";
+import { scheduleDriver } from "./system-health";
 
 const INITIAL_CLAIM_AMOUNT = 1000;
 const BUILDER_BUY_FEE_RATE = 0.01;
@@ -1082,22 +1083,14 @@ const MARKET_SNAPSHOT_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
 export function startMarketSnapshotService(): void {
   console.log("[market-snapshots] Starting market score snapshot service (4h interval)");
-  setTimeout(async () => {
-    try {
-      await recordScoreSnapshot();
-      console.log("[market-snapshots] Initial snapshot recorded");
-    } catch (err: unknown) {
-      console.error("[market-snapshots] Initial snapshot failed:", err instanceof Error ? err.message : String(err));
-    }
-  }, 10_000);
-  setInterval(async () => {
-    try {
-      await recordScoreSnapshot();
-      console.log("[market-snapshots] Periodic snapshot recorded");
-    } catch (err: unknown) {
-      console.error("[market-snapshots] Periodic snapshot failed:", err instanceof Error ? err.message : String(err));
-    }
-  }, MARKET_SNAPSHOT_INTERVAL_MS);
+  scheduleDriver("market-snapshots", async () => {
+    await recordScoreSnapshot();
+    console.log("[market-snapshots] Snapshot recorded");
+  }, {
+    intervalMs: MARKET_SNAPSHOT_INTERVAL_MS,
+    initialDelayMs: 10_000,
+    logSource: "market-snapshots",
+  });
 }
 
 export async function refreshAllNormalizedScores(): Promise<number> {

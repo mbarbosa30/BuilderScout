@@ -5,6 +5,7 @@ import { db } from "../db";
 import { builderProjects } from "@shared/schema";
 import { isNotNull } from "drizzle-orm";
 import { SCOUT_TOKEN_ADDRESS } from "../config/onchain";
+import { scheduleDriver } from "./system-health";
 
 const SNAPSHOT_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -81,6 +82,11 @@ async function captureSnapshots() {
 
 export function startSnapshotService() {
   log("Starting token snapshot service (1h interval)", "snapshots");
-  captureSnapshots();
-  setInterval(captureSnapshots, SNAPSHOT_INTERVAL_MS);
+  scheduleDriver("token-snapshots", async () => {
+    await captureSnapshots();
+  }, {
+    intervalMs: SNAPSHOT_INTERVAL_MS,
+    initialDelayMs: 0,
+    logSource: "snapshots",
+  });
 }

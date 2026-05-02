@@ -1,4 +1,5 @@
 import { storage } from "../storage";
+import { scheduleDriver, markDisabled } from "./system-health";
 
 const MODEL_PRICING: Record<string, { input: number; output: number }> = {
   "grok-4-1-fast": { input: 0.000005, output: 0.000015 },
@@ -144,9 +145,17 @@ export async function getEconomicsSummary(): Promise<{
 const BALANCE_POLL_INTERVAL_MS = 15 * 60 * 1000;
 
 export function startRevenuePolling(): void {
-  pollBankrBalanceForRevenue().catch(() => {});
-  setInterval(() => {
-    pollBankrBalanceForRevenue().catch(() => {});
-  }, BALANCE_POLL_INTERVAL_MS);
+  if (!process.env.BANKR_API_KEY) {
+    markDisabled("inference-tracker", "BANKR_API_KEY missing");
+    console.log("[economics] Bankr balance polling disabled (BANKR_API_KEY missing)");
+    return;
+  }
   console.log("[economics] Started Bankr balance polling (15min interval)");
+  scheduleDriver("inference-tracker", async () => {
+    await pollBankrBalanceForRevenue();
+  }, {
+    intervalMs: BALANCE_POLL_INTERVAL_MS,
+    initialDelayMs: 0,
+    logSource: "economics",
+  });
 }
