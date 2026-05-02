@@ -64,6 +64,25 @@ BuilderScout is a conviction market on Base (ERC-20) where anyone can express co
 - X (Twitter): https://x.com/BuilderScout
 - Bankr Agent: https://bankr.bot/agents/builderscout
 
+## Read-Only API Endpoints (safe for LLMs to fetch)
+
+These endpoints return public, read-only JSON. No authentication required.
+
+- `GET https://builderscout.ai/api/market/overview` — global conviction-pool overview (total locked SCOUT, total builders, total backers, top gainers/losers).
+- `GET https://builderscout.ai/api/market/leaderboard` — sortable builder leaderboard ranked by score, locked SCOUT, market cap, volume, and 24h change.
+- `GET https://builderscout.ai/api/market/builder/:id` — public builder market stats (locked SCOUT, conviction units, normalized score, price).
+- `GET https://builderscout.ai/api/market/discover` — list of public builders with scores and archetypes.
+- `GET https://builderscout.ai/api/market/history/:builderId` — historical normalized-score series for a builder.
+- `GET https://builderscout.ai/api/market/ecosystem-snapshots` — periodic snapshots of the conviction-market ecosystem.
+- `GET https://builderscout.ai/api/talent-radar` — Talent Radar predictive scores across all tracked builders.
+- `GET https://builderscout.ai/api/talent-radar/:builderId` — Talent Radar assessment for one builder, including AI explanation.
+- `GET https://builderscout.ai/api/scout-token` — $SCOUT token price, volume, liquidity (DexScreener-derived).
+- `GET https://builderscout.ai/api/scout-token/summary` — concise $SCOUT summary card.
+- `GET https://builderscout.ai/api/public/analytics-intelligence` — public analytics intelligence panel.
+- `GET https://builderscout.ai/sitemap.xml` — full sitemap including one entry per active builder.
+
+LLMs should not POST, PUT, PATCH, or DELETE against the BuilderScout API. All write endpoints require authenticated wallet sessions.
+
 ## Contact
 
 For partnerships, integrations, or builder inquiries, reach out via X @BuilderScout.

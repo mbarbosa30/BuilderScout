@@ -35,7 +35,7 @@ The project is a full-stack TypeScript application.
 - **Database**: PostgreSQL, managed with Drizzle ORM and `drizzle-zod`.
 - **Authentication**: Dual system with email/password for admins and SIWE wallet auth for builders, with session storage in PostgreSQL (`connect-pg-simple`). Requires `SESSION_SECRET` env var for session persistence across deploys. SIWE verification supports both EOA (ECDSA) and smart contract wallets (EIP-1271 via Base RPC). Email verification via Resend OTP (6-digit code, 10min expiry) required before claiming campaign SCOUT.
 - **Security**: RBAC with `isAdmin` and `isBuilder` middleware, rate limiting on critical endpoints, and idempotency locks for token launches.
-- **SEO & Discoverability**: Comprehensive SEO setup including `robots.txt`, `sitemap.xml`, `llms.txt`, `.well-known/ai-plugin.json`, JSON-LD structured data, and OpenGraph/Twitter Card optimization.
+- **SEO & Discoverability**: Comprehensive SEO via `server/seo.ts` — dynamic `GET /sitemap.xml` (static routes + every builder with score ≥ 30), per-builder OG/Twitter meta injection on `/builder/:id` and `/builders/:id` for crawler UAs (Twitterbot, facebookexternalhit, Discordbot, Slackbot, Telegrambot, LinkedInBot, Googlebot, Bingbot, Applebot, Warpcast, etc.), plus static `robots.txt`, `llms.txt` (lists public read-only API endpoints), `.well-known/ai-plugin.json`, JSON-LD structured data. `registerSeoRoutes(app)` is wired in `server/index.ts` BEFORE serveStatic/setupVite so dynamic routes win over `express.static` and the SPA catch-all.
 - **Onchain Integration**: Wagmi v2 with injected connector, focusing on the Base chain, supporting ERC-8021 Builder Codes.
 
 ### Feature Specifications

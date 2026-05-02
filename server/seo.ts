@@ -1,0 +1,163 @@
+import type { Express, Request, Response, NextFunction } from "express";
+import fs from "fs";
+import path from "path";
+import { storage } from "./storage";
+import type { Builder } from "@shared/schema";
+
+const CRAWLER_UA_RE =
+  /(twitterbot|facebookexternalhit|facebot|discordbot|telegrambot|slackbot|linkedinbot|whatsapp|skypeuripreview|googlebot|bingbot|duckduckbot|baiduspider|yandexbot|applebot|farcaster|warpcast|embedly|pinterestbot|redditbot|quora link preview|vkshare|w3c_validator|outbrain)/i;
+
+function isCrawler(req: Request): boolean {
+  const ua = String(req.headers["user-agent"] || "");
+  if (CRAWLER_UA_RE.test(ua)) return true;
+  if (typeof req.query._escaped_fragment_ !== "undefined") return true;
+  if (req.query.__og === "1") return true;
+  return false;
+}
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+const SITE_ORIGIN = (process.env.PUBLIC_SITE_ORIGIN || "https://builderscout.ai").replace(/\/+$/, "");
+
+let cachedTemplate: { path: string; html: string; mtimeMs: number } | null = null;
+function readIndexHtml(): string {
+  const candidates = [
+    path.resolve(process.cwd(), "dist", "public", "index.html"),
+    path.resolve(process.cwd(), "client", "index.html"),
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) {
+      const stat = fs.statSync(p);
+      if (cachedTemplate && cachedTemplate.path === p && cachedTemplate.mtimeMs === stat.mtimeMs) {
+        return cachedTemplate.html;
+      }
+      const html = fs.readFileSync(p, "utf-8");
+      cachedTemplate = { path: p, html, mtimeMs: stat.mtimeMs };
+      return html;
+    }
+  }
+  throw new Error("index.html template not found in dist/public or client");
+}
+
+function injectBuilderMeta(template: string, builder: Builder): string {
+  const id = builder.id;
+  const name = builder.displayName || `Builder #${id}`;
+  const role = builder.mainRole || "builder";
+  const scoreText = builder.score != null ? ` · Score ${builder.score}` : "";
+  const title = `${name} — ${role}${scoreText} on BuilderScout`;
+  const bio = (builder.bio || "").trim();
+  const desc = bio
+    ? bio.length > 280
+      ? bio.slice(0, 277).trimEnd() + "…"
+      : bio
+    : `Back ${name} on the BuilderScout conviction market on Base. Lock $SCOUT, track score trajectory, and profit from builder growth.`;
+  const image = builder.imageUrl || `${SITE_ORIGIN}/opengraph.png`;
+  const url = `${SITE_ORIGIN}/builder/${id}`;
+
+  const eTitle = escapeHtml(title);
+  const eDesc = escapeHtml(desc);
+  const eImage = escapeHtml(image);
+  const eUrl = escapeHtml(url);
+  const eHandle = builder.twitterHandle ? escapeHtml(builder.twitterHandle.replace(/^@+/, "")) : null;
+
+  let out = template;
+  out = out.replace(/<title>[^<]*<\/title>/i, `<title>${eTitle}</title>`);
+  out = out.replace(/<meta\s+name="description"[^>]*>/i, `<meta name="description" content="${eDesc}" />`);
+  out = out.replace(/<link\s+rel="canonical"[^>]*>/i, `<link rel="canonical" href="${eUrl}" />`);
+
+  out = out.replace(/<meta\s+property="og:type"[^>]*>/i, `<meta property="og:type" content="profile" />`);
+  out = out.replace(/<meta\s+property="og:title"[^>]*>/i, `<meta property="og:title" content="${eTitle}" />`);
+  out = out.replace(/<meta\s+property="og:description"[^>]*>/i, `<meta property="og:description" content="${eDesc}" />`);
+  out = out.replace(/<meta\s+property="og:url"[^>]*>/i, `<meta property="og:url" content="${eUrl}" />`);
+  out = out.replace(/<meta\s+property="og:image"[^>]*>/i, `<meta property="og:image" content="${eImage}" />`);
+
+  out = out.replace(/<meta\s+name="twitter:title"[^>]*>/i, `<meta name="twitter:title" content="${eTitle}" />`);
+  out = out.replace(/<meta\s+name="twitter:description"[^>]*>/i, `<meta name="twitter:description" content="${eDesc}" />`);
+  out = out.replace(/<meta\s+name="twitter:image"[^>]*>/i, `<meta name="twitter:image" content="${eImage}" />`);
+  if (eHandle) {
+    out = out.replace(/<meta\s+name="twitter:creator"[^>]*>/i, `<meta name="twitter:creator" content="@${eHandle}" />`);
+  }
+
+  return out;
+}
+
+function builderUpdatedIso(b: Builder): string {
+  const v: unknown = (b as { updatedAt?: unknown }).updatedAt;
+  if (v instanceof Date) return v.toISOString();
+  if (typeof v === "string" || typeof v === "number") {
+    const d = new Date(v);
+    if (!isNaN(d.getTime())) return d.toISOString();
+  }
+  return new Date().toISOString();
+}
+
+export function registerSeoRoutes(app: Express): void {
+  app.get("/sitemap.xml", async (_req, res) => {
+    try {
+      const all = await storage.getBuilders({});
+      const eligible = all.filter(b => (b.score ?? 0) >= 30 && (b.displayName?.trim().length ?? 0) > 0);
+
+      const staticUrls = [
+        { loc: `${SITE_ORIGIN}/`, changefreq: "daily", priority: "1.0" },
+        { loc: `${SITE_ORIGIN}/market`, changefreq: "hourly", priority: "0.9" },
+        { loc: `${SITE_ORIGIN}/whitepaper`, changefreq: "monthly", priority: "0.8" },
+        { loc: `${SITE_ORIGIN}/portal`, changefreq: "weekly", priority: "0.7" },
+        { loc: `${SITE_ORIGIN}/how-it-works`, changefreq: "monthly", priority: "0.7" },
+        { loc: `${SITE_ORIGIN}/faq`, changefreq: "monthly", priority: "0.7" },
+        { loc: `${SITE_ORIGIN}/scout`, changefreq: "hourly", priority: "0.7" },
+      ];
+
+      const lines: string[] = [];
+      for (const u of staticUrls) {
+        lines.push(
+          `  <url><loc>${u.loc}</loc><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`,
+        );
+      }
+      for (const b of eligible) {
+        const lastmod = builderUpdatedIso(b);
+        lines.push(
+          `  <url><loc>${SITE_ORIGIN}/builder/${b.id}</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>`,
+        );
+      }
+
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${lines.join("\n")}\n</urlset>\n`;
+
+      res.setHeader("Content-Type", "application/xml; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=300, s-maxage=300");
+      res.status(200).send(xml);
+    } catch (err) {
+      console.error("Sitemap generation error:", err);
+      res.status(500).type("application/xml").send(`<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>`);
+    }
+  });
+
+  const builderCrawlerHandler = async (req: Request, res: Response, next: NextFunction) => {
+    if (!isCrawler(req)) return next();
+    const idRaw = (req.params as { id?: string }).id;
+    const id = idRaw ? parseInt(idRaw, 10) : NaN;
+    if (!Number.isFinite(id) || id <= 0) return next();
+    try {
+      const builder = await storage.getBuilderById(id);
+      if (!builder) return next();
+      const template = readIndexHtml();
+      const html = injectBuilderMeta(template, builder);
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=300, s-maxage=300");
+      res.setHeader("X-Builderscout-OG", `builder-${id}`);
+      res.status(200).send(html);
+    } catch (err) {
+      console.error("Builder OG injection error:", err);
+      return next();
+    }
+  };
+
+  app.get("/builder/:id", builderCrawlerHandler);
+  app.get("/builders/:id", builderCrawlerHandler);
+}
