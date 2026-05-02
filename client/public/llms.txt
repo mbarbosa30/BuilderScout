@@ -81,7 +81,7 @@ These endpoints return public, read-only JSON. No authentication required.
 - `GET https://builderscout.ai/api/public/analytics-intelligence` — public analytics intelligence panel.
 - `GET https://builderscout.ai/sitemap.xml` — full sitemap including one entry per active builder.
 
-LLMs should not POST, PUT, PATCH, or DELETE against the BuilderScout API. All write endpoints require authenticated wallet sessions.
+Other endpoints (including most write endpoints) require an authenticated session and are not intended for unattended LLM access. Please limit fetches to the read-only endpoints listed above.
 
 ## Contact
 

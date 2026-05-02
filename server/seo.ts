@@ -28,10 +28,13 @@ const SITE_ORIGIN = (process.env.PUBLIC_SITE_ORIGIN || "https://builderscout.ai"
 
 let cachedTemplate: { path: string; html: string; mtimeMs: number } | null = null;
 function readIndexHtml(): string {
-  const candidates = [
-    path.resolve(process.cwd(), "dist", "public", "index.html"),
-    path.resolve(process.cwd(), "client", "index.html"),
-  ];
+  // In dev (NODE_ENV !== 'production'), always prefer the live client/index.html so
+  // crawler previews reflect the current source. In prod, prefer the built artifact
+  // and fall back to the source only as a last resort.
+  const isProd = process.env.NODE_ENV === "production";
+  const builtPath = path.resolve(process.cwd(), "dist", "public", "index.html");
+  const sourcePath = path.resolve(process.cwd(), "client", "index.html");
+  const candidates = isProd ? [builtPath, sourcePath] : [sourcePath, builtPath];
   for (const p of candidates) {
     if (fs.existsSync(p)) {
       const stat = fs.statSync(p);
