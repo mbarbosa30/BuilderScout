@@ -518,9 +518,13 @@ export async function registerRoutes(
   });
 
   // --- Builders (persistent) ---
-  // Public read-only listing — exposes the same builder shape that
-  // /api/market/leaderboard already returns publicly. Listed in llms.txt
-  // as a safe endpoint for LLM/agent consumption.
+  // Public read-only listing. Authenticated admins receive the full builder
+  // shape (including `credentials`, `settings`, `traction`, `talentId`,
+  // `selfclawAgents`) used by the admin intelligence panel. Unauthenticated
+  // callers (LLMs / agents per llms.txt) receive a documented public subset:
+  // id, displayName, name, bio, imageUrl, mainWallet, humanCheckmark,
+  // walletVerified, builderCode, mainRole, rankPosition, score,
+  // twitterHandle, githubHandle, tags, discoveredAt, updatedAt.
   app.get("/api/builders", async (req, res) => {
     try {
       const options: any = {};
@@ -533,7 +537,32 @@ export async function registerRoutes(
       if (req.query.search) options.search = req.query.search as string;
       if (!options.limit) options.limit = 100;
       const builders = await storage.getBuilders(options);
-      res.json(builders);
+
+      const isAuth = typeof req.isAuthenticated === "function" && req.isAuthenticated();
+      if (isAuth) {
+        res.json(builders);
+        return;
+      }
+      const publicBuilders = builders.map(b => ({
+        id: b.id,
+        displayName: b.displayName,
+        name: b.name,
+        bio: b.bio,
+        imageUrl: b.imageUrl,
+        mainWallet: b.mainWallet,
+        humanCheckmark: b.humanCheckmark,
+        walletVerified: b.walletVerified,
+        builderCode: b.builderCode,
+        mainRole: b.mainRole,
+        rankPosition: b.rankPosition,
+        score: b.score,
+        twitterHandle: b.twitterHandle,
+        githubHandle: b.githubHandle,
+        tags: b.tags,
+        discoveredAt: b.discoveredAt,
+        updatedAt: b.updatedAt,
+      }));
+      res.json(publicBuilders);
     } catch (err: unknown) {
       res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch builders") });
     }

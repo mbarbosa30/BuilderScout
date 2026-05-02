@@ -68,7 +68,7 @@ BuilderScout is a conviction market on Base (ERC-20) where anyone can express co
 
 These endpoints return public, read-only JSON. No authentication required.
 
-- `GET https://builderscout.ai/api/builders` — list of public builders with display names, scores, archetypes, X/GitHub handles, avatars. Supports `?hasTwitter=true`, `?hasGithub=true`, `?ranked=true`, `?minScore=N`, `?limit=N`, `?offset=N`, `?search=q`.
+- `GET https://builderscout.ai/api/builders` — list of public builder profiles. Returns: id, displayName, name, bio, imageUrl, mainWallet, humanCheckmark, walletVerified, builderCode, mainRole, rankPosition, score, twitterHandle, githubHandle, tags, discoveredAt, updatedAt. Supports `?hasTwitter=true`, `?hasGithub=true`, `?ranked=true`, `?minScore=N`, `?limit=N` (max 500), `?offset=N`, `?search=q`.
 - `GET https://builderscout.ai/api/market/overview` — global conviction-pool overview (total locked SCOUT, total builders, total backers, top gainers/losers).
 - `GET https://builderscout.ai/api/market/leaderboard` — sortable builder leaderboard ranked by score, locked SCOUT, market cap, volume, and 24h change.
 - `GET https://builderscout.ai/api/market/builder/:id` — public builder market stats (locked SCOUT, conviction units, normalized score, price).
