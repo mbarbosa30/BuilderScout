@@ -163,10 +163,9 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
       if (head === null) {
         const errMsg = `Cannot start fee distribution: failed to fetch start block from RPC (anti-siphon sweep requires it)`;
         log(`fee-distribution: ${errMsg}`, "fees");
-        recordFailure(FEE_DRIVER, new Error(errMsg));
         // Don't persist this as a [POSTCOND] failure — it's a transient
         // infra issue, not a verification failure. A retry will succeed
-        // once RPC recovers.
+        // once RPC recovers. Outer catch records the failure once.
         throw new Error(errMsg);
       }
       run = await patch(run.id, { startBlockNumber: head.toString() });
@@ -189,7 +188,7 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
     if (isPostConditionError(run.error)) {
       const msg = `Run ${run.runDate} blocked pending operator review: ${run.error}`;
       log(`fee-distribution: ${msg}`, "fees");
-      recordFailure(FEE_DRIVER, new Error(msg));
+      // Outer catch records the failure once; no inner recordFailure here.
       throw new Error(msg);
     }
 
