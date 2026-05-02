@@ -60,15 +60,14 @@ export const FEE_WALLET = readAddress(
   "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2",
 );
 
-export const FEE_RECIPIENT_A = readAddress(
-  "FEE_RECIPIENT_A",
-  "0xC925bD0E839E8e22A7DDEbe7f4C21b187deeC358",
-);
-
-export const FEE_RECIPIENT_B = readAddress(
-  "FEE_RECIPIENT_B",
-  "0xe2a7bc6e978158827d3b82201f9e20ef71405000",
-);
+// FEE_RECIPIENT_A/B intentionally have NO fallback addresses. If the
+// env var is missing, the constant is empty string and the fee
+// scheduler's `if (!FEE_RECIPIENT_A || !FEE_RECIPIENT_B)` guard fires
+// → `markDisabled("fee-distribution", ...)` runs and the scheduler
+// never auto-runs against a wrong recipient. Hardcoded defaults
+// would silently route funds to whichever address was checked in.
+export const FEE_RECIPIENT_A = (process.env.FEE_RECIPIENT_A || "").trim().toLowerCase();
+export const FEE_RECIPIENT_B = (process.env.FEE_RECIPIENT_B || "").trim().toLowerCase();
 
 export const BASE_CHAIN_ID = 8453;
 
