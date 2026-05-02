@@ -62,7 +62,9 @@ function injectBuilderMeta(template: string, builder: Builder): string {
       : bio
     : `Back ${name} on the BuilderScout conviction market on Base. Lock $SCOUT, track score trajectory, and profit from builder growth.`;
   const image = builder.imageUrl || `${SITE_ORIGIN}/opengraph.png`;
-  const url = `${SITE_ORIGIN}/builder/${id}`;
+  // Canonical share URL for builder profiles is the plural form, matching
+  // the sitemap. /builder/:id is kept as the SPA-routed alias.
+  const url = `${SITE_ORIGIN}/builders/${id}`;
 
   const eTitle = escapeHtml(title);
   const eDesc = escapeHtml(desc);
@@ -105,7 +107,14 @@ export function registerSeoRoutes(app: Express): void {
   app.get("/sitemap.xml", async (_req, res) => {
     try {
       const all = await storage.getBuilders({});
-      const eligible = all.filter(b => (b.score ?? 0) >= 30 && (b.displayName?.trim().length ?? 0) > 0);
+      // Eligibility: a builder is included if they've claimed their profile
+      // (walletVerified) OR cleared the BQI/score threshold. We always require
+      // a non-empty displayName so the listing isn't garbage.
+      const eligible = all.filter(b => {
+        if ((b.displayName?.trim().length ?? 0) === 0) return false;
+        if (b.walletVerified) return true;
+        return (b.score ?? 0) >= 30;
+      });
 
       const staticUrls = [
         { loc: `${SITE_ORIGIN}/`, changefreq: "daily", priority: "1.0" },
