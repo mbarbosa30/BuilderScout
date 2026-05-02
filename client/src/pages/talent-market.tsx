@@ -306,9 +306,10 @@ function LockDialog({ builder, availableBalance, open, onOpenChange, onLock, isP
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        // Don't let backdrop/ESC close the dialog mid-transaction; the
-        // mutation is in flight and closing would orphan the success UI.
-        if (isPending && !next) return;
+        // Don't let backdrop/ESC close the dialog mid-transaction. Guard on
+        // both isPending AND clickedAt so the brief sync-click window before
+        // React Query flips isPending also blocks close attempts.
+        if ((isPending || clickedAt) && !next) return;
         onOpenChange(next);
       }}
     >
@@ -393,6 +394,7 @@ function LockDialog({ builder, availableBalance, open, onOpenChange, onLock, isP
               disabled={!amount || parseFloat(amount) <= 0 || isBusy}
               className="w-full py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors cursor-pointer flex items-center justify-center gap-2"
               data-testid="button-confirm-lock"
+              id="button-submit-lock"
             >
               {isSuccess ? (
                 <><CheckCircle2 className="h-4 w-4" /> Locked</>
@@ -458,7 +460,7 @@ function UnlockDialog({ position, open, onOpenChange, onUnlock, isPending, isSuc
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (isPending && !next) return;
+        if ((isPending || clickedAt) && !next) return;
         onOpenChange(next);
       }}
     >
@@ -552,6 +554,7 @@ function UnlockDialog({ position, open, onOpenChange, onUnlock, isPending, isSuc
               disabled={!shareAmount || parseFloat(shareAmount) <= 0 || isBusy}
               className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-mono text-sm rounded transition-colors cursor-pointer flex items-center justify-center gap-2"
               data-testid="button-confirm-unlock"
+              id="button-submit-unlock"
             >
               {isSuccess ? (
                 <><CheckCircle2 className="h-4 w-4" /> Unlocked</>
