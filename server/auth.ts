@@ -413,8 +413,8 @@ export function registerAuthRoutes(app: Express) {
             } catch {}
 
             if (Object.keys(refreshUpdates).length > 0) {
-              const [updated] = await db.update(builders).set(refreshUpdates).where(eq(builders.id, existingByTalent.id)).returning();
-              builder = updated;
+              const updated = await storage.updateBuilder(existingByTalent.id, refreshUpdates);
+              builder = updated ?? existingByTalent;
             } else {
               builder = existingByTalent;
             }
@@ -496,13 +496,8 @@ export function registerAuthRoutes(app: Express) {
           builder = newBuilder;
         }
       } else {
-        const updates: Record<string, any> = {};
         if (!builder.walletVerified) {
-          updates.walletVerified = true;
-        }
-        if (Object.keys(updates).length > 0) {
-          updates.updatedAt = new Date();
-          await db.update(builders).set(updates).where(eq(builders.id, builder.id));
+          await storage.updateBuilder(builder.id, { walletVerified: true });
         }
       }
 
@@ -1303,8 +1298,7 @@ function registerBuilderRoutes(app: Express) {
       if (parsed.data.twitterHandle !== undefined) updates.twitterHandle = parsed.data.twitterHandle || null;
       if (parsed.data.githubHandle !== undefined) updates.githubHandle = parsed.data.githubHandle || null;
 
-      await db.update(builders).set(updates).where(eq(builders.id, user.builderId));
-      const [updated] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      const updated = await storage.updateBuilder(user.builderId, updates);
       res.json(updated);
     } catch (err: unknown) {
       console.error("Profile update error:", err);
@@ -1330,7 +1324,7 @@ function registerBuilderRoutes(app: Express) {
       }
 
       if (!builder.mainWallet && user.walletAddress) {
-        await db.update(builders).set({ mainWallet: user.walletAddress }).where(eq(builders.id, builder.id));
+        await storage.updateBuilder(builder.id, { mainWallet: user.walletAddress });
       }
 
       const warnings: string[] = [];
@@ -1340,7 +1334,7 @@ function registerBuilderRoutes(app: Express) {
       let score: number | null = builder.score;
       let twitterHandle = builder.twitterHandle;
       let githubHandle = builder.githubHandle;
-      let credentials: Record<string, unknown> | null | undefined = builder.credentials as Record<string, unknown> | null | undefined;
+      let credentials: Record<string, unknown> | null | undefined = builder.credentials ?? null;
       const updateFields: Record<string, any> = {};
 
       if (talentProfile) {
@@ -1363,8 +1357,8 @@ function registerBuilderRoutes(app: Express) {
 
         try {
           const twHandle = builder.builderCode ? twitterHandle : null;
-          const prevTwFollowers = (builder.credentials as Record<string, unknown> | null)?.twitterFollowers as number | null | undefined;
-          credentials = (await talent.getBuilderCredentialsWithTwitter(talentProfile.id, twHandle, prevTwFollowers ?? null)) as Record<string, unknown> | null;
+          const prevTwFollowers = builder.credentials?.twitterFollowers as number | null | undefined;
+          credentials = (await talent.getBuilderCredentialsWithTwitter(talentProfile.id, twHandle, prevTwFollowers ?? null)) as unknown as Record<string, unknown> | null;
         } catch {}
 
         updateFields.talentId = talentProfile.id;
@@ -1375,7 +1369,7 @@ function registerBuilderRoutes(app: Express) {
         try {
           const hv = await talent.checkHumanVerification(talentProfile.id);
           updateFields.humanCheckmark = hv.verified;
-          const existingCreds = (builder.credentials as Record<string, unknown>) || {};
+          const existingCreds = (builder.credentials ?? {}) as Record<string, unknown>;
           const mergedCreds = credentials ? { ...existingCreds, ...credentials, humanVerificationMethods: hv.methods } : { ...existingCreds, humanVerificationMethods: hv.methods };
           updateFields.credentials = mergedCreds;
         } catch {
@@ -1388,7 +1382,8 @@ function registerBuilderRoutes(app: Express) {
         warnings.push("Could not reach Talent Protocol — kept existing profile data");
       }
 
-      let selfclawAgents = builder.selfclawAgents;
+      let selfclawAgents: { agentCount: number; agents: unknown[] } | null | undefined =
+        builder.selfclawAgents as { agentCount: number; agents: unknown[] } | null | undefined;
       try {
         const selfclaw = await import("./services/selfclaw");
         const scData = await selfclaw.lookupByWallet(walletForLookup);
@@ -1403,25 +1398,20 @@ function registerBuilderRoutes(app: Express) {
       const finalCredentials = updateFields.credentials
         ? updateFields.credentials
         : credentials
-          ? { ...(builder.credentials as Record<string, unknown> || {}), ...credentials }
+          ? { ...((builder.credentials ?? {}) as Record<string, unknown>), ...credentials }
           : builder.credentials;
       delete updateFields.credentials;
 
-      const [updated] = await db
-        .update(builders)
-        .set({
-          ...updateFields,
-          score,
-          twitterHandle,
-          githubHandle,
-          credentials: finalCredentials,
-          selfclawAgents,
-          builderCode,
-          codeWallet,
-          updatedAt: new Date(),
-        })
-        .where(eq(builders.id, builder.id))
-        .returning();
+      const updated = await storage.updateBuilder(builder.id, {
+        ...updateFields,
+        score,
+        twitterHandle,
+        githubHandle,
+        credentials: finalCredentials,
+        selfclawAgents,
+        builderCode,
+        codeWallet,
+      });
 
       if (warnings.length > 0) {
         res.json({ ...updated, _warnings: warnings });
@@ -1930,10 +1920,8 @@ Keep responses under 300 words. Focus on actionable next steps.`;
         return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
       }
 
-      const currentSettings = (builder.settings as Record<string, any>) || {};
-      const newSettings = { ...currentSettings, ...parsed.data };
-      await db.update(builders).set({ settings: newSettings, updatedAt: new Date() }).where(eq(builders.id, user.builderId));
-      res.json(newSettings);
+      const updated = await storage.patchBuilderSettings(user.builderId, parsed.data);
+      res.json(updated?.settings ?? {});
     } catch (error) {
       console.error("Update settings error:", error);
       res.status(500).json({ message: "Failed to update settings" });
@@ -1970,11 +1958,10 @@ Keep responses under 300 words. Focus on actionable next steps.`;
       const oldCode = builder?.builderCode;
       const newCode = existingWithCode?.builderCode || await generateBuilderCode(normalizedWallet);
 
-      await db.update(builders).set({
+      await storage.updateBuilder(user.builderId, {
         builderCode: newCode,
         codeWallet: normalizedWallet,
-        updatedAt: new Date(),
-      }).where(eq(builders.id, user.builderId));
+      });
 
       if (oldCode && oldCode !== newCode) {
         await db.update(winners).set({

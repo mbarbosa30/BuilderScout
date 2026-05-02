@@ -109,9 +109,11 @@ export interface IStorage {
   deleteBuilder(id: number): Promise<void>;
   clearAllBuilders(): Promise<number>;
 
+  updateBuilder(id: number, fields: Partial<InsertBuilder>): Promise<Builder | undefined>;
   updateBuilderTraction(id: number, traction: unknown): Promise<Builder | undefined>;
   updateBuilderCredentials(id: number, credentials: unknown): Promise<Builder | undefined>;
   patchBuilderCredentials(id: number, patch: Partial<BuilderCredentials>): Promise<Builder | undefined>;
+  patchBuilderSettings(id: number, patch: Partial<BuilderSettings>): Promise<Builder | undefined>;
   getBuilderByWallet(wallet: string): Promise<Builder | undefined>;
   updateBuilderCode(id: number, builderCode: string, codeWallet?: string): Promise<Builder | undefined>;
   updateBuilderWalletVerified(id: number, wallet: string, verified: boolean): Promise<Builder | undefined>;
@@ -367,6 +369,29 @@ export class DatabaseStorage implements IStorage {
     const [{ count }] = await db.select({ count: drizzleCount() }).from(builders);
     await db.delete(builders);
     return count;
+  }
+
+  async updateBuilder(id: number, fields: Partial<InsertBuilder>): Promise<Builder | undefined> {
+    const validated = validateBuilderJsonb(fields);
+    const [updated] = await db.update(builders)
+      .set({ ...validated, updatedAt: new Date() })
+      .where(eq(builders.id, id))
+      .returning();
+    return normalizeBuilder(updated);
+  }
+
+  async patchBuilderSettings(id: number, patch: Partial<BuilderSettings>): Promise<Builder | undefined> {
+    return db.transaction(async (tx) => {
+      const [current] = await tx.select().from(builders).where(eq(builders.id, id));
+      if (!current) return undefined;
+      const merged = { ...(parseSettingsSafe(current.settings) ?? {}), ...patch } as BuilderSettings;
+      const validated = builderSettingsSchema.parse(merged);
+      const [updated] = await tx.update(builders)
+        .set({ settings: validated, updatedAt: new Date() })
+        .where(eq(builders.id, id))
+        .returning();
+      return normalizeBuilder(updated);
+    });
   }
 
   async updateBuilderTraction(id: number, traction: unknown): Promise<Builder | undefined> {
