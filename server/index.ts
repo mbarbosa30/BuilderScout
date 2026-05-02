@@ -8,6 +8,8 @@ import { startBuilderSnapshotService } from "./services/builder-snapshots";
 import { refreshAllNormalizedScores, startMarketSnapshotService } from "./services/talent-market";
 import { startRevenuePolling } from "./services/inference-tracker";
 import { startFeeDistributionScheduler } from "./services/fee-distribution";
+import { startWithdrawalWorker } from "./services/withdrawal-worker";
+import { validateOnchainConfigOrThrow } from "./config/onchain";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { db } from "./db";
 import path from "path";
@@ -85,6 +87,17 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  try {
+    validateOnchainConfigOrThrow();
+    log("Onchain config validated", "boot");
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    log(`Onchain config invalid: ${msg}`, "boot");
+    if (process.env.NODE_ENV === "production") {
+      throw err;
+    }
+  }
+
   if (process.env.NODE_ENV === "production" && process.env.RUN_MIGRATIONS === "true") {
     try {
       log("Running database migrations...", "migrate");
@@ -141,6 +154,7 @@ app.use((req, res, next) => {
       startMarketSnapshotService();
       startRevenuePolling();
       startFeeDistributionScheduler();
+      startWithdrawalWorker();
       refreshAllNormalizedScores().then(count => {
         log(`Market scores recalculated for ${count} builders (blended conviction + reputation)`, "market");
       }).catch(err => {

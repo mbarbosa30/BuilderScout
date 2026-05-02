@@ -14,6 +14,7 @@ import * as bankr from "./services/bankr";
 import * as review from "./services/review";
 import * as poolPositions from "./services/pool-positions";
 import { fetchProjectMetadata } from "./services/url-metadata";
+import { POOL_WALLET_ADDRESS } from "./config/onchain";
 import {
   computeBqi, buildPopulationArrays, buildPredictivePopulation,
   computePredictiveScore, computeLiftMap, percentileRank,
@@ -1644,7 +1645,7 @@ function registerBuilderRoutes(app: Express) {
 
       const symbol = req.body.tokenSymbol || project.name.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 6);
 
-      const platformFeeWallet = process.env.BANKR_FEE_WALLET || process.env.SCOUT_POOL_WALLET || "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2";
+      const platformFeeWallet = process.env.BANKR_FEE_WALLET || POOL_WALLET_ADDRESS;
       const result = await bankr.simulateToken({
         tokenName: project.name,
         tokenSymbol: symbol,
@@ -1688,7 +1689,7 @@ function registerBuilderRoutes(app: Express) {
 
       const symbol = req.body.tokenSymbol || project.name.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 6);
 
-      const platformFeeWallet = process.env.BANKR_FEE_WALLET || process.env.SCOUT_POOL_WALLET || "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2";
+      const platformFeeWallet = process.env.BANKR_FEE_WALLET || POOL_WALLET_ADDRESS;
       const result = await bankr.deployToken({
         tokenName: project.name,
         tokenSymbol: symbol,

@@ -1,7 +1,6 @@
 import { storage } from "../storage";
 
-const POSM_ADDRESS = "0x7C5f5A4bBd8fD63184577525326123B519429bDc";
-const DEFAULT_POOL_WALLET = "0x3fE8269BB22Ea3901DFE4db18b241a87807F95D2";
+import { POSM_ADDRESS, POOL_WALLET_ADDRESS_CHECKSUM as DEFAULT_POOL_WALLET } from "../config/onchain";
 
 function getBaseRpc(): string {
   const alchemyKey = process.env.ALCHEMY_API_KEY;

@@ -1,7 +1,7 @@
 import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema, builders as buildersTable, marketTransactions } from "@shared/schema";
+import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema, builders as buildersTable, marketTransactions, scoutTransactions } from "@shared/schema";
 import { users } from "@shared/models/auth";
 import { z } from "zod";
 import { db } from "./db";
@@ -22,6 +22,8 @@ import { computeTalentRadar, computeTalentRadarBatch, type TalentRadarAssessment
 import { captureBuilderSnapshot } from "./services/builder-snapshots";
 import * as talentMarket from "./services/talent-market";
 import * as radarExplanation from "./services/radar-explanation";
+import * as onchainConfig from "./config/onchain";
+import { retryFailedWithdrawal } from "./services/withdrawal-worker";
 import {
   computeBqi as sharedComputeBqi, buildPopulationArrays, buildPredictivePopulation,
   computePredictiveScore as sharedComputePredictiveScore, computeLiftMap,
@@ -1133,8 +1135,8 @@ export async function registerRoutes(
   });
 
   // --- $SCOUT Token Analytics ---
-  const SCOUT_TOKEN_ADDRESS = process.env.SCOUT_TOKEN_ADDRESS || "0x8fe435d4f6900bbbe6b48431b91833f69beacba3";
-  const SCOUT_POOL_WALLET = process.env.SCOUT_POOL_WALLET || "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2";
+  const SCOUT_TOKEN_ADDRESS = onchainConfig.SCOUT_TOKEN_ADDRESS;
+  const SCOUT_POOL_WALLET = onchainConfig.POOL_WALLET_ADDRESS;
 
   const MIN_POOL_LIQUIDITY = 500;
 
@@ -1552,10 +1554,10 @@ export async function registerRoutes(
 
       let comparativePerformance: { timestamps: string[]; scoutIndexed: number[]; ethIndexed: number[] } | null = null;
       try {
-        const wethPairs = await dexscreener.getTokenPairs("0x4200000000000000000000000000000000000006");
+        const wethPairs = await dexscreener.getTokenPairs(onchainConfig.WETH_BASE_ADDRESS);
         const wethUsdPair = wethPairs.find(p => p.chainId === "base" && (p.quoteToken.symbol === "USDC" || p.quoteToken.symbol === "USDbC"));
         if (wethUsdPair && snapshots.length >= 2) {
-          const ethSnapshots = await storage.getTokenSnapshots("0x4200000000000000000000000000000000000006", since);
+          const ethSnapshots = await storage.getTokenSnapshots(onchainConfig.WETH_BASE_ADDRESS, since);
           if (ethSnapshots.length >= 2) {
             const minLen = Math.min(snapshots.length, ethSnapshots.length);
             const scoutBase = parseFloat(snapshots[0].priceUsd || "0");
@@ -3277,6 +3279,31 @@ export async function registerRoutes(
       res.json(result);
     } catch (err: unknown) {
       res.status(400).json({ error: (err instanceof Error ? err.message : "Failed to process withdrawal") });
+    }
+  });
+
+  app.post("/api/market/admin/retry-withdrawal", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const { transactionId } = req.body;
+      const numId = Number(transactionId);
+      if (!Number.isFinite(numId)) return res.status(400).json({ error: "transactionId is required" });
+      const adminUserId = req.session.userId!;
+      const result = await retryFailedWithdrawal(numId, adminUserId);
+      res.json(result);
+    } catch (err: unknown) {
+      res.status(400).json({ error: (err instanceof Error ? err.message : "Failed to retry withdrawal") });
+    }
+  });
+
+  app.get("/api/market/admin/failed-withdrawals", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const rows = await db.select().from(scoutTransactions)
+        .where(and(eq(scoutTransactions.type, "withdraw"), eq(scoutTransactions.status, "failed")))
+        .orderBy(desc(scoutTransactions.createdAt))
+        .limit(50);
+      res.json(rows);
+    } catch (err: unknown) {
+      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to load failed withdrawals") });
     }
   });
 

@@ -4,15 +4,17 @@ import { eq, desc } from "drizzle-orm";
 import { submitPrompt, getJobStatus, isConfigured as bankrConfigured } from "./bankr";
 import { log } from "../index";
 
-const FEE_RECIPIENT_A = (process.env.FEE_RECIPIENT_A || "0xC925bD0E839E8e22A7DDEbe7f4C21b187deeC358").trim();
-const FEE_RECIPIENT_B = (process.env.FEE_RECIPIENT_B || "0xe2a7bc6e978158827d3b82201f9e20ef71405000").trim();
+import {
+  SCOUT_TOKEN_ADDRESS,
+  WETH_BASE_ADDRESS,
+  FEE_WALLET,
+  FEE_RECIPIENT_A,
+  FEE_RECIPIENT_B,
+} from "../config/onchain";
+
 const FEE_DIST_HOUR_UTC = parseInt(process.env.FEE_DIST_HOUR_UTC || "12", 10);
 const FEE_DIST_DUST_SCOUT = parseFloat(process.env.FEE_DIST_DUST_SCOUT || "1");
 const FEE_DIST_DUST_WETH = parseFloat(process.env.FEE_DIST_DUST_WETH || "0.0001");
-
-const SCOUT_TOKEN_ADDRESS = "0x8fe435d4f6900bbbe6b48431b91833f69beacba3";
-const WETH_BASE_ADDRESS = "0x4200000000000000000000000000000000000006";
-const FEE_WALLET = "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2";
 
 const POLL_INTERVAL_MS = 8_000;
 const POLL_TIMEOUT_MS = 5 * 60 * 1000;

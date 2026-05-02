@@ -4,8 +4,8 @@ import { log } from "../index";
 import { db } from "../db";
 import { builderProjects } from "@shared/schema";
 import { isNotNull } from "drizzle-orm";
+import { SCOUT_TOKEN_ADDRESS } from "../config/onchain";
 
-const SCOUT_TOKEN_ADDRESS = process.env.SCOUT_TOKEN_ADDRESS || "0x8fe435d4f6900bbbe6b48431b91833f69beacba3";
 const SNAPSHOT_INTERVAL_MS = 60 * 60 * 1000;
 
 async function captureTokenSnapshot(address: string, symbol: string | null): Promise<boolean> {

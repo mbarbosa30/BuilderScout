@@ -14,6 +14,12 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "@shared/schema";
 import { computeBqi, buildPopulationArrays } from "./scoring";
 import { computeTalentRadarBatch } from "./talentRadar";
+import {
+  SCOUT_TOKEN_ADDRESS,
+  POOL_WALLET_ADDRESS,
+  ERC20_TRANSFER_TOPIC,
+  DEPOSIT_MIN_CONFIRMATIONS,
+} from "../config/onchain";
 
 const INITIAL_CLAIM_AMOUNT = 1000;
 const BUILDER_BUY_FEE_RATE = 0.01;
@@ -1277,14 +1283,12 @@ export async function adminReseedAll(totalSystemScout = 500_000): Promise<{
   }
 }
 
-const SCOUT_TOKEN_ADDRESS = "0x8fe435d4f6900bbbe6b48431b91833f69beacba3";
-const POOL_WALLET_ADDRESS = "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2";
-const ERC20_TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
-
 async function verifyDepositOnchain(txHash: string): Promise<{
   valid: boolean;
+  pending: boolean;
   from: string;
   amount: number;
+  confirmations: number;
   error?: string;
 }> {
   const alchemyKey = process.env.ALCHEMY_API_KEY;
@@ -1292,19 +1296,33 @@ async function verifyDepositOnchain(txHash: string): Promise<{
 
   const rpcUrl = `https://base-mainnet.g.alchemy.com/v2/${alchemyKey}`;
 
-  const receiptRes = await fetch(rpcUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "eth_getTransactionReceipt",
-      params: [txHash],
+  const [receiptRes, blockRes] = await Promise.all([
+    fetch(rpcUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "eth_getTransactionReceipt",
+        params: [txHash],
+      }),
     }),
-  });
+    fetch(rpcUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "eth_blockNumber",
+        params: [],
+      }),
+    }),
+  ]);
+
   const receiptData = await receiptRes.json() as {
     result?: {
       status: string;
+      blockNumber: string;
       logs: Array<{
         address: string;
         topics: string[];
@@ -1313,10 +1331,11 @@ async function verifyDepositOnchain(txHash: string): Promise<{
     };
     error?: { message: string };
   };
+  const blockData = await blockRes.json() as { result?: string; error?: { message: string } };
 
-  if (receiptData.error) return { valid: false, from: "", amount: 0, error: receiptData.error.message };
-  if (!receiptData.result) return { valid: false, from: "", amount: 0, error: "Transaction not found or still pending" };
-  if (receiptData.result.status !== "0x1") return { valid: false, from: "", amount: 0, error: "Transaction reverted" };
+  if (receiptData.error) return { valid: false, pending: true, from: "", amount: 0, confirmations: 0, error: receiptData.error.message };
+  if (!receiptData.result) return { valid: false, pending: true, from: "", amount: 0, confirmations: 0, error: "Transaction not found or still pending" };
+  if (receiptData.result.status !== "0x1") return { valid: false, pending: false, from: "", amount: 0, confirmations: 0, error: "Transaction reverted" };
 
   const transferLog = receiptData.result.logs.find(log =>
     log.address.toLowerCase() === SCOUT_TOKEN_ADDRESS.toLowerCase() &&
@@ -1325,14 +1344,32 @@ async function verifyDepositOnchain(txHash: string): Promise<{
     ("0x" + log.topics[2].slice(26)).toLowerCase() === POOL_WALLET_ADDRESS.toLowerCase()
   );
 
-  if (!transferLog) return { valid: false, from: "", amount: 0, error: "No SCOUT transfer to pool wallet found in transaction" };
+  if (!transferLog) return { valid: false, pending: false, from: "", amount: 0, confirmations: 0, error: "No SCOUT transfer to pool wallet found in transaction" };
 
   const fromAddress = "0x" + transferLog.topics[1].slice(26);
   const rawAmount = BigInt(transferLog.data);
   const decimals = 18;
   const amount = Number(rawAmount) / Math.pow(10, decimals);
 
-  return { valid: true, from: fromAddress.toLowerCase(), amount };
+  let confirmations = 0;
+  if (blockData.result && receiptData.result.blockNumber) {
+    const head = Number(BigInt(blockData.result));
+    const txBlock = Number(BigInt(receiptData.result.blockNumber));
+    confirmations = Math.max(0, head - txBlock + 1);
+  }
+
+  if (confirmations < DEPOSIT_MIN_CONFIRMATIONS) {
+    return {
+      valid: false,
+      pending: true,
+      from: fromAddress.toLowerCase(),
+      amount,
+      confirmations,
+      error: `Awaiting confirmations (${confirmations}/${DEPOSIT_MIN_CONFIRMATIONS})`,
+    };
+  }
+
+  return { valid: true, pending: false, from: fromAddress.toLowerCase(), amount, confirmations };
 }
 
 export async function depositScout(
@@ -1348,31 +1385,43 @@ export async function depositScout(
   if (existing && existing.status === "confirmed") {
     throw new Error("This transaction has already been submitted");
   }
-  if (existing && existing.status === "pending") {
-    throw new Error("This transaction is already being processed");
-  }
-
-  if (existing && existing.status === "failed") {
-    await db.delete(scoutTransactions).where(eq(scoutTransactions.id, existing.id));
-  }
 
   let txRecord: ScoutTransaction;
-  try {
-    const [inserted] = await db.insert(scoutTransactions).values({
-      userId,
-      type: "deposit",
-      amount: 0,
-      txHash: normalizedTx,
-      status: "pending",
-      walletAddress: normalizedWallet,
-    }).returning();
-    txRecord = inserted;
-  } catch (err: unknown) {
-    throw new Error("This transaction has already been submitted");
+
+  if (existing && existing.status === "pending") {
+    if (existing.userId !== userId || existing.walletAddress !== normalizedWallet) {
+      throw new Error("This transaction is already being processed by another user");
+    }
+    txRecord = existing;
+  } else {
+    if (existing && existing.status === "failed") {
+      await db.delete(scoutTransactions).where(eq(scoutTransactions.id, existing.id));
+    }
+    try {
+      const [inserted] = await db.insert(scoutTransactions).values({
+        userId,
+        type: "deposit",
+        amount: 0,
+        txHash: normalizedTx,
+        status: "pending",
+        walletAddress: normalizedWallet,
+      }).returning();
+      txRecord = inserted;
+    } catch (err: unknown) {
+      throw new Error("This transaction has already been submitted");
+    }
   }
 
   try {
     const verification = await verifyDepositOnchain(normalizedTx);
+
+    if (!verification.valid && verification.pending) {
+      console.log(`[deposit] Tx ${normalizedTx} pending confirmations (${verification.confirmations}/${DEPOSIT_MIN_CONFIRMATIONS}) — keeping row pending`);
+      await db.update(scoutTransactions).set({
+        errorMessage: verification.error || "Awaiting confirmations",
+      }).where(eq(scoutTransactions.id, txRecord.id));
+      throw new Error(verification.error || "Awaiting onchain confirmations — please retry in ~15s");
+    }
 
     if (!verification.valid) {
       await db.update(scoutTransactions).set({
@@ -1436,13 +1485,16 @@ export async function depositScout(
     console.log(`[deposit] Credited ${creditAmount} SCOUT to user ${userId} (tx: ${normalizedTx})`);
     return confirmed;
   } catch (err: unknown) {
-    await db.update(scoutTransactions).set({
-      status: "failed",
-      errorMessage: err instanceof Error ? err.message : "Unknown error",
-    }).where(and(
-      eq(scoutTransactions.id, txRecord.id),
-      eq(scoutTransactions.status, "pending"),
-    ));
+    const msg = err instanceof Error ? err.message : "Unknown error";
+    if (!msg.startsWith("Awaiting confirmations") && !msg.startsWith("Awaiting onchain confirmations")) {
+      await db.update(scoutTransactions).set({
+        status: "failed",
+        errorMessage: msg,
+      }).where(and(
+        eq(scoutTransactions.id, txRecord.id),
+        eq(scoutTransactions.status, "pending"),
+      ));
+    }
     throw err;
   }
 }
@@ -1521,10 +1573,26 @@ export async function adminProcessWithdrawal(
     console.log(`[withdraw] Admin ${adminUserId} processed withdrawal #${transactionId} → tx: ${txHash}`);
     return updated;
   } catch (err: unknown) {
-    await db.update(scoutTransactions).set({
-      status: "failed",
-      errorMessage: err instanceof Error ? err.message : "Transaction send failed",
-    }).where(eq(scoutTransactions.id, transactionId));
+    const reason = err instanceof Error ? err.message : "Transaction send failed";
+    await db.transaction(async (tx) => {
+      await tx.update(scoutTransactions).set({
+        status: "failed",
+        errorMessage: reason.slice(0, 500),
+        processedAt: new Date(),
+      }).where(eq(scoutTransactions.id, transactionId));
+
+      const [bal] = await tx.select().from(scoutBalances)
+        .where(eq(scoutBalances.userId, locked.userId))
+        .for("update");
+      if (bal) {
+        await tx.update(scoutBalances).set({
+          balance: round4(bal.balance + locked.amount),
+          totalWithdrawn: round4(Math.max(0, bal.totalWithdrawn - locked.amount)),
+          updatedAt: new Date(),
+        }).where(eq(scoutBalances.userId, locked.userId));
+      }
+    });
+    console.log(`[withdraw] Refunded ${locked.amount} SCOUT to user ${locked.userId} (admin tx #${transactionId} failed): ${reason}`);
     throw err;
   }
 }
@@ -1553,7 +1621,7 @@ export function getScoutTokenAddress(): string {
   return SCOUT_TOKEN_ADDRESS;
 }
 
-async function sendScoutTokens(toAddress: string, amount: number): Promise<string> {
+export async function sendScoutTokens(toAddress: string, amount: number): Promise<string> {
   const privateKey = process.env.POOL_WALLET_PRIVATE_KEY;
   if (!privateKey) throw new Error("POOL_WALLET_PRIVATE_KEY not configured");
   const alchemyKey = process.env.ALCHEMY_API_KEY;

@@ -1,0 +1,87 @@
+const HEX40 = /^0x[a-fA-F0-9]{40}$/;
+
+function readAddress(envName: string, fallback: string): string {
+  return ((process.env[envName] || fallback).trim()).toLowerCase();
+}
+
+function readChecksumAddress(envName: string, fallback: string): string {
+  return (process.env[envName] || fallback).trim();
+}
+
+export const SCOUT_TOKEN_ADDRESS = readAddress(
+  "SCOUT_TOKEN_ADDRESS",
+  "0x8fe435d4f6900bbbe6b48431b91833f69beacba3",
+);
+
+export const POOL_WALLET_ADDRESS = readAddress(
+  "SCOUT_POOL_WALLET",
+  "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2",
+);
+
+export const POOL_WALLET_ADDRESS_CHECKSUM = readChecksumAddress(
+  "SCOUT_POOL_WALLET",
+  "0x3fE8269BB22Ea3901DFE4db18b241a87807F95D2",
+);
+
+export const POSM_ADDRESS = readChecksumAddress(
+  "POSM_ADDRESS",
+  "0x7C5f5A4bBd8fD63184577525326123B519429bDc",
+);
+
+export const WETH_BASE_ADDRESS = readAddress(
+  "WETH_BASE_ADDRESS",
+  "0x4200000000000000000000000000000000000006",
+);
+
+export const FEE_WALLET = readAddress(
+  "FEE_WALLET",
+  "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2",
+);
+
+export const FEE_RECIPIENT_A = readAddress(
+  "FEE_RECIPIENT_A",
+  "0xC925bD0E839E8e22A7DDEbe7f4C21b187deeC358",
+);
+
+export const FEE_RECIPIENT_B = readAddress(
+  "FEE_RECIPIENT_B",
+  "0xe2a7bc6e978158827d3b82201f9e20ef71405000",
+);
+
+export const BASE_CHAIN_ID = 8453;
+
+export const ERC20_TRANSFER_TOPIC =
+  "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+
+export const DEPOSIT_MIN_CONFIRMATIONS = (() => {
+  const raw = parseInt(process.env.DEPOSIT_MIN_CONFIRMATIONS || "5", 10);
+  return Number.isFinite(raw) && raw >= 0 ? raw : 5;
+})();
+
+export const WITHDRAWAL_WORKER_INTERVAL_MS = (() => {
+  const raw = parseInt(process.env.WITHDRAWAL_WORKER_INTERVAL_MS || "30000", 10);
+  return Number.isFinite(raw) && raw >= 5000 ? raw : 30000;
+})();
+
+export function validateOnchainConfigOrThrow(): void {
+  const required: Array<[string, string]> = [
+    ["SCOUT_TOKEN_ADDRESS", SCOUT_TOKEN_ADDRESS],
+    ["POOL_WALLET_ADDRESS", POOL_WALLET_ADDRESS],
+    ["POSM_ADDRESS", POSM_ADDRESS],
+    ["WETH_BASE_ADDRESS", WETH_BASE_ADDRESS],
+    ["FEE_WALLET", FEE_WALLET],
+    ["FEE_RECIPIENT_A", FEE_RECIPIENT_A],
+    ["FEE_RECIPIENT_B", FEE_RECIPIENT_B],
+  ];
+  for (const [name, value] of required) {
+    if (!HEX40.test(value)) {
+      throw new Error(`[onchain-config] ${name} is invalid or missing: "${value}"`);
+    }
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    if (!process.env.ALCHEMY_API_KEY) {
+      throw new Error("[onchain-config] ALCHEMY_API_KEY is required in production");
+    }
+  }
+}

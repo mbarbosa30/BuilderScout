@@ -23,7 +23,8 @@ import {
   Compass, Info, Mail, Gift, ArrowRight,
 } from "lucide-react";
 import { useAccount, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
-import { parseUnits, type Address } from "viem";
+import { parseUnits, type Address, type Hex } from "viem";
+import { useBuilderCodeSuffix } from "@/lib/builder-code";
 
 interface BuilderMarketStats {
   id: number;
@@ -611,6 +612,7 @@ function DepositDialog({ onClose, config }: {
   const [amount, setAmount] = useState("");
   const [step, setStep] = useState<"input" | "sending" | "verifying" | "done" | "error">("input");
   const [errorMsg, setErrorMsg] = useState("");
+  const builderCodeSuffix = useBuilderCodeSuffix();
 
   const { writeContract, data: txHash, isPending: isSending, error: sendError } = useWriteContract();
 
@@ -641,6 +643,9 @@ function DepositDialog({ onClose, config }: {
       abi: ERC20_ABI,
       functionName: "transfer",
       args: [config.poolWallet as Address, parseUnits(amount, 18)],
+      ...(builderCodeSuffix
+        ? { dataSuffix: builderCodeSuffix as Hex }
+        : {}),
     });
   };
 
