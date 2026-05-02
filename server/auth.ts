@@ -1340,7 +1340,7 @@ function registerBuilderRoutes(app: Express) {
       let score: number | null = builder.score;
       let twitterHandle = builder.twitterHandle;
       let githubHandle = builder.githubHandle;
-      let credentials = builder.credentials;
+      let credentials: Record<string, unknown> | null | undefined = builder.credentials as Record<string, unknown> | null | undefined;
       const updateFields: Record<string, any> = {};
 
       if (talentProfile) {
@@ -1364,7 +1364,7 @@ function registerBuilderRoutes(app: Express) {
         try {
           const twHandle = builder.builderCode ? twitterHandle : null;
           const prevTwFollowers = (builder.credentials as Record<string, unknown> | null)?.twitterFollowers as number | null | undefined;
-          credentials = await talent.getBuilderCredentialsWithTwitter(talentProfile.id, twHandle, prevTwFollowers ?? null);
+          credentials = (await talent.getBuilderCredentialsWithTwitter(talentProfile.id, twHandle, prevTwFollowers ?? null)) as Record<string, unknown> | null;
         } catch {}
 
         updateFields.talentId = talentProfile.id;

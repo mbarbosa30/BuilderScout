@@ -57,6 +57,13 @@
       "when": 1777740000000,
       "tag": "0007_fee_distribution_start_block",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1778169600000,
+      "tag": "0008_schema_integrity",
+      "breakpoints": true
     }
   ]
 }

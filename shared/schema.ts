@@ -2,8 +2,82 @@ import { sql } from "drizzle-orm";
 import { pgTable, text, varchar, integer, boolean, timestamp, jsonb, serial, real, uniqueIndex, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { users } from "./models/auth";
 
 export * from "./models/auth";
+
+export const builderTractionSchema = z.object({
+  tractionLevel: z.string().optional(),
+}).partial().catchall(z.unknown());
+export type BuilderTraction = Record<string, unknown> & {
+  tractionLevel?: string;
+};
+
+export const builderCredentialsSchema = z.object({
+  fetchedAt: z.union([z.string(), z.number()]).optional(),
+  builderScore: z.number().optional(),
+  builderScoreRank: z.number().optional(),
+  githubStars: z.number().optional(),
+  githubFollowers: z.number().optional(),
+  githubRepositories: z.number().optional(),
+  githubTotalContributions: z.number().optional(),
+  github7dContributions: z.number().optional(),
+  github30dContributions: z.number().optional(),
+  githubBaseEcoCommits: z.number().optional(),
+  githubCryptoRepoCommits: z.number().optional(),
+  farcasterFollowers: z.number().optional(),
+  farcasterCasts: z.number().optional(),
+  twitterFollowers: z.number().optional(),
+  ensOwnership: z.boolean().optional(),
+  linkedinVerified: z.boolean().optional(),
+  onchainWalletBalance: z.number().optional(),
+  onchainTotalContractTx: z.number().optional(),
+  onchainMonthlyContractTx: z.number().optional(),
+  onchainActiveContracts: z.number().optional(),
+  onchainTotalTransactions: z.number().optional(),
+  onchainMainnetContractsDeployed: z.number().optional(),
+  baseTotalContractTx: z.number().optional(),
+  baseActiveContracts: z.number().optional(),
+  baseMainnetContractsDeployed: z.number().optional(),
+  talentBuilderRewardsUsd: z.number().optional(),
+  humanVerificationMethods: z.array(z.string()).optional(),
+}).partial().catchall(z.unknown());
+export type BuilderCredentials = Record<string, unknown> & {
+  fetchedAt?: string | number;
+  builderScore?: number;
+  builderScoreRank?: number;
+  githubStars?: number;
+  githubFollowers?: number;
+  githubRepositories?: number;
+  githubTotalContributions?: number;
+  github7dContributions?: number;
+  github30dContributions?: number;
+  githubBaseEcoCommits?: number;
+  githubCryptoRepoCommits?: number;
+  farcasterFollowers?: number;
+  farcasterCasts?: number;
+  twitterFollowers?: number;
+  ensOwnership?: boolean;
+  linkedinVerified?: boolean;
+  onchainWalletBalance?: number;
+  onchainTotalContractTx?: number;
+  onchainMonthlyContractTx?: number;
+  onchainActiveContracts?: number;
+  onchainTotalTransactions?: number;
+  onchainMainnetContractsDeployed?: number;
+  baseTotalContractTx?: number;
+  baseActiveContracts?: number;
+  baseMainnetContractsDeployed?: number;
+  talentBuilderRewardsUsd?: number;
+  humanVerificationMethods?: string[];
+};
+
+export const builderSettingsSchema = z.object({
+  bankrConfirmed: z.boolean().optional(),
+}).partial().catchall(z.unknown());
+export type BuilderSettings = Record<string, unknown> & {
+  bankrConfirmed?: boolean;
+};
 
 export const scouts = pgTable("scouts", {
   id: serial("id").primaryKey(),
@@ -23,7 +97,18 @@ export const scouts = pgTable("scouts", {
   index("idx_scouts_tweet_url").on(table.tweetUrl),
 ]);
 
-export const insertScoutSchema = createInsertSchema(scouts).omit({ id: true, createdAt: true });
+export const insertScoutSchema = createInsertSchema(scouts)
+  .omit({ id: true, createdAt: true })
+  .superRefine((data, ctx) => {
+    if (data.type === "launch") {
+      if (!data.ticker || data.ticker.trim() === "") {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["ticker"], message: "ticker is required for launch scouts" });
+      }
+      if (!data.tokenAddress || data.tokenAddress.trim() === "") {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["tokenAddress"], message: "tokenAddress is required for launch scouts" });
+      }
+    }
+  });
 export type InsertScout = z.infer<typeof insertScoutSchema>;
 export type Scout = typeof scouts.$inferSelect;
 
@@ -101,9 +186,9 @@ export const builders = pgTable("builders", {
   score: integer("score"),
   twitterHandle: text("twitter_handle"),
   githubHandle: text("github_handle"),
-  traction: jsonb("traction"),
-  credentials: jsonb("credentials"),
-  settings: jsonb("settings"),
+  traction: jsonb("traction").$type<BuilderTraction>(),
+  credentials: jsonb("credentials").$type<BuilderCredentials>(),
+  settings: jsonb("settings").$type<BuilderSettings>(),
   selfclawAgents: jsonb("selfclaw_agents"),
   discoveredAt: timestamp("discovered_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -119,7 +204,7 @@ export type Builder = typeof builders.$inferSelect;
 
 export const builderReviews = pgTable("builder_reviews", {
   id: serial("id").primaryKey(),
-  builderId: integer("builder_id").notNull(),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
   reviewText: text("review_text").notNull(),
   overallScore: integer("overall_score").notNull(),
   twitterScore: integer("twitter_score"),
@@ -154,7 +239,7 @@ export type TokenSnapshot = typeof tokenSnapshots.$inferSelect;
 
 export const builderSnapshots = pgTable("builder_snapshots", {
   id: serial("id").primaryKey(),
-  builderId: integer("builder_id").notNull(),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
   talentId: text("talent_id").notNull(),
   displayName: text("display_name").notNull(),
   score: integer("score"),
@@ -186,7 +271,7 @@ export type BuilderSnapshot = typeof builderSnapshots.$inferSelect;
 
 export const builderProjects = pgTable("builder_projects", {
   id: serial("id").primaryKey(),
-  builderId: integer("builder_id").notNull(),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   description: text("description"),
   tokenAddress: text("token_address"),
@@ -214,7 +299,7 @@ export type BuilderProject = typeof builderProjects.$inferSelect;
 
 export const builderPosts = pgTable("builder_posts", {
   id: serial("id").primaryKey(),
-  builderId: integer("builder_id").notNull(),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
   content: text("content").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
@@ -227,8 +312,8 @@ export type BuilderPost = typeof builderPosts.$inferSelect;
 
 export const postLikes = pgTable("post_likes", {
   id: serial("id").primaryKey(),
-  postId: integer("post_id").notNull(),
-  builderId: integer("builder_id").notNull(),
+  postId: integer("post_id").notNull().references(() => builderPosts.id, { onDelete: "cascade" }),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
   uniqueIndex("post_likes_unique").on(table.postId, table.builderId),
@@ -240,8 +325,8 @@ export type PostLike = typeof postLikes.$inferSelect;
 
 export const postComments = pgTable("post_comments", {
   id: serial("id").primaryKey(),
-  postId: integer("post_id").notNull(),
-  builderId: integer("builder_id").notNull(),
+  postId: integer("post_id").notNull().references(() => builderPosts.id, { onDelete: "cascade" }),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
   content: text("content").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
@@ -254,10 +339,10 @@ export type PostComment = typeof postComments.$inferSelect;
 
 export const builderNotifications = pgTable("builder_notifications", {
   id: serial("id").primaryKey(),
-  builderId: integer("builder_id").notNull(),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
   type: text("type").notNull(),
   message: text("message").notNull(),
-  relatedPostId: integer("related_post_id"),
+  relatedPostId: integer("related_post_id").references(() => builderPosts.id, { onDelete: "set null" }),
   read: boolean("read").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
@@ -270,7 +355,7 @@ export type BuilderNotification = typeof builderNotifications.$inferSelect;
 
 export const radarExplanations = pgTable("radar_explanations", {
   id: serial("id").primaryKey(),
-  builderId: integer("builder_id").notNull(),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
   inputHash: text("input_hash").notNull(),
   summary: text("summary").notNull(),
   fullExplanation: text("full_explanation").notNull(),
@@ -286,7 +371,7 @@ export type RadarExplanation = typeof radarExplanations.$inferSelect;
 
 export const advisorMessages = pgTable("advisor_messages", {
   id: serial("id").primaryKey(),
-  builderId: integer("builder_id").notNull(),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
   role: text("role").notNull(),
   text: text("text").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -300,7 +385,7 @@ export type AdvisorMessage = typeof advisorMessages.$inferSelect;
 
 export const scoutBalances = pgTable("scout_balances", {
   id: serial("id").primaryKey(),
-  userId: varchar("user_id").notNull().unique(),
+  userId: varchar("user_id").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
   balance: real("balance").notNull().default(0),
   campaignBalance: real("campaign_balance").notNull().default(0),
   totalDeposited: real("total_deposited").notNull().default(0),
@@ -317,8 +402,8 @@ export type ScoutBalance = typeof scoutBalances.$inferSelect;
 
 export const marketPositions = pgTable("market_positions", {
   id: serial("id").primaryKey(),
-  userId: varchar("user_id").notNull(),
-  builderId: integer("builder_id").notNull(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
   shares: real("shares").notNull().default(0),
   totalScoutLocked: real("total_scout_locked").notNull().default(0),
   avgEntryPrice: real("avg_entry_price").notNull().default(1),
@@ -336,7 +421,7 @@ export type MarketPosition = typeof marketPositions.$inferSelect;
 
 export const builderMarketStats = pgTable("builder_market_stats", {
   id: serial("id").primaryKey(),
-  builderId: integer("builder_id").notNull().unique(),
+  builderId: integer("builder_id").notNull().unique().references(() => builders.id, { onDelete: "cascade" }),
   totalScoutLocked: real("total_scout_locked").notNull().default(0),
   totalShares: real("total_shares").notNull().default(0),
   sharePrice: real("share_price").notNull().default(1),
@@ -354,7 +439,7 @@ export type BuilderMarketStats = typeof builderMarketStats.$inferSelect;
 
 export const marketScoreHistory = pgTable("market_score_history", {
   id: serial("id").primaryKey(),
-  builderId: integer("builder_id").notNull(),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
   normalizedScore: real("normalized_score").notNull(),
   sharePrice: real("share_price").notNull(),
   totalScoutLocked: real("total_scout_locked").notNull(),
@@ -370,8 +455,8 @@ export type MarketScoreHistory = typeof marketScoreHistory.$inferSelect;
 
 export const marketTransactions = pgTable("market_transactions", {
   id: serial("id").primaryKey(),
-  userId: varchar("user_id").notNull(),
-  builderId: integer("builder_id").notNull(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "restrict" }),
   type: text("type").notNull(),
   scoutAmount: real("scout_amount").notNull(),
   shares: real("shares").notNull(),
@@ -390,7 +475,7 @@ export type MarketTransaction = typeof marketTransactions.$inferSelect;
 
 export const scoutTransactions = pgTable("scout_transactions", {
   id: serial("id").primaryKey(),
-  userId: varchar("user_id").notNull(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
   type: text("type").notNull(),
   amount: real("amount").notNull(),
   txHash: varchar("tx_hash"),
@@ -414,7 +499,7 @@ export type ScoutTransaction = typeof scoutTransactions.$inferSelect;
 
 export const campaignClaims = pgTable("campaign_claims", {
   id: serial("id").primaryKey(),
-  userId: varchar("user_id").notNull(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   walletAddress: varchar("wallet_address").notNull(),
   amount: real("amount").notNull(),
   talentId: text("talent_id").notNull(),

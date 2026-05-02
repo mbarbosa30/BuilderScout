@@ -862,11 +862,7 @@ export async function registerRoutes(
             ...(profile.score !== undefined && profile.score !== null ? { score: profile.score } : {}),
           });
 
-          const freshBuilder = await storage.getBuilderById(builder.id);
-          const latestCreds = (freshBuilder?.credentials as Record<string, unknown>) || {};
-          await db.update(buildersTable).set({
-            credentials: { ...latestCreds, humanVerificationMethods: verificationMethods },
-          }).where(eq(buildersTable.id, builder.id));
+          await storage.patchBuilderCredentials(builder.id, { humanVerificationMethods: verificationMethods });
         }
       } catch (talentErr) {
         console.log("[Builder] Talent Protocol correlation failed:", talentErr);
@@ -3250,40 +3246,8 @@ export async function registerRoutes(
       const builderId = parseInt(req.params.builderId);
       if (isNaN(builderId)) return res.status(400).json({ error: "Invalid builder ID" });
       const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
-      const transactions = await db
-        .select({
-          id: marketTransactions.id,
-          type: marketTransactions.type,
-          scoutAmount: marketTransactions.scoutAmount,
-          shares: marketTransactions.shares,
-          pricePerShare: marketTransactions.pricePerShare,
-          builderFee: marketTransactions.builderFee,
-          burnAmount: marketTransactions.burnAmount,
-          createdAt: marketTransactions.createdAt,
-        })
-        .from(marketTransactions)
-        .where(eq(marketTransactions.builderId, builderId))
-        .orderBy(desc(marketTransactions.createdAt))
-        .limit(limit);
-
-      const [feeRow] = await db.select({
-        totalFees: sql<number>`COALESCE(SUM(${marketTransactions.builderFee}), 0)`,
-      }).from(marketTransactions)
-        .where(and(
-          eq(marketTransactions.builderId, builderId),
-          sql`${marketTransactions.builderFee} > 0`
-        ));
-
-      const [countRow] = await db.select({
-        total: sql<number>`COUNT(*)`,
-      }).from(marketTransactions)
-        .where(eq(marketTransactions.builderId, builderId));
-
-      res.json({
-        transactions,
-        totalFeeIncome: Number(feeRow?.totalFees ?? 0),
-        totalTransactions: Number(countRow?.total ?? 0),
-      });
+      const result = await storage.getBuilderTransactions(builderId, limit);
+      res.json(result);
     } catch (err: unknown) {
       res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get builder transactions") });
     }
@@ -3326,10 +3290,7 @@ export async function registerRoutes(
 
   app.get("/api/market/admin/failed-withdrawals", isAuthenticated, isAdmin, async (_req, res) => {
     try {
-      const rows = await db.select().from(scoutTransactions)
-        .where(and(eq(scoutTransactions.type, "withdraw"), eq(scoutTransactions.status, "failed")))
-        .orderBy(desc(scoutTransactions.createdAt))
-        .limit(50);
+      const rows = await storage.getFailedWithdrawals(50);
       res.json(rows);
     } catch (err: unknown) {
       res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to load failed withdrawals") });

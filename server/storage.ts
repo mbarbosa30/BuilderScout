@@ -14,10 +14,31 @@ import {
   type RevenueEvent, type InsertRevenueEvent, revenueEvents,
   type ApiKey, type InsertApiKey, apiKeys,
   type SwapLog, type InsertSwapLog, swapLogs,
+  type BuilderTraction, type BuilderCredentials, type BuilderSettings,
+  builderTractionSchema, builderCredentialsSchema, builderSettingsSchema,
+  type MarketTransaction, marketTransactions,
+  type ScoutTransaction, scoutTransactions,
   builderProjects
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, gte, isNotNull, ilike, or, sql, count as drizzleCount } from "drizzle-orm";
+
+function parseTractionSafe(value: unknown): BuilderTraction | null {
+  if (value == null) return null;
+  const parsed = builderTractionSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+function parseCredentialsSafe(value: unknown): BuilderCredentials | null {
+  if (value == null) return null;
+  const parsed = builderCredentialsSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+function parseSettingsSafe(value: unknown): BuilderSettings | null {
+  if (value == null) return null;
+  const parsed = builderSettingsSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+export { parseTractionSafe, parseCredentialsSafe, parseSettingsSafe };
 
 export interface IStorage {
   getScouts(): Promise<Scout[]>;
@@ -60,12 +81,15 @@ export interface IStorage {
   deleteBuilder(id: number): Promise<void>;
   clearAllBuilders(): Promise<number>;
 
-  updateBuilderTraction(id: number, traction: any): Promise<Builder | undefined>;
-  updateBuilderCredentials(id: number, credentials: any): Promise<Builder | undefined>;
+  updateBuilderTraction(id: number, traction: unknown): Promise<Builder | undefined>;
+  updateBuilderCredentials(id: number, credentials: unknown): Promise<Builder | undefined>;
+  patchBuilderCredentials(id: number, patch: Partial<BuilderCredentials>): Promise<Builder | undefined>;
   getBuilderByWallet(wallet: string): Promise<Builder | undefined>;
   updateBuilderCode(id: number, builderCode: string, codeWallet?: string): Promise<Builder | undefined>;
   updateBuilderWalletVerified(id: number, wallet: string, verified: boolean): Promise<Builder | undefined>;
   getBuilderCodeForToken(tokenAddress: string): Promise<{ builderCode: string | null; builderName: string | null; twitterHandle: string | null } | null>;
+  getBuilderTransactions(builderId: number, limit: number): Promise<{ transactions: MarketTransaction[]; totalFeeIncome: number; totalTransactions: number }>;
+  getFailedWithdrawals(limit: number): Promise<ScoutTransaction[]>;
 
   getBuilderLinkedTokens(builderId: number): Promise<{ tokenAddress: string; tokenSymbol: string | null; source: string; name: string | null }[]>;
   linkTokenToBuilder(builderId: number, tokenAddress: string, tokenSymbol: string, tokenName: string): Promise<void>;
@@ -314,20 +338,36 @@ export class DatabaseStorage implements IStorage {
     return count;
   }
 
-  async updateBuilderTraction(id: number, traction: any): Promise<Builder | undefined> {
+  async updateBuilderTraction(id: number, traction: unknown): Promise<Builder | undefined> {
+    const validated = traction == null ? null : builderTractionSchema.parse(traction);
     const [updated] = await db.update(builders)
-      .set({ traction, updatedAt: new Date() })
+      .set({ traction: validated, updatedAt: new Date() })
       .where(eq(builders.id, id))
       .returning();
     return updated;
   }
 
-  async updateBuilderCredentials(id: number, credentials: any): Promise<Builder | undefined> {
+  async updateBuilderCredentials(id: number, credentials: unknown): Promise<Builder | undefined> {
+    const validated = credentials == null ? null : builderCredentialsSchema.parse(credentials);
     const [updated] = await db.update(builders)
-      .set({ credentials, updatedAt: new Date() })
+      .set({ credentials: validated, updatedAt: new Date() })
       .where(eq(builders.id, id))
       .returning();
     return updated;
+  }
+
+  async patchBuilderCredentials(id: number, patch: Partial<BuilderCredentials>): Promise<Builder | undefined> {
+    return db.transaction(async (tx) => {
+      const [current] = await tx.select().from(builders).where(eq(builders.id, id));
+      if (!current) return undefined;
+      const merged = { ...(parseCredentialsSafe(current.credentials) ?? {}), ...patch } as BuilderCredentials;
+      const validated = builderCredentialsSchema.parse(merged);
+      const [updated] = await tx.update(builders)
+        .set({ credentials: validated, updatedAt: new Date() })
+        .where(eq(builders.id, id))
+        .returning();
+      return updated;
+    });
   }
 
   async getBuilderByWallet(wallet: string): Promise<Builder | undefined> {
@@ -431,48 +471,50 @@ export class DatabaseStorage implements IStorage {
   }
 
   async linkTokenToBuilder(builderId: number, tokenAddress: string, tokenSymbol: string, tokenName: string): Promise<void> {
-    const existing = await db.select().from(builderProjects)
-      .where(and(
-        eq(builderProjects.builderId, builderId),
-        ilike(builderProjects.tokenAddress, tokenAddress)
-      ));
+    await db.transaction(async (tx) => {
+      const existing = await tx.select().from(builderProjects)
+        .where(and(
+          eq(builderProjects.builderId, builderId),
+          ilike(builderProjects.tokenAddress, tokenAddress)
+        ));
 
-    if (existing.length === 0) {
-      await db.insert(builderProjects).values({
-        builderId,
-        name: tokenName,
-        tokenAddress: tokenAddress.toLowerCase(),
-        tokenSymbol,
-        status: "active",
-        source: "admin_linked",
-      });
-    }
-
-    const builder = await this.getBuilderById(builderId);
-    const handle = (builder?.twitterHandle || builder?.displayName || `builder_${builderId}`).replace(/^@/, "");
-
-    const existingWinners = await db.select().from(winners)
-      .where(ilike(winners.tokenAddress, tokenAddress));
-
-    if (existingWinners.length === 0) {
-      await db.insert(winners).values({
-        name: tokenName,
-        author: handle,
-        ticker: tokenSymbol,
-        tokenAddress: tokenAddress.toLowerCase(),
-        builderCode: builder?.builderCode || null,
-        tags: [],
-      });
-    } else {
-      for (const w of existingWinners) {
-        await db.update(winners)
-          .set({
-            author: handle,
-            builderCode: builder?.builderCode || w.builderCode,
-          })
-          .where(eq(winners.id, w.id));
+      if (existing.length === 0) {
+        await tx.insert(builderProjects).values({
+          builderId,
+          name: tokenName,
+          tokenAddress: tokenAddress.toLowerCase(),
+          tokenSymbol,
+          status: "active",
+          source: "admin_linked",
+        });
       }
-    }
+
+      const [builder] = await tx.select().from(builders).where(eq(builders.id, builderId));
+      const handle = (builder?.twitterHandle || builder?.displayName || `builder_${builderId}`).replace(/^@/, "");
+
+      const existingWinners = await tx.select().from(winners)
+        .where(ilike(winners.tokenAddress, tokenAddress));
+
+      if (existingWinners.length === 0) {
+        await tx.insert(winners).values({
+          name: tokenName,
+          author: handle,
+          ticker: tokenSymbol,
+          tokenAddress: tokenAddress.toLowerCase(),
+          builderCode: builder?.builderCode || null,
+          tags: [],
+        });
+      } else {
+        for (const w of existingWinners) {
+          await tx.update(winners)
+            .set({
+              author: handle,
+              builderCode: builder?.builderCode || w.builderCode,
+            })
+            .where(eq(winners.id, w.id));
+        }
+      }
+    });
   }
 
   async unlinkTokenFromBuilder(builderId: number, tokenAddress: string): Promise<void> {
@@ -727,6 +769,39 @@ export class DatabaseStorage implements IStorage {
   async getSwapCount(): Promise<number> {
     const [row] = await db.select({ count: drizzleCount() }).from(swapLogs);
     return row?.count ?? 0;
+  }
+
+  async getBuilderTransactions(builderId: number, limit: number): Promise<{ transactions: MarketTransaction[]; totalFeeIncome: number; totalTransactions: number }> {
+    const transactions = await db.select().from(marketTransactions)
+      .where(eq(marketTransactions.builderId, builderId))
+      .orderBy(desc(marketTransactions.createdAt))
+      .limit(limit);
+
+    const [feeRow] = await db.select({
+      totalFees: sql<number>`COALESCE(SUM(${marketTransactions.builderFee}), 0)`,
+    }).from(marketTransactions)
+      .where(and(
+        eq(marketTransactions.builderId, builderId),
+        sql`${marketTransactions.builderFee} > 0`,
+      ));
+
+    const [countRow] = await db.select({
+      total: sql<number>`COUNT(*)`,
+    }).from(marketTransactions)
+      .where(eq(marketTransactions.builderId, builderId));
+
+    return {
+      transactions,
+      totalFeeIncome: Number(feeRow?.totalFees ?? 0),
+      totalTransactions: Number(countRow?.total ?? 0),
+    };
+  }
+
+  async getFailedWithdrawals(limit: number): Promise<ScoutTransaction[]> {
+    return db.select().from(scoutTransactions)
+      .where(and(eq(scoutTransactions.type, "withdraw"), eq(scoutTransactions.status, "failed")))
+      .orderBy(desc(scoutTransactions.createdAt))
+      .limit(limit);
   }
 }
 
