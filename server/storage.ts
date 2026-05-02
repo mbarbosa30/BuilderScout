@@ -14,8 +14,8 @@ import {
   type RevenueEvent, type InsertRevenueEvent, revenueEvents,
   type ApiKey, type InsertApiKey, apiKeys,
   type SwapLog, type InsertSwapLog, swapLogs,
-  type BuilderTraction, type BuilderCredentials, type BuilderSettings,
-  builderTractionSchema, builderCredentialsSchema, builderSettingsSchema,
+  type BuilderTraction, type BuilderCredentials, type BuilderSettings, type BuilderSelfclawAgents,
+  builderTractionSchema, builderCredentialsSchema, builderSettingsSchema, builderSelfclawAgentsSchema,
   type MarketTransaction, marketTransactions,
   type ScoutTransaction, scoutTransactions,
   builderProjects
@@ -38,6 +38,11 @@ function parseSettingsSafe(value: unknown): BuilderSettings | null {
   const parsed = builderSettingsSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
 }
+function parseSelfclawAgentsSafe(value: unknown): BuilderSelfclawAgents | null {
+  if (value == null) return null;
+  const parsed = builderSelfclawAgentsSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
 
 function normalizeBuilder<T extends Builder | undefined>(row: T): T {
   if (!row) return row;
@@ -46,6 +51,7 @@ function normalizeBuilder<T extends Builder | undefined>(row: T): T {
     traction: parseTractionSafe(row.traction),
     credentials: parseCredentialsSafe(row.credentials),
     settings: parseSettingsSafe(row.settings),
+    selfclawAgents: parseSelfclawAgentsSafe(row.selfclawAgents),
   } as T;
 }
 function normalizeBuilders(rows: Builder[]): Builder[] {
@@ -63,10 +69,13 @@ function validateBuilderJsonb<T extends Partial<InsertBuilder>>(data: T): T {
   if ("settings" in data && data.settings !== undefined) {
     out.settings = data.settings == null ? null : builderSettingsSchema.parse(data.settings);
   }
+  if ("selfclawAgents" in data && data.selfclawAgents !== undefined) {
+    out.selfclawAgents = data.selfclawAgents == null ? null : builderSelfclawAgentsSchema.parse(data.selfclawAgents);
+  }
   return out as T;
 }
 
-export { parseTractionSafe, parseCredentialsSafe, parseSettingsSafe };
+export { parseTractionSafe, parseCredentialsSafe, parseSettingsSafe, parseSelfclawAgentsSafe };
 
 export interface IStorage {
   getScouts(): Promise<Scout[]>;

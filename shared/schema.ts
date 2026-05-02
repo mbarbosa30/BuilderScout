@@ -79,6 +79,15 @@ export type BuilderSettings = Record<string, unknown> & {
   bankrConfirmed?: boolean;
 };
 
+export const builderSelfclawAgentsSchema = z.object({
+  agentCount: z.number().optional(),
+  agents: z.array(z.unknown()).optional(),
+}).partial().catchall(z.unknown());
+export type BuilderSelfclawAgents = Record<string, unknown> & {
+  agentCount?: number;
+  agents?: unknown[];
+};
+
 export const scouts = pgTable("scouts", {
   id: serial("id").primaryKey(),
   type: text("type").notNull().default("scout"),
@@ -189,7 +198,7 @@ export const builders = pgTable("builders", {
   traction: jsonb("traction").$type<BuilderTraction>(),
   credentials: jsonb("credentials").$type<BuilderCredentials>(),
   settings: jsonb("settings").$type<BuilderSettings>(),
-  selfclawAgents: jsonb("selfclaw_agents"),
+  selfclawAgents: jsonb("selfclaw_agents").$type<BuilderSelfclawAgents>(),
   discoveredAt: timestamp("discovered_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => [

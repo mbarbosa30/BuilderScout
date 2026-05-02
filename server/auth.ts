@@ -959,7 +959,7 @@ function registerBuilderRoutes(app: Express) {
         return res.status(403).json({ message: "Builder access required" });
       }
 
-      const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+      const builder = await storage.getBuilderById(user.builderId);
       if (!builder) {
         return res.status(404).json({ message: "Builder profile not found" });
       }
