@@ -518,7 +518,10 @@ export async function registerRoutes(
   });
 
   // --- Builders (persistent) ---
-  app.get("/api/builders", isAuthenticated, async (req, res) => {
+  // Public read-only listing — exposes the same builder shape that
+  // /api/market/leaderboard already returns publicly. Listed in llms.txt
+  // as a safe endpoint for LLM/agent consumption.
+  app.get("/api/builders", async (req, res) => {
     try {
       const options: any = {};
       if (req.query.hasTwitter === "true") options.hasTwitter = true;

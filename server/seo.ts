@@ -126,7 +126,7 @@ export function registerSeoRoutes(app: Express): void {
       for (const b of eligible) {
         const lastmod = builderUpdatedIso(b);
         lines.push(
-          `  <url><loc>${SITE_ORIGIN}/builder/${b.id}</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>`,
+          `  <url><loc>${SITE_ORIGIN}/builders/${b.id}</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>`,
         );
       }
 
@@ -162,5 +162,15 @@ export function registerSeoRoutes(app: Express): void {
   };
 
   app.get("/builder/:id", builderCrawlerHandler);
-  app.get("/builders/:id", builderCrawlerHandler);
+
+  // /builders/:id is the canonical share URL listed in the sitemap. Crawlers
+  // get the same OG-injected response as /builder/:id; human browsers are
+  // 301-redirected to the SPA route /builder/:id so the existing client-side
+  // router handles them.
+  app.get("/builders/:id", async (req, res, next) => {
+    if (isCrawler(req)) return builderCrawlerHandler(req, res, next);
+    const idRaw = (req.params as { id?: string }).id;
+    if (!idRaw || !/^\d+$/.test(idRaw)) return next();
+    res.redirect(301, `/builder/${idRaw}`);
+  });
 }
