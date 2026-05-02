@@ -131,7 +131,7 @@ function EconomicsEmbed({ stats }: { stats: SynthesisStats }) {
 }
 
 export default function SynthesisPage() {
-  usePageMeta({ title: "Synthesis Hackathon — BuilderScout", description: "BuilderScout hackathon submission for Synthesis 2025 — Bankr, Uniswap, and Base bounties." });
+  usePageMeta({ title: "Synthesis Hackathon — BuilderScout", description: "BuilderScout hackathon submission for Synthesis 2026 — Bankr, Uniswap, and Base bounties." });
 
   const { data: stats } = useQuery<SynthesisStats>({
     queryKey: ["/api/synthesis/stats"],
@@ -173,7 +173,7 @@ export default function SynthesisPage() {
         <section className="space-y-4">
           <div className="flex items-center gap-2 mb-4">
             <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground border border-foreground/10 px-2 py-1">
-              Synthesis Hackathon 2025
+              Synthesis Hackathon 2026
             </span>
             <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-400 border border-emerald-400/20 px-2 py-1 bg-emerald-400/5">
               Submission

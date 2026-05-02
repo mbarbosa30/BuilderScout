@@ -156,7 +156,7 @@ export function EconomicsPanel() {
             positive={false}
           />
           <MetricCard
-            label="Net P&L"
+            label="Operating Margin"
             value={`${pnlPositive ? "+" : ""}$${(summary?.netPnl ?? 0).toFixed(6)}`}
             sub="revenue − inference costs"
             positive={pnlPositive}

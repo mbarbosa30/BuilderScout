@@ -114,7 +114,7 @@ export function PublicFooter() {
         </span>
         <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
           <a href="/how-it-works" className="hover:text-foreground transition-colors" data-testid="link-footer-how-it-works">How It Works</a>
-          <a href="/scout" className="hover:text-foreground transition-colors" data-testid="link-footer-scout">$SCOUT</a>
+          <a href="/whitepaper" className="hover:text-foreground transition-colors" data-testid="link-footer-scout">$SCOUT</a>
           <a href="/faq" className="hover:text-foreground transition-colors" data-testid="link-footer-faq">FAQ</a>
           <a href="/whitepaper" className="hover:text-foreground transition-colors" data-testid="link-footer-whitepaper">Whitepaper</a>
           <a href="https://x.com/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-x">X</a>

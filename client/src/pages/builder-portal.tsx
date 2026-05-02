@@ -580,7 +580,7 @@ function PipelineIndicator({ status }: { status: PipelineStatus }) {
   const nextStep = !status.verified
     ? { icon: Wallet, title: "Verify your wallet", desc: "Connect your wallet and sign a message to verify ownership. This is the first step to unlocking your builder profile.", action: null }
     : !status.scored
-    ? { icon: Target, title: "Get your Talent score", desc: "Create your profile on Talent Protocol using the same wallet you connected here. Your builder score unlocks your builder code and leaderboard ranking.", action: { label: "Go to Talent Protocol", url: "https://www.talent.app" } }
+    ? { icon: Target, title: "Verify your Talent Passport", desc: "Create your profile on Talent Protocol using the same wallet you connected here. Your builder score unlocks your builder code and leaderboard ranking.", action: { label: "Go to Talent Protocol", url: "https://www.talent.app" } }
     : !status.launched
     ? { icon: Rocket, title: "Launch your token", desc: "Create a project and deploy your token via Bankr. Make sure your Bankr account uses the same X handle connected to your Talent profile for proper attribution.", action: { label: "Set up Bankr", url: "https://bankr.bot" } }
     : !status.graduated

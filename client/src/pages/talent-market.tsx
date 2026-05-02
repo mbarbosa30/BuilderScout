@@ -209,11 +209,10 @@ const STAT_TIPS: Record<string, string> = {
   "Global Pool": "Total SCOUT tokens locked across all builders in the conviction market.",
   "Active Builders": "Number of builders with SCOUT locked on them in the market.",
   "Total Positions": "Total open backing positions across all scouts and builders.",
-  "Your Portfolio": "Combined value of all your conviction positions at current prices.",
+  "Portfolio Value": "Combined value of all your conviction positions at current unit prices.",
   "24h Volume": "Total SCOUT traded (locked + unlocked) in the last 24 hours.",
   "Builder Fees": "Total 1% lock fees distributed to builders since launch.",
   "SCOUT Burned": "Total SCOUT permanently removed from supply via 1% unlock burn.",
-  "Total Value": "Combined value of all your conviction positions at current unit prices.",
   "Total P&L": "Profit or loss across all your positions since entry.",
   "Positions": "Number of distinct builder positions you hold.",
 };
@@ -387,6 +386,9 @@ function LockDialog({ builder, availableBalance, open, onOpenChange, onLock, isP
           {error && (
             <p className="font-mono text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded px-3 py-2" data-testid="text-lock-error">{error}</p>
           )}
+          <p className="font-mono text-[10px] text-muted-foreground/50 leading-relaxed" data-testid="text-lock-custody-disclosure">
+            Locked SCOUT is custodied in the platform pool wallet until you unlock and withdraw.
+          </p>
           <DialogFooter className="sm:flex-col sm:space-x-0 sm:items-stretch">
             <button
               type="button"
@@ -561,7 +563,7 @@ function UnlockDialog({ position, open, onOpenChange, onUnlock, isPending, isSuc
               ) : isBusy ? (
                 <><Loader2 className="h-4 w-4 animate-spin" /> Unlocking...</>
               ) : (
-                <>Unlock {shareAmount || "0"} Conviction Units</>
+                <>Unlock {shareAmount || "0"} Units</>
               )}
             </button>
           </DialogFooter>
@@ -1526,12 +1528,16 @@ export default function TalentMarketPage() {
           <StatCard label="Active Builders" value={String(overview?.totalBuilders || 0)} icon={Users} />
           <StatCard label="Total Positions" value={String(overview?.totalPositions || 0)} icon={Target} />
           <StatCard
-            label="Your Portfolio"
+            label="Portfolio Value"
             value={isConnected ? `${formatNum(totalPortfolioValue)} SCOUT` : "--"}
             icon={Wallet}
             trend={totalPortfolioValue > 0 ? (totalPnl / totalPortfolioValue) * 100 : null}
           />
         </div>
+        <p className="font-mono text-[10px] text-muted-foreground/50 mb-4 flex items-center gap-1.5" data-testid="text-custody-disclosure">
+          <Info className="h-3 w-3 shrink-0" />
+          Locked SCOUT is custodied in the platform pool wallet until you unlock and withdraw.
+        </p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
           <StatCard label="24h Volume" value={`${formatNum(overview?.volume24h || 0)} SCOUT`} icon={BarChart3} />
           <StatCard label="Builder Fees" value={`${formatNum(overview?.totalBuilderFees || 0)} SCOUT`} icon={Wallet} />
@@ -1881,7 +1887,7 @@ export default function TalentMarketPage() {
             ) : (
               <>
                 <div className="grid grid-cols-3 gap-4">
-                  <StatCard label="Total Value" value={`${formatNum(totalPortfolioValue)} SCOUT`} icon={Wallet} />
+                  <StatCard label="Portfolio Value" value={`${formatNum(totalPortfolioValue)} SCOUT`} icon={Wallet} />
                   <StatCard
                     label="Total P&L"
                     value={`${totalPnl >= 0 ? "+" : ""}${formatNum(totalPnl)} SCOUT`}

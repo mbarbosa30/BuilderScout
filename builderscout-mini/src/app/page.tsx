@@ -25,7 +25,7 @@ export default function LeaderboardPage() {
       {overview && (
         <div className="grid grid-cols-3 gap-px bg-zinc-800/30 border-b border-zinc-800/50" data-testid="market-stats">
           <div className="bg-zinc-950 px-3 py-2.5 text-center">
-            <div className="text-[10px] text-zinc-500">Total Locked</div>
+            <div className="text-[10px] text-zinc-500">Total SCOUT Locked</div>
             <div className="text-sm font-mono text-white" data-testid="text-total-locked">{formatNum(overview.totalScoutLocked)}</div>
           </div>
           <div className="bg-zinc-950 px-3 py-2.5 text-center">

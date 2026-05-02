@@ -374,7 +374,7 @@ export default function Landing() {
                 <span className="font-medium italic text-foreground/50">with Conviction.</span>
               </h1>
               <p className="text-sm sm:text-lg text-muted-foreground max-w-2xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
-                Lock $SCOUT on builders you believe in. When they improve, your position grows.
+                Lock $SCOUT on builders you believe in. When they improve, your share of the pool grows when your builder outperforms.
               </p>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-4 mb-10 sm:mb-14">
                 <button onClick={() => scrollTo("auth")} className="px-5 py-2.5 border border-emerald-500/30 text-emerald-400/90 hover:bg-emerald-500/5 transition-colors font-mono text-sm uppercase tracking-[0.1em] w-full sm:w-auto" data-testid="button-hero-cta">
@@ -402,7 +402,7 @@ export default function Landing() {
                 </div>
                 <span className="text-foreground/15 hidden sm:inline self-center">|</span>
                 <div className="sm:px-8" data-testid="stat-active-builders">
-                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders Listed</p>
+                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Active Builders</p>
                   <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalBuilders ?? "—"}</span>
                 </div>
                 <span className="text-foreground/15 hidden sm:inline self-center">|</span>
