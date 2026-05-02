@@ -126,6 +126,21 @@ app.use((req, res, next) => {
     markDisabled("x-write", reason);
     log(reason, "boot");
   }
+  // Explicit boot-time fatal-severity log when fee recipients are
+  // missing. The fee scheduler also self-disables, but logging here
+  // ensures the misconfiguration is visible at startup with the
+  // other config diagnostics — operators see one clear "FATAL" line
+  // rather than having to scroll past unrelated startup noise.
+  if (!process.env.FEE_RECIPIENT_A || !process.env.FEE_RECIPIENT_B) {
+    const missing = [
+      !process.env.FEE_RECIPIENT_A ? "FEE_RECIPIENT_A" : null,
+      !process.env.FEE_RECIPIENT_B ? "FEE_RECIPIENT_B" : null,
+    ].filter(Boolean).join(", ");
+    const sev = process.env.NODE_ENV === "production" ? "FATAL" : "WARN";
+    log(`${sev}: ${missing} missing — fee distribution will be DISABLED (no auto or manual runs)`, "boot");
+    markDisabled("fee-distribution", `${missing} missing`);
+    markDisabled("fee-distribution-scheduler", `${missing} missing`);
+  }
   if (!process.env.BANKR_API_KEY) {
     markDisabled("bankr-re-enrich", "BANKR_API_KEY missing");
     markDisabled("inference-tracker", "BANKR_API_KEY missing");
