@@ -159,7 +159,14 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
   // builder-snapshots driver being marked unhealthy.
   await runWithTracking("x-follower-refresh", () => refreshXFollowers(allBuilders));
   await runWithTracking("bankr-re-enrich", async () => {
-    await reEnrichUnknownTokens();
+    // reEnrichUnknownTokens returns counts instead of throwing on
+    // per-token failures. Convert "tried but enriched 0 of N" into
+    // a real failure signal so prolonged Bankr/DexScreener
+    // degradation surfaces in the system-health widget.
+    const result = await reEnrichUnknownTokens();
+    if (result.total > 0 && result.enriched === 0) {
+      throw new Error(`bankr-re-enrich: 0 enriched, ${result.failed} failed out of ${result.total}`);
+    }
   });
 
   const buildersToCapture = filterIds

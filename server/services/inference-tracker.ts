@@ -56,43 +56,43 @@ async function fetchEthPrice(): Promise<number> {
 }
 
 export async function pollBankrBalanceForRevenue(): Promise<void> {
-  try {
-    const bankr = await import("./bankr");
-    if (!bankr.isConfigured()) return;
+  // Errors here MUST propagate so scheduleDriver can record the
+  // failure and increment the failure streak. Previously this
+  // function swallowed all errors which made repeated AbortError /
+  // network failures look like "100% healthy" in system health.
+  const bankr = await import("./bankr");
+  if (!bankr.isConfigured()) return;
 
-    const balances = await bankr.getBalances("base");
-    const baseChain = (balances.balances?.["base"] as { nativeBalance?: string; nativeUsd?: string } | undefined)
-      || (balances.balances?.["Base"] as { nativeBalance?: string; nativeUsd?: string } | undefined);
+  const balances = await bankr.getBalances("base");
+  const baseChain = (balances.balances?.["base"] as { nativeBalance?: string; nativeUsd?: string } | undefined)
+    || (balances.balances?.["Base"] as { nativeBalance?: string; nativeUsd?: string } | undefined);
 
-    if (!baseChain?.nativeBalance) return;
+  if (!baseChain?.nativeBalance) return;
 
-    const currentBalanceEth = parseFloat(baseChain.nativeBalance);
-    const ethPriceUsd = baseChain.nativeUsd
-      ? parseFloat(baseChain.nativeUsd) / currentBalanceEth
-      : await fetchEthPrice();
-    lastSnapshotEthPriceUsd = ethPriceUsd;
+  const currentBalanceEth = parseFloat(baseChain.nativeBalance);
+  const ethPriceUsd = baseChain.nativeUsd
+    ? parseFloat(baseChain.nativeUsd) / currentBalanceEth
+    : await fetchEthPrice();
+  lastSnapshotEthPriceUsd = ethPriceUsd;
 
-    if (lastSnapshotBalanceEth !== null && currentBalanceEth > lastSnapshotBalanceEth) {
-      const deltaEth = currentBalanceEth - lastSnapshotBalanceEth;
-      const deltaUsd = deltaEth * ethPriceUsd;
+  if (lastSnapshotBalanceEth !== null && currentBalanceEth > lastSnapshotBalanceEth) {
+    const deltaEth = currentBalanceEth - lastSnapshotBalanceEth;
+    const deltaUsd = deltaEth * ethPriceUsd;
 
-      if (deltaEth > 0.000001) {
-        await storage.createRevenueEvent({
-          type: "partner_fee_earned",
-          amountUsd: deltaUsd,
-          amountEth: deltaEth,
-          description: `Bankr partner fee received: ${deltaEth.toFixed(6)} ETH ($${deltaUsd.toFixed(4)}) — balance ${lastSnapshotBalanceEth.toFixed(6)} → ${currentBalanceEth.toFixed(6)} ETH`,
-          txHash: null,
-          tokenAddress: null,
-        });
-        console.log(`[economics] Recorded ${deltaEth.toFixed(6)} ETH ($${deltaUsd.toFixed(4)}) partner fee revenue`);
-      }
+    if (deltaEth > 0.000001) {
+      await storage.createRevenueEvent({
+        type: "partner_fee_earned",
+        amountUsd: deltaUsd,
+        amountEth: deltaEth,
+        description: `Bankr partner fee received: ${deltaEth.toFixed(6)} ETH ($${deltaUsd.toFixed(4)}) — balance ${lastSnapshotBalanceEth.toFixed(6)} → ${currentBalanceEth.toFixed(6)} ETH`,
+        txHash: null,
+        tokenAddress: null,
+      });
+      console.log(`[economics] Recorded ${deltaEth.toFixed(6)} ETH ($${deltaUsd.toFixed(4)}) partner fee revenue`);
     }
-
-    lastSnapshotBalanceEth = currentBalanceEth;
-  } catch (err) {
-    console.error("[inference-tracker] Balance poll error:", err);
   }
+
+  lastSnapshotBalanceEth = currentBalanceEth;
 }
 
 export async function getEconomicsSummary(): Promise<{

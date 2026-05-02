@@ -1,13 +1,15 @@
 const HEX40 = /^0x[a-fA-F0-9]{40}$/;
 
+// FEE_RECIPIENT_A/B are intentionally NOT in this set: missing
+// recipients should disable the fee-distribution scheduler (which
+// `startFeeDistributionScheduler` already does), not crash unrelated
+// services at boot.
 const REQUIRED_IN_PROD = new Set<string>([
   "SCOUT_TOKEN_ADDRESS",
   "SCOUT_POOL_WALLET",
   "POSM_ADDRESS",
   "WETH_BASE_ADDRESS",
   "FEE_WALLET",
-  "FEE_RECIPIENT_A",
-  "FEE_RECIPIENT_B",
 ]);
 
 const missingInProd: string[] = [];
@@ -90,14 +92,15 @@ export function validateOnchainConfigOrThrow(): void {
     );
   }
 
+  // FEE_RECIPIENT_A/B are excluded from this hard check — the fee
+  // scheduler is the only consumer of those addresses and it
+  // independently markDisabled()s itself when they are missing.
   const required: Array<[string, string]> = [
     ["SCOUT_TOKEN_ADDRESS", SCOUT_TOKEN_ADDRESS],
     ["POOL_WALLET_ADDRESS", POOL_WALLET_ADDRESS],
     ["POSM_ADDRESS", POSM_ADDRESS],
     ["WETH_BASE_ADDRESS", WETH_BASE_ADDRESS],
     ["FEE_WALLET", FEE_WALLET],
-    ["FEE_RECIPIENT_A", FEE_RECIPIENT_A],
-    ["FEE_RECIPIENT_B", FEE_RECIPIENT_B],
   ];
   for (const [name, value] of required) {
     if (!HEX40.test(value)) {
