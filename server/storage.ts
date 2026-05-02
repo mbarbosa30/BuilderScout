@@ -38,6 +38,34 @@ function parseSettingsSafe(value: unknown): BuilderSettings | null {
   const parsed = builderSettingsSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
 }
+
+function normalizeBuilder<T extends Builder | undefined>(row: T): T {
+  if (!row) return row;
+  return {
+    ...row,
+    traction: parseTractionSafe(row.traction),
+    credentials: parseCredentialsSafe(row.credentials),
+    settings: parseSettingsSafe(row.settings),
+  } as T;
+}
+function normalizeBuilders(rows: Builder[]): Builder[] {
+  return rows.map((r) => normalizeBuilder(r));
+}
+
+function validateBuilderJsonb<T extends Partial<InsertBuilder>>(data: T): T {
+  const out: Record<string, unknown> = { ...data };
+  if ("traction" in data && data.traction !== undefined) {
+    out.traction = data.traction == null ? null : builderTractionSchema.parse(data.traction);
+  }
+  if ("credentials" in data && data.credentials !== undefined) {
+    out.credentials = data.credentials == null ? null : builderCredentialsSchema.parse(data.credentials);
+  }
+  if ("settings" in data && data.settings !== undefined) {
+    out.settings = data.settings == null ? null : builderSettingsSchema.parse(data.settings);
+  }
+  return out as T;
+}
+
 export { parseTractionSafe, parseCredentialsSafe, parseSettingsSafe };
 
 export interface IStorage {
@@ -248,35 +276,37 @@ export class DatabaseStorage implements IStorage {
     query = query.orderBy(sql`${builders.rankPosition} ASC NULLS LAST`, desc(builders.score)) as any;
     if (options.limit) query = (query as any).limit(options.limit);
     if (options.offset) query = (query as any).offset(options.offset);
-    return query;
+    const rows = await query;
+    return normalizeBuilders(rows as Builder[]);
   }
 
   async getBuilderByTalentId(talentId: string): Promise<Builder | undefined> {
     const [found] = await db.select().from(builders).where(eq(builders.talentId, talentId));
-    return found;
+    return normalizeBuilder(found);
   }
 
   async getBuilderById(id: number): Promise<Builder | undefined> {
     const [found] = await db.select().from(builders).where(eq(builders.id, id));
-    return found;
+    return normalizeBuilder(found);
   }
 
   async getBuilderByTwitterHandle(handle: string): Promise<Builder | undefined> {
     const clean = handle.replace(/^@/, "");
     const [found] = await db.select().from(builders).where(eq(builders.twitterHandle, clean));
-    return found;
+    return normalizeBuilder(found);
   }
 
   async upsertBuilder(data: InsertBuilder): Promise<Builder> {
-    const { talentId, ...updateData } = data;
+    const validated = validateBuilderJsonb(data);
+    const { talentId, ...updateData } = validated;
     const [result] = await db.insert(builders)
-      .values(data)
+      .values(validated)
       .onConflictDoUpdate({
         target: builders.talentId,
         set: { ...updateData, updatedAt: new Date() },
       })
       .returning();
-    return result;
+    return normalizeBuilder(result);
   }
 
   async upsertBuilders(data: InsertBuilder[]): Promise<{ created: number; updated: number }> {
@@ -284,7 +314,8 @@ export class DatabaseStorage implements IStorage {
 
     const statsBefore = await this.getBuildersStats();
 
-    for (const item of data) {
+    for (const raw of data) {
+      const item = validateBuilderJsonb(raw);
       await db.insert(builders)
         .values(item)
         .onConflictDoUpdate({
@@ -344,7 +375,7 @@ export class DatabaseStorage implements IStorage {
       .set({ traction: validated, updatedAt: new Date() })
       .where(eq(builders.id, id))
       .returning();
-    return updated;
+    return normalizeBuilder(updated);
   }
 
   async updateBuilderCredentials(id: number, credentials: unknown): Promise<Builder | undefined> {
@@ -353,7 +384,7 @@ export class DatabaseStorage implements IStorage {
       .set({ credentials: validated, updatedAt: new Date() })
       .where(eq(builders.id, id))
       .returning();
-    return updated;
+    return normalizeBuilder(updated);
   }
 
   async patchBuilderCredentials(id: number, patch: Partial<BuilderCredentials>): Promise<Builder | undefined> {
@@ -366,15 +397,15 @@ export class DatabaseStorage implements IStorage {
         .set({ credentials: validated, updatedAt: new Date() })
         .where(eq(builders.id, id))
         .returning();
-      return updated;
+      return normalizeBuilder(updated);
     });
   }
 
   async getBuilderByWallet(wallet: string): Promise<Builder | undefined> {
     const [found] = await db.select().from(builders).where(eq(builders.mainWallet, wallet.toLowerCase()));
-    if (found) return found;
+    if (found) return normalizeBuilder(found);
     const [foundUpper] = await db.select().from(builders).where(eq(builders.mainWallet, wallet));
-    return foundUpper;
+    return normalizeBuilder(foundUpper);
   }
 
   async updateBuilderCode(id: number, builderCode: string, codeWallet?: string): Promise<Builder | undefined> {
@@ -384,7 +415,7 @@ export class DatabaseStorage implements IStorage {
       .set(updates)
       .where(eq(builders.id, id))
       .returning();
-    return updated;
+    return normalizeBuilder(updated);
   }
 
   async updateBuilderWalletVerified(id: number, wallet: string, verified: boolean): Promise<Builder | undefined> {
@@ -392,7 +423,7 @@ export class DatabaseStorage implements IStorage {
       .set({ mainWallet: wallet, walletVerified: verified, updatedAt: new Date() })
       .where(eq(builders.id, id))
       .returning();
-    return updated;
+    return normalizeBuilder(updated);
   }
 
   async getBuilderCodeForToken(tokenAddress: string): Promise<{ builderCode: string | null; builderName: string | null; twitterHandle: string | null } | null> {
