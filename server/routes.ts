@@ -262,7 +262,14 @@ export async function registerRoutes(
       res.json(run);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      res.status(500).json({ error: msg });
+      // Misconfiguration (missing recipients / Bankr key) → 409 so the
+      // admin UI surfaces an actionable "fix env vars" message rather
+      // than a generic 500.
+      const isConfigErr =
+        msg.includes("FEE_RECIPIENT_") ||
+        msg.includes("BANKR_API_KEY is not configured") ||
+        msg.includes("already in progress");
+      res.status(isConfigErr ? 409 : 500).json({ error: msg });
     }
   });
 

@@ -124,9 +124,24 @@ async function patch(id: number, data: RunPatch): Promise<FeeDistributionRun> {
   return updated;
 }
 
+const HEX40_ADDR = /^0x[a-fA-F0-9]{40}$/;
+
 export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promise<FeeDistributionRun> {
   if (!bankrConfigured()) {
     throw new Error("BANKR_API_KEY is not configured");
+  }
+  // Hard preflight: even on a manual run, we must NEVER submit a
+  // Bankr transfer prompt without a verified recipient address.
+  // The scheduler's disable check is not sufficient because the
+  // admin "Run now" endpoint calls runFeeDistribution() directly.
+  // Without this guard, a misconfigured environment would let Bankr
+  // pick the recipient — a fund-loss path. Post-condition checks run
+  // AFTER the transfer; this check prevents the transfer entirely.
+  if (!FEE_RECIPIENT_A || !HEX40_ADDR.test(FEE_RECIPIENT_A)) {
+    throw new Error("FEE_RECIPIENT_A is missing or invalid; refusing to run fee distribution");
+  }
+  if (!FEE_RECIPIENT_B || !HEX40_ADDR.test(FEE_RECIPIENT_B)) {
+    throw new Error("FEE_RECIPIENT_B is missing or invalid; refusing to run fee distribution");
   }
   if (inFlight) {
     throw new Error("A fee distribution run is already in progress");
