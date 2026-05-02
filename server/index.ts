@@ -112,6 +112,20 @@ app.use((req, res, next) => {
     markDisabled("x-follower-refresh", "X_BEARER_TOKEN missing");
     log("X read API disabled (X_BEARER_TOKEN missing) — follower refresh will be skipped", "boot");
   }
+  // X write/user-context API requires the full OAuth1 quartet. We
+  // disable the writer driver if any of the four are missing — better
+  // to be visibly disabled than to run and 100% fail every cycle.
+  const xWriteMissing = [
+    ["X_API_KEY", process.env.X_API_KEY],
+    ["X_API_SECRET", process.env.X_API_SECRET],
+    ["X_ACCESS_TOKEN", process.env.X_ACCESS_TOKEN],
+    ["X_ACCESS_SECRET", process.env.X_ACCESS_SECRET],
+  ].filter(([, v]) => !v).map(([k]) => k);
+  if (xWriteMissing.length > 0) {
+    const reason = `X write API disabled (${xWriteMissing.join(", ")} missing)`;
+    markDisabled("x-write", reason);
+    log(reason, "boot");
+  }
   if (!process.env.BANKR_API_KEY) {
     markDisabled("bankr-re-enrich", "BANKR_API_KEY missing");
     markDisabled("inference-tracker", "BANKR_API_KEY missing");

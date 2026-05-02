@@ -4,7 +4,7 @@ import { eq, desc } from "drizzle-orm";
 import { submitPrompt, getJobStatus, isConfigured as bankrConfigured } from "./bankr";
 import { log } from "../index";
 import { verifyClaim, verifyTransfers, toUnits, getLatestBlockNumber, scanOutgoingTransfers, type ExpectedTransfer } from "./onchain-verify";
-import { recordSuccess, recordFailure, markDisabled } from "./system-health";
+import { recordSuccess, recordFailure, markDisabled, scheduleDriver } from "./system-health";
 
 import {
   SCOUT_TOKEN_ADDRESS,
@@ -575,32 +575,40 @@ export function startFeeDistributionScheduler() {
   // exact hour boundary — picked once per UTC day.
   let jitterDate: string | null = null;
   let jitterMinutes = 0;
-  const tick = async () => {
-    try {
-      const now = new Date();
-      const utcHour = now.getUTCHours();
-      const utcMin = now.getUTCMinutes();
-      const date = todayUtcDate();
-      if (jitterDate !== date) {
-        jitterDate = date;
-        jitterMinutes = Math.floor(Math.random() * 11) - 5; // -5..+5
-      }
-      const targetMinutes = FEE_DIST_HOUR_UTC * 60 + jitterMinutes;
-      if (utcHour * 60 + utcMin < targetMinutes) return;
-      const [existing] = await db.select().from(feeDistributionRuns).where(eq(feeDistributionRuns.runDate, date));
-      // Scheduler only auto-starts a fresh day. Same-day failures wait for next
-      // day or a manual "Run Now" trigger — we do not auto-retry every 10min.
-      if (existing) return;
-      if (inFlight) return;
-      log(`fee-distribution: triggering scheduled run for ${date}`, "fees");
-      await runFeeDistribution({ manual: false });
-    } catch (err) {
-      // Errors are already recorded into system-health by runFeeDistribution.
-      // The 10-min tick loop itself never throws.
-      log(`fee-distribution scheduler error: ${err instanceof Error ? err.message : String(err)}`, "fees");
+
+  // The scheduler tick runs every 10 minutes. It only starts a run when
+  // the wall clock is past the configured UTC hour (+ jitter) AND no
+  // run row exists for today yet — so most ticks are a quick no-op.
+  // Driver health is tracked by runFeeDistribution itself; here we
+  // throw so scheduleDriver records the tick failure (e.g. DB outage).
+  const tick = async (): Promise<void> => {
+    const now = new Date();
+    const utcHour = now.getUTCHours();
+    const utcMin = now.getUTCMinutes();
+    const date = todayUtcDate();
+    if (jitterDate !== date) {
+      jitterDate = date;
+      jitterMinutes = Math.floor(Math.random() * 11) - 5; // -5..+5
     }
+    const targetMinutes = FEE_DIST_HOUR_UTC * 60 + jitterMinutes;
+    if (utcHour * 60 + utcMin < targetMinutes) return;
+    const [existing] = await db.select().from(feeDistributionRuns).where(eq(feeDistributionRuns.runDate, date));
+    // Scheduler only auto-starts a fresh day. Same-day failures wait for next
+    // day or a manual "Run Now" trigger — we do not auto-retry every 10min.
+    if (existing) return;
+    if (inFlight) return;
+    log(`fee-distribution: triggering scheduled run for ${date}`, "fees");
+    await runFeeDistribution({ manual: false });
   };
 
-  setInterval(tick, 10 * 60 * 1000);
-  setTimeout(tick, 30_000);
+  // Use a separate driver name for the *scheduler* so its tick health
+  // doesn't conflict with the per-run health that runFeeDistribution
+  // records on FEE_DRIVER. The scheduler tick is a "did we check
+  // whether to start a run" health signal; the run itself is tracked
+  // separately under FEE_DRIVER.
+  scheduleDriver(`${FEE_DRIVER}-scheduler`, tick, {
+    intervalMs: 10 * 60 * 1000,
+    initialDelayMs: 30_000,
+    logSource: "fees",
+  });
 }

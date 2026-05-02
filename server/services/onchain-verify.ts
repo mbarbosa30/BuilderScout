@@ -19,6 +19,8 @@ interface RpcLog {
   address: string;
   topics: string[];
   data: string;
+  transactionHash?: string;
+  blockNumber?: string;
 }
 
 interface RpcReceipt {
@@ -392,7 +394,7 @@ export async function scanOutgoingTransfers(
   try {
     while (cur <= toBlock) {
       const end = (cur + STEP) > toBlock ? toBlock : cur + STEP;
-      const logs = await rpcCall<RpcLog[] & Array<RpcLog & { transactionHash?: string; blockNumber?: string }>>(
+      const logs = await rpcCall<RpcLog[]>(
         "eth_getLogs",
         [{
           fromBlock: "0x" + cur.toString(16),
@@ -408,7 +410,7 @@ export async function scanOutgoingTransfers(
           amount = log.data && log.data !== "0x" ? BigInt(log.data) : BigInt(0);
         } catch { continue; }
         out.push({
-          txHash: (log as any).transactionHash || "",
+          txHash: log.transactionHash || "",
           token: log.address.toLowerCase(),
           from: topicToAddress(log.topics[1]),
           to: topicToAddress(log.topics[2]),
