@@ -1641,6 +1641,176 @@ export function getScoutTokenAddress(): string {
   return SCOUT_TOKEN_ADDRESS;
 }
 
+let depositVerifierTimer: NodeJS.Timeout | null = null;
+let depositVerifierRunning = false;
+
+export function startDepositVerifier(): void {
+  if (depositVerifierTimer) return;
+  const intervalMs = 30_000;
+  console.log(`[deposit-verifier] Starting (interval=${intervalMs}ms)`);
+  const tick = async () => {
+    if (depositVerifierRunning) return;
+    depositVerifierRunning = true;
+    try {
+      const result = await verifyPendingDeposits();
+      if (result.checked > 0 && (result.credited > 0 || result.failed > 0)) {
+        console.log(
+          `[deposit-verifier] checked=${result.checked} credited=${result.credited} failed=${result.failed} stillPending=${result.stillPending}`,
+        );
+      }
+    } catch (err) {
+      console.warn(`[deposit-verifier] Tick failed:`, err instanceof Error ? err.message : err);
+    } finally {
+      depositVerifierRunning = false;
+    }
+  };
+  setTimeout(() => { void tick(); }, 8_000);
+  depositVerifierTimer = setInterval(() => { void tick(); }, intervalMs);
+}
+
+/**
+ * Background re-verification of pending deposits.
+ *
+ * When a user submits a deposit that is below the confirmation threshold,
+ * the row is left in 'pending' state. This job periodically re-runs
+ * verifyDepositOnchain so that:
+ *   - Deposits whose confirmations have accrued are credited automatically
+ *     (no client retry needed).
+ *   - Deposits that turn out to be invalid (wrong recipient, zero amount,
+ *     not the SCOUT token, etc.) are marked failed instead of stranded.
+ *
+ * Uses the same CAS guard as depositScout so concurrent verifiers cannot
+ * double-credit a balance. Idempotent: it is safe to run on every tick.
+ */
+export async function verifyPendingDeposits(): Promise<{
+  checked: number;
+  credited: number;
+  failed: number;
+  stillPending: number;
+}> {
+  const olderThan = new Date(Date.now() - 5_000);
+  const pendingRows = await db
+    .select()
+    .from(scoutTransactions)
+    .where(and(
+      eq(scoutTransactions.type, "deposit"),
+      eq(scoutTransactions.status, "pending"),
+    ))
+    .orderBy(scoutTransactions.createdAt)
+    .limit(20);
+
+  let credited = 0;
+  let failed = 0;
+  let stillPending = 0;
+
+  for (const row of pendingRows) {
+    if (!row.txHash) continue;
+    if (row.createdAt > olderThan) continue;
+
+    try {
+      const verification = await verifyDepositOnchain(row.txHash);
+
+      if (!verification.valid && verification.pending) {
+        stillPending += 1;
+        continue;
+      }
+
+      if (!verification.valid) {
+        await db.update(scoutTransactions).set({
+          status: "failed",
+          errorMessage: (verification.error || "Verification failed").slice(0, 500),
+          processedAt: new Date(),
+        }).where(and(
+          eq(scoutTransactions.id, row.id),
+          eq(scoutTransactions.status, "pending"),
+        ));
+        failed += 1;
+        continue;
+      }
+
+      const expectedFrom = (row.walletAddress || "").toLowerCase();
+      if (verification.from !== expectedFrom) {
+        await db.update(scoutTransactions).set({
+          status: "failed",
+          errorMessage: "Transaction sender does not match your wallet",
+          processedAt: new Date(),
+        }).where(and(
+          eq(scoutTransactions.id, row.id),
+          eq(scoutTransactions.status, "pending"),
+        ));
+        failed += 1;
+        continue;
+      }
+
+      if (verification.amount <= 0) {
+        await db.update(scoutTransactions).set({
+          status: "failed",
+          errorMessage: "Transfer amount is zero",
+          processedAt: new Date(),
+        }).where(and(
+          eq(scoutTransactions.id, row.id),
+          eq(scoutTransactions.status, "pending"),
+        ));
+        failed += 1;
+        continue;
+      }
+
+      const creditAmount = round4(verification.amount);
+
+      const didCredit = await db.transaction(async (tx) => {
+        const claimed = await tx
+          .update(scoutTransactions)
+          .set({
+            status: "confirmed",
+            amount: creditAmount,
+            processedAt: new Date(),
+          })
+          .where(and(
+            eq(scoutTransactions.id, row.id),
+            eq(scoutTransactions.status, "pending"),
+          ))
+          .returning();
+
+        if (claimed.length === 0) return false;
+
+        const [balance] = await tx.select().from(scoutBalances)
+          .where(eq(scoutBalances.userId, row.userId))
+          .for("update");
+
+        if (balance) {
+          await tx.update(scoutBalances).set({
+            balance: round4((balance.balance ?? 0) + creditAmount),
+            totalDeposited: round4((balance.totalDeposited ?? 0) + creditAmount),
+            updatedAt: new Date(),
+          }).where(eq(scoutBalances.userId, row.userId));
+        } else {
+          await tx.insert(scoutBalances).values({
+            userId: row.userId,
+            balance: creditAmount,
+            totalDeposited: creditAmount,
+            totalWithdrawn: 0,
+          });
+        }
+
+        return true;
+      });
+
+      if (didCredit) {
+        credited += 1;
+        console.log(`[deposit-verifier] Credited ${creditAmount} SCOUT to user ${row.userId} (tx ${row.txHash})`);
+      }
+    } catch (err: unknown) {
+      // RPC/network errors leave the row pending for the next tick.
+      console.warn(
+        `[deposit-verifier] Verify failed for tx ${row.txHash}:`,
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
+
+  return { checked: pendingRows.length, credited, failed, stillPending };
+}
+
 export async function sendScoutTokens(toAddress: string, amount: number): Promise<string> {
   const privateKey = process.env.POOL_WALLET_PRIVATE_KEY;
   if (!privateKey) throw new Error("POOL_WALLET_PRIVATE_KEY not configured");
@@ -1650,16 +1820,14 @@ export async function sendScoutTokens(toAddress: string, amount: number): Promis
   const rpcUrl = `https://base-mainnet.g.alchemy.com/v2/${alchemyKey}`;
   const pk = privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`;
 
-  const { createWalletClient, http, parseUnits, encodeFunctionData } = await import("viem");
+  const { createWalletClient, createPublicClient, http, parseUnits, encodeFunctionData } = await import("viem");
   const { privateKeyToAccount } = await import("viem/accounts");
   const { base } = await import("viem/chains");
 
   const account = privateKeyToAccount(pk as `0x${string}`);
-  const client = createWalletClient({
-    account,
-    chain: base,
-    transport: http(rpcUrl),
-  });
+  const transport = http(rpcUrl);
+  const client = createWalletClient({ account, chain: base, transport });
+  const pub = createPublicClient({ chain: base, transport });
 
   const transferData = encodeFunctionData({
     abi: [{
@@ -1680,7 +1848,26 @@ export async function sendScoutTokens(toAddress: string, amount: number): Promis
     data: transferData,
   });
 
-  console.log(`[sendScout] Sent ${amount} SCOUT to ${toAddress} → tx: ${txHash}`);
+  // Wait for receipt and verify onchain success (status === "success" / 0x1).
+  // A reverted tx (status 0x0) must be treated as a failed send so callers
+  // can refund. waitForTransactionReceipt also throws on RPC/timeout failure.
+  let receipt;
+  try {
+    receipt = await pub.waitForTransactionReceipt({
+      hash: txHash,
+      timeout: 60_000,
+      confirmations: 1,
+    });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "receipt_wait_failed";
+    throw new Error(`Receipt wait failed for ${txHash}: ${msg}`);
+  }
+
+  if (receipt.status !== "success") {
+    throw new Error(`Onchain tx reverted (status=${receipt.status}) for ${txHash}`);
+  }
+
+  console.log(`[sendScout] Sent ${amount} SCOUT to ${toAddress} → tx: ${txHash} (confirmed)`);
   return txHash;
 }
 

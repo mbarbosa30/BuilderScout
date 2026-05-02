@@ -1,11 +1,31 @@
 const HEX40 = /^0x[a-fA-F0-9]{40}$/;
 
+const REQUIRED_IN_PROD = new Set<string>([
+  "SCOUT_TOKEN_ADDRESS",
+  "SCOUT_POOL_WALLET",
+  "POSM_ADDRESS",
+  "WETH_BASE_ADDRESS",
+  "FEE_WALLET",
+  "FEE_RECIPIENT_A",
+  "FEE_RECIPIENT_B",
+]);
+
+const missingInProd: string[] = [];
+
 function readAddress(envName: string, fallback: string): string {
-  return ((process.env[envName] || fallback).trim()).toLowerCase();
+  const fromEnv = process.env[envName];
+  if (!fromEnv && process.env.NODE_ENV === "production" && REQUIRED_IN_PROD.has(envName)) {
+    missingInProd.push(envName);
+  }
+  return ((fromEnv || fallback).trim()).toLowerCase();
 }
 
 function readChecksumAddress(envName: string, fallback: string): string {
-  return (process.env[envName] || fallback).trim();
+  const fromEnv = process.env[envName];
+  if (!fromEnv && process.env.NODE_ENV === "production" && REQUIRED_IN_PROD.has(envName)) {
+    if (!missingInProd.includes(envName)) missingInProd.push(envName);
+  }
+  return (fromEnv || fallback).trim();
 }
 
 export const SCOUT_TOKEN_ADDRESS = readAddress(
@@ -64,6 +84,12 @@ export const WITHDRAWAL_WORKER_INTERVAL_MS = (() => {
 })();
 
 export function validateOnchainConfigOrThrow(): void {
+  if (process.env.NODE_ENV === "production" && missingInProd.length > 0) {
+    throw new Error(
+      `[onchain-config] Required env var(s) missing in production: ${missingInProd.join(", ")}`,
+    );
+  }
+
   const required: Array<[string, string]> = [
     ["SCOUT_TOKEN_ADDRESS", SCOUT_TOKEN_ADDRESS],
     ["POOL_WALLET_ADDRESS", POOL_WALLET_ADDRESS],
@@ -75,7 +101,7 @@ export function validateOnchainConfigOrThrow(): void {
   ];
   for (const [name, value] of required) {
     if (!HEX40.test(value)) {
-      throw new Error(`[onchain-config] ${name} is invalid or missing: "${value}"`);
+      throw new Error(`[onchain-config] ${name} is invalid: "${value}"`);
     }
   }
 

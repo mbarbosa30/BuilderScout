@@ -1,6 +1,6 @@
 import { db } from "../db";
 import { scoutBalances, scoutTransactions, type ScoutTransaction } from "@shared/schema";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { log } from "../index";
 import { WITHDRAWAL_WORKER_INTERVAL_MS } from "../config/onchain";
 import { sendScoutTokens } from "./talent-market";
@@ -69,36 +69,31 @@ async function refundFailedWithdrawal(
 }
 
 async function claimNextPendingWithdrawal(): Promise<ScoutTransaction | null> {
-  const rows = await db.execute<ScoutTransaction>(sql`
-    UPDATE scout_transactions
-    SET status = 'processing'
-    WHERE id = (
-      SELECT id FROM scout_transactions
-      WHERE type = 'withdraw' AND status = 'pending'
-      ORDER BY created_at ASC
-      FOR UPDATE SKIP LOCKED
-      LIMIT 1
-    )
-    RETURNING *;
-  `);
+  return db.transaction(async (tx) => {
+    const [candidate] = await tx
+      .select()
+      .from(scoutTransactions)
+      .where(and(
+        eq(scoutTransactions.type, "withdraw"),
+        eq(scoutTransactions.status, "pending"),
+      ))
+      .orderBy(scoutTransactions.createdAt)
+      .limit(1)
+      .for("update", { skipLocked: true });
 
-  const r: any = rows;
-  const list: any[] = Array.isArray(r) ? r : (r.rows || []);
-  if (!list.length) return null;
-  const row = list[0];
-  return {
-    id: row.id,
-    userId: row.user_id ?? row.userId,
-    type: row.type,
-    amount: Number(row.amount),
-    txHash: row.tx_hash ?? row.txHash ?? null,
-    status: row.status,
-    walletAddress: row.wallet_address ?? row.walletAddress,
-    errorMessage: row.error_message ?? row.errorMessage ?? null,
-    processedBy: row.processed_by ?? row.processedBy ?? null,
-    processedAt: row.processed_at ?? row.processedAt ?? null,
-    createdAt: row.created_at ?? row.createdAt,
-  } as ScoutTransaction;
+    if (!candidate) return null;
+
+    const [claimed] = await tx
+      .update(scoutTransactions)
+      .set({ status: "processing" })
+      .where(and(
+        eq(scoutTransactions.id, candidate.id),
+        eq(scoutTransactions.status, "pending"),
+      ))
+      .returning();
+
+    return claimed ?? null;
+  });
 }
 
 async function processOnce(): Promise<void> {

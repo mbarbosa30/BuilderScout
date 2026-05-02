@@ -5,7 +5,7 @@ import { createServer } from "http";
 import { setupAuth, registerAuthRoutes } from "./auth";
 import { startSnapshotService } from "./services/token-snapshots";
 import { startBuilderSnapshotService } from "./services/builder-snapshots";
-import { refreshAllNormalizedScores, startMarketSnapshotService } from "./services/talent-market";
+import { refreshAllNormalizedScores, startMarketSnapshotService, startDepositVerifier } from "./services/talent-market";
 import { startRevenuePolling } from "./services/inference-tracker";
 import { startFeeDistributionScheduler } from "./services/fee-distribution";
 import { startWithdrawalWorker } from "./services/withdrawal-worker";
@@ -155,6 +155,7 @@ app.use((req, res, next) => {
       startRevenuePolling();
       startFeeDistributionScheduler();
       startWithdrawalWorker();
+      startDepositVerifier();
       refreshAllNormalizedScores().then(count => {
         log(`Market scores recalculated for ${count} builders (blended conviction + reputation)`, "market");
       }).catch(err => {
