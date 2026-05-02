@@ -88,8 +88,6 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  // Install process-wide guards before anything else so a stray
-  // unhandled rejection from boot code cannot kill the server.
   installProcessGuards();
 
   try {
@@ -99,22 +97,15 @@ app.use((req, res, next) => {
     const msg = err instanceof Error ? err.message : String(err);
     log(`Onchain config invalid: ${msg}`, "boot");
     if (process.env.NODE_ENV === "production") {
-      // Fail loud in prod: missing FEE_RECIPIENT_A/B or other required
-      // onchain config means we cannot safely run fee distribution.
       throw err;
     }
   }
 
-  // Pre-mark drivers whose required secrets are missing so the System
-  // Health widget shows them as "disabled" rather than "idle" before
-  // the schedulers themselves get a chance to mark them.
+  // Pre-mark drivers with missing secrets as disabled (vs idle).
   if (!process.env.X_BEARER_TOKEN) {
     markDisabled("x-follower-refresh", "X_BEARER_TOKEN missing");
     log("X read API disabled (X_BEARER_TOKEN missing) — follower refresh will be skipped", "boot");
   }
-  // X write/user-context API requires the full OAuth1 quartet. We
-  // disable the writer driver if any of the four are missing — better
-  // to be visibly disabled than to run and 100% fail every cycle.
   const xWriteMissing = [
     ["X_API_KEY", process.env.X_API_KEY],
     ["X_API_SECRET", process.env.X_API_SECRET],
@@ -126,11 +117,7 @@ app.use((req, res, next) => {
     markDisabled("x-write", reason);
     log(reason, "boot");
   }
-  // Explicit boot-time fatal-severity log when fee recipients are
-  // missing. The fee scheduler also self-disables, but logging here
-  // ensures the misconfiguration is visible at startup with the
-  // other config diagnostics — operators see one clear "FATAL" line
-  // rather than having to scroll past unrelated startup noise.
+  // FATAL/WARN log + driver disable when fee recipients are missing.
   if (!process.env.FEE_RECIPIENT_A || !process.env.FEE_RECIPIENT_B) {
     const missing = [
       !process.env.FEE_RECIPIENT_A ? "FEE_RECIPIENT_A" : null,

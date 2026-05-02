@@ -1,9 +1,7 @@
 const HEX40 = /^0x[a-fA-F0-9]{40}$/;
 
-// FEE_RECIPIENT_A/B are intentionally NOT in this set: missing
-// recipients should disable the fee-distribution scheduler (which
-// `startFeeDistributionScheduler` already does), not crash unrelated
-// services at boot.
+// FEE_RECIPIENT_A/B are excluded — missing recipients disable the
+// fee-distribution scheduler instead of crashing unrelated services.
 const REQUIRED_IN_PROD = new Set<string>([
   "SCOUT_TOKEN_ADDRESS",
   "SCOUT_POOL_WALLET",
@@ -60,12 +58,8 @@ export const FEE_WALLET = readAddress(
   "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2",
 );
 
-// FEE_RECIPIENT_A/B intentionally have NO fallback addresses. If the
-// env var is missing, the constant is empty string and the fee
-// scheduler's `if (!FEE_RECIPIENT_A || !FEE_RECIPIENT_B)` guard fires
-// → `markDisabled("fee-distribution", ...)` runs and the scheduler
-// never auto-runs against a wrong recipient. Hardcoded defaults
-// would silently route funds to whichever address was checked in.
+// No fallback: empty string forces the scheduler's recipient guard
+// to disable the driver rather than route funds to a default address.
 export const FEE_RECIPIENT_A = (process.env.FEE_RECIPIENT_A || "").trim().toLowerCase();
 export const FEE_RECIPIENT_B = (process.env.FEE_RECIPIENT_B || "").trim().toLowerCase();
 
@@ -91,9 +85,6 @@ export function validateOnchainConfigOrThrow(): void {
     );
   }
 
-  // FEE_RECIPIENT_A/B are excluded from this hard check — the fee
-  // scheduler is the only consumer of those addresses and it
-  // independently markDisabled()s itself when they are missing.
   const required: Array<[string, string]> = [
     ["SCOUT_TOKEN_ADDRESS", SCOUT_TOKEN_ADDRESS],
     ["POOL_WALLET_ADDRESS", POOL_WALLET_ADDRESS],

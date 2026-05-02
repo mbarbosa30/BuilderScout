@@ -183,7 +183,10 @@ export function scheduleDriver(
     return;
   }
 
-  const maxBackoff = opts.maxBackoffMs ?? 60 * 60 * 1000;
+  // Default cap = max(8 × interval, 1h). This lets long-period drivers
+  // (4h/24h) actually back off to multiples of their base interval
+  // instead of being clamped to 1h flat.
+  const maxBackoff = opts.maxBackoffMs ?? Math.max(opts.intervalMs * 8, 60 * 60 * 1000);
   const backoffBase = opts.backoffBase ?? 2;
 
   const tick = async () => {
@@ -206,9 +209,6 @@ export function scheduleDriver(
     const d = ensureDriver(name);
     let next = opts.intervalMs;
     if (!ok && d.failureStreak > 0) {
-      // Exponential backoff on failures, but never *shorter* than the
-      // configured interval. For long-period jobs (4h, 24h) the cap
-      // would otherwise speed them up, which is a misfeature.
       const factor = Math.pow(backoffBase, Math.min(d.failureStreak, 6));
       const backoff = Math.min(opts.intervalMs * factor, maxBackoff);
       next = Math.max(opts.intervalMs, backoff);

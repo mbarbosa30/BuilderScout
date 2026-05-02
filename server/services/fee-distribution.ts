@@ -43,16 +43,11 @@ function extractAllTxHashes(text: string | undefined): string[] {
   return Array.from(new Set(matches));
 }
 
-// Derive a resumable step-failed status from persisted fields when a row was
-// left in the generic "failed" state by the catch handler.
+// Map a generic "failed" row back to the appropriate resumable step.
+// Prefers in-progress states when a job id exists but no response —
+// avoids re-executing a transfer after a crash mid-prompt.
 function deriveResumeStatus(run: FeeDistributionRun): FeeDistributionRun["status"] {
   if (run.status !== "failed") return run.status;
-  // Prefer the in-progress states whenever a job ID exists but no
-  // post-job result has been persisted yet. This handles a process
-  // crash between "submit prompt" and "store response": instead of
-  // resubmitting (which would double-execute the transfer) we resume
-  // by polling the existing job ID. The transfer-step blocks below
-  // already gate resubmission on `!run.transferXJobId`.
   if (run.transferBResponse) return "transferred_b";
   if (run.transferBJobId && !run.transferBResponse) return "transferring_b";
   if (run.transferATxHash || run.transferAResponse) return "transfer_b_failed";
@@ -130,13 +125,7 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
   if (!bankrConfigured()) {
     throw new Error("BANKR_API_KEY is not configured");
   }
-  // Hard preflight: even on a manual run, we must NEVER submit a
-  // Bankr transfer prompt without a verified recipient address.
-  // The scheduler's disable check is not sufficient because the
-  // admin "Run now" endpoint calls runFeeDistribution() directly.
-  // Without this guard, a misconfigured environment would let Bankr
-  // pick the recipient — a fund-loss path. Post-condition checks run
-  // AFTER the transfer; this check prevents the transfer entirely.
+  // Preflight: refuse to submit a transfer prompt with an invalid recipient.
   if (!FEE_RECIPIENT_A || !HEX40_ADDR.test(FEE_RECIPIENT_A)) {
     throw new Error("FEE_RECIPIENT_A is missing or invalid; refusing to run fee distribution");
   }
@@ -150,22 +139,14 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
   const runStartedMs = Date.now();
   try {
     let run = await getOrCreateTodayRun();
-    // Capture the head block when this run is FIRST started, persist
-    // it on the row, and reuse it across all retries/resumes. This is
-    // the floor for the stale-hash freshness guard AND for the final
-    // cross-tx siphon sweep. Using invocation-time block here would
-    // falsely reject legitimate tx mined during an earlier resume of
-    // the same run. We FAIL-CLOSED if the head block is unavailable —
-    // without it the sweep cannot run and we'd lose the anti-siphon
-    // guarantee. Operator can retry; transient RPC failure is recoverable.
+    // Persist head block on first start; reuse across resumes. Floor
+    // for stale-hash freshness + cross-tx siphon sweep. Fail-closed
+    // on RPC unavailability so the sweep is never skipped.
     if (!run.startBlockNumber) {
       const head = await getLatestBlockNumber();
       if (head === null) {
         const errMsg = `Cannot start fee distribution: failed to fetch start block from RPC (anti-siphon sweep requires it)`;
         log(`fee-distribution: ${errMsg}`, "fees");
-        // Don't persist this as a [POSTCOND] failure — it's a transient
-        // infra issue, not a verification failure. A retry will succeed
-        // once RPC recovers. Outer catch records the failure once.
         throw new Error(errMsg);
       }
       run = await patch(run.id, { startBlockNumber: head.toString() });
@@ -182,18 +163,15 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
       return run;
     }
 
-    // Refuse to auto-retry post-condition failures. Operator must clear
-    // the error via /api/admin/fee-distribution/clear-postcondition after
-    // reviewing the offending tx hashes on chain.
+    // [POSTCOND] failures must not auto-retry; operator clears via
+    // /api/admin/fee-distribution/clear-postcondition.
     if (isPostConditionError(run.error)) {
       const msg = `Run ${run.runDate} blocked pending operator review: ${run.error}`;
       log(`fee-distribution: ${msg}`, "fees");
-      // Outer catch records the failure once; no inner recordFailure here.
       throw new Error(msg);
     }
 
-    // Recover from generic "failed" state by mapping to the appropriate
-    // step-failed status so the resume logic below picks it up.
+    // Map generic "failed" → step-specific status for resume.
     if (run.status === "failed") {
       const resumeFrom = deriveResumeStatus(run);
       log(`fee-distribution: resuming failed run from ${resumeFrom}`, "fees");
@@ -217,14 +195,8 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
       }
       const claimHashes = extractAllTxHashes(result.response);
 
-      // Post-condition (mandatory): the claim job MUST return at least
-      // one tx hash, and at least one of those receipts MUST contain a
-      // SCOUT or WETH Transfer event whose recipient is the fee wallet.
-      // A "completed" Bankr response with no hashes — or hashes whose
-      // receipts don't credit the fee wallet — is a hard failure and
-      // marks the run [POSTCOND]-blocked. We never advance to claimed
-      // without verification, since that would let a hallucinated
-      // success advance the splitter step.
+      // Mandatory post-condition: at least one inbound SCOUT/WETH
+      // Transfer to FEE_WALLET. Empty hashes → [POSTCOND] block.
       if (claimHashes.length === 0) {
         const errMsg = `${POSTCOND_PREFIX} Claim post-condition failed: Bankr reported success but returned no tx hash`;
         log(`fee-distribution: ${errMsg}`, "fees");
@@ -287,10 +259,8 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
       });
 
       if (scoutToA === 0 && wethToA === 0) {
-        // Dust-only completion still runs the cross-tx anti-siphon
-        // sweep before marking completed. Otherwise an attacker who
-        // can drain the wallet to dust could complete a run with no
-        // verification of any siphon txs in the window.
+        // Dust-only completion still runs the sweep so a drained
+        // wallet cannot complete without anti-siphon verification.
         const sweepErr = await runCrossTxSiphonSweep(run, runStartBlock);
         if (sweepErr !== null) {
           const failed = await patch(run.id, {
@@ -330,17 +300,8 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
       }
       const aHashes = extractAllTxHashes(resA.response);
 
-      // Post-condition: each requested Transfer (SCOUT and/or WETH) must
-      // be present in the receipts with the correct token, recipient,
-      // and amount within dust tolerance. Bankr can hallucinate hashes,
-      // pick the wrong recipient, or send the wrong token; this is the
-      // independent guard that catches all of those cases. Additionally:
-      //   * forbidExtraOutgoingFrom rejects unauthorized SCOUT/WETH
-      //     transfers from the fee wallet in the same tx — defends
-      //     against a malicious "expected + siphon" combined tx.
-      //   * minBlockNumber rejects stale/replayed hashes from previous
-      //     runs (a hash mined before this run started cannot be the
-      //     answer for a Bankr prompt submitted today).
+      // Verify each requested Transfer (token, recipient, amount±dust);
+      // forbid extra outgoing SCOUT/WETH and reject stale hashes.
       const expectedA = buildExpectedTransfers(run.scoutToA ?? 0, run.wethToA ?? 0, FEE_RECIPIENT_A);
       if (expectedA.length > 0) {
         log(`fee-distribution: verifying transfer A onchain (${aHashes.length} tx, ${expectedA.length} expected)`, "fees");
@@ -421,22 +382,10 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
       });
     }
 
-    // FINAL POST-CONDITION: cross-tx siphon sweep.
-    //
-    // verifyTransfers + verifyClaim only inspect the tx hashes Bankr
-    // returned. A malicious or hallucinated Bankr response could
-    // omit a separate unauthorized siphon tx. Here we scan the chain
-    // for ALL outgoing SCOUT/WETH Transfer events from FEE_WALLET in
-    // the [runStartBlock, latest] window and require every one of
-    // them to appear in claim/transferA/transferB tx hash lists.
-    // Any unaccounted-for outflow is a [POSTCOND] block.
-    //
-    // FAIL-CLOSED policy: if we cannot fetch the head block or any
-    // log-scan call fails, we throw (NOT [POSTCOND]) so the catch
-    // handler marks the run failed-with-resume. The next invocation
-    // will retry the sweep from the persisted transferred_b state
-    // without re-executing transfers. Marking [POSTCOND] would block
-    // operator-free recovery from a transient RPC blip.
+    // Cross-tx siphon sweep: every outgoing SCOUT/WETH Transfer from
+    // FEE_WALLET in [runStartBlock, latest] must be one of the
+    // claim/A/B hashes. Fail-closed (throw, not [POSTCOND]) on RPC
+    // failure so a transient blip doesn't block operator-free retry.
     if (run.status === "transferred_b") {
       const sweepErr = await runCrossTxSiphonSweep(run, runStartBlock);
       if (sweepErr !== null) {
@@ -463,16 +412,10 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
     const date = todayUtcDate();
     const [row] = await db.select().from(feeDistributionRuns).where(eq(feeDistributionRuns.runDate, date));
     if (row) {
-      // Critical: never overwrite a [POSTCOND] error in the catch path.
-      // Otherwise a follow-up exception (e.g. the throw we raise above
-      // when re-entering a blocked run) would clear the marker and
-      // re-enable auto-retry. Operator clear-postcondition is the only
-      // path that may unset [POSTCOND].
+      // Never overwrite a [POSTCOND] error — only operator clear may unset it.
       if (isPostConditionError(row.error)) {
         return row;
       }
-      // Don't widen a step-failed error to generic "failed" if the row
-      // already carries a more specific status we want to resume from.
       return await patch(row.id, { status: "failed", error: errMsg });
     }
     throw err;
@@ -481,16 +424,10 @@ export async function runFeeDistribution(opts: { manual?: boolean } = {}): Promi
   }
 }
 
-/**
- * Run the cross-tx anti-siphon sweep. Returns:
- *   - null if every outgoing watched-token Transfer from FEE_WALLET in
- *     [runStartBlock, latest] is in the allowed set (claim + transferA + transferB).
- *   - A `[POSTCOND]` error string if an unaccounted outflow is found.
- *
- * On RPC failure (head block or log scan unavailable), THROWS so the
- * caller's catch handler marks the run failed-with-resume — a transient
- * infra blip should not require operator clear-postcondition.
- */
+// Returns null if all outgoing SCOUT/WETH Transfers from FEE_WALLET
+// in [runStartBlock, latest] are in the allowed set, or a [POSTCOND]
+// string for any unaccounted outflow. Throws on RPC failure so the
+// caller marks the run failed-with-resume rather than [POSTCOND]-blocked.
 async function runCrossTxSiphonSweep(run: FeeDistributionRun, runStartBlock: bigint): Promise<string | null> {
   const latest = await getLatestBlockNumber();
   if (latest === null) {
@@ -524,12 +461,7 @@ async function runCrossTxSiphonSweep(run: FeeDistributionRun, runStartBlock: big
   return null;
 }
 
-/**
- * Build the expected ERC-20 Transfer events for a half-of-balance split.
- * Tolerance is FEE_DIST_DUST_SCOUT (≈1 SCOUT) for SCOUT and FEE_DIST_DUST_WETH
- * (≈0.0001 WETH) for WETH — generous enough to absorb gas-token rounding
- * but tight enough to catch a hijacked recipient or hallucinated amount.
- */
+// Expected Transfers for a half-of-balance split, with dust tolerance.
 function buildExpectedTransfers(scoutAmount: number, wethAmount: number, recipient: string): ExpectedTransfer[] {
   const out: ExpectedTransfer[] = [];
   if (scoutAmount > 0) {
@@ -553,12 +485,7 @@ function buildExpectedTransfers(scoutAmount: number, wethAmount: number, recipie
   return out;
 }
 
-/**
- * Clear a [POSTCOND] error after operator review. This is the only path
- * to resume a post-condition-failed run — we never auto-retry, since a
- * mismatched on-chain transfer means either Bankr misexecuted or there
- * is a config drift, both of which require human inspection first.
- */
+// Operator-only path to resume a [POSTCOND]-blocked run.
 export async function clearPostConditionBlock(): Promise<FeeDistributionRun | null> {
   const date = todayUtcDate();
   const [row] = await db.select().from(feeDistributionRuns).where(eq(feeDistributionRuns.runDate, date));
@@ -585,16 +512,10 @@ export function startFeeDistributionScheduler() {
   schedulerStarted = true;
   log(`fee-distribution scheduler armed for ${FEE_DIST_HOUR_UTC}:00 UTC daily`, "fees");
 
-  // Per-day randomized jitter (±5 minutes) so the trigger doesn't always land on the
-  // exact hour boundary — picked once per UTC day.
+  // ±5min per-day jitter so triggers don't all land on the hour.
   let jitterDate: string | null = null;
   let jitterMinutes = 0;
 
-  // The scheduler tick runs every 10 minutes. It only starts a run when
-  // the wall clock is past the configured UTC hour (+ jitter) AND no
-  // run row exists for today yet — so most ticks are a quick no-op.
-  // Driver health is tracked by runFeeDistribution itself; here we
-  // throw so scheduleDriver records the tick failure (e.g. DB outage).
   const tick = async (): Promise<void> => {
     const now = new Date();
     const utcHour = now.getUTCHours();
@@ -607,19 +528,15 @@ export function startFeeDistributionScheduler() {
     const targetMinutes = FEE_DIST_HOUR_UTC * 60 + jitterMinutes;
     if (utcHour * 60 + utcMin < targetMinutes) return;
     const [existing] = await db.select().from(feeDistributionRuns).where(eq(feeDistributionRuns.runDate, date));
-    // Scheduler only auto-starts a fresh day. Same-day failures wait for next
-    // day or a manual "Run Now" trigger — we do not auto-retry every 10min.
+    // Only auto-start a fresh day; same-day failures wait for manual retry.
     if (existing) return;
     if (inFlight) return;
     log(`fee-distribution: triggering scheduled run for ${date}`, "fees");
     await runFeeDistribution({ manual: false });
   };
 
-  // Use a separate driver name for the *scheduler* so its tick health
-  // doesn't conflict with the per-run health that runFeeDistribution
-  // records on FEE_DRIVER. The scheduler tick is a "did we check
-  // whether to start a run" health signal; the run itself is tracked
-  // separately under FEE_DRIVER.
+  // Separate driver name from FEE_DRIVER so tick health and per-run
+  // health are tracked independently.
   scheduleDriver(`${FEE_DRIVER}-scheduler`, tick, {
     intervalMs: 10 * 60 * 1000,
     initialDelayMs: 30_000,

@@ -1,14 +1,6 @@
-/**
- * Independent onchain verification for transactions executed by the
- * Bankr LLM agent.
- *
- * Bankr returns "the tx hash" in a natural-language response. Without
- * an independent post-condition check we are trusting the LLM with
- * the keys: a hallucinated/injected response could result in funds
- * being sent to the wrong place. These helpers fetch the receipt via
- * Alchemy, decode ERC-20 Transfer logs, and assert that the recipient,
- * token, and amount actually match what we asked for.
- */
+// Independent onchain verification of Bankr-reported tx hashes.
+// Fetches receipts via Alchemy, decodes ERC-20 Transfer logs, and
+// asserts recipient/token/amount match expectations.
 
 import { ERC20_TRANSFER_TOPIC } from "../config/onchain";
 
@@ -54,11 +46,7 @@ async function rpcCall<T>(method: string, params: unknown[], timeoutMs = 12_000)
   }
 }
 
-/**
- * Fetch the current head block. Returns null on RPC failure — callers
- * should treat that as "no freshness guard available" rather than fail
- * the verification, since the post-condition itself is the primary check.
- */
+// Returns null on RPC failure.
 export async function getLatestBlockNumber(): Promise<bigint | null> {
   try {
     const hex = await rpcCall<string>("eth_blockNumber", []);
@@ -78,7 +66,6 @@ async function fetchReceipt(txHash: string, timeoutMs = TX_RECEIPT_TIMEOUT_MS): 
       const r = await rpcCall<RpcReceipt | null>("eth_getTransactionReceipt", [txHash]);
       if (r) return r;
     } catch (err) {
-      // Transient RPC errors are expected — keep polling until timeout.
       if (attempt > 5) {
         console.warn(`[onchain-verify] rpc poll error for ${txHash}:`, err instanceof Error ? err.message : err);
       }
@@ -100,10 +87,7 @@ export interface ParsedTransfer {
   amount: bigint; // raw token units (1e18 for SCOUT/WETH)
 }
 
-/**
- * Returns null if the tx is not yet mined, reverted (status != 0x1),
- * or the receipt cannot be fetched within the timeout.
- */
+// Returns null if the tx is unmined, reverted, or unfetchable.
 export async function parseTransfers(txHash: string): Promise<ParsedTransfer[] | null> {
   if (!/^0x[a-fA-F0-9]{64}$/.test(txHash)) return null;
   const receipt = await fetchReceipt(txHash);
@@ -148,32 +132,11 @@ export interface VerifyResult {
 }
 
 export interface VerifyTransfersOptions {
-  /**
-   * Reject any extra outgoing Transfer of the watched tokens from this
-   * wallet that is not matched by an `ExpectedTransfer`. Prevents a
-   * malicious or hallucinated Bankr response from including the
-   * expected transfer alongside an unauthorized siphon transfer in the
-   * same tx and still passing.
-   */
   forbidExtraOutgoingFrom?: string;
-  /** Tokens to consider when checking forbidden extras. Defaults to all expected tokens. */
   watchedTokens?: string[];
-  /**
-   * Minimum block number for the receipts. Used as a freshness guard
-   * so a stale matching tx hash from a previous run cannot be replayed.
-   */
   minBlockNumber?: bigint;
 }
 
-/**
- * Verify that the supplied tx hashes collectively contain the expected
- * ERC-20 Transfer events (one Transfer per expectation). Each expected
- * transfer must be matched exactly once across the union of receipts.
- *
- * Reverted txs, mismatched recipients, missing tokens, out-of-range
- * amounts, replayed-old-block hashes, and unauthorized extra transfers
- * from the source wallet all fail with a specific reason string.
- */
 export async function verifyTransfers(
   txHashes: string[],
   expected: ExpectedTransfer[],
@@ -216,8 +179,6 @@ export async function verifyTransfers(
     }
   }
 
-  // Freshness: every receipt must be at or above the minimum block
-  // number. Catches replays of stale hashes from previous runs.
   if (opts.minBlockNumber !== undefined) {
     for (const b of blocks) {
       if (b < opts.minBlockNumber) {
@@ -255,10 +216,6 @@ export async function verifyTransfers(
     matched.push(all[foundIdx]);
   }
 
-  // Reject any extra outgoing Transfer of a watched token from the
-  // source wallet that wasn't accounted for. This is the guard that
-  // prevents a tx with both the expected split AND a hidden third
-  // transfer from passing.
   if (opts.forbidExtraOutgoingFrom) {
     const src = opts.forbidExtraOutgoingFrom.toLowerCase();
     const watched = (opts.watchedTokens ?? expected.map(e => e.token)).map(t => t.toLowerCase());
@@ -285,16 +242,9 @@ export interface VerifyClaimOptions {
   minBlockNumber?: bigint;
 }
 
-/**
- * Looser claim post-condition: the claim step does not have a
- * pre-known amount, so we just require that at least one Transfer of
- * SCOUT or WETH ended up in the fee wallet across the supplied tx
- * hashes. We additionally reject:
- *   * Stale-hash replays (any receipt mined before `minBlockNumber`).
- *   * Any unauthorized outgoing Transfer of SCOUT/WETH from the fee
- *     wallet within the same tx (defends against
- *     "claim + siphon-out-the-side" combined txs).
- */
+// Claim has no pre-known amount; require at least one inbound
+// SCOUT/WETH Transfer to feeWallet, reject stale blocks and any
+// outbound watched-token Transfer from feeWallet in the same tx.
 export async function verifyClaim(
   txHashes: string[],
   opts: VerifyClaimOptions,
@@ -321,7 +271,7 @@ export async function verifyClaim(
             reason: `claim tx mined in block ${b.toString()} below minimum ${opts.minBlockNumber.toString()} (stale/replayed hash)`,
           };
         }
-      } catch { /* ignore unparseable blockNumber */ }
+      } catch { /* ignore */ }
     }
     const transferTopic = ERC20_TRANSFER_TOPIC.toLowerCase();
     const txTransfers: ParsedTransfer[] = [];
@@ -340,8 +290,6 @@ export async function verifyClaim(
         amount,
       });
     }
-    // Anti-siphon: any outgoing watched-token transfer from the fee
-    // wallet in the same tx as the claim is treated as unauthorized.
     for (const t of txTransfers) {
       if (t.from !== feeWallet) continue;
       if (t.token !== scoutToken && t.token !== wethToken) continue;
@@ -369,17 +317,8 @@ export async function verifyClaim(
   };
 }
 
-/**
- * Scan all outgoing ERC-20 Transfer events of a given token from a
- * given address over [fromBlock, toBlock]. Used to detect "siphon"
- * transactions that Bankr executed but omitted from its tx hash
- * response. Returns null on RPC failure (caller should treat as
- * "scan unavailable" rather than auto-pass or auto-fail).
- *
- * Range size is bounded — Alchemy enforces a limit on log scans, and
- * fee distribution runs typically span minutes to hours so the window
- * is small. We chunk in 9_999-block windows to stay safe.
- */
+// Scan outgoing Transfers of `token` from `from` over [fromBlock,
+// toBlock] in 9_999-block chunks. Returns null on RPC failure.
 export async function scanOutgoingTransfers(
   token: string,
   from: string,
@@ -426,11 +365,7 @@ export async function scanOutgoingTransfers(
   }
 }
 
-/**
- * Convert a decimal token amount (e.g. 12.34 SCOUT) to raw uint256
- * units, avoiding float rounding for typical values up to 6 decimals
- * of precision.
- */
+// Decimal token amount → raw uint256 units (6-decimal precision).
 export function toUnits(amount: number, decimals = 18): bigint {
   if (!Number.isFinite(amount) || amount < 0) return BigInt(0);
   const PRECISION = 6;
