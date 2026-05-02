@@ -403,7 +403,9 @@ export const scoutTransactions = pgTable("scout_transactions", {
 }, (table) => [
   index("idx_scout_transactions_user").on(table.userId),
   index("idx_scout_transactions_status").on(table.status),
-  index("idx_scout_transactions_tx_hash").on(table.txHash),
+  uniqueIndex("idx_scout_transactions_tx_hash_unique")
+    .on(table.txHash)
+    .where(sql`${table.txHash} IS NOT NULL`),
 ]);
 
 export const insertScoutTransactionSchema = createInsertSchema(scoutTransactions).omit({ id: true, createdAt: true, processedAt: true });

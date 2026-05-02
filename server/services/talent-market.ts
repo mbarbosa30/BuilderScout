@@ -1449,7 +1449,27 @@ export async function depositScout(
 
     const creditAmount = round4(verification.amount);
 
-    await db.transaction(async (tx) => {
+    const credited = await db.transaction(async (tx) => {
+      // CAS claim: only credit if status is still 'pending' for this row.
+      // If concurrent caller already confirmed it, returning array is empty
+      // and we abort the credit to prevent double-spend.
+      const claimed = await tx
+        .update(scoutTransactions)
+        .set({
+          status: "confirmed",
+          amount: creditAmount,
+          processedAt: new Date(),
+        })
+        .where(and(
+          eq(scoutTransactions.id, txRecord.id),
+          eq(scoutTransactions.status, "pending"),
+        ))
+        .returning();
+
+      if (claimed.length === 0) {
+        return false;
+      }
+
       const [balance] = await tx.select().from(scoutBalances)
         .where(eq(scoutBalances.userId, userId))
         .for("update");
@@ -1472,12 +1492,12 @@ export async function depositScout(
         });
       }
 
-      await tx.update(scoutTransactions).set({
-        status: "confirmed",
-        amount: creditAmount,
-        processedAt: new Date(),
-      }).where(eq(scoutTransactions.id, txRecord.id));
+      return true;
     });
+
+    if (!credited) {
+      console.log(`[deposit] CAS lost for tx ${normalizedTx} — already credited by concurrent request`);
+    }
 
     const [confirmed] = await db.select().from(scoutTransactions)
       .where(eq(scoutTransactions.id, txRecord.id));
