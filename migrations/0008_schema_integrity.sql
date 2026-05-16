@@ -170,13 +170,10 @@ DO $$ BEGIN
   END IF;
 END $$;
 
--- Step 4: launch-scout integrity CHECK (NOT VALID — does not retroactively
--- invalidate existing legacy rows but enforces the rule for new inserts).
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'scouts_launch_requires_token') THEN
-    ALTER TABLE scouts
-      ADD CONSTRAINT scouts_launch_requires_token
-      CHECK (type <> 'launch' OR (ticker IS NOT NULL AND token_address IS NOT NULL))
-      NOT VALID;
-  END IF;
-END $$;
+-- Step 4: launch-scout integrity CHECK — REMOVED.
+-- The DB-level CHECK was dropped because Replit's deploy diff tool (drizzle-kit
+-- introspect) re-emits CHECK constraint SQL with mismatched parens, which
+-- causes deploy migration validation to fail. The same rule is enforced at the
+-- API layer by `insertScoutSchema.superRefine` in shared/schema.ts (launch
+-- scouts must have ticker + tokenAddress), so removing the DB CHECK does not
+-- weaken the application's invariants.
