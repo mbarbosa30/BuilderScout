@@ -108,14 +108,22 @@ export async function getUserByUsername(username: string): Promise<{ id: string;
     const result = await client.v2.userByUsername(handle, {
       "user.fields": ["public_metrics", "name"],
     });
-    if (!result.data) return null;
+    if (!result.data) {
+      console.warn(`[Twitter] userByUsername @${handle}: API returned no data (user may not exist or be suspended)`);
+      return null;
+    }
     return {
       id: result.data.id,
       name: result.data.name,
       username: result.data.username,
       followersCount: result.data.public_metrics?.followers_count || 0,
     };
-  } catch {
+  } catch (err: any) {
+    // Surface the actual failure mode (429 rate limit, 401 auth, 404, etc.)
+    // so background X jobs degrade visibly rather than silently returning null.
+    const code = err?.code ?? err?.status ?? err?.response?.status;
+    const detail = err?.data?.detail || err?.data?.title || err?.message || String(err);
+    console.warn(`[Twitter] userByUsername @${handle} failed${code ? ` (HTTP ${code})` : ""}: ${detail}`);
     return null;
   }
 }
