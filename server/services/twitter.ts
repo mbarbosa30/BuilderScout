@@ -123,6 +123,11 @@ export async function getUserByUsername(username: string): Promise<{ id: string;
     // so background X jobs degrade visibly rather than silently returning null.
     const code = err?.code ?? err?.status ?? err?.response?.status;
     const detail = err?.data?.detail || err?.data?.title || err?.message || String(err);
+    // 402 = account has no API credits — throw so callers can bail out early
+    // instead of retrying across every builder.
+    if (code === 402) {
+      throw Object.assign(new Error(`X API billing error (HTTP 402): ${detail}`), { xBillingError: true });
+    }
     console.warn(`[Twitter] userByUsername @${handle} failed${code ? ` (HTTP ${code})` : ""}: ${detail}`);
     return null;
   }

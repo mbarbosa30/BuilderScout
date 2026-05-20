@@ -130,7 +130,14 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
         failed++;
         log(`X follower fetch returned null for ${builder.displayName} (@${builder.twitterHandle})`, "builder-snapshots");
       }
-    } catch (err: unknown) {
+    } catch (err: any) {
+      // 402 = X account has no API credits — bail immediately instead of
+      // hammering the API 31 times and marking the driver unhealthy.
+      if (err?.xBillingError) {
+        log("X follower refresh disabled — account has no API credits (HTTP 402). Top up credits in the X Developer Portal to re-enable.", "builder-snapshots");
+        markDisabled("x-follower-refresh", "X API billing error (HTTP 402) — no credits");
+        return;
+      }
       failed++;
       log(`X follower fetch failed for ${builder.displayName}: ${err instanceof Error ? err.message : String(err)}`, "builder-snapshots");
     }
