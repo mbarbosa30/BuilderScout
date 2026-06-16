@@ -95,11 +95,10 @@ DO $$ BEGIN
       FOREIGN KEY (builder_id) REFERENCES builders(id) ON DELETE CASCADE;
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'scout_balances_user_id_fk') THEN
-    ALTER TABLE scout_balances
-      ADD CONSTRAINT scout_balances_user_id_fk
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
-  END IF;
+  -- scout_balances_user_id_fk intentionally omitted: scout_balances.user_id
+  -- also stores builder fee rows using synthetic "builder_<id>" keys which
+  -- have no corresponding users row. Adding a FK here blocks the builder fee
+  -- credit in lockScout() with a FK violation.
 
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'market_positions_user_id_fk') THEN
     ALTER TABLE market_positions
