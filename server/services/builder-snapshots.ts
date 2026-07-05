@@ -6,10 +6,21 @@ import { computeBqi as sharedComputeBqi, buildPopulationArrays } from "./scoring
 import { getUserByUsername } from "./twitter";
 import { reEnrichUnknownTokens } from "./bankr";
 import { scheduleDriver, runWithTracking, markDisabled } from "./system-health";
+import { analyzeBuilderTraction } from "./traction";
+import { getBuilderCredentials, isConfigured as isTalentConfigured } from "./talent";
 
 const DEFAULT_INTERVAL_HOURS = 24;
 const SNAPSHOT_INTERVAL_MS = (parseInt(process.env.BUILDER_SNAPSHOT_INTERVAL_HOURS || String(DEFAULT_INTERVAL_HOURS)) || DEFAULT_INTERVAL_HOURS) * 60 * 60 * 1000;
 const PAGE_SIZE = 500;
+
+const TRACTION_BATCH_SIZE = parseInt(process.env.TRACTION_BATCH_SIZE || "10") || 10;
+const TRACTION_DELAY_MS = 4000;
+const TRACTION_STALE_DAYS = 7;
+const TRACTION_MIN_SCORE = 20;
+
+const SCORE_REFRESH_BATCH_SIZE = parseInt(process.env.SCORE_REFRESH_BATCH_SIZE || "25") || 25;
+const SCORE_REFRESH_DELAY_MS = 1500;
+const SCORE_REFRESH_STALE_DAYS = 3;
 
 const PG_INT_MAX = 2147483647;
 
@@ -158,6 +169,133 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
   }
 }
 
+async function refreshScoresBatch(allBuilders: Builder[]): Promise<void> {
+  if (!isTalentConfigured()) {
+    log("Score refresh skipped — TALENT_API_KEY not configured", "builder-snapshots");
+    markDisabled("score-refresh", "TALENT_API_KEY missing");
+    return;
+  }
+
+  const staleCutoff = new Date(Date.now() - SCORE_REFRESH_STALE_DAYS * 24 * 60 * 60 * 1000);
+
+  const eligible = allBuilders.filter(b =>
+    b.talentId &&
+    !b.talentId.startsWith("manual_") &&
+    (!b.updatedAt || new Date(b.updatedAt) < staleCutoff)
+  );
+
+  if (eligible.length === 0) {
+    log("Score refresh: all builders are fresh (updated within stale window)", "builder-snapshots");
+    return;
+  }
+
+  eligible.sort((a, b) => {
+    const dateA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+    const dateB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+    return dateA - dateB;
+  });
+
+  const batch = eligible.slice(0, SCORE_REFRESH_BATCH_SIZE);
+  log(`Score refresh: running for ${batch.length} builders (${eligible.length} stale, batch=${SCORE_REFRESH_BATCH_SIZE})`, "builder-snapshots");
+
+  let refreshed = 0;
+  let failed = 0;
+
+  for (let i = 0; i < batch.length; i++) {
+    const builder = batch[i];
+    try {
+      const creds = await getBuilderCredentials(builder.talentId!);
+      await storage.updateBuilderCredentials(builder.id, creds);
+      if (creds.builderScore != null) {
+        const updatedBuilder = await storage.updateBuilder(builder.id, {
+          score: creds.builderScore,
+          rankPosition: creds.builderScoreRank ?? undefined,
+        });
+        if (updatedBuilder) {
+          builder.score = updatedBuilder.score;
+          builder.rankPosition = updatedBuilder.rankPosition;
+          builder.credentials = updatedBuilder.credentials;
+          builder.updatedAt = updatedBuilder.updatedAt;
+        }
+      }
+      refreshed++;
+      log(`Score refreshed for ${builder.displayName}: score=${creds.builderScore ?? "n/a"}, rank=${creds.builderScoreRank ?? "n/a"}`, "builder-snapshots");
+    } catch (err) {
+      failed++;
+      log(`Score refresh failed for ${builder.displayName} (talentId=${builder.talentId}): ${err instanceof Error ? err.message : String(err)}`, "builder-snapshots");
+    }
+
+    if (i < batch.length - 1) {
+      await new Promise(resolve => setTimeout(resolve, SCORE_REFRESH_DELAY_MS));
+    }
+  }
+
+  log(`Score refresh complete: ${refreshed} refreshed, ${failed} failed out of ${batch.length}`, "builder-snapshots");
+
+  if (refreshed === 0 && failed > 0) {
+    throw new Error(`Score refresh failed for all ${failed} builders in batch`);
+  }
+}
+
+async function refreshTractionBatch(allBuilders: Builder[]): Promise<void> {
+  const staleCutoff = new Date(Date.now() - TRACTION_STALE_DAYS * 24 * 60 * 60 * 1000);
+
+  const eligible = allBuilders.filter(b => {
+    if (!b.githubHandle) return false;
+    if ((b.score ?? 0) < TRACTION_MIN_SCORE) return false;
+    const tr = b.traction as Record<string, unknown> | null;
+    if (!tr) return true;
+    const analyzedAt = tr.analyzedAt ? new Date(tr.analyzedAt as string) : null;
+    return !analyzedAt || analyzedAt < staleCutoff;
+  });
+
+  if (eligible.length === 0) {
+    log("Traction refresh: no eligible builders (all fresh or below score threshold)", "builder-snapshots");
+    return;
+  }
+
+  eligible.sort((a, b) => {
+    const ta = (a.traction as Record<string, unknown> | null);
+    const tb = (b.traction as Record<string, unknown> | null);
+    if (!ta && tb) return -1;
+    if (ta && !tb) return 1;
+    if (!ta && !tb) return 0;
+    const dateA = ta?.analyzedAt ? new Date(ta.analyzedAt as string).getTime() : 0;
+    const dateB = tb?.analyzedAt ? new Date(tb.analyzedAt as string).getTime() : 0;
+    return dateA - dateB;
+  });
+
+  const batch = eligible.slice(0, TRACTION_BATCH_SIZE);
+  log(`Traction refresh: running for ${batch.length} builders (${eligible.length} eligible, batch=${TRACTION_BATCH_SIZE})`, "builder-snapshots");
+
+  let refreshed = 0;
+  let failed = 0;
+
+  for (let i = 0; i < batch.length; i++) {
+    const builder = batch[i];
+    try {
+      const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle);
+      await storage.updateBuilderTraction(builder.id, result);
+      builder.traction = result as any;
+      refreshed++;
+      log(`Traction refreshed for ${builder.displayName} (@${builder.githubHandle}): level=${result.tractionLevel}, stars=${result.totalStars}`, "builder-snapshots");
+    } catch (err) {
+      failed++;
+      log(`Traction refresh failed for ${builder.displayName} (@${builder.githubHandle}): ${err instanceof Error ? err.message : String(err)}`, "builder-snapshots");
+    }
+
+    if (i < batch.length - 1) {
+      await new Promise(resolve => setTimeout(resolve, TRACTION_DELAY_MS));
+    }
+  }
+
+  log(`Traction refresh complete: ${refreshed} refreshed, ${failed} failed out of ${batch.length}`, "builder-snapshots");
+
+  if (refreshed === 0 && failed > 0) {
+    throw new Error(`Traction refresh failed for all ${failed} builders in batch`);
+  }
+}
+
 export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<{ total: number; captured: number; unchanged: number }> {
   const allBuilders = await getAllBuildersPaginated();
 
@@ -165,6 +303,8 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
   // throttling or Bankr re-enrichment is degraded without the parent
   // builder-snapshots driver being marked unhealthy.
   await runWithTracking("x-follower-refresh", () => refreshXFollowers(allBuilders));
+  await runWithTracking("score-refresh", () => refreshScoresBatch(allBuilders));
+  await runWithTracking("traction-refresh", () => refreshTractionBatch(allBuilders));
   await runWithTracking("bankr-re-enrich", async () => {
     // reEnrichUnknownTokens returns counts instead of throwing on
     // per-token failures. Convert "tried but enriched 0 of N" into
