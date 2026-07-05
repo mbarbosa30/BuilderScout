@@ -2903,6 +2903,61 @@ export async function registerRoutes(
     }
   });
 
+  let intelligenceScatterCache: { data: any[]; ts: number } | null = null;
+  const SCATTER_CACHE_TTL = 10 * 60 * 1000;
+
+  app.get("/api/public/intelligence-scatter", async (_req, res) => {
+    try {
+      if (intelligenceScatterCache && Date.now() - intelligenceScatterCache.ts < SCATTER_CACHE_TTL) {
+        const data = intelligenceScatterCache.data;
+        return res.json({ scatter: data, highPotentialCount: data.filter((d: any) => d.highPotential).length });
+      }
+
+      const allBuilders = await storage.getBuilders({ limit: 500 });
+      const pop = buildPopulationArrays(allBuilders);
+
+      const bqiMap = new Map<number, { bqi: number; archetype: string }>();
+      for (const b of allBuilders) {
+        const result = sharedComputeBqi(b, pop);
+        bqiMap.set(b.id, { bqi: result.bqi, archetype: result.archetype });
+      }
+
+      let assessments: TalentRadarAssessment[] = radarCache?.data ?? [];
+      if (!assessments.length) {
+        const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+        const allSnapshots = await storage.getAllBuilderSnapshots(since);
+        const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
+        const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
+        assessments = computeTalentRadarBatch(allBuilders, allSnapshots, { highPotentialThreshold });
+        radarCache = { data: assessments, ts: Date.now() };
+      }
+
+      const assessmentMap = new Map(assessments.map(a => [a.builderId, a]));
+
+      const scatter = allBuilders
+        .filter(b => bqiMap.has(b.id) && assessmentMap.has(b.id))
+        .map(b => {
+          const bqi = bqiMap.get(b.id)!;
+          const radar = assessmentMap.get(b.id)!;
+          return {
+            builderId: b.id,
+            name: b.displayName,
+            bqi: bqi.bqi,
+            radarScore: radar.radarScore,
+            archetype: bqi.archetype,
+            color: ARCHETYPE_COLORS[bqi.archetype] || "#94a3b8",
+            highPotential: radar.highPotential,
+            confidence: radar.confidence,
+          };
+        });
+
+      intelligenceScatterCache = { data: scatter, ts: Date.now() };
+      res.json({ scatter, highPotentialCount: scatter.filter(d => d.highPotential).length });
+    } catch (err: unknown) {
+      res.status(500).json({ error: "Failed to compute intelligence scatter data" });
+    }
+  });
+
   app.post("/api/talent-radar/recalculate", isAuthenticated, isAdmin, async (_req, res) => {
     try {
       const allBuilders = await storage.getBuilders({ limit: 500 });

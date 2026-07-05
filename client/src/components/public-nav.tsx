@@ -27,7 +27,13 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
           {currentPage !== "Market" && (
             <a href="/market" className={LINK_CLASS} data-testid="link-nav-market">Market</a>
           )}
-          {currentPage !== "Market" && currentPage !== "Dashboard" && (
+          {currentPage !== "Market" && currentPage !== "Intelligence" && (
+            <span className="text-foreground/20 select-none" aria-hidden="true">|</span>
+          )}
+          {currentPage !== "Intelligence" && (
+            <a href="/intelligence" className={LINK_CLASS} data-testid="link-nav-intelligence">Intelligence</a>
+          )}
+          {currentPage !== "Dashboard" && (
             <span className="text-foreground/20 select-none" aria-hidden="true">|</span>
           )}
           {currentPage !== "Dashboard" && (
@@ -85,6 +91,9 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
         <div className="sm:hidden border-t border-foreground/5 bg-background px-4 py-3 space-y-3" data-testid="nav-mobile-menu">
           {currentPage !== "Market" && (
             <a href="/market" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-market">Market</a>
+          )}
+          {currentPage !== "Intelligence" && (
+            <a href="/intelligence" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-intelligence">Intelligence</a>
           )}
           {currentPage !== "Dashboard" && (
             <a href="/portal" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-dashboard">Dashboard</a>

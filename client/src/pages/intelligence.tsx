@@ -1,0 +1,598 @@
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { PublicNav, PublicFooter } from "@/components/public-nav";
+import { usePageMeta } from "@/hooks/use-page-meta";
+import { ScoringMethodology } from "@/components/dashboard/scoring-methodology";
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip,
+  PieChart, Pie, Cell, ScatterChart, Scatter,
+  RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Legend,
+} from "recharts";
+import { Brain, TrendingUp, Zap, Target, Users, Star, Activity, Layers, ChevronRight, Github, Twitter } from "lucide-react";
+
+const ARCHETYPE_COLORS: Record<string, string> = {
+  "Code-First": "#3b82f6",
+  "Social Builder": "#f59e0b",
+  "Onchain Native": "#8b5cf6",
+  "Full Stack": "#10b981",
+  "Emerging": "#94a3b8",
+};
+
+const CHART_BG = "border border-foreground/10 bg-foreground/[0.015]";
+const MONO = "font-mono text-[11px] uppercase tracking-[0.12em]";
+
+function StatCard({ label, value, sub, accent, icon }: {
+  label: string; value: string | number; sub?: string; accent?: string; icon?: React.ReactNode;
+}) {
+  return (
+    <div className={`border p-4 ${accent ? `border-${accent}/30 bg-${accent}/5` : "border-foreground/10"}`} data-testid={`stat-intel-${label.toLowerCase().replace(/\s/g, "-")}`}>
+      {icon && <div className="mb-2 text-muted-foreground">{icon}</div>}
+      <p className={`${MONO} text-muted-foreground mb-1`}>{label}</p>
+      <p className={`font-mono text-2xl font-bold ${accent ? `text-${accent}` : "text-foreground"}`}>{value}</p>
+      {sub && <p className="text-xs text-muted-foreground mt-1">{sub}</p>}
+    </div>
+  );
+}
+
+function SectionHeader({ label, title, sub }: { label: string; title: string; sub?: string }) {
+  return (
+    <div className="mb-6">
+      <p className={`${MONO} text-primary mb-1`}>{label}</p>
+      <h2 className="text-xl font-bold tracking-[-0.02em]">{title}</h2>
+      {sub && <p className="text-sm text-muted-foreground mt-1">{sub}</p>}
+    </div>
+  );
+}
+
+function WeightBar({ segments }: { segments: { label: string; weight: number; color: string }[] }) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex h-2 w-full overflow-hidden rounded-sm">
+        {segments.map((s, i) => (
+          <div key={i} style={{ width: `${s.weight * 100}%`, backgroundColor: s.color }} title={`${s.label} ${Math.round(s.weight * 100)}%`} />
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+        {segments.map((s, i) => (
+          <span key={i} className="flex items-center gap-1 text-[10px] font-mono text-muted-foreground">
+            <span className="w-1.5 h-1.5 rounded-sm inline-block" style={{ backgroundColor: s.color }} />
+            {s.label} {Math.round(s.weight * 100)}%
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const MODEL_STACK = [
+  {
+    layer: "Layer 1", label: "BQI — Builder Quality Index", score: "0–100",
+    desc: "Snapshot of a builder's current strength across 5 dimensions, percentile-ranked against the full population.",
+    color: "#3b82f6",
+    segments: [
+      { label: "Code", weight: 0.30, color: "#3b82f6" },
+      { label: "Social", weight: 0.25, color: "#f59e0b" },
+      { label: "Onchain", weight: 0.30, color: "#8b5cf6" },
+      { label: "Verify", weight: 0.05, color: "#10b981" },
+      { label: "Ecosystem", weight: 0.10, color: "#14b8a6" },
+    ],
+  },
+  {
+    layer: "Layer 2", label: "Talent Radar — Trajectory Model", score: "0–100",
+    desc: "Measures how fast and consistently a builder is improving. High Radar with lower BQI = early-stage signal.",
+    color: "#8b5cf6",
+    segments: [
+      { label: "Strength", weight: 0.30, color: "#8b5cf6" },
+      { label: "Momentum", weight: 0.30, color: "#a78bfa" },
+      { label: "Early Signal", weight: 0.25, color: "#c4b5fd" },
+      { label: "Consistency", weight: 0.15, color: "#ddd6fe" },
+    ],
+  },
+  {
+    layer: "Layer 3", label: "BIS — Builder Intelligence Score", score: "composite",
+    desc: "The full composite score blending current quality, trajectory, talent data, and growth rate.",
+    color: "#10b981",
+    segments: [
+      { label: "Talent Protocol", weight: 0.15, color: "#06b6d4" },
+      { label: "BQI Now", weight: 0.25, color: "#3b82f6" },
+      { label: "BQI Trend", weight: 0.15, color: "#60a5fa" },
+      { label: "Radar", weight: 0.30, color: "#8b5cf6" },
+      { label: "Growth", weight: 0.15, color: "#10b981" },
+    ],
+  },
+  {
+    layer: "Layer 4", label: "Normalized Score — Conviction Pricing", score: "market weight",
+    desc: "Final score driving conviction unit pricing in the SCOUT pool. Community conviction and model intelligence combined.",
+    color: "#f59e0b",
+    segments: [
+      { label: "Conviction Share", weight: 0.55, color: "#f59e0b" },
+      { label: "Intelligence (BIS)", weight: 0.45, color: "#10b981" },
+    ],
+  },
+];
+
+interface AnalyticsData {
+  totalBuilders: number;
+  totalWinners: number;
+  avgBqi: number;
+  avgPredictiveScore: number;
+  conversionRate: number;
+  scoreDistribution: Array<{
+    name: string; score: number; builderQualityIndex: number;
+    archetype: string; predictiveScore: number; hasToken: boolean;
+  }>;
+  archetypeDistribution: Array<{ name: string; count: number; percent: number; color: string }>;
+  archetypeRadar: Array<{ archetype: string; code: number; social: number; onchain: number; verification: number; ecosystem: number; color: string }>;
+  credentialSuccessCorrelation: Array<{ credential: string; liftRatio: number | null; successPercent: number; nonSuccessPercent: number; totalCount: number }>;
+  hiddenPotential: Array<{ id: number; name: string; score: number; builderQualityIndex: number; archetype: string; predictiveScore: number; twitterHandle: string | null; githubHandle: string | null }>;
+}
+
+interface RadarStar {
+  builderId: number; builderName: string; twitterHandle: string | null;
+  radarScore: number; confidence: "low" | "medium" | "high";
+  highPotential: boolean; topFactors: string[];
+  components: { currentStrength: number; trajectoryMomentum: number; earlySignalScore: number; consistencyScore: number };
+  daysSinceFirstSeen: number; snapshotCount: number;
+}
+
+interface ScatterPoint {
+  builderId: number; name: string; bqi: number; radarScore: number;
+  archetype: string; color: string; highPotential: boolean; confidence: string;
+}
+
+const CONFIDENCE_COLORS: Record<string, string> = {
+  high: "#10b981", medium: "#f59e0b", low: "#94a3b8",
+};
+
+function MiniBar({ value, color, label }: { value: number; color: string; label: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-[9px] font-mono text-muted-foreground w-14 shrink-0 truncate">{label}</span>
+      <div className="flex-1 h-1.5 bg-foreground/10 rounded-sm overflow-hidden">
+        <div className="h-full rounded-sm transition-all" style={{ width: `${Math.min(100, value)}%`, backgroundColor: color }} />
+      </div>
+      <span className="text-[9px] font-mono text-muted-foreground w-6 text-right">{value}</span>
+    </div>
+  );
+}
+
+export default function IntelligencePage() {
+  usePageMeta({
+    title: "Builder Intelligence — BuilderScout",
+    description: "Multi-layer ML scoring system tracking builder quality, trajectory, and potential on Base.",
+  });
+
+  const { data: intelligence } = useQuery<AnalyticsData>({
+    queryKey: ["/api/public/analytics-intelligence"],
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: radarData } = useQuery<{ risingStars: RadarStar[] }>({
+    queryKey: ["/api/talent-radar"],
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: scatterData } = useQuery<{ scatter: ScatterPoint[]; highPotentialCount: number }>({
+    queryKey: ["/api/public/intelligence-scatter"],
+    staleTime: 10 * 60 * 1000,
+  });
+
+  const bqiHistogram = useMemo(() => {
+    if (!intelligence?.scoreDistribution) return [];
+    const buckets = Array.from({ length: 10 }, (_, i) => ({
+      range: `${i * 10}–${i * 10 + 9}`,
+      count: 0,
+    }));
+    for (const d of intelligence.scoreDistribution) {
+      const idx = Math.min(9, Math.floor(d.builderQualityIndex / 10));
+      buckets[idx].count++;
+    }
+    return buckets;
+  }, [intelligence]);
+
+  const liftData = useMemo(() => {
+    if (!intelligence?.credentialSuccessCorrelation) return [];
+    const LABELS: Record<string, string> = {
+      "github_contributions": "GH Contributions", "github_stars": "GH Stars",
+      "farcaster_followers": "Farcaster Followers", "onchain_mainnet_contracts_deployed": "Contracts Deployed",
+      "onchain_total_contract_tx": "Contract TXs", "github_repositories": "GH Repos",
+      "github_crypto_repo_commits": "Crypto Commits", "base_mainnet_contracts_deployed": "Base Contracts",
+      "human_checkmark": "Human Verified", "linkedin_verification": "LinkedIn", "ens_ownership": "ENS Owner",
+      "farcaster_casts": "FC Casts",
+    };
+    return intelligence.credentialSuccessCorrelation
+      .filter(c => c.liftRatio != null && c.liftRatio > 0)
+      .slice(0, 8)
+      .map(c => ({
+        credential: LABELS[c.credential] || c.credential,
+        lift: Math.round((c.liftRatio ?? 0) * 10) / 10,
+        successPct: Math.round(c.successPercent),
+      }));
+  }, [intelligence]);
+
+  const topHidden = intelligence?.hiddenPotential?.slice(0, 8) ?? [];
+  const topRising = radarData?.risingStars?.slice(0, 10) ?? [];
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <PublicNav currentPage="Intelligence" />
+      <div className="pt-14">
+
+        {/* ── Hero ───────────────────────────────────────── */}
+        <div className="border-b border-foreground/10 bg-foreground/[0.015]">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
+            <div className="flex items-center gap-2 mb-3">
+              <Brain className="h-5 w-5 text-primary" />
+              <p className={`${MONO} text-primary`}>Builder Intelligence</p>
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] mb-3">
+              Multi-Layer ML Scoring
+            </h1>
+            <p className="text-muted-foreground text-sm max-w-xl mb-8">
+              A 4-layer model tracking builder quality, trajectory, and potential in real time.
+              Current quality meets trajectory signal — find builders before the market does.
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <StatCard label="Builders Tracked" value={intelligence?.totalBuilders?.toLocaleString() ?? "—"} icon={<Users className="h-4 w-4" />} />
+              <StatCard label="Avg BQI Score" value={intelligence?.avgBqi ?? "—"} sub="population baseline" icon={<Activity className="h-4 w-4" />} />
+              <StatCard label="Rising Stars" value={scatterData?.highPotentialCount ?? radarData?.risingStars?.length ?? "—"} sub="high-potential signal" icon={<Star className="h-4 w-4" />} />
+              <StatCard label="Tokens Launched" value={intelligence?.totalWinners ?? "—"} sub={intelligence ? `${intelligence.conversionRate.toFixed(1)}% conversion` : undefined} icon={<Zap className="h-4 w-4" />} />
+            </div>
+          </div>
+        </div>
+
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-16">
+
+          {/* ── Model Stack ────────────────────────────────── */}
+          <section data-testid="section-model-stack">
+            <SectionHeader
+              label="Scoring Architecture"
+              title="The 4-Layer Scoring Model"
+              sub="Each layer feeds the next. Raw credentials flow up through quality, trajectory, and conviction."
+            />
+            <div className="space-y-2">
+              {MODEL_STACK.map((layer, i) => (
+                <div key={i} className={`${CHART_BG} p-4 flex flex-col sm:flex-row sm:items-start gap-4`} data-testid={`card-layer-${i + 1}`}>
+                  <div className="shrink-0 sm:w-48">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 border rounded-sm" style={{ borderColor: `${layer.color}40`, color: layer.color, backgroundColor: `${layer.color}10` }}>{layer.layer}</span>
+                    </div>
+                    <p className="font-mono text-xs font-semibold leading-tight mt-1">{layer.label}</p>
+                    <p className="text-[10px] font-mono text-muted-foreground mt-0.5">Score: {layer.score}</p>
+                  </div>
+                  <div className="flex-1 space-y-2">
+                    <p className="text-xs text-muted-foreground leading-relaxed">{layer.desc}</p>
+                    <WeightBar segments={layer.segments} />
+                  </div>
+                  {i < MODEL_STACK.length - 1 && (
+                    <div className="sm:hidden flex justify-center text-muted-foreground/40">
+                      <ChevronRight className="h-4 w-4 rotate-90" />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* ── Population Overview ─────────────────────────── */}
+          <section data-testid="section-population">
+            <SectionHeader
+              label="Population Distribution"
+              title="BQI Score Distribution & Archetypes"
+              sub="How the builder population distributes across quality tiers and classification archetypes."
+            />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className={`${CHART_BG} p-4`} data-testid="chart-bqi-histogram">
+                <p className={`${MONO} text-muted-foreground mb-3`}>BQI Score Distribution</p>
+                <div className="h-56">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={bqiHistogram} margin={{ top: 5, right: 5, bottom: 5, left: -20 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} />
+                      <XAxis dataKey="range" tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} />
+                      <YAxis tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} />
+                      <Tooltip
+                        contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }}
+                        formatter={(v: number) => [v, "builders"]}
+                      />
+                      <Bar dataKey="count" radius={[2, 2, 0, 0]}>
+                        {bqiHistogram.map((_, i) => (
+                          <Cell key={i} fill={i < 3 ? "#94a3b8" : i < 6 ? "#3b82f6" : i < 8 ? "#8b5cf6" : "#10b981"} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {intelligence?.archetypeDistribution && intelligence.archetypeDistribution.length > 0 && (
+                <div className={`${CHART_BG} p-4`} data-testid="chart-archetype-donut">
+                  <p className={`${MONO} text-muted-foreground mb-3`}>Archetype Breakdown</p>
+                  <div className="h-56">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={intelligence.archetypeDistribution}
+                          dataKey="count" nameKey="name"
+                          cx="50%" cy="50%" innerRadius={40} outerRadius={75}
+                          paddingAngle={2}
+                          label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                          labelLine fontSize={9}
+                        >
+                          {intelligence.archetypeDistribution.map((e, i) => (
+                            <Cell key={i} fill={ARCHETYPE_COLORS[e.name] || e.color || "#94a3b8"} stroke="var(--background)" strokeWidth={2} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }}
+                          formatter={(v: number, _, p: any) => [`${v} builders (${p.payload.percent.toFixed(1)}%)`, p.payload.name]}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* ── Archetype DNA ───────────────────────────────── */}
+          {intelligence?.archetypeRadar && intelligence.archetypeRadar.length > 0 && (
+            <section data-testid="section-archetype-dna">
+              <SectionHeader
+                label="Archetype Profiles"
+                title="Dimension DNA by Archetype"
+                sub="Average scoring dimensions for each builder archetype. Each archetype has a distinct fingerprint."
+              />
+              <div className={`${CHART_BG} p-4`}>
+                <div className="h-72">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <RadarChart cx="50%" cy="50%" outerRadius={100} data={[
+                      { dim: "Code",     ...Object.fromEntries(intelligence.archetypeRadar.map(a => [a.archetype, a.code])) },
+                      { dim: "Social",   ...Object.fromEntries(intelligence.archetypeRadar.map(a => [a.archetype, a.social])) },
+                      { dim: "Onchain",  ...Object.fromEntries(intelligence.archetypeRadar.map(a => [a.archetype, a.onchain])) },
+                      { dim: "Verify",   ...Object.fromEntries(intelligence.archetypeRadar.map(a => [a.archetype, a.verification])) },
+                      { dim: "Ecosystem",...Object.fromEntries(intelligence.archetypeRadar.map(a => [a.archetype, a.ecosystem])) },
+                    ]}>
+                      <PolarGrid stroke="currentColor" opacity={0.1} />
+                      <PolarAngleAxis dataKey="dim" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
+                      <PolarRadiusAxis tick={{ fontSize: 8, fill: "var(--muted-foreground)" }} domain={[0, 100]} />
+                      {intelligence.archetypeRadar.map(a => (
+                        <Radar key={a.archetype} name={a.archetype} dataKey={a.archetype}
+                          stroke={ARCHETYPE_COLORS[a.archetype] || a.color}
+                          fill={ARCHETYPE_COLORS[a.archetype] || a.color}
+                          fillOpacity={0.12}
+                        />
+                      ))}
+                      <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <Tooltip contentStyle={{ fontSize: 10, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }} />
+                    </RadarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* ── BQI × Radar Scatter ─────────────────────────── */}
+          {scatterData && scatterData.scatter.length > 0 && (
+            <section data-testid="section-scatter">
+              <SectionHeader
+                label="Signal Matrix"
+                title="BQI × Talent Radar — Quality vs Trajectory"
+                sub="Every dot is a builder. Top-right = elite. Top-left = high-trajectory, still emerging — the most interesting signal."
+              />
+              <div className={`${CHART_BG} p-4`}>
+                <div className="flex flex-wrap gap-3 mb-3 px-1">
+                  {Object.entries(ARCHETYPE_COLORS).map(([name, color]) => (
+                    <span key={name} className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
+                      <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: color }} />
+                      {name}
+                    </span>
+                  ))}
+                  <span className="flex items-center gap-1.5 text-[10px] font-mono text-emerald-400 ml-auto">
+                    <span className="w-2 h-2 rounded-full inline-block bg-emerald-400" />
+                    high-potential
+                  </span>
+                </div>
+                <div className="h-80" data-testid="chart-bqi-radar-scatter">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ScatterChart margin={{ top: 10, right: 20, bottom: 30, left: 10 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} />
+                      <XAxis type="number" dataKey="bqi" name="BQI" domain={[0, 100]} tickCount={6}
+                        tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                        label={{ value: "BQI Score (current quality)", position: "insideBottom", offset: -18, fontSize: 10, fill: "var(--muted-foreground)" }}
+                      />
+                      <YAxis type="number" dataKey="radarScore" name="Radar Score" domain={[0, 100]}
+                        tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                        label={{ value: "Radar (trajectory)", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: "var(--muted-foreground)" }}
+                        width={55}
+                      />
+                      <Tooltip
+                        content={({ active, payload }) => {
+                          if (!active || !payload?.length) return null;
+                          const d = payload[0]?.payload as ScatterPoint;
+                          return (
+                            <div className="bg-background/95 border border-foreground/10 p-3 text-xs font-mono shadow-lg backdrop-blur-sm space-y-1">
+                              <p className="font-semibold">{d?.name}</p>
+                              <p className="text-muted-foreground flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: d?.color }} />
+                                {d?.archetype}
+                              </p>
+                              <p className="text-muted-foreground">BQI: <span className="text-foreground">{d?.bqi}</span> | Radar: <span className="text-foreground">{d?.radarScore}</span></p>
+                              {d?.highPotential && <p className="text-emerald-400 font-medium">⚡ High Potential</p>}
+                            </div>
+                          );
+                        }}
+                      />
+                      <Scatter data={scatterData.scatter} name="Builders">
+                        {scatterData.scatter.map((entry, i) => (
+                          <Cell
+                            key={i}
+                            fill={entry.highPotential ? "#10b981" : entry.color}
+                            opacity={entry.highPotential ? 0.95 : 0.5}
+                            stroke={entry.highPotential ? "#10b981" : "none"}
+                            strokeWidth={entry.highPotential ? 1 : 0}
+                          />
+                        ))}
+                      </Scatter>
+                    </ScatterChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* ── Rising Stars ────────────────────────────────── */}
+          {topRising.length > 0 && (
+            <section data-testid="section-rising-stars">
+              <SectionHeader
+                label="Talent Radar"
+                title="Rising Stars — High Trajectory Builders"
+                sub="Ranked by Talent Radar score. These builders are improving fastest relative to their current position."
+              />
+              <div className="space-y-2">
+                {topRising.map((star, i) => (
+                  <div key={star.builderId} className={`${CHART_BG} p-4 flex flex-col sm:flex-row sm:items-center gap-4`} data-testid={`card-rising-${star.builderId}`}>
+                    <div className="flex items-center gap-3 sm:w-48 shrink-0">
+                      <span className="font-mono text-xs text-muted-foreground w-4 shrink-0">{i + 1}</span>
+                      <div className="min-w-0">
+                        <a href={`/builder/${star.builderId}`} className="font-mono text-xs font-semibold hover:text-primary transition-colors truncate block">
+                          {star.builderName}
+                        </a>
+                        {star.twitterHandle && (
+                          <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
+                            <Twitter className="h-2.5 w-2.5" />@{star.twitterHandle}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <div className="text-center">
+                        <p className="font-mono text-lg font-bold text-violet-400">{star.radarScore}</p>
+                        <p className="text-[9px] font-mono text-muted-foreground">RADAR</p>
+                      </div>
+                      <div className="text-center">
+                        <span className="text-[9px] font-mono px-1.5 py-0.5 border rounded-sm" style={{ borderColor: `${CONFIDENCE_COLORS[star.confidence]}40`, color: CONFIDENCE_COLORS[star.confidence], backgroundColor: `${CONFIDENCE_COLORS[star.confidence]}10` }}>
+                          {star.confidence}
+                        </span>
+                        <p className="text-[9px] font-mono text-muted-foreground mt-0.5">{star.snapshotCount} snaps</p>
+                      </div>
+                    </div>
+
+                    <div className="flex-1 space-y-1.5">
+                      <MiniBar value={star.components.currentStrength} color="#3b82f6" label="Strength" />
+                      <MiniBar value={star.components.trajectoryMomentum} color="#8b5cf6" label="Momentum" />
+                      <MiniBar value={star.components.earlySignalScore} color="#f59e0b" label="Early Signal" />
+                      <MiniBar value={star.components.consistencyScore} color="#10b981" label="Consistency" />
+                    </div>
+
+                    {star.topFactors.length > 0 && (
+                      <div className="sm:w-40 shrink-0">
+                        <p className="text-[9px] font-mono text-muted-foreground mb-1">Top factors</p>
+                        <div className="flex flex-wrap gap-1">
+                          {star.topFactors.slice(0, 3).map((f, fi) => (
+                            <span key={fi} className="text-[9px] font-mono px-1 py-0.5 border border-foreground/10 bg-foreground/[0.03] rounded-sm text-muted-foreground">
+                              {f}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* ── Credential Signal Lift ──────────────────────── */}
+          {liftData.length > 0 && (
+            <section data-testid="section-lift">
+              <SectionHeader
+                label="Predictive Signals"
+                title="Credential Lift — What Predicts a Token Launch"
+                sub="Lift ratio shows how much more likely a builder with this credential is to launch a token vs the base rate."
+              />
+              <div className={`${CHART_BG} p-4`}>
+                <div className="h-64" data-testid="chart-credential-lift">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={liftData} layout="vertical" margin={{ top: 5, right: 60, bottom: 5, left: 10 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} horizontal={false} />
+                      <XAxis type="number" tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} tickFormatter={(v) => `${v}x`} domain={[0, "dataMax + 0.5"]} />
+                      <YAxis type="category" dataKey="credential" tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} width={120} />
+                      <Tooltip
+                        contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }}
+                        formatter={(v: number) => [`${v}x lift`, "Likelihood multiplier"]}
+                      />
+                      <Bar dataKey="lift" radius={[0, 2, 2, 0]} label={{ position: "right", fontSize: 10, fill: "var(--muted-foreground)", formatter: (v: number) => `${v}x` }}>
+                        {liftData.map((_, i) => (
+                          <Cell key={i} fill={i < 3 ? "#10b981" : i < 6 ? "#3b82f6" : "#94a3b8"} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* ── Hidden Potential ────────────────────────────── */}
+          {topHidden.length > 0 && (
+            <section data-testid="section-hidden">
+              <SectionHeader
+                label="Hidden Potential"
+                title="High Score, No Token Yet"
+                sub="Builders ranked by predictive score — strong fundamentals, no token launched. The watchlist."
+              />
+              <div className="space-y-2">
+                {topHidden.map((b, i) => (
+                  <div key={b.id} className={`${CHART_BG} p-3 flex items-center gap-3`} data-testid={`row-hidden-${b.id}`}>
+                    <span className="font-mono text-xs text-muted-foreground w-5 text-right shrink-0">{i + 1}</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <a href={`/builder/${b.id}`} className="font-mono text-xs font-semibold hover:text-primary transition-colors">
+                          {b.name}
+                        </a>
+                        <span className="text-[9px] font-mono px-1.5 py-0.5 border border-foreground/10 rounded-sm text-muted-foreground" style={{ borderColor: `${ARCHETYPE_COLORS[b.archetype] || "#94a3b8"}40`, color: ARCHETYPE_COLORS[b.archetype] || "#94a3b8" }}>
+                          {b.archetype}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 mt-1 flex-wrap">
+                        {b.twitterHandle && <span className="text-[9px] font-mono text-muted-foreground flex items-center gap-1"><Twitter className="h-2.5 w-2.5" />@{b.twitterHandle}</span>}
+                        {b.githubHandle && <span className="text-[9px] font-mono text-muted-foreground flex items-center gap-1"><Github className="h-2.5 w-2.5" />{b.githubHandle}</span>}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-4 shrink-0">
+                      <div className="text-right">
+                        <p className="font-mono text-sm font-bold text-foreground">{b.score}</p>
+                        <p className="text-[9px] font-mono text-muted-foreground">TP Score</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-mono text-sm font-bold text-blue-400">{b.builderQualityIndex}</p>
+                        <p className="text-[9px] font-mono text-muted-foreground">BQI</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-mono text-sm font-bold text-violet-400">{b.predictiveScore}</p>
+                        <p className="text-[9px] font-mono text-muted-foreground">Predictive</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* ── Methodology ─────────────────────────────────── */}
+          <section data-testid="section-methodology">
+            <SectionHeader
+              label="Full Methodology"
+              title="Scoring Model Reference"
+              sub="Complete breakdown of every formula, weight, and dimension in the BuilderScout scoring system."
+            />
+            <ScoringMethodology />
+          </section>
+
+        </div>
+      </div>
+      <PublicFooter />
+    </div>
+  );
+}

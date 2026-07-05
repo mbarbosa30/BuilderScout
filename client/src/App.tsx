@@ -26,6 +26,7 @@ const FaqPage = React.lazy(() => import("@/pages/faq"));
 const HowItWorksPage = React.lazy(() => import("@/pages/how-it-works"));
 const OnboardingPage = React.lazy(() => import("@/pages/onboarding"));
 const SynthesisPage = React.lazy(() => import("@/pages/synthesis"));
+const IntelligencePage = React.lazy(() => import("@/pages/intelligence"));
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -310,11 +311,18 @@ function Router() {
     </Suspense>
   );
 
+  const LazyIntelligence = () => (
+    <Suspense fallback={<LazyFallback />}>
+      <IntelligencePage />
+    </Suspense>
+  );
+
   if (isLoading) {
     return (
       <Switch>
         <Route path="/scout" component={LazyScout} />
         <Route path="/synthesis" component={LazySynthesis} />
+        <Route path="/intelligence" component={LazyIntelligence} />
         <Route path="/whitepaper" component={LazyWhitepaper} />
         <Route path="/faq" component={LazyFaq} />
         <Route path="/how-it-works" component={LazyHowItWorks} />
@@ -339,6 +347,7 @@ function Router() {
       <Switch>
         <Route path="/scout" component={LazyScout} />
         <Route path="/synthesis" component={LazySynthesis} />
+        <Route path="/intelligence" component={LazyIntelligence} />
         <Route path="/whitepaper" component={LazyWhitepaper} />
         <Route path="/faq" component={LazyFaq} />
         <Route path="/how-it-works" component={LazyHowItWorks} />
@@ -357,6 +366,7 @@ function Router() {
       <Switch>
         <Route path="/scout" component={LazyScout} />
         <Route path="/synthesis" component={LazySynthesis} />
+        <Route path="/intelligence" component={LazyIntelligence} />
         <Route path="/whitepaper" component={LazyWhitepaper} />
         <Route path="/faq" component={LazyFaq} />
         <Route path="/how-it-works" component={LazyHowItWorks} />
@@ -380,6 +390,7 @@ function Router() {
       <Switch>
         <Route path="/scout" component={LazyScout} />
         <Route path="/synthesis" component={LazySynthesis} />
+        <Route path="/intelligence" component={LazyIntelligence} />
         <Route path="/whitepaper" component={LazyWhitepaper} />
         <Route path="/faq" component={LazyFaq} />
         <Route path="/how-it-works" component={LazyHowItWorks} />
@@ -405,6 +416,7 @@ function Router() {
     <Switch>
       <Route path="/scout" component={LazyScout} />
       <Route path="/synthesis" component={LazySynthesis} />
+      <Route path="/intelligence" component={LazyIntelligence} />
       <Route path="/whitepaper" component={LazyWhitepaper} />
       <Route path="/faq" component={LazyFaq} />
       <Route path="/how-it-works" component={LazyHowItWorks} />
