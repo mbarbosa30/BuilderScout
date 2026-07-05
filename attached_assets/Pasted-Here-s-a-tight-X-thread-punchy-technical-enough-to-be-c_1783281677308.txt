@@ -1,0 +1,79 @@
+Here's a tight X thread — punchy, technical enough to be credible, but accessible:
+
+Tweet 1 (hook)
+We built a multi-layer ML system to score builders — not vibes, not followers.
+
+Here's how we actually model builder progression and potential 🧵
+
+Tweet 2 (the problem)
+Most "builder reputation" tools are just follower counts and GitHub stars.
+
+That's noise. A builder with 50 stars and shipping daily is more interesting than one with 5k stars and nothing pushed in 6 months.
+
+We needed a model that catches trajectory, not just current state.
+
+Tweet 3 (BQI — the foundation)
+Layer 1: Builder Quality Index (BQI)
+
+5 dimensions, all percentile-ranked against the full builder population:
+→ Onchain activity
+→ GitHub output
+→ Social presence
+→ Ecosystem participation
+→ Farcaster engagement
+
+Each builder gets an archetype: Emerging, Growing, Established, Elite.
+
+Tweet 4 (Talent Radar — the trajectory model)
+Layer 2: Talent Radar — this is where it gets interesting.
+
+We don't just score a builder today. We score their delta over time using longitudinal snapshots.
+
+4-factor trajectory model:
+→ Score momentum (30%)
+→ Credential velocity (30%)
+→ Consistency (25%)
+→ Breakout signals (15%)
+
+A builder improving fast beats a static top performer.
+
+Tweet 5 (BIS — the composite)
+Layer 3: Builder Intelligence Score (BIS)
+
+The final composite that drives the platform:
+→ Talent Protocol score: 15%
+→ BQI today: 25%
+→ BQI from snapshots (trend): 15%
+→ Talent Radar trajectory: 30%
+→ Growth rate: 15%
+
+Trajectory is weighted most. Potential matters more than where you are now.
+
+Tweet 6 (conviction market)
+Layer 4: The market layer.
+
+BIS feeds a conviction market where the community backs builders with $SCOUT.
+
+Conviction units are priced by normalized score ratio — score up, your share of the pool grows. Score down, it shrinks. Zero-sum. Early backers of improving builders profit.
+
+Tweet 7 (the data engine)
+Under the hood:
+→ 3,787 builders tracked
+→ 21k+ longitudinal snapshots
+→ GitHub, Farcaster, onchain, X, Talent Protocol — all live-refreshed
+→ Daily snapshot cycle captures credential deltas
+→ Market scores recalculate after every cycle
+
+Builder data isn't static. It breathes.
+
+Tweet 8 (CTA)
+We're identifying builders before the market does.
+
+The model flags "high potential" before the token, before the raise, before the hype.
+
+Check your score → builderscout.xyz
+Back a builder → $SCOUT conviction market
+
+Who's rising in your network?
+
+Want me to adjust the tone (more technical, more community-focused, shorter), add specific builder examples, or split it differently?
