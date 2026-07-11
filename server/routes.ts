@@ -335,7 +335,7 @@ export async function registerRoutes(
         // calibration table might not exist yet in dev
       }
 
-      res.json({ ...health, calibration: calibrationMeta });
+      res.json({ drivers: health, calibration: calibrationMeta });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       res.status(500).json({ error: msg });

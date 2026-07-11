@@ -791,12 +791,22 @@ function SystemHealthSection() {
     lastDurationMs: number | null;
     disabledReason: string | null;
   };
+  type CalibrationMeta = {
+    lastRunAt: string | null;
+    populationSize: number | null;
+    notes: string | null;
+    bqiWeights: Record<string, number> | null;
+    radarWeights: Record<string, number> | null;
+  };
+  type HealthData = { drivers: Driver[]; calibration: CalibrationMeta };
 
-  const { data: drivers = [], isLoading } = useQuery<Driver[]>({
+  const { data, isLoading } = useQuery<HealthData>({
     queryKey: ["/api/admin/system-health"],
     queryFn: () => apiRequest("GET", "/api/admin/system-health").then(r => r.json()),
     refetchInterval: 15000,
   });
+  const drivers = data?.drivers ?? [];
+  const calibration = data?.calibration ?? null;
 
   const statusColor = (s: Driver["status"]) =>
     s === "healthy" ? "bg-emerald-400"
@@ -858,6 +868,66 @@ function SystemHealthSection() {
             ))
           )}
         </div>
+
+        {calibration && (
+          <div className="border border-foreground/10 mt-4">
+            <div className="px-3 py-2 border-b border-foreground/10 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+              Model Calibration
+            </div>
+            <div className="px-3 py-3 space-y-2">
+              <div className="flex items-center gap-4 text-xs">
+                <span className="text-muted-foreground font-mono text-[10px]">Last run</span>
+                <span className="font-mono text-[11px]" data-testid="text-calibration-last-run">
+                  {calibration.lastRunAt
+                    ? new Date(calibration.lastRunAt).toLocaleString()
+                    : "Never"}
+                </span>
+                {calibration.populationSize != null && (
+                  <>
+                    <span className="text-muted-foreground font-mono text-[10px]">Population</span>
+                    <span className="font-mono text-[11px]" data-testid="text-calibration-population">
+                      {calibration.populationSize} builders
+                    </span>
+                  </>
+                )}
+              </div>
+              {calibration.notes && (
+                <div className="text-[10px] text-muted-foreground font-mono" data-testid="text-calibration-notes">
+                  {calibration.notes}
+                </div>
+              )}
+              {calibration.bqiWeights && (
+                <div>
+                  <div className="font-mono text-[10px] text-muted-foreground mb-1">BQI Weights</div>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(calibration.bqiWeights).map(([k, v]) => (
+                      <span key={k} className="font-mono text-[10px] bg-foreground/5 px-1.5 py-0.5" data-testid={`text-bqi-weight-${k}`}>
+                        {k}: {(v as number).toFixed(1)}pp
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {calibration.radarWeights && (
+                <div>
+                  <div className="font-mono text-[10px] text-muted-foreground mb-1">Radar Weights</div>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(calibration.radarWeights).map(([k, v]) => (
+                      <span key={k} className="font-mono text-[10px] bg-foreground/5 px-1.5 py-0.5" data-testid={`text-radar-weight-${k}`}>
+                        {k}: {(v as number).toFixed(1)}pp
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {!calibration.lastRunAt && (
+                <div className="text-[10px] text-muted-foreground/70 font-mono">
+                  No calibration run yet — will auto-run after first nightly snapshot cycle.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
