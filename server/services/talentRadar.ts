@@ -84,6 +84,20 @@ const HIGH_POTENTIAL_THRESHOLD = 65;
 const CONFIDENCE_HIGH_SNAPSHOTS = 5;
 const CONFIDENCE_MEDIUM_SNAPSHOTS = 2;
 
+export interface RadarWeights {
+  currentStrength: number;
+  trajectoryMomentum: number;
+  earlySignalScore: number;
+  consistencyScore: number;
+}
+
+export const DEFAULT_RADAR_WEIGHTS: RadarWeights = {
+  currentStrength: 30,
+  trajectoryMomentum: 30,
+  earlySignalScore: 25,
+  consistencyScore: 15,
+};
+
 function getCredNum(creds: Record<string, unknown> | null, key: string): number {
   if (!creds) return 0;
   const v = creds[key];
@@ -156,9 +170,10 @@ export function computeTalentRadar(
   builder: Builder,
   snapshots: BuilderSnapshot[],
   allBuilders: Builder[],
-  config?: { highPotentialThreshold?: number }
+  config?: { highPotentialThreshold?: number; radarWeights?: RadarWeights }
 ): TalentRadarAssessment {
   const threshold = config?.highPotentialThreshold ?? HIGH_POTENTIAL_THRESHOLD;
+  const rw = config?.radarWeights ?? DEFAULT_RADAR_WEIGHTS;
   const creds = builder.credentials as Record<string, unknown> | null;
   const daysSinceFirstSeen = Math.max(1, Math.floor(
     (Date.now() - new Date(builder.discoveredAt).getTime()) / (1000 * 60 * 60 * 24)
@@ -282,7 +297,7 @@ export function computeTalentRadar(
   }
 
   const radarScore = Math.min(100, Math.max(0, Math.round(
-    (currentStrength * 30 + trajectoryMomentum * 30 + earlySignalScore * 25 + consistencyScore * 15) * 100 / 100
+    (currentStrength * rw.currentStrength + trajectoryMomentum * rw.trajectoryMomentum + earlySignalScore * rw.earlySignalScore + consistencyScore * rw.consistencyScore) * 100 / 100
   )));
 
   let confidencePercent: number;
@@ -334,7 +349,7 @@ export function computeTalentRadar(
 export function computeTalentRadarBatch(
   builders: Builder[],
   allSnapshots: BuilderSnapshot[],
-  config?: { highPotentialThreshold?: number }
+  config?: { highPotentialThreshold?: number; radarWeights?: RadarWeights }
 ): TalentRadarAssessment[] {
   const snapshotsByBuilder = new Map<number, BuilderSnapshot[]>();
   for (const snap of allSnapshots) {

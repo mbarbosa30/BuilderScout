@@ -1,3 +1,4 @@
 - [Traction + score refresh wiring](traction-score-refresh.md) — both were manual-only; now wired as daily sub-drivers in builder-snapshots.ts
 - [Prod executeSql limits](prod-sql-limits.md) — prod DB returns ROLLBACK for many aggregate queries; only simple scalar SELECTs work reliably
 - [scout_balances synthetic keys](scout-balances-synthetic.md) — table stores real user AND synthetic "builder_<id>" rows; FK was wrong, dropped
+- [Model calibration system](model-calibration.md) — weekly Pearson-correlation calibration derives BQI/Radar weights from data; `model_calibration` table stores runs; falls back to hard-coded defaults before first run.

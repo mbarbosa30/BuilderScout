@@ -18,7 +18,8 @@ import {
   builderTractionSchema, builderCredentialsSchema, builderSettingsSchema, builderSelfclawAgentsSchema,
   type MarketTransaction, marketTransactions,
   type ScoutTransaction, scoutTransactions,
-  builderProjects
+  builderProjects,
+  type ModelCalibration, type InsertModelCalibration, modelCalibration,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, gte, isNotNull, ilike, or, sql, count as drizzleCount } from "drizzle-orm";
@@ -177,6 +178,10 @@ export interface IStorage {
   createSwapLog(data: InsertSwapLog): Promise<SwapLog>;
   getSwapLogs(limit?: number): Promise<SwapLog[]>;
   getSwapCount(): Promise<number>;
+
+  createCalibrationRun(data: InsertModelCalibration): Promise<ModelCalibration>;
+  getLatestCalibration(): Promise<ModelCalibration | undefined>;
+  getCalibrationHistory(limit?: number): Promise<ModelCalibration[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -838,6 +843,24 @@ export class DatabaseStorage implements IStorage {
   async getSwapCount(): Promise<number> {
     const [row] = await db.select({ count: drizzleCount() }).from(swapLogs);
     return row?.count ?? 0;
+  }
+
+  async createCalibrationRun(data: InsertModelCalibration): Promise<ModelCalibration> {
+    const [created] = await db.insert(modelCalibration).values(data).returning();
+    return created;
+  }
+
+  async getLatestCalibration(): Promise<ModelCalibration | undefined> {
+    const [found] = await db.select().from(modelCalibration)
+      .orderBy(desc(modelCalibration.runAt))
+      .limit(1);
+    return found;
+  }
+
+  async getCalibrationHistory(limit = 10): Promise<ModelCalibration[]> {
+    return db.select().from(modelCalibration)
+      .orderBy(desc(modelCalibration.runAt))
+      .limit(limit);
   }
 
   async getBuilderTransactions(builderId: number, limit: number): Promise<{ transactions: MarketTransaction[]; totalFeeIncome: number; totalTransactions: number }> {

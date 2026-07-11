@@ -8,6 +8,7 @@ import { reEnrichUnknownTokens } from "./bankr";
 import { scheduleDriver, runWithTracking, markDisabled } from "./system-health";
 import { analyzeBuilderTraction } from "./traction";
 import { getBuilderCredentials, isConfigured as isTalentConfigured } from "./talent";
+import { runModelCalibration, invalidateCalibrationCache } from "./model-calibration";
 
 const DEFAULT_INTERVAL_HOURS = 24;
 const SNAPSHOT_INTERVAL_MS = (parseInt(process.env.BUILDER_SNAPSHOT_INTERVAL_HOURS || String(DEFAULT_INTERVAL_HOURS)) || DEFAULT_INTERVAL_HOURS) * 60 * 60 * 1000;
@@ -333,6 +334,11 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
   }
 
   log(`Builder snapshot cycle complete: ${captured} captured, ${unchanged} unchanged out of ${buildersToCapture.length} builders`, "builder-snapshots");
+
+  await runWithTracking("model-calibration", async () => {
+    await runModelCalibration();
+    invalidateCalibrationCache();
+  });
 
   return { total: buildersToCapture.length, captured, unchanged };
 }

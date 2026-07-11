@@ -31,6 +31,7 @@ import {
   hasCredential as sharedHasCredential, ARCHETYPE_COLORS, CREDENTIAL_KEYS_FULL,
   type PopulationArrays, type BqiResult,
 } from "./services/scoring";
+import { getCalibration } from "./services/model-calibration";
 import { trackInference, getEconomicsSummary } from "./services/inference-tracker";
 import * as uniswapSwap from "./services/uniswap-swap";
 import * as crypto from "crypto";
@@ -306,6 +307,29 @@ export async function registerRoutes(
     try {
       const { getHealth } = await import("./services/system-health");
       res.json(getHealth());
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  app.get("/api/admin/calibration/history", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 10, 30);
+      const history = await storage.getCalibrationHistory(limit);
+      res.json(history);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  app.post("/api/admin/calibration/run", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const { runModelCalibration, invalidateCalibrationCache } = await import("./services/model-calibration");
+      const result = await runModelCalibration();
+      invalidateCalibrationCache();
+      res.json({ success: true, populationSize: result.populationSize, runAt: result.runAt, bqiWeights: result.bqiWeights, radarWeights: result.radarWeights });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       res.status(500).json({ error: msg });
@@ -2523,9 +2547,12 @@ export async function registerRoutes(
         return res.json(intelligenceCache.data);
       }
 
-      const allBuilders = await storage.getBuilders({ limit: 500 });
-      const allScouts = await storage.getScouts();
-      const allWinners = await storage.getWinners();
+      const [allBuilders, allScouts, allWinners, calibration] = await Promise.all([
+        storage.getBuilders({ limit: 500 }),
+        storage.getScouts(),
+        storage.getWinners(),
+        getCalibration(),
+      ]);
 
       const winnerHandleSet = new Set(allWinners.map(w => sharedNormalizeHandle(w.author)));
       const scoutHandleSet = new Set(allScouts.map(s => sharedNormalizeHandle(s.author)));
@@ -2551,9 +2578,10 @@ export async function registerRoutes(
 
       const pop = buildPopulationArrays(allBuilders);
 
+      const bqiWeights = calibration.populationSize > 0 ? calibration.bqiWeights : undefined;
       const builderBqiMap = new Map<number, BqiResult>();
       for (const b of allBuilders) {
-        builderBqiMap.set(b.id, sharedComputeBqi(b, pop));
+        builderBqiMap.set(b.id, sharedComputeBqi(b, pop, bqiWeights as any));
       }
 
       const archetypeCounts: Record<string, number> = {};
@@ -2734,33 +2762,36 @@ export async function registerRoutes(
         { label: "Base Contracts", credField: "baseMainnetContractsDeployed" },
       ];
 
-      const corrVectors: number[][] = corrCredDefs.map(def =>
-        allBuilders.map(b => sharedGetCredNumZero(b, def.credField))
-      );
-
-      const pearson = (x: number[], y: number[]): number => {
-        const n = x.length;
-        if (n < 3) return 0;
-        let sx = 0, sy = 0, sxy = 0, sx2 = 0, sy2 = 0;
-        for (let i = 0; i < n; i++) {
-          sx += x[i]; sy += y[i];
-          sxy += x[i] * y[i];
-          sx2 += x[i] * x[i];
-          sy2 += y[i] * y[i];
-        }
-        const denom = Math.sqrt((n * sx2 - sx * sx) * (n * sy2 - sy * sy));
-        if (denom === 0) return 0;
-        return (n * sxy - sx * sy) / denom;
-      };
-
-      const correlationMatrix: Array<{ row: string; col: string; value: number }> = [];
-      for (let i = 0; i < corrCredDefs.length; i++) {
-        for (let j = 0; j < corrCredDefs.length; j++) {
-          correlationMatrix.push({
-            row: corrCredDefs[i].label,
-            col: corrCredDefs[j].label,
-            value: i === j ? 1 : Math.round(pearson(corrVectors[i], corrVectors[j]) * 100) / 100,
-          });
+      let correlationMatrix: Array<{ row: string; col: string; value: number }>;
+      if (calibration.correlationMatrix.length > 0) {
+        correlationMatrix = calibration.correlationMatrix;
+      } else {
+        const corrVectors: number[][] = corrCredDefs.map(def =>
+          allBuilders.map(b => sharedGetCredNumZero(b, def.credField))
+        );
+        const pearson = (x: number[], y: number[]): number => {
+          const n = x.length;
+          if (n < 3) return 0;
+          let sx = 0, sy = 0, sxy = 0, sx2 = 0, sy2 = 0;
+          for (let i = 0; i < n; i++) {
+            sx += x[i]; sy += y[i];
+            sxy += x[i] * y[i];
+            sx2 += x[i] * x[i];
+            sy2 += y[i] * y[i];
+          }
+          const denom = Math.sqrt((n * sx2 - sx * sx) * (n * sy2 - sy * sy));
+          if (denom === 0) return 0;
+          return (n * sxy - sx * sy) / denom;
+        };
+        correlationMatrix = [];
+        for (let i = 0; i < corrCredDefs.length; i++) {
+          for (let j = 0; j < corrCredDefs.length; j++) {
+            correlationMatrix.push({
+              row: corrCredDefs[i].label,
+              col: corrCredDefs[j].label,
+              value: i === j ? 1 : Math.round(pearson(corrVectors[i], corrVectors[j]) * 100) / 100,
+            });
+          }
         }
       }
       const correlationLabels = corrCredDefs.map(d => d.label);

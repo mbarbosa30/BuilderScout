@@ -632,3 +632,19 @@ export const feeDistributionRuns = pgTable("fee_distribution_runs", {
 export const insertFeeDistributionRunSchema = createInsertSchema(feeDistributionRuns).omit({ id: true, startedAt: true, completedAt: true });
 export type InsertFeeDistributionRun = z.infer<typeof insertFeeDistributionRunSchema>;
 export type FeeDistributionRun = typeof feeDistributionRuns.$inferSelect;
+
+export const modelCalibration = pgTable("model_calibration", {
+  id: serial("id").primaryKey(),
+  runAt: timestamp("run_at").defaultNow().notNull(),
+  populationSize: integer("population_size").notNull(),
+  bqiWeights: jsonb("bqi_weights").notNull(),
+  radarWeights: jsonb("radar_weights").notNull(),
+  correlationMatrix: jsonb("correlation_matrix").notNull(),
+  notes: text("notes"),
+}, (table) => [
+  index("idx_model_calibration_run_at").on(table.runAt),
+]);
+
+export const insertModelCalibrationSchema = createInsertSchema(modelCalibration).omit({ id: true, runAt: true });
+export type InsertModelCalibration = z.infer<typeof insertModelCalibrationSchema>;
+export type ModelCalibration = typeof modelCalibration.$inferSelect;

@@ -80,7 +80,25 @@ const ARCHETYPE_PRIORITY: Array<{ key: "code" | "social" | "onchain"; label: str
   { key: "social", label: "Social Builder" },
 ];
 
-export function computeBqi(builder: Builder, pop: PopulationArrays): BqiResult {
+export interface BqiWeights {
+  code: number;
+  social: number;
+  onchain: number;
+  verification: number;
+  ecosystem: number;
+}
+
+export const DEFAULT_BQI_WEIGHTS: BqiWeights = {
+  code: 30,
+  social: 25,
+  onchain: 30,
+  verification: 5,
+  ecosystem: 10,
+};
+
+export function computeBqi(builder: Builder, pop: PopulationArrays, weights?: BqiWeights): BqiResult {
+  const w = weights ?? DEFAULT_BQI_WEIGHTS;
+
   const codeScore = (
     percentileRank(pop.ghContribs, getCredNumZero(builder, "githubTotalContributions")) * 0.30 +
     percentileRank(pop.ghStars, getCredNumZero(builder, "githubStars")) * 0.15 +
@@ -128,7 +146,7 @@ export function computeBqi(builder: Builder, pop: PopulationArrays): BqiResult {
   );
 
   const bqi = Math.min(Math.round(
-    codeScore * 30 + socialScore * 25 + onchainScore * 30 + verifyScore * 5 + ecosystemScore * 10
+    codeScore * w.code + socialScore * w.social + onchainScore * w.onchain + verifyScore * w.verification + ecosystemScore * w.ecosystem
   ), 100);
 
   const dimensions: BqiDimensions = {
