@@ -306,7 +306,31 @@ export async function registerRoutes(
   app.get("/api/admin/system-health", isAuthenticated, isAdmin, async (_req, res) => {
     try {
       const { getHealth } = await import("./services/system-health");
-      res.json(getHealth());
+      const health = getHealth();
+
+      let calibrationMeta: {
+        lastRunAt: string | null;
+        populationSize: number | null;
+        notes: string | null;
+        bqiWeights: Record<string, number> | null;
+        radarWeights: Record<string, number> | null;
+      } = { lastRunAt: null, populationSize: null, notes: null, bqiWeights: null, radarWeights: null };
+      try {
+        const latest = await storage.getLatestCalibration();
+        if (latest) {
+          calibrationMeta = {
+            lastRunAt: latest.runAt.toISOString(),
+            populationSize: latest.populationSize,
+            notes: latest.notes ?? null,
+            bqiWeights: latest.bqiWeights as Record<string, number>,
+            radarWeights: latest.radarWeights as Record<string, number>,
+          };
+        }
+      } catch {
+        // calibration table might not exist yet in dev
+      }
+
+      res.json({ ...health, calibration: calibrationMeta });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       res.status(500).json({ error: msg });
@@ -2913,14 +2937,17 @@ export async function registerRoutes(
         return res.json({ risingStars: radarCache.data.filter(a => a.highPotential).sort((a, b) => b.radarScore - a.radarScore).slice(0, 25) });
       }
 
-      const allBuilders = await storage.getBuilders({ limit: 500 });
-      const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
-      const allSnapshots = await storage.getAllBuilderSnapshots(since);
+      const [allBuilders, allSnapshots, thresholdConfig, calibration] = await Promise.all([
+        storage.getBuilders({ limit: 500 }),
+        storage.getAllBuilderSnapshots(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)),
+        storage.getConfigByKey("talentRadarThreshold"),
+        getCalibration(),
+      ]);
 
-      const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
       const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
+      const radarWeights = calibration.populationSize > 0 ? calibration.radarWeights as any : undefined;
 
-      const assessments = computeTalentRadarBatch(allBuilders, allSnapshots, { highPotentialThreshold });
+      const assessments = computeTalentRadarBatch(allBuilders, allSnapshots, { highPotentialThreshold, radarWeights });
       radarCache = { data: assessments, ts: Date.now() };
 
       const risingStars = assessments
@@ -2944,12 +2971,17 @@ export async function registerRoutes(
         return res.json({ scatter: data, highPotentialCount: data.filter((d: any) => d.highPotential).length });
       }
 
-      const allBuilders = await storage.getBuilders({ limit: 500 });
+      const [allBuilders, calibration] = await Promise.all([
+        storage.getBuilders({ limit: 500 }),
+        getCalibration(),
+      ]);
       const pop = buildPopulationArrays(allBuilders);
+      const bqiWeights = calibration.populationSize > 0 ? calibration.bqiWeights as any : undefined;
+      const radarWeights = calibration.populationSize > 0 ? calibration.radarWeights as any : undefined;
 
       const bqiMap = new Map<number, { bqi: number; archetype: string }>();
       for (const b of allBuilders) {
-        const result = sharedComputeBqi(b, pop);
+        const result = sharedComputeBqi(b, pop, bqiWeights);
         bqiMap.set(b.id, { bqi: result.bqi, archetype: result.archetype });
       }
 
@@ -2959,7 +2991,7 @@ export async function registerRoutes(
         const allSnapshots = await storage.getAllBuilderSnapshots(since);
         const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
         const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
-        assessments = computeTalentRadarBatch(allBuilders, allSnapshots, { highPotentialThreshold });
+        assessments = computeTalentRadarBatch(allBuilders, allSnapshots, { highPotentialThreshold, radarWeights });
         radarCache = { data: assessments, ts: Date.now() };
       }
 
@@ -2993,19 +3025,24 @@ export async function registerRoutes(
     try {
       const allBuilders = await storage.getBuilders({ limit: 500 });
 
+      const calibration = await getCalibration();
+      const bqiWeightsForSnap = calibration.populationSize > 0 ? calibration.bqiWeights as any : undefined;
+
       let snapshotsCreated = 0;
       for (const builder of allBuilders) {
-        const captured = await captureBuilderSnapshot(builder, allBuilders);
+        const captured = await captureBuilderSnapshot(builder, allBuilders, bqiWeightsForSnap);
         if (captured) snapshotsCreated++;
       }
 
-      const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
-      const allSnapshots = await storage.getAllBuilderSnapshots(since);
+      const [allSnapshots, thresholdConfig] = await Promise.all([
+        storage.getAllBuilderSnapshots(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)),
+        storage.getConfigByKey("talentRadarThreshold"),
+      ]);
 
-      const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
       const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
+      const radarWeights = calibration.populationSize > 0 ? calibration.radarWeights as any : undefined;
 
-      const assessments = computeTalentRadarBatch(allBuilders, allSnapshots, { highPotentialThreshold });
+      const assessments = computeTalentRadarBatch(allBuilders, allSnapshots, { highPotentialThreshold, radarWeights });
       radarCache = { data: assessments, ts: Date.now() };
       intelligenceCache = null;
 
@@ -3034,13 +3071,17 @@ export async function registerRoutes(
       if (!builder) return res.status(404).json({ error: "Builder not found" });
 
       const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
-      const snapshots = await storage.getBuilderSnapshots(builderId, since);
-      const allBuilders = await storage.getBuilders({ limit: 500 });
+      const [snapshots, allBuilders, thresholdConfig, calibration] = await Promise.all([
+        storage.getBuilderSnapshots(builderId, since),
+        storage.getBuilders({ limit: 500 }),
+        storage.getConfigByKey("talentRadarThreshold"),
+        getCalibration(),
+      ]);
 
-      const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
       const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
+      const radarWeights = calibration.populationSize > 0 ? calibration.radarWeights as any : undefined;
 
-      const assessment = computeTalentRadar(builder, snapshots, allBuilders, { highPotentialThreshold });
+      const assessment = computeTalentRadar(builder, snapshots, allBuilders, { highPotentialThreshold, radarWeights });
       res.json(assessment);
     } catch (err: unknown) {
       res.status(500).json({ error: "Failed to compute talent radar" });
@@ -3551,15 +3592,20 @@ export async function registerRoutes(
       let radarAssessment: TalentRadarAssessment | null = null;
       let bqiDimensions: { code: number; social: number; onchain: number; verification: number; ecosystem: number } | null = null;
       try {
-        const allBuilders = await storage.getBuilders({ limit: 500 });
-        const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
+        const [allBuilders, thresholdConfig, calibration] = await Promise.all([
+          storage.getBuilders({ limit: 500 }),
+          storage.getConfigByKey("talentRadarThreshold"),
+          getCalibration(),
+        ]);
         const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
+        const radarWeights = calibration.populationSize > 0 ? calibration.radarWeights as any : undefined;
+        const bqiWeights = calibration.populationSize > 0 ? calibration.bqiWeights as any : undefined;
         const recentSnapshots = snapshots.filter(
           (s) => s.snapshotAt.getTime() > Date.now() - 90 * 24 * 60 * 60 * 1000
         );
-        radarAssessment = computeTalentRadar(builder, recentSnapshots, allBuilders, { highPotentialThreshold });
+        radarAssessment = computeTalentRadar(builder, recentSnapshots, allBuilders, { highPotentialThreshold, radarWeights });
         const pop = buildPopulationArrays(allBuilders);
-        const bqiResult = sharedComputeBqi(builder, pop);
+        const bqiResult = sharedComputeBqi(builder, pop, bqiWeights);
         bqiDimensions = {
           code: Math.round(bqiResult.dimensions.code * 100),
           social: Math.round(bqiResult.dimensions.social * 100),

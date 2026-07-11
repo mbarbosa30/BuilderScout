@@ -165,7 +165,7 @@ function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Rec
     p(pop.activeContracts, g("onchainActiveContracts")) * 0.10 +
     p(pop.monthlyContractTx, g("onchainMonthlyContractTx")) * 0.10 +
     p(pop.baseContracts, g("baseMainnetContractsDeployed")) * 0.15 +
-    p(pop.baseContractTx, g("baseContractTx")) * 0.15 +
+    p(pop.baseContractTx, g("baseTotalContractTx")) * 0.15 +
     p(pop.baseActiveContracts, g("baseActiveContracts")) * 0.10
   );
 
