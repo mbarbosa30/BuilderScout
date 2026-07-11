@@ -2,13 +2,14 @@ import { storage } from "../storage";
 import { log } from "../index";
 import { createHash } from "crypto";
 import type { Builder, InsertBuilderSnapshot } from "@shared/schema";
-import { computeBqi as sharedComputeBqi, buildPopulationArrays, type BqiWeights } from "./scoring";
+import { buildPopulationArrays } from "./scoring";
 import { getUserByUsername } from "./twitter";
 import { reEnrichUnknownTokens } from "./bankr";
 import { scheduleDriver, runWithTracking, markDisabled } from "./system-health";
 import { analyzeBuilderTraction } from "./traction";
 import { getBuilderCredentials, isConfigured as isTalentConfigured } from "./talent";
-import { runModelCalibration, invalidateCalibrationCache, getCalibration } from "./model-calibration";
+import { runModelCalibration, invalidateCalibrationCache } from "./model-calibration";
+import { computeBqiCalibrated } from "./calibrated-scoring";
 
 const DEFAULT_INTERVAL_HOURS = 24;
 const SNAPSHOT_INTERVAL_MS = (parseInt(process.env.BUILDER_SNAPSHOT_INTERVAL_HOURS || String(DEFAULT_INTERVAL_HOURS)) || DEFAULT_INTERVAL_HOURS) * 60 * 60 * 1000;
@@ -53,13 +54,7 @@ function getTractionLevel(builder: Builder): string | null {
   return (traction.tractionLevel as string) || null;
 }
 
-function computeBqiLocal(builder: Builder, allBuilders: Builder[], weights?: BqiWeights): { bqi: number; archetype: string } {
-  const pop = buildPopulationArrays(allBuilders);
-  const result = sharedComputeBqi(builder, pop, weights);
-  return { bqi: result.bqi, archetype: result.archetype };
-}
-
-export async function captureBuilderSnapshot(builder: Builder, allBuilders?: Builder[], bqiWeights?: BqiWeights): Promise<boolean> {
+export async function captureBuilderSnapshot(builder: Builder, allBuilders?: Builder[]): Promise<boolean> {
   const credentialsHash = computeCredentialsHash(builder);
 
   const lastSnapshot = await storage.getLatestBuilderSnapshot(builder.id);
@@ -69,7 +64,9 @@ export async function captureBuilderSnapshot(builder: Builder, allBuilders?: Bui
 
   let bqiData = { bqi: 0, archetype: "Emerging" };
   if (allBuilders && allBuilders.length > 0) {
-    bqiData = computeBqiLocal(builder, allBuilders, bqiWeights);
+    const pop = buildPopulationArrays(allBuilders);
+    const result = await computeBqiCalibrated(builder, pop);
+    bqiData = { bqi: result.bqi, archetype: result.archetype };
   }
 
   const snapshot: InsertBuilderSnapshot = {
@@ -317,9 +314,6 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
     }
   });
 
-  const calibration = await getCalibration();
-  const bqiWeights = calibration.populationSize > 0 ? calibration.bqiWeights as BqiWeights : undefined;
-
   const buildersToCapture = filterIds
     ? allBuilders.filter(b => filterIds.includes(b.id))
     : allBuilders;
@@ -328,7 +322,7 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
 
   for (const builder of buildersToCapture) {
     try {
-      const changed = await captureBuilderSnapshot(builder, allBuilders, bqiWeights);
+      const changed = await captureBuilderSnapshot(builder, allBuilders);
       if (changed) captured++;
       else unchanged++;
     } catch (err) {

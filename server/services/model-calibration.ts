@@ -135,7 +135,9 @@ function computeSustainedActivityProxy(
   }
 
   const normalizedSnapCount = Math.min(1, snapCount / 10);
-  return normalizedSnapCount * 0.5 + growthScore * 0.5;
+  // Multiplicative form: requires BOTH sustained volume AND positive growth to score high.
+  // A builder with many snapshots but zero growth, or strong growth but no history, scores low.
+  return normalizedSnapCount * growthScore;
 }
 
 function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Record<string, number> {
