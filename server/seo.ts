@@ -93,6 +93,11 @@ function injectBuilderMeta(template: string, builder: Builder): string {
   return out;
 }
 
+/** Truncate a Date to whole-second precision, matching HTTP-date (Last-Modified / If-Modified-Since). */
+function truncToSeconds(d: Date): Date {
+  return new Date(Math.floor(d.getTime() / 1000) * 1000);
+}
+
 function builderUpdatedIso(b: Builder): string {
   const v: unknown = (b as { updatedAt?: unknown }).updatedAt;
   if (v instanceof Date) return v.toISOString();
@@ -104,7 +109,7 @@ function builderUpdatedIso(b: Builder): string {
 }
 
 export function registerSeoRoutes(app: Express): void {
-  app.get("/sitemap.xml", async (_req, res) => {
+  app.get("/sitemap.xml", async (req, res) => {
     try {
       const all = await storage.getBuilders({});
       // Eligibility: a builder is included if they've claimed their profile
@@ -116,6 +121,19 @@ export function registerSeoRoutes(app: Express): void {
         return (b.score ?? 0) >= 30;
       });
 
+      // Determine the most-recently-modified builder for the sitemap's own Last-Modified.
+      // Truncate to second precision so the value round-trips correctly through HTTP-date headers.
+      const sitemapModified = truncToSeconds(await storage.getMostRecentBuilderModified());
+
+      const ifModifiedSince = req.headers["if-modified-since"];
+      if (ifModifiedSince) {
+        const since = new Date(ifModifiedSince);
+        if (!isNaN(since.getTime()) && sitemapModified <= since) {
+          res.status(304).end();
+          return;
+        }
+      }
+
       const staticUrls = [
         { loc: `${SITE_ORIGIN}/`, changefreq: "daily", priority: "1.0" },
         { loc: `${SITE_ORIGIN}/market`, changefreq: "hourly", priority: "0.9" },
@@ -126,6 +144,10 @@ export function registerSeoRoutes(app: Express): void {
         { loc: `${SITE_ORIGIN}/scout`, changefreq: "hourly", priority: "0.7" },
       ];
 
+      // Fetch effective freshness timestamps for all eligible builders in one batch query.
+      const builderIds = eligible.map(b => b.id);
+      const lastModifiedMap = await storage.getBuilderLastModifiedBatch(builderIds);
+
       const lines: string[] = [];
       for (const u of staticUrls) {
         lines.push(
@@ -133,7 +155,8 @@ export function registerSeoRoutes(app: Express): void {
         );
       }
       for (const b of eligible) {
-        const lastmod = builderUpdatedIso(b);
+        const effectiveDate = lastModifiedMap.get(b.id);
+        const lastmod = effectiveDate ? effectiveDate.toISOString() : builderUpdatedIso(b);
         lines.push(
           `  <url><loc>${SITE_ORIGIN}/builders/${b.id}</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>`,
         );
@@ -143,6 +166,7 @@ export function registerSeoRoutes(app: Express): void {
 
       res.setHeader("Content-Type", "application/xml; charset=utf-8");
       res.setHeader("Cache-Control", "public, max-age=300, s-maxage=300");
+      res.setHeader("Last-Modified", sitemapModified.toUTCString());
       res.status(200).send(xml);
     } catch (err) {
       console.error("Sitemap generation error:", err);
@@ -158,10 +182,24 @@ export function registerSeoRoutes(app: Express): void {
     try {
       const builder = await storage.getBuilderById(id);
       if (!builder) return next();
+
+      // Truncate to second precision so the value round-trips correctly through HTTP-date headers.
+      const lastModified = truncToSeconds(await storage.getBuilderLastModified(id));
+
+      const ifModifiedSince = req.headers["if-modified-since"];
+      if (ifModifiedSince) {
+        const since = new Date(ifModifiedSince);
+        if (!isNaN(since.getTime()) && lastModified <= since) {
+          res.status(304).end();
+          return;
+        }
+      }
+
       const template = readIndexHtml();
       const html = injectBuilderMeta(template, builder);
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.setHeader("Cache-Control", "public, max-age=300, s-maxage=300");
+      res.setHeader("Last-Modified", lastModified.toUTCString());
       res.setHeader("X-Builderscout-OG", `builder-${id}`);
       res.status(200).send(html);
     } catch (err) {

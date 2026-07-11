@@ -130,6 +130,10 @@ export interface IStorage {
   getBuilderTransactions(builderId: number, limit: number): Promise<{ transactions: MarketTransaction[]; totalFeeIncome: number; totalTransactions: number }>;
   getFailedWithdrawals(limit: number): Promise<ScoutTransaction[]>;
 
+  getBuilderLastModified(builderId: number): Promise<Date>;
+  getMostRecentBuilderModified(): Promise<Date>;
+  getBuilderLastModifiedBatch(builderIds: number[]): Promise<Map<number, Date>>;
+
   getBuilderLinkedTokens(builderId: number): Promise<{ tokenAddress: string; tokenSymbol: string | null; source: string; name: string | null }[]>;
   linkTokenToBuilder(builderId: number, tokenAddress: string, tokenSymbol: string, tokenName: string): Promise<void>;
   unlinkTokenFromBuilder(builderId: number, tokenAddress: string): Promise<void>;
@@ -867,6 +871,79 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(scoutTransactions.type, "withdraw"), eq(scoutTransactions.status, "failed")))
       .orderBy(desc(scoutTransactions.createdAt))
       .limit(limit);
+  }
+
+  async getBuilderLastModified(builderId: number): Promise<Date> {
+    const [builderRow] = await db
+      .select({ updatedAt: builders.updatedAt })
+      .from(builders)
+      .where(eq(builders.id, builderId))
+      .limit(1);
+
+    const [txRow] = await db
+      .select({ latest: sql<string>`MAX(${marketTransactions.createdAt})` })
+      .from(marketTransactions)
+      .where(eq(marketTransactions.builderId, builderId));
+
+    const [snapRow] = await db
+      .select({ latest: sql<string>`MAX(${builderSnapshots.snapshotAt})` })
+      .from(builderSnapshots)
+      .where(eq(builderSnapshots.builderId, builderId));
+
+    const candidates: Date[] = [];
+    if (builderRow?.updatedAt) candidates.push(new Date(builderRow.updatedAt));
+    if (txRow?.latest) candidates.push(new Date(txRow.latest));
+    if (snapRow?.latest) candidates.push(new Date(snapRow.latest));
+
+    if (candidates.length === 0) return new Date();
+    return candidates.reduce((best, d) => (d > best ? d : best));
+  }
+
+  async getMostRecentBuilderModified(): Promise<Date> {
+    const [row] = await db.execute<{ latest: string | null }>(sql`
+      SELECT GREATEST(
+        COALESCE((SELECT MAX(updated_at) FROM builders), '1970-01-01'::timestamptz),
+        COALESCE((SELECT MAX(created_at) FROM market_transactions), '1970-01-01'::timestamptz),
+        COALESCE((SELECT MAX(snapshot_at) FROM builder_snapshots), '1970-01-01'::timestamptz)
+      ) AS latest
+    `);
+    if (row?.latest) return new Date(row.latest);
+    return new Date();
+  }
+
+  async getBuilderLastModifiedBatch(builderIds: number[]): Promise<Map<number, Date>> {
+    if (builderIds.length === 0) return new Map();
+    const rows = await db
+      .select({
+        builderId: builders.id,
+        builderUpdatedAt: builders.updatedAt,
+      })
+      .from(builders)
+      .where(sql`${builders.id} = ANY(${builderIds})`);
+
+    const map = new Map<number, Date>();
+
+    for (const row of rows) {
+      const bid = row.builderId;
+      const candidates: Date[] = [new Date(row.builderUpdatedAt)];
+
+      const [txRow] = await db
+        .select({ latest: sql<string>`MAX(${marketTransactions.createdAt})` })
+        .from(marketTransactions)
+        .where(eq(marketTransactions.builderId, bid));
+
+      const [snapRow] = await db
+        .select({ latest: sql<string>`MAX(${builderSnapshots.snapshotAt})` })
+        .from(builderSnapshots)
+        .where(eq(builderSnapshots.builderId, bid));
+
+      if (txRow?.latest) candidates.push(new Date(txRow.latest));
+      if (snapRow?.latest) candidates.push(new Date(snapRow.latest));
+
+      map.set(bid, candidates.reduce((best, d) => (d > best ? d : best)));
+    }
+
+    return map;
   }
 }
 
