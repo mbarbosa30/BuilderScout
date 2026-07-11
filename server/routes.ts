@@ -2789,6 +2789,7 @@ export async function registerRoutes(
         { label: "Base Contracts", credField: "baseMainnetContractsDeployed" },
       ];
 
+      const calibration = await getCalibration();
       let correlationMatrix: Array<{ row: string; col: string; value: number }>;
       if (calibration.correlationMatrix.length > 0) {
         correlationMatrix = calibration.correlationMatrix;
