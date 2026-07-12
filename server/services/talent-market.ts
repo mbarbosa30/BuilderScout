@@ -701,7 +701,7 @@ export async function getBuilderMarketData(builderId: number): Promise<{
 
 export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Array<{
   stats: BuilderMarketStats;
-  builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null };
+  builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null; domainTag: string | null };
   priceChange24h: number;
   sparkline7d: number[];
   scoreHistory7d: number[];
@@ -720,6 +720,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
       twitterHandle: builders.twitterHandle,
       mainRole: builders.mainRole,
       builderCode: builders.builderCode,
+      credentials: builders.credentials,
     })
     .from(builderMarketStats)
     .innerJoin(builders, and(
@@ -825,6 +826,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
     if (sparkline.length === 0 || sparkline[sparkline.length - 1] !== currentPrice) {
       sparkline.push(currentPrice);
     }
+    const domainTag = (row.credentials as Record<string, unknown> | null)?.githubDomainTag as string | null ?? null;
     return {
       stats: row.stats,
       builder: {
@@ -835,6 +837,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
         twitterHandle: row.twitterHandle,
         mainRole: row.mainRole,
         builderCode: row.builderCode,
+        domainTag,
       },
       priceChange24h,
       sparkline7d: sparkline,

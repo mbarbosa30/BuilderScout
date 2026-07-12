@@ -637,48 +637,113 @@ export default function WhitepaperPage() {
                   <div className="border border-foreground/10 p-5" data-testid="card-wp-bqi">
                     <h4 className="font-mono text-sm font-medium text-foreground mb-3">Builder Quality Index (BQI)</h4>
                     <p className="text-sm text-muted-foreground mb-3">
-                      Multi-dimensional scoring (0–100) across five dimensions — Code (30%), Social (25%), Onchain (30%), Verification (5%), and Ecosystem Participation (10%). Includes Base ecosystem activity, recency signals (7-day contributions, monthly contract TX), and richer social metrics (Farcaster casts, GitHub followers). Classifies builders into archetypes based on their strongest dimensions with deterministic tie-breaking (Code &gt; Onchain &gt; Social):
+                      Multi-dimensional scoring (0–100) across five weighted dimensions, tracking 24+ live signals from 8 data sources. BQI uses statistical normalization against the full builder population — each metric is compared to population percentiles for fair comparison regardless of ecosystem size.
                     </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 font-mono text-xs">
-                      <div className="border border-foreground/5 p-2.5 flex items-start gap-2" data-testid="card-wp-archetype-fullstack">
-                        <span className="text-emerald-500 shrink-0">01</span>
-                        <div>
-                          <p className="text-foreground font-medium">Full Stack</p>
-                          <p className="text-muted-foreground/70">Balanced across all dimensions — code, onchain, and social all above threshold. The rarest and most valuable archetype, indicating a well-rounded builder.</p>
+
+                    <div className="border border-foreground/5 rounded overflow-hidden mb-4" data-testid="table-wp-bqi-dimensions">
+                      <table className="w-full font-mono text-xs">
+                        <thead>
+                          <tr className="border-b border-foreground/5 bg-foreground/[0.02]">
+                            <th className="text-left px-3 py-2 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium">Dimension</th>
+                            <th className="text-right px-3 py-2 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium">Weight</th>
+                            <th className="text-left px-3 py-2 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium hidden sm:table-cell">Example Signals</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr className="border-b border-foreground/5">
+                            <td className="px-3 py-2 text-blue-400 font-medium">Code Output</td>
+                            <td className="px-3 py-2 text-right text-foreground font-bold">30%</td>
+                            <td className="px-3 py-2 text-muted-foreground/70 hidden sm:table-cell">GitHub contributions, repos, stars, crypto commits, 7d activity</td>
+                          </tr>
+                          <tr className="border-b border-foreground/5">
+                            <td className="px-3 py-2 text-amber-400 font-medium">Social Reach</td>
+                            <td className="px-3 py-2 text-right text-foreground font-bold">25%</td>
+                            <td className="px-3 py-2 text-muted-foreground/70 hidden sm:table-cell">Farcaster followers &amp; casts, GitHub followers, Twitter presence</td>
+                          </tr>
+                          <tr className="border-b border-foreground/5">
+                            <td className="px-3 py-2 text-violet-400 font-medium">Onchain Activity</td>
+                            <td className="px-3 py-2 text-right text-foreground font-bold">30%</td>
+                            <td className="px-3 py-2 text-muted-foreground/70 hidden sm:table-cell">Contracts deployed, tx volume, active contracts on Base &amp; mainnet</td>
+                          </tr>
+                          <tr className="border-b border-foreground/5">
+                            <td className="px-3 py-2 text-emerald-400 font-medium">Verification</td>
+                            <td className="px-3 py-2 text-right text-foreground font-bold">5%</td>
+                            <td className="px-3 py-2 text-muted-foreground/70 hidden sm:table-cell">Coinbase verified, World ID, self-attestation</td>
+                          </tr>
+                          <tr>
+                            <td className="px-3 py-2 text-primary font-medium">Ecosystem Fit</td>
+                            <td className="px-3 py-2 text-right text-foreground font-bold">10%</td>
+                            <td className="px-3 py-2 text-muted-foreground/70 hidden sm:table-cell">ENS ownership, builder rewards earned, LinkedIn verification</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="border border-foreground/5 p-3 mb-4 space-y-1.5" data-testid="card-wp-velocity-signals">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary mb-2">Velocity Signals</p>
+                      <p className="text-xs text-muted-foreground">
+                        The Social and Code dimensions now incorporate <span className="text-foreground font-medium">rate-of-change metrics</span> — not just static credential counts. Three velocity signals capture momentum:
+                      </p>
+                      <div className="space-y-1.5 mt-2 font-mono text-xs">
+                        <div className="flex items-start gap-2 text-muted-foreground">
+                          <span className="text-amber-400 shrink-0">→</span>
+                          <p><span className="text-foreground/80 font-medium">Twitter Engagement Velocity</span> — likes-per-tweet and retweet rate over a rolling window, measuring social acceleration rather than follower count alone.</p>
                         </div>
-                      </div>
-                      <div className="border border-foreground/5 p-2.5 flex items-start gap-2" data-testid="card-wp-archetype-codefirst">
-                        <span className="text-blue-500 shrink-0">02</span>
-                        <div>
-                          <p className="text-foreground font-medium">Code-First</p>
-                          <p className="text-muted-foreground/70">Highest dimension is code output — GitHub contributions, repos, stars, crypto commits, Base ecosystem commits, and 7-day activity. Builders who ship consistently and prioritize development.</p>
+                        <div className="flex items-start gap-2 text-muted-foreground">
+                          <span className="text-amber-400 shrink-0">→</span>
+                          <p><span className="text-foreground/80 font-medium">Momentum (likes/week)</span> — weekly engagement rate as a leading indicator of social growth before follower counts move.</p>
                         </div>
-                      </div>
-                      <div className="border border-foreground/5 p-2.5 flex items-start gap-2" data-testid="card-wp-archetype-social">
-                        <span className="text-amber-500 shrink-0">03</span>
-                        <div>
-                          <p className="text-foreground font-medium">Social Builder</p>
-                          <p className="text-muted-foreground/70">Strongest in social metrics — Farcaster followers and casts, GitHub followers, Twitter presence. Often founders, educators, or advocates.</p>
-                        </div>
-                      </div>
-                      <div className="border border-foreground/5 p-2.5 flex items-start gap-2" data-testid="card-wp-archetype-onchain">
-                        <span className="text-violet-500 shrink-0">04</span>
-                        <div>
-                          <p className="text-foreground font-medium">Onchain Native</p>
-                          <p className="text-muted-foreground/70">Leading dimension is onchain activity — contract deployments, transaction volume, active contracts on mainnet and Base, plus monthly contract transaction recency. Builders who live and deploy onchain.</p>
-                        </div>
-                      </div>
-                      <div className="border border-foreground/5 p-2.5 flex items-start gap-2" data-testid="card-wp-archetype-emerging">
-                        <span className="text-gray-500 shrink-0">05</span>
-                        <div>
-                          <p className="text-foreground font-medium">Emerging</p>
-                          <p className="text-muted-foreground/70">Not yet enough data to classify into a specific archetype. New builders start here and graduate as their profile develops across dimensions.</p>
+                        <div className="flex items-start gap-2 text-muted-foreground">
+                          <span className="text-blue-400 shrink-0">→</span>
+                          <p><span className="text-foreground/80 font-medium">GitHub 30d Contributions</span> — rolling 30-day commit cadence, rewarding builders who ship consistently rather than in sporadic bursts.</p>
                         </div>
                       </div>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-3">
-                      BQI scoring uses statistical normalization against the full builder population — each metric is compared to population percentiles, ensuring fair comparison regardless of ecosystem size. The Ecosystem Participation dimension (10%) rewards ENS ownership, LinkedIn verification, builder rewards earned, and wallet balance as signals of real ecosystem commitment.
+
+                    <p className="text-xs text-muted-foreground mb-3">
+                      BQI classifies every builder into a <span className="text-foreground font-medium">shape archetype</span> (based on strongest BQI dimension) and a <span className="text-foreground font-medium">domain tag</span> (based on repository topic analysis). Every builder gets both classifications.
                     </p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-xs mb-3" data-testid="card-wp-shape-archetypes">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 col-span-full mb-1">Shape Archetypes (BQI-derived)</p>
+                      {[
+                        { num: "01", color: "text-emerald-500", name: "Full Stack", desc: "Balanced across all dimensions — code, onchain, and social all above threshold." },
+                        { num: "02", color: "text-blue-500", name: "Code-First", desc: "Highest dimension is code output — GitHub contributions, repos, stars, Base commits." },
+                        { num: "03", color: "text-amber-500", name: "Social Builder", desc: "Strongest in social metrics — Farcaster, GitHub followers, Twitter presence." },
+                        { num: "04", color: "text-violet-500", name: "Onchain Native", desc: "Leading dimension is onchain activity — contract deployments, Base tx volume." },
+                        { num: "05", color: "text-teal-500", name: "Open Source Maintainer", desc: "High stars and repo count signal maintained, community-adopted open source work." },
+                        { num: "06", color: "text-lime-500", name: "Consistent Shipper", desc: "Steady contribution cadence across all dimensions without a single dominant spike." },
+                        { num: "07", color: "text-gray-400", name: "Emerging", desc: "New builders with developing profiles; graduate to a shape archetype as data accumulates." },
+                      ].map(a => (
+                        <div key={a.num} className="border border-foreground/5 p-2.5 flex items-start gap-2">
+                          <span className={`${a.color} shrink-0`}>{a.num}</span>
+                          <div>
+                            <p className="text-foreground font-medium">{a.name}</p>
+                            <p className="text-muted-foreground/70">{a.desc}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-xs" data-testid="card-wp-domain-archetypes">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 col-span-full mb-1">Domain Tags (GitHub repository analysis)</p>
+                      {[
+                        { color: "#8b5cf6", name: "AI Builder", desc: "Ships ML models, LLM integrations, or AI-native applications." },
+                        { color: "#10b981", name: "DeFi Protocol", desc: "Builds AMMs, lending protocols, yield strategies, or DeFi primitives." },
+                        { color: "#ec4899", name: "NFT/GameFi", desc: "Creates NFT collections, on-chain games, or digital asset marketplaces." },
+                        { color: "#0ea5e9", name: "Infrastructure", desc: "Works on RPCs, indexers, developer tooling, or protocol infrastructure." },
+                        { color: "#f59e0b", name: "Data/Analytics", desc: "Builds analytics dashboards, data pipelines, or on-chain data tools." },
+                        { color: "#ef4444", name: "Security", desc: "Focuses on audits, formal verification, or security tooling." },
+                      ].map(d => (
+                        <div key={d.name} className="border border-foreground/5 p-2.5 flex items-start gap-2">
+                          <span className="w-2 h-2 rounded-full mt-1 shrink-0" style={{ backgroundColor: d.color }} />
+                          <div>
+                            <p className="font-medium" style={{ color: d.color }}>{d.name}</p>
+                            <p className="text-muted-foreground/70">{d.desc}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="border border-foreground/10 p-5" data-testid="card-wp-snapshots">

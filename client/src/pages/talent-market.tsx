@@ -5,7 +5,7 @@ import { usePageMeta } from "@/hooks/use-page-meta";
 import { useSiweSignIn } from "@/hooks/use-siwe-sign-in";
 import { PublicNav, PublicFooter } from "@/components/public-nav";
 import { apiRequest } from "@/lib/queryClient";
-import { formatPrice as formatPriceUsd } from "@/lib/utils";
+import { formatPrice as formatPriceUsd, ARCHETYPE_COLORS } from "@/lib/utils";
 import { smoothPath } from "@/lib/dashboard-utils";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -54,6 +54,7 @@ interface LeaderboardEntry {
     twitterHandle: string | null;
     mainRole: string | null;
     builderCode: string | null;
+    domainTag: string | null;
   };
   priceChange24h: number;
   sparkline7d: number[];
@@ -1646,7 +1647,22 @@ export default function TalentMarketPage() {
                           <div className="h-7 w-7 rounded-full bg-primary/20 flex items-center justify-center text-[9px] font-bold text-primary shrink-0">{entry.builder.displayName.charAt(0)}</div>
                         )}
                         <div className="min-w-0 flex-1">
-                          <p className="font-mono text-sm font-medium truncate">{entry.builder.displayName}</p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="font-mono text-sm font-medium truncate">{entry.builder.displayName}</p>
+                            {entry.builder.domainTag && (
+                              <span
+                                className="inline-flex items-center gap-1 text-[9px] font-mono font-medium px-1.5 py-0.5 rounded-sm border border-foreground/8 shrink-0"
+                                style={{ color: ARCHETYPE_COLORS[entry.builder.domainTag] ?? "#94a3b8" }}
+                                data-testid={`badge-domain-mobile-${entry.builder.id}`}
+                              >
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                                  style={{ backgroundColor: ARCHETYPE_COLORS[entry.builder.domainTag] ?? "#94a3b8" }}
+                                />
+                                {entry.builder.domainTag}
+                              </span>
+                            )}
+                          </div>
                           {entry.builder.twitterHandle && <p className="text-[10px] text-muted-foreground/40">@{entry.builder.twitterHandle}</p>}
                         </div>
                       </Link>
@@ -1720,7 +1736,22 @@ export default function TalentMarketPage() {
                               </div>
                             )}
                             <div className="min-w-0">
-                              <p className="text-sm font-medium truncate">{entry.builder.displayName}</p>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <p className="text-sm font-medium truncate">{entry.builder.displayName}</p>
+                                {entry.builder.domainTag && (
+                                  <span
+                                    className="hidden sm:inline-flex items-center gap-1 text-[9px] font-mono font-medium px-1.5 py-0.5 rounded-sm border border-foreground/8 shrink-0"
+                                    style={{ color: ARCHETYPE_COLORS[entry.builder.domainTag] ?? "#94a3b8" }}
+                                    data-testid={`badge-domain-${entry.builder.id}`}
+                                  >
+                                    <span
+                                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                                      style={{ backgroundColor: ARCHETYPE_COLORS[entry.builder.domainTag] ?? "#94a3b8" }}
+                                    />
+                                    {entry.builder.domainTag}
+                                  </span>
+                                )}
+                              </div>
                               <div className="flex items-center gap-1.5">
                                 {entry.builder.twitterHandle && (
                                   <span className="text-[10px] text-muted-foreground/40">@{entry.builder.twitterHandle}</span>

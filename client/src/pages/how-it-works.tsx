@@ -1,4 +1,4 @@
-import { ArrowLeft, Lock, Flame, TrendingUp, TrendingDown, Users, BarChart3, ArrowRight, Coins, Radar, Brain, Camera } from "lucide-react";
+import { ArrowLeft, Lock, Flame, TrendingUp, TrendingDown, Users, BarChart3, ArrowRight, Coins, Radar, Brain, Camera, Zap, GitBranch } from "lucide-react";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { PublicNav, PublicFooter } from "@/components/public-nav";
 
@@ -81,8 +81,8 @@ export default function HowItWorksPage() {
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Step by Step</p>
             <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em] mb-2">From locking to earning</h2>
 
-            <StepCard step="01" title="Discover builders" description="BuilderScout surfaces builders who are shipping real projects. Each builder is scored across multiple dimensions — code output, onchain activity, social engagement, and consistency. Three analytics layers work together to identify the most promising builders before the market catches on.">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs">
+            <StepCard step="01" title="Discover builders" description="BuilderScout surfaces builders who are shipping real projects. Each builder is scored across multiple dimensions — code output, onchain activity, social engagement, and consistency — with velocity signals that track rate of change, not just raw counts. Three analytics layers work together to identify the most promising builders before the market catches on.">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 font-mono text-xs mb-4">
                 <div className="border border-foreground/10 p-3 text-center">
                   <BarChart3 className="h-4 w-4 mx-auto mb-1 text-primary" />
                   <p className="text-muted-foreground">Code Output</p>
@@ -99,6 +99,14 @@ export default function HowItWorksPage() {
                   <Lock className="h-4 w-4 mx-auto mb-1 text-orange-500" />
                   <p className="text-muted-foreground">Consistency</p>
                 </div>
+                <div className="border border-foreground/10 p-3 text-center">
+                  <Zap className="h-4 w-4 mx-auto mb-1 text-amber-500" />
+                  <p className="text-muted-foreground">Twitter Velocity</p>
+                </div>
+                <div className="border border-foreground/10 p-3 text-center">
+                  <GitBranch className="h-4 w-4 mx-auto mb-1 text-violet-500" />
+                  <p className="text-muted-foreground">GitHub 30d</p>
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 font-mono text-xs" data-testid="panel-hiw-analytics">
                 <div className="border border-foreground/10 p-3">
@@ -113,7 +121,7 @@ export default function HowItWorksPage() {
                     <Brain className="h-3.5 w-3.5 text-amber-500" />
                     <p className="text-foreground font-medium">Builder Quality Index</p>
                   </div>
-                  <p className="text-muted-foreground text-[11px] leading-relaxed">Multi-dimensional scoring that classifies builders into archetypes — Full Stack, Code-First, Social Builder, Onchain Native, and Emerging.</p>
+                  <p className="text-muted-foreground text-[11px] leading-relaxed">Multi-dimensional scoring (0–100) across 5 dimensions: Code Output (30%), Social Reach (25%), Onchain Activity (30%), Verification (5%), and Ecosystem Fit (10%). Classifies builders into shape archetypes and domain tags using 24+ live signals.</p>
                 </div>
                 <div className="border border-foreground/10 p-3">
                   <div className="flex items-center gap-1.5 mb-1.5">
@@ -121,6 +129,49 @@ export default function HowItWorksPage() {
                     <p className="text-foreground font-medium">Snapshot Trajectories</p>
                   </div>
                   <p className="text-muted-foreground text-[11px] leading-relaxed">Daily data capture builds time-series profiles. Trend detection shows which builders are accelerating, plateauing, or declining across all metrics.</p>
+                </div>
+              </div>
+
+              <div className="mt-4 border border-foreground/10 p-4" data-testid="panel-hiw-archetypes">
+                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-3">Builder Classifications — every builder gets both</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-mono text-xs">
+                  <div>
+                    <p className="text-foreground/60 mb-2 text-[10px] uppercase tracking-wider">Shape Archetypes (BQI-derived)</p>
+                    <div className="space-y-1">
+                      {[
+                        ["text-emerald-500", "Full Stack", "Balanced across code, onchain, and social"],
+                        ["text-blue-500", "Code-First", "Highest dimension is code output"],
+                        ["text-amber-500", "Social Builder", "Strongest in social metrics"],
+                        ["text-violet-500", "Onchain Native", "Leading dimension is onchain activity"],
+                        ["text-teal-500", "Open Source Maintainer", "High stars and repo count"],
+                        ["text-lime-500", "Consistent Shipper", "Steady cadence across all dimensions"],
+                        ["text-gray-400", "Emerging", "Developing — classified as data accumulates"],
+                      ].map(([color, name, desc]) => (
+                        <div key={name as string} className="flex items-start gap-1.5 text-muted-foreground/70">
+                          <span className={`${color} shrink-0 font-medium`}>·</span>
+                          <span><span className="text-foreground/80">{name as string}</span> — {desc as string}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-foreground/60 mb-2 text-[10px] uppercase tracking-wider">Domain Tags (GitHub analysis)</p>
+                    <div className="space-y-1">
+                      {[
+                        ["#8b5cf6", "AI Builder", "ML models, LLM integrations, AI-native apps"],
+                        ["#10b981", "DeFi Protocol", "AMMs, lending, yield strategies"],
+                        ["#ec4899", "NFT/GameFi", "NFT collections, on-chain games"],
+                        ["#0ea5e9", "Infrastructure", "RPCs, indexers, developer tooling"],
+                        ["#f59e0b", "Data/Analytics", "Dashboards, data pipelines, on-chain data"],
+                        ["#ef4444", "Security", "Audits, formal verification, security tooling"],
+                      ].map(([color, name, desc]) => (
+                        <div key={name as string} className="flex items-start gap-1.5 text-muted-foreground/70">
+                          <span className="w-2 h-2 rounded-full mt-0.5 shrink-0" style={{ backgroundColor: color as string }} />
+                          <span><span className="font-medium" style={{ color: color as string }}>{name as string}</span> — {desc as string}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
             </StepCard>
