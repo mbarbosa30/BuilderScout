@@ -3073,6 +3073,95 @@ export async function registerRoutes(
     }
   });
 
+  let intelligenceModelsCache: { data: Record<string, unknown>; ts: number } | null = null;
+  const MODELS_CACHE_TTL = 15 * 60 * 1000;
+
+  app.get("/api/public/intelligence-models", async (_req, res) => {
+    try {
+      if (intelligenceModelsCache && Date.now() - intelligenceModelsCache.ts < MODELS_CACHE_TTL) {
+        return res.json(intelligenceModelsCache.data);
+      }
+
+      const [calibrationHistory, coverageRow, divergenceRows] = await Promise.all([
+        storage.getCalibrationHistory(10),
+        db.execute(sql`
+          SELECT
+            COUNT(*)::int AS total,
+            COUNT(CASE WHEN credentials->>'builderScore' IS NOT NULL THEN 1 END)::int AS has_tp_score,
+            COUNT(CASE WHEN credentials->>'githubTotalContributions' IS NOT NULL THEN 1 END)::int AS has_github,
+            COUNT(CASE WHEN credentials->>'farcasterFollowers' IS NOT NULL THEN 1 END)::int AS has_farcaster,
+            COUNT(CASE WHEN credentials->>'farcasterEnrichedAt' IS NOT NULL THEN 1 END)::int AS has_farcaster_enriched,
+            COUNT(CASE WHEN traction IS NOT NULL THEN 1 END)::int AS has_traction,
+            COUNT(CASE WHEN main_wallet IS NOT NULL THEN 1 END)::int AS has_wallet,
+            COUNT(CASE WHEN credentials->>'directEnrichedAt' IS NOT NULL THEN 1 END)::int AS has_onchain_enriched
+          FROM builders
+        `),
+        db.execute(sql`
+          SELECT b.id, b.display_name AS name, b.bqi_score, b.archetype,
+                 bms.normalized_score
+          FROM builders b
+          JOIN builder_market_stats bms ON bms.builder_id = b.id
+          WHERE b.bqi_score IS NOT NULL AND bms.normalized_score > 0
+          ORDER BY b.bqi_score DESC
+          LIMIT 300
+        `),
+      ]);
+
+      const coverageArr: any[] = Array.isArray(coverageRow) ? coverageRow : ((coverageRow as any).rows ?? []);
+      const row = coverageArr[0] as any;
+      const total = Number(row?.total) || 0;
+      const pct = (n: number) => total > 0 ? Math.round((n / total) * 100) : 0;
+      const hasTpScore = Number(row?.has_tp_score) || 0;
+      const hasGithub = Number(row?.has_github) || 0;
+      const hasFarcaster = Number(row?.has_farcaster) || 0;
+      const hasFarcasterEnriched = Number(row?.has_farcaster_enriched) || 0;
+      const hasTraction = Number(row?.has_traction) || 0;
+      const hasWallet = Number(row?.has_wallet) || 0;
+      const hasOnchainEnriched = Number(row?.has_onchain_enriched) || 0;
+
+      const dataCoverage = {
+        total,
+        signals: [
+          { key: "tp_score", label: "TP Score", count: hasTpScore, pct: pct(hasTpScore) },
+          { key: "github", label: "GitHub", count: hasGithub, pct: pct(hasGithub) },
+          { key: "farcaster_tp", label: "Farcaster (TP)", count: hasFarcaster, pct: pct(hasFarcaster) },
+          { key: "farcaster_direct", label: "Farcaster (Direct)", count: hasFarcasterEnriched, pct: pct(hasFarcasterEnriched) },
+          { key: "traction", label: "GitHub Traction", count: hasTraction, pct: pct(hasTraction) },
+          { key: "wallet", label: "Wallet", count: hasWallet, pct: pct(hasWallet) },
+          { key: "onchain", label: "Onchain (Alchemy)", count: hasOnchainEnriched, pct: pct(hasOnchainEnriched) },
+        ],
+      };
+
+      const divergenceArr: any[] = Array.isArray(divergenceRows) ? divergenceRows : ((divergenceRows as any).rows ?? []);
+      const divergence = divergenceArr.map(r => ({
+        id: r.id,
+        name: r.name,
+        bis: Number(r.bqi_score),
+        conviction: Math.round(Number(r.normalized_score) * 100),
+        archetype: r.archetype || "Emerging",
+      }));
+
+      const data: Record<string, unknown> = {
+        calibrationHistory: calibrationHistory.map(c => ({
+          runAt: c.runAt.toISOString(),
+          populationSize: c.populationSize,
+          bqiWeights: c.bqiWeights,
+          radarWeights: c.radarWeights,
+          correlationMatrix: c.correlationMatrix,
+          notes: c.notes,
+        })),
+        dataCoverage,
+        divergence,
+      };
+
+      intelligenceModelsCache = { data, ts: Date.now() };
+      res.json(data);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed";
+      res.status(500).json({ error: msg });
+    }
+  });
+
   app.post("/api/talent-radar/recalculate", isAuthenticated, isAdmin, async (_req, res) => {
     try {
       const allBuilders = await storage.getBuilders({ limit: 9999 });
