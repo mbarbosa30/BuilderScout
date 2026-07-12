@@ -457,6 +457,29 @@ export async function registerRoutes(
     });
   });
 
+  let tractionRefreshState: { running: boolean; startedAt: string | null; completedAt: string | null; result: Record<string, unknown> | null; error: string | null } =
+    { running: false, startedAt: null, completedAt: null, result: null, error: null };
+
+  app.get("/api/admin/traction-refresh/status", isAuthenticated, isAdmin, (_req, res) => {
+    res.json(tractionRefreshState);
+  });
+
+  app.post("/api/admin/traction-refresh", isAuthenticated, isAdmin, (_req, res) => {
+    if (tractionRefreshState.running) {
+      return res.status(409).json({ error: "Traction refresh already running" });
+    }
+    tractionRefreshState = { running: true, startedAt: new Date().toISOString(), completedAt: null, result: null, error: null };
+    res.status(202).json({ message: "Traction refresh started" });
+
+    import("./services/builder-snapshots").then(({ runForceTractionRefresh }) => {
+      return runForceTractionRefresh();
+    }).then((result) => {
+      tractionRefreshState = { running: false, startedAt: tractionRefreshState.startedAt, completedAt: new Date().toISOString(), result: result as unknown as Record<string, unknown>, error: null };
+    }).catch((err) => {
+      tractionRefreshState = { running: false, startedAt: tractionRefreshState.startedAt, completedAt: new Date().toISOString(), result: null, error: err instanceof Error ? err.message : String(err) };
+    });
+  });
+
   app.put("/api/config", isAuthenticated, isAdmin, async (req, res) => {
     const parsed = configUpdateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });

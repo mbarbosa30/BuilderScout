@@ -655,6 +655,52 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
   return { total: buildersToCapture.length, captured, unchanged };
 }
 
+export async function runForceTractionRefresh(): Promise<{ refreshed: number; failed: number; eligible: number }> {
+  const allBuilders = await getAllBuildersPaginated();
+  const eligible = allBuilders.filter(b => b.githubHandle && (b.score ?? 0) >= TRACTION_MIN_SCORE);
+  log(`Force traction refresh: ${eligible.length} eligible builders (score≥${TRACTION_MIN_SCORE}, has GitHub)`, "builder-snapshots");
+
+  const allWinners = await storage.getWinners().catch(() => [] as Awaited<ReturnType<typeof storage.getWinners>>);
+  let refreshed = 0;
+  let failed = 0;
+
+  for (const builder of eligible) {
+    try {
+      const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle);
+      await storage.updateBuilderTraction(builder.id, result);
+      builder.traction = result as any;
+
+      if (result.domainCredentials) {
+        try {
+          let matchedWinners: typeof allWinners = [];
+          if (builder.builderCode) {
+            matchedWinners = allWinners.filter(w => w.builderCode === builder.builderCode);
+          } else if (builder.twitterHandle) {
+            const handle = builder.twitterHandle.replace(/^@/, "").toLowerCase();
+            matchedWinners = allWinners.filter(w => w.author.replace(/^@/, "").toLowerCase() === handle);
+          }
+          const distinctTokens = new Set(matchedWinners.map(w => w.tokenAddress ?? w.ticker));
+          const serialLauncherCount = distinctTokens.size;
+          const rawDomainTag = (result.domainCredentials as Record<string, unknown>).githubDomainTag as string | null ?? null;
+          const finalDomainTag = rawDomainTag ?? (serialLauncherCount >= 2 ? "Serial Launcher" : null);
+          await storage.patchBuilderCredentials(builder.id, {
+            ...result.domainCredentials,
+            githubDomainTag: finalDomainTag,
+            serialLauncherCount,
+          } as any);
+        } catch (_) { /* ignore credential patch errors */ }
+      }
+      refreshed++;
+    } catch (err) {
+      log(`Force traction refresh failed for ${builder.displayName}: ${err instanceof Error ? err.message : String(err)}`, "builder-snapshots");
+      failed++;
+    }
+  }
+
+  log(`Force traction refresh complete: ${refreshed} refreshed, ${failed} failed of ${eligible.length} eligible`, "builder-snapshots");
+  return { refreshed, failed, eligible: eligible.length };
+}
+
 export async function runBootstrapCycle(): Promise<{ scores: number; traction: number; farcaster: number; onchain: number; calibrated: boolean }> {
   // Bootstrap = re-train model on whatever data is already in the DB.
   // No external API fetching — the daily background schedule handles that.

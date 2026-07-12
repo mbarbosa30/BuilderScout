@@ -121,6 +121,7 @@ export function ConfigPanel({ configData, updateConfig, isAdmin }: ConfigPanelPr
   ];
   if (isAdmin) configSections.push({ id: "fees", label: "Fees" });
   if (isAdmin) configSections.push({ id: "x-refresh", label: "X Refresh" });
+  if (isAdmin) configSections.push({ id: "traction-refresh", label: "Traction Refresh" });
   if (isAdmin) configSections.push({ id: "bootstrap", label: "Bootstrap" });
   if (isAdmin) configSections.push({ id: "users", label: "Users" });
 
@@ -390,6 +391,7 @@ export function ConfigPanel({ configData, updateConfig, isAdmin }: ConfigPanelPr
 
         {isAdmin && <XRefreshSection />}
 
+        {isAdmin && <TractionRefreshSection />}
         {isAdmin && <BootstrapSection />}
 
         {isAdmin && <SystemHealthSection />}
@@ -681,6 +683,89 @@ function XRefreshSection() {
           data-testid="button-x-refresh-run"
         >
           {running ? <><Loader2 className="h-3 w-3 animate-spin inline mr-2" />Running…</> : "Run X Refresh Now"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function TractionRefreshSection() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: status, isLoading } = useQuery({
+    queryKey: ["/api/admin/traction-refresh/status"],
+    queryFn: () => apiRequest("GET", "/api/admin/traction-refresh/status").then(r => r.json()),
+    refetchInterval: (q) => q.state.data?.running ? 4000 : false,
+  });
+
+  const running = status?.running ?? false;
+  const completedAt = status?.completedAt;
+  const result = status?.result;
+  const error = status?.error;
+
+  async function handleRun() {
+    try {
+      const res = await apiRequest("POST", "/api/admin/traction-refresh");
+      if (res.status === 202) {
+        toast({ title: "Traction refresh started", description: "Fetching GitHub + X traction signals for all eligible builders (score ≥ 20, has GitHub). Runs without any stale-window filter — every eligible builder gets refreshed." });
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/traction-refresh/status"] });
+      } else if (res.status === 409) {
+        toast({ title: "Already running", description: "A traction refresh is already in progress.", variant: "destructive" });
+      } else {
+        toast({ title: "Failed to start", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Request failed", variant: "destructive" });
+    }
+  }
+
+  return (
+    <div id="config-traction-refresh" className="scroll-mt-20 space-y-4 pt-8">
+      <div>
+        <h3 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Traction Refresh</h3>
+        <p className="text-sm text-muted-foreground mt-1">
+          Force-refresh GitHub and X traction signals for every builder immediately — bypasses the normal 7-day stale window. Refreshes commits, stars, PRs, forks, X velocity, engagement rate, and domain credentials for all builders with a GitHub handle and score ≥ 20.
+        </p>
+      </div>
+      <div className="border border-foreground/10 p-4 space-y-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs font-mono">
+          <div className="space-y-0.5">
+            <div className="text-muted-foreground uppercase tracking-[0.1em]">Signals</div>
+            <div className="text-foreground">Commits · Stars · PRs · Forks · X velocity</div>
+          </div>
+          <div className="space-y-0.5">
+            <div className="text-muted-foreground uppercase tracking-[0.1em]">Eligibility</div>
+            <div className="text-foreground">Has GitHub + score ≥ 20</div>
+          </div>
+          <div className="space-y-0.5">
+            <div className="text-muted-foreground uppercase tracking-[0.1em]">Stale window</div>
+            <div className="text-foreground">Bypassed (force mode)</div>
+          </div>
+        </div>
+
+        {running && (
+          <div className="flex items-center gap-2 text-xs text-amber-500 font-mono">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Running since {status?.startedAt ? new Date(status.startedAt).toLocaleTimeString() : "…"} — this can take several minutes
+          </div>
+        )}
+        {!running && completedAt && !error && (
+          <div className="text-xs text-green-500 font-mono">
+            ✓ Completed at {new Date(completedAt).toLocaleTimeString()} — {result?.refreshed ?? 0} refreshed, {result?.failed ?? 0} failed of {result?.eligible ?? 0} eligible
+          </div>
+        )}
+        {!running && error && (
+          <div className="text-xs text-destructive font-mono">✗ {error}</div>
+        )}
+
+        <button
+          onClick={handleRun}
+          disabled={running || isLoading}
+          className="h-9 px-4 font-mono text-[10px] uppercase tracking-[0.1em] border border-foreground/20 hover:border-primary hover:text-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          data-testid="button-traction-refresh-run"
+        >
+          {running ? <><Loader2 className="h-3 w-3 animate-spin inline mr-2" />Running…</> : "Force Traction Refresh Now"}
         </button>
       </div>
     </div>
