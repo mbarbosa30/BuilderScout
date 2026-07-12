@@ -596,7 +596,7 @@ function computeTractionLevel(params: {
   return "None";
 }
 
-export async function analyzeBuilderTraction(githubHandle: string, twitterHandle?: string | null): Promise<TractionResult> {
+export async function analyzeBuilderTraction(githubHandle: string, twitterHandle?: string | null, opts?: { skipSocialBuzz?: boolean }): Promise<TractionResult> {
   const normalizedHandle = githubHandle.toLowerCase();
   const normalizedTwitter = twitterHandle ? twitterHandle.replace(/^@/, "").toLowerCase() : "";
   const cacheKey = normalizedTwitter ? `${normalizedHandle}:${normalizedTwitter}` : normalizedHandle;
@@ -652,7 +652,7 @@ export async function analyzeBuilderTraction(githubHandle: string, twitterHandle
     Promise.all(trafficPromises),
     ecosystemPromise,
     analyzeGitHubActivity(githubHandle, originalRepos),
-    analyzeSocialBuzz(originalRepos, githubHandle, twitterHandle),
+    opts?.skipSocialBuzz ? Promise.resolve(null) : analyzeSocialBuzz(originalRepos, githubHandle, twitterHandle),
     analyzeHackerNews(originalRepos, githubHandle),
   ]);
 
