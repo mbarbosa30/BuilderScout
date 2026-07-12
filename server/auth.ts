@@ -3,7 +3,7 @@ import connectPg from "connect-pg-simple";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import type { Express, RequestHandler } from "express";
-import { db } from "./db";
+import { db, pool as pgPool } from "./db";
 import { users, emailVerifications, type User } from "@shared/models/auth";
 import { builders, builderPosts, postLikes, postComments, builderProjects, builderNotifications, tokenSnapshots, winners, scouts } from "@shared/schema";
 import { storage } from "./storage";
@@ -137,10 +137,13 @@ export function setupAuth(app: Express) {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000;
   const PgStore = connectPg(session);
   const sessionStore = new PgStore({
-    conString: process.env.DATABASE_URL,
+    pool: pgPool,
     createTableIfMissing: false,
     ttl: sessionTtl,
     tableName: "sessions",
+    errorLog: (err: unknown) => {
+      console.error("[session-store] error:", err instanceof Error ? err.message : err);
+    },
   });
 
   let sessionSecret = process.env.SESSION_SECRET;
