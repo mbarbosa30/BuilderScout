@@ -104,7 +104,9 @@ if (process.env.NODE_ENV === "production") {
   const indexHtmlPath = path.resolve(process.cwd(), "dist", "public", "index.html");
   app.get("/", (_req, res, next) => {
     res.sendFile(indexHtmlPath, { maxAge: 0 }, (err) => {
-      if (err) next();
+      if (err) {
+        if (!res.headersSent) res.status(200).send("OK");
+      }
     });
   });
 }
