@@ -1,11 +1,12 @@
 import { useState, useMemo } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueries, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import {
   BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid,
   ResponsiveContainer, Tooltip, Legend, ScatterChart, Scatter,
   RadarChart as RechartsRadarChart, Radar as RechartsRadar, PolarGrid,
-  PolarAngleAxis, PolarRadiusAxis, AreaChart, Area,
+  PolarAngleAxis, PolarRadiusAxis, AreaChart, Area, LineChart, Line,
+  ReferenceLine,
 } from "recharts";
 import {
   Radar,
@@ -47,6 +48,7 @@ interface AnalyticsIntelligenceData {
   totalScouts: number;
   totalWinners: number;
   scoreDistribution: Array<{
+    id: number;
     name: string;
     score: number;
     hasToken: boolean;
@@ -60,6 +62,17 @@ interface AnalyticsIntelligenceData {
     builderQualityIndex: number;
     archetype: string;
     predictiveScore: number;
+    codeScore: number;
+    socialScore: number;
+    onchainScore: number;
+    twitterLikeVelocity: number;
+    twitterEngagementRate: number;
+  }>;
+  signalCoverage?: Array<{
+    field: string;
+    label: string;
+    count: number;
+    percent: number;
   }>;
   credentialSuccessCorrelation: Array<{
     credential: string;
@@ -275,7 +288,85 @@ export function HiddenPotentialRow({ builder, isAdmin }: {
   );
 }
 
-export type AnalyticsSection = "builders" | "radar" | "scouting" | "hidden" | "revenue" | "snapshots" | "methodology";
+function ScoreTrajectoryCard({ builders }: { builders: Array<{ id: number; name: string; bqi: number }> }) {
+  const top5 = builders.slice(0, 5);
+  const results = useQueries({
+    queries: top5.map(b => ({
+      queryKey: [`/api/builders/${b.id}/snapshots`],
+      queryFn: async () => {
+        const res = await fetch(`/api/builders/${b.id}/snapshots?days=90`, { credentials: "include" });
+        if (!res.ok) return [];
+        return res.json() as Promise<Array<{ snapshotAt: string; bqiScore: number | null; score: number | null }>>;
+      },
+      staleTime: 10 * 60 * 1000,
+    })),
+  });
+
+  const isLoading = results.some(r => r.isLoading);
+
+  const chartData = useMemo(() => {
+    if (isLoading) return [];
+    const dateMap = new Map<string, Record<string, number>>();
+    results.forEach((r, idx) => {
+      const snaps = r.data ?? [];
+      snaps.forEach(s => {
+        const dateKey = new Date(s.snapshotAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+        if (!dateMap.has(dateKey)) dateMap.set(dateKey, { date: dateKey as unknown as number });
+        const val = s.bqiScore ?? s.score ?? 0;
+        const existing = dateMap.get(dateKey)!;
+        existing[top5[idx].name] = val;
+      });
+    });
+    return Array.from(dateMap.values());
+  }, [results, isLoading]);
+
+  const DIM_COLORS = ["#10b981", "#3b82f6", "#f59e0b", "#8b5cf6", "#ef4444"];
+
+  if (isLoading) {
+    return (
+      <div className="h-64 flex items-center justify-center">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground/40" />
+      </div>
+    );
+  }
+
+  if (chartData.length === 0) {
+    return (
+      <div className="h-48 flex items-center justify-center">
+        <p className="text-xs font-mono text-muted-foreground/50">No snapshot history available yet</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-64">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={chartData} margin={{ top: 10, right: 20, bottom: 20, left: 10 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.08} />
+          <XAxis dataKey="date" tick={{ fontSize: 9, fill: "var(--color-muted-foreground)" }} interval="preserveStartEnd" />
+          <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} domain={[0, 100]} tickCount={6} />
+          <Tooltip content={({ active, payload, label }) => {
+            if (!active || !payload?.length) return null;
+            return (
+              <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm space-y-1">
+                <p className="text-muted-foreground text-[10px]">{label}</p>
+                {payload.map((p, i) => (
+                  <p key={i} style={{ color: p.color }}>{p.name}: <span className="font-medium">{p.value}</span></p>
+                ))}
+              </div>
+            );
+          }} />
+          <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace" }} />
+          {top5.map((b, i) => (
+            <Line key={b.id} type="monotone" dataKey={b.name} stroke={DIM_COLORS[i]} strokeWidth={1.5} dot={false} connectNulls />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export type AnalyticsSection = "builders" | "radar" | "scouting" | "hidden" | "revenue" | "snapshots" | "model" | "methodology";
 
 export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { externalSection?: AnalyticsSection; hideNav?: boolean } = {}) {
   const { user } = useAuth();
@@ -311,6 +402,25 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
   const { data: talentRadar } = useQuery<{ risingStars: TalentRadarStarItem[] }>({
     queryKey: ["/api/talent-radar"],
     refetchInterval: 300000,
+  });
+
+  const { data: intelligenceModels } = useQuery<{
+    calibrationHistory: Array<{
+      runAt: string;
+      populationSize: number;
+      bqiWeights: { code: number; social: number; onchain: number; verification: number; ecosystem: number };
+      radarWeights: { currentStrength: number; trajectoryMomentum: number; earlySignalScore: number; consistencyScore: number };
+      notes?: string;
+    }>;
+    calibrationLastUpdatedAt: string | null;
+    dataCoverage: {
+      total: number;
+      signals: Array<{ key: string; label: string; count: number; pct: number }>;
+    };
+  }>({
+    queryKey: ["/api/public/intelligence-models"],
+    enabled: activeSection === "model",
+    staleTime: 15 * 60 * 1000,
   });
 
   const { data: builderRevenue } = useQuery<{
@@ -456,6 +566,45 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
       }));
   }, [builderRevenue]);
 
+  const [dimScatterX, setDimScatterX] = useState<"codeScore" | "socialScore">("codeScore");
+  const dimScatterData = useMemo(() => {
+    if (!intelligence?.scoreDistribution) return [];
+    return intelligence.scoreDistribution
+      .filter(b => b.codeScore > 0 || b.onchainScore > 0 || b.socialScore > 0)
+      .map(b => ({
+        id: b.id,
+        name: b.name,
+        x: b[dimScatterX],
+        y: b.onchainScore,
+        archetype: b.archetype,
+        bqi: b.builderQualityIndex,
+        fill: ARCHETYPE_COLORS[b.archetype] || "#94a3b8",
+      }));
+  }, [intelligence, dimScatterX]);
+
+  const velocityLeaderboard = useMemo(() => {
+    if (!intelligence?.scoreDistribution) return [];
+    return [...intelligence.scoreDistribution]
+      .filter(b => b.twitterLikeVelocity > 0)
+      .sort((a, b) => b.twitterLikeVelocity - a.twitterLikeVelocity)
+      .slice(0, 15);
+  }, [intelligence]);
+
+  const modelWeightHistory = useMemo(() => {
+    if (!intelligenceModels?.calibrationHistory) return [];
+    return [...intelligenceModels.calibrationHistory]
+      .reverse()
+      .map(c => ({
+        runAt: new Date(c.runAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        code: c.bqiWeights.code,
+        social: c.bqiWeights.social,
+        onchain: c.bqiWeights.onchain,
+        verification: c.bqiWeights.verification,
+        ecosystem: c.bqiWeights.ecosystem,
+        popSize: c.populationSize,
+      }));
+  }, [intelligenceModels]);
+
   const sections = [
     { id: "builders", label: "Builders", icon: Users },
     { id: "radar", label: "Rising Stars", icon: Radar },
@@ -463,6 +612,7 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
     { id: "hidden", label: "Hidden Potential", icon: Filter },
     { id: "revenue", label: "Revenue", icon: BarChart3 },
     { id: "snapshots", label: "Snapshots", icon: Camera },
+    { id: "model", label: "Model Analytics", icon: Brain },
     { id: "methodology", label: "Methodology", icon: BookOpen },
   ];
 
@@ -1169,6 +1319,262 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
               )}
             </div>
           </AnalyticsChartCard>
+        </div>
+      )}
+
+      {activeSection === "model" && (
+        <div className="space-y-6" data-testid="section-analytics-model">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <AnalyticsStatCard label="Population" value={intelligenceModels?.calibrationHistory?.[0]?.populationSize != null ? String(intelligenceModels.calibrationHistory[0].populationSize) : String(intelligence?.totalBuilders ?? 0)} sub="builders in model" testId="stat-model-population" />
+            <AnalyticsStatCard label="Calibration Runs" value={String(intelligenceModels?.calibrationHistory?.length ?? 0)} sub="last 10 stored" testId="stat-model-runs" />
+            <AnalyticsStatCard label="Signal Fields" value="15" sub="tracked credential signals" testId="stat-model-signals" />
+            <AnalyticsStatCard label="Last Calibrated" value={intelligenceModels?.calibrationLastUpdatedAt ? new Date(intelligenceModels.calibrationLastUpdatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "—"} testId="stat-model-last" />
+          </div>
+
+          {intelligence?.signalCoverage && intelligence.signalCoverage.length > 0 && (
+            <AnalyticsChartCard>
+              <AnalyticsChartLabel text="Signal Coverage — % of builders with each credential populated" />
+              <div className="h-96" data-testid="chart-signal-coverage">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={intelligence.signalCoverage} layout="vertical" margin={{ top: 5, right: 40, bottom: 5, left: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.08} horizontal={false} />
+                    <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={(v: number) => `${v}%`} />
+                    <YAxis type="category" dataKey="label" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} width={140} />
+                    <Tooltip content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const d = payload[0]?.payload as NonNullable<typeof intelligence.signalCoverage>[0];
+                      return (
+                        <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm space-y-1">
+                          <p className="font-medium">{d?.label}</p>
+                          <p className="text-muted-foreground">{d?.count} builders ({d?.percent}%)</p>
+                        </div>
+                      );
+                    }} />
+                    <Bar dataKey="percent" name="Coverage %" radius={[0, 3, 3, 0]}>
+                      {intelligence.signalCoverage.map((entry, i) => (
+                        <Cell key={i} fill={entry.percent >= 60 ? "#10b981" : entry.percent >= 30 ? "#f59e0b" : "#94a3b8"} opacity={0.85} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </AnalyticsChartCard>
+          )}
+
+          {dimScatterData.length > 0 && (
+            <AnalyticsChartCard>
+              <div className="flex items-center justify-between mb-2">
+                <AnalyticsChartLabel text={`BQI Dimension Scatter — ${dimScatterX === "codeScore" ? "Code" : "Social"} vs Onchain`} />
+                <div className="flex gap-1">
+                  <button
+                    onClick={() => setDimScatterX("codeScore")}
+                    className={`px-2 py-1 font-mono text-[10px] rounded transition-colors ${dimScatterX === "codeScore" ? "bg-primary/20 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                    data-testid="btn-scatter-code"
+                  >Code</button>
+                  <button
+                    onClick={() => setDimScatterX("socialScore")}
+                    className={`px-2 py-1 font-mono text-[10px] rounded transition-colors ${dimScatterX === "socialScore" ? "bg-primary/20 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                    data-testid="btn-scatter-social"
+                  >Social</button>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-3 mb-2 px-1">
+                {Object.entries(ARCHETYPE_COLORS).map(([name, color]) => (
+                  <span key={name} className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
+                    <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: color }} />
+                    {name}
+                  </span>
+                ))}
+              </div>
+              <div className="h-72" data-testid="chart-dimension-scatter">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ScatterChart margin={{ top: 10, right: 20, bottom: 25, left: 10 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.08} />
+                    <XAxis type="number" dataKey="x" name={dimScatterX === "codeScore" ? "Code Score" : "Social Score"} domain={[0, 100]} tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} label={{ value: dimScatterX === "codeScore" ? "Code Score" : "Social Score", position: "insideBottom", offset: -15, fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                    <YAxis type="number" dataKey="y" name="Onchain Score" domain={[0, 100]} tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} label={{ value: "Onchain Score", angle: -90, position: "insideLeft", fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                    <ReferenceLine x={50} stroke="var(--color-muted-foreground)" strokeDasharray="4 4" opacity={0.3} />
+                    <ReferenceLine y={50} stroke="var(--color-muted-foreground)" strokeDasharray="4 4" opacity={0.3} />
+                    <Tooltip content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const d = payload[0]?.payload as typeof dimScatterData[0];
+                      return (
+                        <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm space-y-1">
+                          <p className="font-medium text-sm">{d?.name}</p>
+                          <div className="flex items-center gap-2">
+                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: d?.fill }} />
+                            <span className="text-muted-foreground">{d?.archetype}</span>
+                          </div>
+                          <p className="text-muted-foreground">{dimScatterX === "codeScore" ? "Code" : "Social"}: <span className="text-foreground">{d?.x}</span> | Onchain: <span className="text-foreground">{d?.y}</span> | BQI: <span className="text-foreground">{d?.bqi}</span></p>
+                        </div>
+                      );
+                    }} />
+                    <Scatter data={dimScatterData} name="Builders">
+                      {dimScatterData.map((entry, i) => (
+                        <Cell key={i} fill={entry.fill} opacity={0.75} />
+                      ))}
+                    </Scatter>
+                  </ScatterChart>
+                </ResponsiveContainer>
+              </div>
+            </AnalyticsChartCard>
+          )}
+
+          {velocityLeaderboard.length > 0 && (
+            <AnalyticsChartCard>
+              <AnalyticsChartLabel text="Velocity Leaderboard — top builders by Twitter like velocity" />
+              <div className="overflow-x-auto" data-testid="table-velocity-leaderboard">
+                <table className="w-full font-mono text-xs">
+                  <thead>
+                    <tr className="border-b border-foreground/10">
+                      <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">#</th>
+                      <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Builder</th>
+                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Like Velocity</th>
+                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Engagement</th>
+                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">BQI</th>
+                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Social</th>
+                      <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Archetype</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {velocityLeaderboard.map((b, i) => (
+                      <tr key={b.id} className="border-b border-foreground/5 hover:bg-foreground/[0.02]" data-testid={`row-velocity-${i}`}>
+                        <td className="py-2 text-muted-foreground/50">{i + 1}</td>
+                        <td className="py-2 font-medium">
+                          <Link href={`/builder/${b.id}`} className="hover:text-emerald-400 transition-colors" data-testid={`link-velocity-${b.id}`}>{b.name}</Link>
+                          {b.twitterHandle && <span className="text-muted-foreground/50 ml-1.5">@{b.twitterHandle}</span>}
+                        </td>
+                        <td className="py-2 text-right">
+                          <span className={`font-medium ${b.twitterLikeVelocity >= 100 ? "text-green-400" : b.twitterLikeVelocity >= 20 ? "text-amber-400" : "text-foreground"}`}>
+                            {b.twitterLikeVelocity.toLocaleString()}
+                          </span>
+                        </td>
+                        <td className="py-2 text-right text-muted-foreground">{b.twitterEngagementRate > 0 ? `${b.twitterEngagementRate.toFixed(2)}%` : "—"}</td>
+                        <td className="py-2 text-right font-medium">{b.builderQualityIndex}</td>
+                        <td className="py-2 text-right text-muted-foreground">{b.socialScore}</td>
+                        <td className="py-2">
+                          <span className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ARCHETYPE_COLORS[b.archetype] || "#94a3b8" }} />
+                            <span className="text-muted-foreground text-[10px]">{b.archetype}</span>
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </AnalyticsChartCard>
+          )}
+
+          {intelligence?.scoreDistribution && intelligence.scoreDistribution.length > 0 && (
+            <AnalyticsChartCard>
+              <AnalyticsChartLabel text="Score Trajectory — BQI over last 90 days (top 5 builders by BQI)" />
+              <ScoreTrajectoryCard
+                builders={[...intelligence.scoreDistribution]
+                  .sort((a, b) => b.builderQualityIndex - a.builderQualityIndex)
+                  .slice(0, 5)
+                  .map(b => ({ id: b.id, name: b.name, bqi: b.builderQualityIndex }))}
+              />
+            </AnalyticsChartCard>
+          )}
+
+          {modelWeightHistory.length > 0 && (
+            <AnalyticsChartCard>
+              <AnalyticsChartLabel text="Model Weight History — BQI dimension weights across calibration runs" />
+              <div className="h-64" data-testid="chart-model-weight-history">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={modelWeightHistory} margin={{ top: 5, right: 10, bottom: 20, left: 10 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.08} />
+                    <XAxis dataKey="runAt" tick={{ fontSize: 9, fill: "var(--color-muted-foreground)" }} angle={-30} textAnchor="end" interval={0} />
+                    <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={(v: number) => `${v.toFixed(0)}%`} domain={[0, 50]} />
+                    <Tooltip content={({ active, payload, label }) => {
+                      if (!active || !payload?.length) return null;
+                      return (
+                        <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm space-y-1">
+                          <p className="text-muted-foreground text-[10px]">{label}</p>
+                          {payload.map((p, i) => (
+                            <p key={i} style={{ color: p.color }}>{p.name}: <span className="font-medium">{typeof p.value === "number" ? p.value.toFixed(1) : p.value}%</span></p>
+                          ))}
+                        </div>
+                      );
+                    }} />
+                    <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace" }} />
+                    <Bar dataKey="code" name="Code" fill="#3b82f6" opacity={0.85} stackId="a" />
+                    <Bar dataKey="social" name="Social" fill="#10b981" opacity={0.85} stackId="a" />
+                    <Bar dataKey="onchain" name="Onchain" fill="#8b5cf6" opacity={0.85} stackId="a" />
+                    <Bar dataKey="verification" name="Verify" fill="#f59e0b" opacity={0.85} stackId="a" />
+                    <Bar dataKey="ecosystem" name="Ecosystem" fill="#ef4444" opacity={0.85} stackId="a" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-3 space-y-1">
+                {modelWeightHistory.slice(-1).map((run, i) => (
+                  <div key={i} className="flex flex-wrap gap-3 font-mono text-[10px] text-muted-foreground">
+                    <span>Latest weights:</span>
+                    <span className="text-blue-400">Code {run.code.toFixed(1)}%</span>
+                    <span className="text-emerald-400">Social {run.social.toFixed(1)}%</span>
+                    <span className="text-violet-400">Onchain {run.onchain.toFixed(1)}%</span>
+                    <span className="text-amber-400">Verify {run.verification.toFixed(1)}%</span>
+                    <span className="text-red-400">Ecosystem {run.ecosystem.toFixed(1)}%</span>
+                    <span className="text-muted-foreground/50">n={run.popSize}</span>
+                  </div>
+                ))}
+              </div>
+            </AnalyticsChartCard>
+          )}
+
+          {intelligence?.correlationMatrix && intelligence.correlationLabels && intelligence.correlationLabels.length > 0 && (
+            <AnalyticsChartCard>
+              <AnalyticsChartLabel text="Credential Correlation Heatmap (Pearson r) — 8×8 cross-signal matrix" />
+              <div className="overflow-x-auto" data-testid="chart-model-correlation-heatmap">
+                <table className="font-mono text-[10px] mx-auto">
+                  <thead>
+                    <tr>
+                      <th className="py-1.5 px-1 text-left text-muted-foreground/60" />
+                      {intelligence.correlationLabels.map(l => (
+                        <th key={l} className="py-1.5 px-1 text-center text-muted-foreground/60 whitespace-nowrap" style={{ writingMode: "vertical-lr", transform: "rotate(180deg)", maxHeight: 80, minWidth: 36 }}>{l}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {intelligence.correlationLabels.map(row => (
+                      <tr key={row}>
+                        <td className="py-1 px-1.5 text-muted-foreground/60 whitespace-nowrap pr-3">{row}</td>
+                        {intelligence.correlationLabels.map(col => {
+                          const cell = intelligence.correlationMatrix.find(c => c.row === row && c.col === col);
+                          const v = cell?.value ?? 0;
+                          const abs = Math.abs(v);
+                          const bg = v === 1 ? "rgba(59,130,246,0.35)" :
+                            v > 0 ? `rgba(16,185,129,${abs * 0.7})` :
+                            v < 0 ? `rgba(239,68,68,${abs * 0.7})` : "transparent";
+                          const textColor = abs > 0.4 ? "var(--color-foreground)" : "var(--color-muted-foreground)";
+                          return (
+                            <td key={col} className="py-1 px-1 text-center transition-colors" style={{ backgroundColor: bg, minWidth: 36, color: textColor }} title={`${row} × ${col}: r=${v}`}>
+                              {row === col ? "1.00" : v.toFixed(2)}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="flex justify-center gap-4 mt-3 font-mono text-[9px] text-muted-foreground/60">
+                  <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm inline-block" style={{ backgroundColor: "rgba(16,185,129,0.7)" }} /> Strong positive</span>
+                  <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm inline-block" style={{ backgroundColor: "rgba(59,130,246,0.35)" }} /> Self (1.0)</span>
+                  <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm inline-block" style={{ backgroundColor: "rgba(239,68,68,0.7)" }} /> Negative</span>
+                </div>
+              </div>
+            </AnalyticsChartCard>
+          )}
+
+          {(!intelligence?.signalCoverage || intelligence.signalCoverage.length === 0) && !intelligenceModels?.calibrationHistory?.length && (
+            <AnalyticsChartCard>
+              <div className="py-12 text-center">
+                <Brain className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
+                <p className="font-mono text-sm text-muted-foreground/60">Model analytics loading…</p>
+                <p className="font-mono text-xs text-muted-foreground/40 mt-1">Calibration history and signal coverage will appear once scoring has run.</p>
+              </div>
+            </AnalyticsChartCard>
+          )}
         </div>
       )}
 

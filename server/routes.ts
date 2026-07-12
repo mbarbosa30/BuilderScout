@@ -2892,6 +2892,7 @@ export async function registerRoutes(
           const perf = tokenPerformanceMap.get(handle);
           const bqiData = builderBqiMap.get(b.id);
           return {
+            id: b.id,
             name: b.displayName,
             score: b.score!,
             hasToken,
@@ -2905,8 +2906,40 @@ export async function registerRoutes(
             builderQualityIndex: bqiData?.bqi ?? 0,
             archetype: bqiData?.archetype ?? "Emerging",
             predictiveScore: builderPredictiveMap.get(b.id) ?? 0,
+            codeScore: Math.round((bqiData?.dimensions?.code ?? 0) * 100),
+            socialScore: Math.round((bqiData?.dimensions?.social ?? 0) * 100),
+            onchainScore: Math.round((bqiData?.dimensions?.onchain ?? 0) * 100),
+            twitterLikeVelocity: sharedGetCredNumZero(b, "twitterLikeVelocity"),
+            twitterEngagementRate: sharedGetCredNumZero(b, "twitterEngagementRate"),
           };
         });
+
+      const SIGNAL_COVERAGE_FIELDS = [
+        { field: "githubTotalContributions", label: "GH Contributions" },
+        { field: "githubStars", label: "GH Stars" },
+        { field: "githubRepositories", label: "GH Repos" },
+        { field: "githubCryptoRepoCommits", label: "Crypto Commits" },
+        { field: "githubBaseEcoCommits", label: "Base Eco Commits" },
+        { field: "github30dContributions", label: "GH 30d Contribs" },
+        { field: "github7dContributions", label: "GH 7d Contribs" },
+        { field: "farcasterFollowers", label: "Farcaster Followers" },
+        { field: "farcasterCasts", label: "Farcaster Casts" },
+        { field: "twitterFollowers", label: "Twitter Followers" },
+        { field: "twitterLikeVelocity", label: "Twitter Velocity" },
+        { field: "onchainMainnetContractsDeployed", label: "Mainnet Contracts" },
+        { field: "onchainTotalContractTx", label: "Contract TXs" },
+        { field: "baseMainnetContractsDeployed", label: "Base Contracts" },
+        { field: "talentBuilderRewardsUsd", label: "Builder Rewards" },
+      ];
+      const signalCoverage = SIGNAL_COVERAGE_FIELDS.map(sf => {
+        const count = allBuilders.filter(b => sharedGetCredNumZero(b, sf.field) > 0).length;
+        return {
+          field: sf.field,
+          label: sf.label,
+          count,
+          percent: allBuilders.length > 0 ? Math.round((count / allBuilders.length) * 100) : 0,
+        };
+      }).sort((a, b) => b.percent - a.percent);
 
       const corrCredDefs: Array<{ label: string; credField: string }> = [
         { label: "GH Contribs", credField: "githubTotalContributions" },
@@ -3054,6 +3087,7 @@ export async function registerRoutes(
         correlationMatrix,
         correlationLabels,
         avgPredictiveScore,
+        signalCoverage,
       };
 
       intelligenceCache = { data: responseData, ts: Date.now() };
