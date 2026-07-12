@@ -687,7 +687,9 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
   let refreshed = 0;
   let failed = 0;
 
-  for (const builder of eligible) {
+  // Run 5 builders concurrently — ~5x faster than sequential.
+  const CONCURRENCY = 5;
+  const processBuilder = async (builder: typeof eligible[number]) => {
     try {
       const prevAnalyzedAt = (builder.traction as any)?.analyzedAt ? new Date((builder.traction as any).analyzedAt) : undefined;
       const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle, { sinceDate: prevAnalyzedAt });
@@ -719,9 +721,13 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
       log(`Force traction refresh failed for ${builder.displayName}: ${err instanceof Error ? err.message : String(err)}`, "builder-snapshots");
       failed++;
     }
+  };
+
+  for (let i = 0; i < eligible.length; i += CONCURRENCY) {
+    await Promise.all(eligible.slice(i, i + CONCURRENCY).map(processBuilder));
   }
 
-  log(`Force traction refresh complete: ${refreshed} refreshed, ${failed} failed, ${skipped} skipped of ${baseEligible.length} base-eligible (X/social skipped to avoid API costs)`, "builder-snapshots");
+  log(`Force traction refresh complete: ${refreshed} refreshed, ${failed} failed, ${skipped} skipped of ${baseEligible.length} base-eligible`, "builder-snapshots");
   return { refreshed, failed, eligible: eligible.length, skipped };
 }
 
