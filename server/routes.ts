@@ -481,6 +481,17 @@ export async function registerRoutes(
     });
   });
 
+  app.delete("/api/admin/traction-refresh", isAuthenticated, isAdmin, (_req, res) => {
+    if (!tractionRefreshState.running) {
+      return res.status(409).json({ error: "No traction refresh is running" });
+    }
+    import("./services/builder-snapshots").then(({ abortForceTractionRefresh }) => {
+      abortForceTractionRefresh();
+      tractionRefreshState = { running: false, startedAt: tractionRefreshState.startedAt, completedAt: new Date().toISOString(), result: null, error: "Stopped by user" };
+      res.json({ message: "Traction refresh stopped" });
+    });
+  });
+
   app.put("/api/config", isAuthenticated, isAdmin, async (req, res) => {
     const parsed = configUpdateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });

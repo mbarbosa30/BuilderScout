@@ -708,7 +708,7 @@ function TractionRefreshSection() {
     try {
       const res = await apiRequest("POST", "/api/admin/traction-refresh");
       if (res.status === 202) {
-        toast({ title: "Traction refresh started", description: "Fetching GitHub + X traction signals. Skips builders with fresh non-zero tweet data (< 7 days). Always re-runs builders with no data or zero tweets." });
+        toast({ title: "Traction refresh started", description: "Fetching GitHub traction signals. Skips builders analyzed within 30 days. X only fetched for builders with no X data yet." });
         queryClient.invalidateQueries({ queryKey: ["/api/admin/traction-refresh/status"] });
       } else if (res.status === 409) {
         toast({ title: "Already running", description: "A traction refresh is already in progress.", variant: "destructive" });
@@ -720,27 +720,39 @@ function TractionRefreshSection() {
     }
   }
 
+  async function handleStop() {
+    try {
+      const res = await apiRequest("DELETE", "/api/admin/traction-refresh");
+      if (res.ok) {
+        toast({ title: "Traction refresh stopped" });
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/traction-refresh/status"] });
+      }
+    } catch {
+      toast({ title: "Stop request failed", variant: "destructive" });
+    }
+  }
+
   return (
     <div id="config-traction-refresh" className="scroll-mt-20 space-y-4 pt-8">
       <div>
         <h3 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Traction Refresh</h3>
         <p className="text-sm text-muted-foreground mt-1">
-          Force-refresh GitHub and X traction signals for every builder immediately — bypasses the normal 7-day stale window. Refreshes commits, stars, PRs, forks, X velocity, engagement rate, and domain credentials for all builders with a GitHub handle and score ≥ 20.
+          Fetch GitHub traction signals for builders without recent data (30-day window). X data fetched only for builders with no X data yet — never overwrites existing data.
         </p>
       </div>
       <div className="border border-foreground/10 p-4 space-y-4">
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs font-mono">
           <div className="space-y-0.5">
             <div className="text-muted-foreground uppercase tracking-[0.1em]">Signals</div>
-            <div className="text-foreground">Commits · Stars · PRs · Forks · X velocity</div>
+            <div className="text-foreground">Commits · Stars · PRs · Forks · X (first-time)</div>
           </div>
           <div className="space-y-0.5">
             <div className="text-muted-foreground uppercase tracking-[0.1em]">Eligibility</div>
-            <div className="text-foreground">Has GitHub + score ≥ 20</div>
+            <div className="text-foreground">Has GitHub handle</div>
           </div>
           <div className="space-y-0.5">
             <div className="text-muted-foreground uppercase tracking-[0.1em]">Stale window</div>
-            <div className="text-foreground">Bypassed (force mode)</div>
+            <div className="text-foreground">30 days (incremental)</div>
           </div>
         </div>
 
@@ -752,21 +764,32 @@ function TractionRefreshSection() {
         )}
         {!running && completedAt && !error && (
           <div className="text-xs text-green-500 font-mono">
-            ✓ Completed at {new Date(completedAt).toLocaleTimeString()} — {result?.refreshed ?? 0} refreshed, {result?.failed ?? 0} failed, {result?.skipped ?? 0} skipped (fresh+non-zero) of {result?.eligible ?? 0} to refresh
+            ✓ Completed at {new Date(completedAt).toLocaleTimeString()} — {result?.refreshed ?? 0} refreshed, {result?.failed ?? 0} failed, {result?.skipped ?? 0} skipped of {result?.eligible ?? 0} eligible
           </div>
         )}
         {!running && error && (
           <div className="text-xs text-destructive font-mono">✗ {error}</div>
         )}
 
-        <button
-          onClick={handleRun}
-          disabled={running || isLoading}
-          className="h-9 px-4 font-mono text-[10px] uppercase tracking-[0.1em] border border-foreground/20 hover:border-primary hover:text-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          data-testid="button-traction-refresh-run"
-        >
-          {running ? <><Loader2 className="h-3 w-3 animate-spin inline mr-2" />Running…</> : "Force Traction Refresh Now"}
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={handleRun}
+            disabled={running || isLoading}
+            className="h-9 px-4 font-mono text-[10px] uppercase tracking-[0.1em] border border-foreground/20 hover:border-primary hover:text-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            data-testid="button-traction-refresh-run"
+          >
+            {running ? <><Loader2 className="h-3 w-3 animate-spin inline mr-2" />Running…</> : "Force Traction Refresh Now"}
+          </button>
+          {running && (
+            <button
+              onClick={handleStop}
+              className="h-9 px-4 font-mono text-[10px] uppercase tracking-[0.1em] border border-destructive/50 text-destructive hover:border-destructive transition-colors"
+              data-testid="button-traction-refresh-stop"
+            >
+              Stop
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -665,7 +665,11 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
   return { total: buildersToCapture.length, captured, unchanged };
 }
 
+let forceTractionRefreshAborted = false;
+export function abortForceTractionRefresh() { forceTractionRefreshAborted = true; }
+
 export async function runForceTractionRefresh(): Promise<{ refreshed: number; failed: number; eligible: number; skipped: number }> {
+  forceTractionRefreshAborted = false;
   const allBuilders = await getAllBuildersPaginated();
 
   // Fetch market stats to know who has SCOUT locked
@@ -749,6 +753,10 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
   };
 
   for (let i = 0; i < prioritized.length; i += CONCURRENCY) {
+    if (forceTractionRefreshAborted) {
+      log(`Force traction refresh aborted after ${refreshed} builders`, "builder-snapshots");
+      break;
+    }
     await Promise.all(prioritized.slice(i, i + CONCURRENCY).map(processBuilder));
   }
 
