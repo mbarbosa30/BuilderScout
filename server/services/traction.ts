@@ -431,32 +431,40 @@ async function analyzeSocialBuzz(repos: GithubRepo[], githubHandle: string, twit
 
   if (!twitterHandle) return null;
 
-  // 1 API call per builder — user profile lookup, no tweet reads.
   const cleanHandle = twitterHandle.replace(/^@/, "");
-  const metrics = await fetchXUserMetrics(bearerToken, cleanHandle);
-  if (!metrics) return null;
-  if (metrics.rateLimited) {
+
+  // Call 1: user profile — tweet_count (lifetime) + followers. Zero tweet reads.
+  const profile = await fetchXUserMetrics(bearerToken, cleanHandle);
+  if (!profile) return null;
+  if (profile.rateLimited) {
     console.log(`[Traction] X API rate limited for @${cleanHandle}`);
     return null;
   }
 
-  // tweetCount capped at 200 so lifetime-active tweeters don't dominate scoring thresholds.
-  // engagementScore = followers as reach proxy (thresholds: >500 High, >50 Medium, >0 Low).
-  const tweetCount = Math.min(metrics.tweetCount, 200);
-  const engagementScore = metrics.followersCount;
+  // Call 2: last 10 tweets — real likes/retweets for velocity/momentum. 10 tweet reads.
+  const seenIds = new Set<string>();
+  const recentResult = await fetchTweetSearch(bearerToken, `from:${cleanHandle}`, seenIds, 10);
 
-  console.log(`[Traction] X profile @${cleanHandle}: ${metrics.tweetCount} tweets, ${metrics.followersCount} followers`);
+  const totalLikes = recentResult.likes;
+  const totalRetweets = recentResult.retweets;
+  const totalReplies = recentResult.replies;
+  const engagementScore = totalLikes + (totalRetweets * 3) + (totalReplies * 2);
+
+  // tweetCount from lifetime profile (presence signal), capped so mega-tweeters don't dominate.
+  const tweetCount = Math.min(profile.tweetCount, 200);
+
+  console.log(`[Traction] X @${cleanHandle}: ${profile.tweetCount} lifetime tweets, ${profile.followersCount} followers | recent 10: ${totalLikes} likes ${totalRetweets} RTs`);
 
   return {
     tweetCount,
-    totalLikes: 0,
-    totalRetweets: 0,
-    totalReplies: 0,
+    totalLikes,
+    totalRetweets,
+    totalReplies,
     engagementScore,
-    ownTweets: tweetCount,
+    ownTweets: recentResult.newCount,
     mentionTweets: 0,
     projectTweets: 0,
-    projectUrlsSearched: 1,
+    projectUrlsSearched: 2,
   };
 }
 
