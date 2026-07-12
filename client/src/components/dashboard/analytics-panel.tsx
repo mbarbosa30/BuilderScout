@@ -107,6 +107,7 @@ interface AnalyticsIntelligenceData {
   avgScore: number;
   avgBqi: number;
   archetypeDistribution: Array<{ name: string; count: number; percent: number; color: string }>;
+  domainDistribution?: Array<{ name: string; count: number; percent: number; color: string }>;
   archetypeRadar: Array<{ archetype: string; code: number; social: number; onchain: number; verification: number; color: string }>;
   credentialDepth: Array<{
     credential: string;
@@ -558,7 +559,7 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
           {intelligence?.archetypeDistribution && intelligence.archetypeDistribution.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <AnalyticsChartCard>
-                <AnalyticsChartLabel text="Builder Archetype Distribution" />
+                <AnalyticsChartLabel text="Builder Archetype Distribution (shape)" />
                 <div className="h-72" data-testid="chart-archetype-pie">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
@@ -582,7 +583,32 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
                 </div>
               </AnalyticsChartCard>
 
-              {intelligence.archetypeRadar.length > 0 && (
+              {intelligence.domainDistribution && intelligence.domainDistribution.length > 0 ? (
+                <AnalyticsChartCard>
+                  <AnalyticsChartLabel text="Builder Domain Distribution" />
+                  <div className="h-72" data-testid="chart-domain-pie">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie data={intelligence.domainDistribution} dataKey="count" nameKey="name" cx="50%" cy="50%" innerRadius={45} outerRadius={85} paddingAngle={2} label={({ name, count, percent }) => `${name} (${count}) ${(percent * 100).toFixed(0)}%`} labelLine={true} fontSize={10}>
+                          {intelligence.domainDistribution.map((entry, i) => (
+                            <Cell key={i} fill={entry.color} stroke="var(--color-background)" strokeWidth={2} />
+                          ))}
+                        </Pie>
+                        <Tooltip content={({ active, payload }) => {
+                          if (!active || !payload?.length) return null;
+                          const d = payload[0]?.payload as NonNullable<typeof intelligence.domainDistribution>[0];
+                          return (
+                            <div className="bg-background/95 border border-foreground/10 p-3 text-xs font-mono shadow-lg backdrop-blur-sm">
+                              <p className="font-medium text-sm">{d?.name}</p>
+                              <p className="text-muted-foreground">{d?.count} builders ({d?.percent.toFixed(1)}%)</p>
+                            </div>
+                          );
+                        }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                </AnalyticsChartCard>
+              ) : intelligence.archetypeRadar.length > 0 && (
                 <AnalyticsChartCard>
                   <AnalyticsChartLabel text="Archetype Profiles — avg dimension scores" />
                   <div className="h-64" data-testid="chart-archetype-radar">

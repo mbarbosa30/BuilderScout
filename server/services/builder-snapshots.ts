@@ -347,13 +347,16 @@ async function refreshTractionBatch(allBuilders: Builder[], force = false): Prom
       // Persist domain credentials derived from traction analysis
       if (result.domainCredentials) {
         try {
-          let serialLauncherCount = 0;
+          let matchedWinners: typeof allWinners = [];
           if (builder.builderCode) {
-            serialLauncherCount = allWinners.filter(w => w.builderCode === builder.builderCode).length;
+            matchedWinners = allWinners.filter(w => w.builderCode === builder.builderCode);
           } else if (builder.twitterHandle) {
             const handle = builder.twitterHandle.replace(/^@/, "").toLowerCase();
-            serialLauncherCount = allWinners.filter(w => w.author.replace(/^@/, "").toLowerCase() === handle).length;
+            matchedWinners = allWinners.filter(w => w.author.replace(/^@/, "").toLowerCase() === handle);
           }
+          // Count distinct tokens (by tokenAddress, falling back to ticker)
+          const distinctTokens = new Set(matchedWinners.map(w => w.tokenAddress ?? w.ticker));
+          const serialLauncherCount = distinctTokens.size;
           const rawDomainTag = (result.domainCredentials as Record<string, unknown>).githubDomainTag as string | null ?? null;
           const finalDomainTag = rawDomainTag ?? (serialLauncherCount >= 2 ? "Serial Launcher" : null);
           await storage.patchBuilderCredentials(builder.id, {

@@ -135,9 +135,14 @@ function computeSustainedActivityProxy(
   }
 
   const normalizedSnapCount = Math.min(1, snapCount / 10);
-  // Multiplicative form: requires BOTH sustained volume AND positive growth to score high.
-  // A builder with many snapshots but zero growth, or strong growth but no history, scores low.
-  return normalizedSnapCount * growthScore;
+  // Snapshot growth proxy: requires BOTH sustained volume AND positive growth to score high.
+  const snapshotProxy = normalizedSnapCount * growthScore;
+
+  // Domain expertise signal: credential-based, available even without snapshot history.
+  // Blended at 20% weight so builders with strong domain focus get credit even before snapshots accumulate.
+  const domainSignal = Math.min(1, getCredNumZero(builder, "githubDomainScore") / 100);
+
+  return 0.8 * snapshotProxy + 0.2 * domainSignal;
 }
 
 function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Record<string, number> {
