@@ -1,4 +1,6 @@
 import type { Builder, BuilderSnapshot, ModelCalibration } from "@shared/schema";
+import { builderMarketStats } from "@shared/schema";
+import { db } from "../db";
 import { storage } from "../storage";
 import { log } from "../index";
 import {
@@ -73,6 +75,28 @@ function pearson(x: number[], y: number[]): number {
   const denom = Math.sqrt((n * sx2 - sx * sx) * (n * sy2 - sy * sy));
   if (denom === 0) return 0;
   return (n * sxy - sx * sy) / denom;
+}
+
+/**
+ * Weighted Pearson correlation. Builders with more SCOUT locked count more.
+ * Falls back to unweighted if all weights are equal (no SCOUT locked anywhere).
+ */
+function weightedPearson(x: number[], y: number[], w: number[]): number {
+  const n = x.length;
+  if (n < 3) return 0;
+  const sw = w.reduce((s, v) => s + v, 0);
+  if (sw === 0) return pearson(x, y);
+  const mx = w.reduce((s, v, i) => s + v * x[i], 0) / sw;
+  const my = w.reduce((s, v, i) => s + v * y[i], 0) / sw;
+  let cov = 0, vx = 0, vy = 0;
+  for (let i = 0; i < n; i++) {
+    cov += w[i] * (x[i] - mx) * (y[i] - my);
+    vx  += w[i] * (x[i] - mx) ** 2;
+    vy  += w[i] * (y[i] - my) ** 2;
+  }
+  const denom = Math.sqrt(vx * vy);
+  if (denom === 0) return 0;
+  return cov / denom;
 }
 
 function normalizeWeightsTo100(raw: Record<string, number>): Record<string, number> {
@@ -275,6 +299,16 @@ export async function runModelCalibration(force = false): Promise<CalibrationRec
 
   const pop = buildPopulationArrays(allBuilders);
 
+  // Fetch SCOUT locked per builder — more locked = higher training weight.
+  // Weight = 1 + log(1 + scoutLocked/1000) so unparticipated builders still count
+  // at weight 1, and committed builders scale up smoothly without one whale dominating.
+  const allMarketStats = await db.select({ builderId: builderMarketStats.builderId, totalScoutLocked: builderMarketStats.totalScoutLocked }).from(builderMarketStats);
+  const scoutLockedMap = new Map(allMarketStats.map(s => [s.builderId, s.totalScoutLocked ?? 0]));
+  const trainingWeights = allBuilders.map(b => {
+    const locked = scoutLockedMap.get(b.id) ?? 0;
+    return 1 + Math.log1p(locked / 1000);
+  });
+
   const activityProxies = allBuilders.map(b =>
     computeSustainedActivityProxy(b, snapshotsByBuilder.get(b.id) || [], pop)
   );
@@ -293,7 +327,7 @@ export async function runModelCalibration(force = false): Promise<CalibrationRec
 
   const bqiCorrs: Record<string, number> = {};
   for (const [dim, vec] of Object.entries(bqiDimVectors)) {
-    bqiCorrs[dim] = pearson(vec, activityProxies);
+    bqiCorrs[dim] = weightedPearson(vec, activityProxies, trainingWeights);
   }
 
   const rawBqiWeights = normalizeWeightsTo100(
@@ -407,7 +441,7 @@ export async function runModelCalibration(force = false): Promise<CalibrationRec
 
   const radarCorrs: Record<string, number> = {};
   for (const [comp, vec] of Object.entries(radarVectors)) {
-    radarCorrs[comp] = pearson(vec, activityProxies);
+    radarCorrs[comp] = weightedPearson(vec, activityProxies, trainingWeights);
   }
 
   const rawRadarWeights = normalizeWeightsTo100(

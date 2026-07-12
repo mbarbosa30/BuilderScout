@@ -688,7 +688,9 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
   //   Tier 1: builders with SCOUT locked in conviction market (most committed community)
   //   Tier 2: signed-up builders (walletVerified = true)
   //   Tier 3: top 50 by score (everyone else — cap at 50)
-  const tier1 = eligible.filter(b => lockedBuilderIds.has(b.id)).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  const lockedAmountMap = new Map(allMarketStats.filter(s => (s.totalScoutLocked ?? 0) > 0).map(s => [s.builderId, s.totalScoutLocked ?? 0]));
+  // Tier 1: sort by SCOUT locked descending — most committed community first
+  const tier1 = eligible.filter(b => lockedBuilderIds.has(b.id)).sort((a, b) => (lockedAmountMap.get(b.id) ?? 0) - (lockedAmountMap.get(a.id) ?? 0));
   const tier1Ids = new Set(tier1.map(b => b.id));
   const tier2 = eligible.filter(b => !tier1Ids.has(b.id) && b.walletVerified).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
   const tier2Ids = new Set([...tier1Ids, ...tier2.map(b => b.id)]);
