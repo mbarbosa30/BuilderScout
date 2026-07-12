@@ -16,10 +16,11 @@ import * as poolPositions from "./services/pool-positions";
 import { fetchProjectMetadata } from "./services/url-metadata";
 import { POOL_WALLET_ADDRESS } from "./config/onchain";
 import {
-  computeBqi, buildPopulationArrays, buildPredictivePopulation,
+  buildPopulationArrays, buildPredictivePopulation,
   computePredictiveScore, computeLiftMap, percentileRank,
   getCredNumZero, normalizeHandle,
 } from "./services/scoring";
+import { computeBqiCalibrated } from "./services/calibrated-scoring";
 
 const projectStatusEnum = z.enum(["draft", "launched", "live"]);
 const normalizeOptionalUrl = z.preprocess((v) => {
@@ -985,7 +986,7 @@ function registerBuilderRoutes(app: Express) {
 
       const allBuilders = await db.select().from(builders);
       const pop = buildPopulationArrays(allBuilders);
-      const bqiResult = computeBqi(builder, pop);
+      const bqiResult = await computeBqiCalibrated(builder, pop);
 
       const credPercentiles: Record<string, number> = {
         contributions: Math.round(percentileRank(pop.ghContribs, getCredNumZero(builder, "githubTotalContributions")) * 100),

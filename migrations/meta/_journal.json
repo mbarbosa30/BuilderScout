@@ -64,6 +64,13 @@
       "when": 1778169600000,
       "tag": "0008_schema_integrity",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1752278400000,
+      "tag": "0009_model_calibration",
+      "breakpoints": true
     }
   ]
 }
