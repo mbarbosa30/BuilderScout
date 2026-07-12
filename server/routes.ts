@@ -434,6 +434,29 @@ export async function registerRoutes(
     });
   });
 
+  let xRefreshState: { running: boolean; startedAt: string | null; completedAt: string | null; result: Record<string, unknown> | null; error: string | null } =
+    { running: false, startedAt: null, completedAt: null, result: null, error: null };
+
+  app.get("/api/admin/x-refresh/status", isAuthenticated, isAdmin, (_req, res) => {
+    res.json(xRefreshState);
+  });
+
+  app.post("/api/admin/x-refresh", isAuthenticated, isAdmin, (_req, res) => {
+    if (xRefreshState.running) {
+      return res.status(409).json({ error: "X refresh already running" });
+    }
+    xRefreshState = { running: true, startedAt: new Date().toISOString(), completedAt: null, result: null, error: null };
+    res.status(202).json({ message: "X refresh started" });
+
+    import("./services/builder-snapshots").then(({ runXFollowerRefresh }) => {
+      return runXFollowerRefresh();
+    }).then((result) => {
+      xRefreshState = { running: false, startedAt: xRefreshState.startedAt, completedAt: new Date().toISOString(), result: result as unknown as Record<string, unknown>, error: null };
+    }).catch((err) => {
+      xRefreshState = { running: false, startedAt: xRefreshState.startedAt, completedAt: new Date().toISOString(), result: null, error: err instanceof Error ? err.message : String(err) };
+    });
+  });
+
   app.put("/api/config", isAuthenticated, isAdmin, async (req, res) => {
     const parsed = configUpdateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });

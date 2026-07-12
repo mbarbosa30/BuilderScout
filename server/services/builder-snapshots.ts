@@ -225,6 +225,12 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
   if (updated === 0 && failed > 0) {
     throw new Error(`X follower refresh failed for all ${failed} eligible builders`);
   }
+  return { updated, failed, eligible: eligible.length };
+}
+
+export async function runXFollowerRefresh(): Promise<{ updated: number; failed: number; eligible: number }> {
+  const allBuilders = await fetchAllBuilders();
+  return refreshXFollowers(allBuilders);
 }
 
 async function refreshScoresBatch(allBuilders: Builder[], force = false): Promise<void> {

@@ -120,6 +120,7 @@ export function ConfigPanel({ configData, updateConfig, isAdmin }: ConfigPanelPr
     { id: "pools", label: "Pools" },
   ];
   if (isAdmin) configSections.push({ id: "fees", label: "Fees" });
+  if (isAdmin) configSections.push({ id: "x-refresh", label: "X Refresh" });
   if (isAdmin) configSections.push({ id: "bootstrap", label: "Bootstrap" });
   if (isAdmin) configSections.push({ id: "users", label: "Users" });
 
@@ -387,6 +388,8 @@ export function ConfigPanel({ configData, updateConfig, isAdmin }: ConfigPanelPr
 
         {isAdmin && <FeeDistributionSection />}
 
+        {isAdmin && <XRefreshSection />}
+
         {isAdmin && <BootstrapSection />}
 
         {isAdmin && <SystemHealthSection />}
@@ -596,6 +599,89 @@ function BankrSignalsSection() {
             View Dashboard <ExternalLink className="h-3 w-3" />
           </a>
         </p>
+      </div>
+    </div>
+  );
+}
+
+function XRefreshSection() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: status, isLoading } = useQuery({
+    queryKey: ["/api/admin/x-refresh/status"],
+    queryFn: () => apiRequest("GET", "/api/admin/x-refresh/status").then(r => r.json()),
+    refetchInterval: (q) => q.state.data?.running ? 3000 : false,
+  });
+
+  const running = status?.running ?? false;
+  const completedAt = status?.completedAt;
+  const result = status?.result;
+  const error = status?.error;
+
+  async function handleRun() {
+    try {
+      const res = await apiRequest("POST", "/api/admin/x-refresh");
+      if (res.status === 202) {
+        toast({ title: "X refresh started", description: "Fetching engagement signals for all builders with a Twitter handle. Rate-limited to ~150 builders per 15 min window." });
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/x-refresh/status"] });
+      } else if (res.status === 409) {
+        toast({ title: "Already running", description: "An X refresh is already in progress.", variant: "destructive" });
+      } else {
+        toast({ title: "Failed to start", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Request failed", variant: "destructive" });
+    }
+  }
+
+  return (
+    <div id="config-x-refresh" className="scroll-mt-20 space-y-4 pt-8">
+      <div>
+        <h3 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">X / Twitter Refresh</h3>
+        <p className="text-sm text-muted-foreground mt-1">
+          Manually trigger the X engagement signal refresh — fetches like velocity, engagement rate, posting cadence, and momentum for all builders with a Twitter handle that are more than 3 days stale. Runs automatically once per day.
+        </p>
+      </div>
+      <div className="border border-foreground/10 p-4 space-y-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs font-mono">
+          <div className="space-y-0.5">
+            <div className="text-muted-foreground uppercase tracking-[0.1em]">Signals</div>
+            <div className="text-foreground">Velocity · Engagement · Cadence · Momentum</div>
+          </div>
+          <div className="space-y-0.5">
+            <div className="text-muted-foreground uppercase tracking-[0.1em]">Rate limit</div>
+            <div className="text-foreground">~150 builders / 15 min</div>
+          </div>
+          <div className="space-y-0.5">
+            <div className="text-muted-foreground uppercase tracking-[0.1em]">Staleness</div>
+            <div className="text-foreground">3-day window</div>
+          </div>
+        </div>
+
+        {running && (
+          <div className="flex items-center gap-2 text-xs text-amber-500 font-mono">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Running since {status?.startedAt ? new Date(status.startedAt).toLocaleTimeString() : "…"}
+          </div>
+        )}
+        {!running && completedAt && !error && (
+          <div className="text-xs text-green-500 font-mono">
+            ✓ Completed at {new Date(completedAt).toLocaleTimeString()} — {result?.updated ?? 0} updated, {result?.failed ?? 0} failed of {result?.eligible ?? 0} eligible
+          </div>
+        )}
+        {!running && error && (
+          <div className="text-xs text-destructive font-mono">✗ {error}</div>
+        )}
+
+        <button
+          onClick={handleRun}
+          disabled={running || isLoading}
+          className="h-9 px-4 font-mono text-[10px] uppercase tracking-[0.1em] border border-foreground/20 hover:border-primary hover:text-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          data-testid="button-x-refresh-run"
+        >
+          {running ? <><Loader2 className="h-3 w-3 animate-spin inline mr-2" />Running…</> : "Run X Refresh Now"}
+        </button>
       </div>
     </div>
   );
