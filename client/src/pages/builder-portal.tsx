@@ -3909,6 +3909,25 @@ export default function BuilderPortal() {
                     </div>
                   </section>
 
+                  <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-account">
+                    <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
+                      <User className="h-4 w-4" /> Account
+                    </h2>
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <p className="text-sm font-medium">Sign Out</p>
+                        <p className="text-xs text-muted-foreground">Disconnect your wallet session from BuilderScout</p>
+                      </div>
+                      <button
+                        onClick={() => logout()}
+                        className="font-mono text-[10px] uppercase tracking-[0.1em] border border-foreground/20 hover:border-destructive hover:text-destructive px-3 py-1.5 transition-colors"
+                        data-testid="button-logout"
+                      >
+                        Sign Out
+                      </button>
+                    </div>
+                  </section>
+
                   <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-how-it-works">
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
                       <BookOpen className="h-4 w-4" /> How It Works
