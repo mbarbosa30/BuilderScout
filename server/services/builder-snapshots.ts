@@ -1,5 +1,6 @@
 import { storage } from "../storage";
 import { db } from "../db";
+import { sql } from "drizzle-orm";
 import { log } from "../index";
 import { createHash } from "crypto";
 import type { Builder, InsertBuilderSnapshot } from "@shared/schema";
