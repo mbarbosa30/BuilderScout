@@ -320,18 +320,18 @@ async function refreshTractionBatch(allBuilders: Builder[], force = false): Prom
     return;
   }
 
-  eligible.sort((a, b) => {
-    const ta = (a.traction as Record<string, unknown> | null);
-    const tb = (b.traction as Record<string, unknown> | null);
-    const tsA = ta?.analyzedAt ? new Date(ta.analyzedAt as string).getTime() : null;
-    const tsB = tb?.analyzedAt ? new Date(tb.analyzedAt as string).getTime() : null;
-    const keyA = smartSortKey(a, !!ta, tsA);
-    const keyB = smartSortKey(b, !!tb, tsB);
-    return keyA - keyB;
-  });
+  // Same priority tiers as force refresh: SCOUT locked first (by amount), signed-up second, top 50 rest.
+  const allMarketStatsDailyTraction = await db.select({ builderId: builderMarketStats.builderId, totalScoutLocked: builderMarketStats.totalScoutLocked }).from(builderMarketStats);
+  const lockedAmountMapDailyTraction = new Map(allMarketStatsDailyTraction.map(s => [s.builderId, s.totalScoutLocked ?? 0]));
+  const tier1 = eligible.filter(b => (lockedAmountMapDailyTraction.get(b.id) ?? 0) > 0).sort((a, b) => (lockedAmountMapDailyTraction.get(b.id) ?? 0) - (lockedAmountMapDailyTraction.get(a.id) ?? 0));
+  const tier1Ids = new Set(tier1.map(b => b.id));
+  const tier2 = eligible.filter(b => !tier1Ids.has(b.id) && b.walletVerified).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  const tier2Ids = new Set([...tier1Ids, ...tier2.map(b => b.id)]);
+  const tier3 = eligible.filter(b => !tier2Ids.has(b.id)).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  const prioritized = [...tier1, ...tier2, ...tier3];
 
-  const batch = eligible.slice(0, TRACTION_BATCH_SIZE);
-  log(`Traction refresh: running for ${batch.length} builders (${eligible.length} eligible, batch=${TRACTION_BATCH_SIZE})`, "builder-snapshots");
+  const batch = prioritized.slice(0, TRACTION_BATCH_SIZE);
+  log(`Traction refresh: running for ${batch.length} builders (${eligible.length} eligible, batch=${TRACTION_BATCH_SIZE}, tier1=${tier1.length} tier2=${tier2.length} tier3=${tier3.length})`, "builder-snapshots");
 
   let refreshed = 0;
   let failed = 0;
