@@ -668,19 +668,13 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
   // Base eligibility: must have a GitHub handle
   const baseEligible = allBuilders.filter(b => !!b.githubHandle);
 
-  // Smart filter: skip builders that already have fresh, non-zero tweet data.
-  // Always refresh:  (a) never analyzed, (b) socialBuzz.tweetCount === 0 (bad/zero data).
-  // Also refresh:    (c) stale (last analyzed > TRACTION_STALE_DAYS ago) even if tweets > 0.
-  // Skip:            (d) fresh (within TRACTION_STALE_DAYS) AND tweetCount > 0.
+  // Skip builders analyzed within the stale window — no wasted API calls regardless of X status.
   const staleCutoff = new Date(Date.now() - TRACTION_STALE_DAYS * 24 * 60 * 60 * 1000);
   const eligible = baseEligible.filter(b => {
     const tr = b.traction as Record<string, unknown> | null;
-    if (!tr) return true; // (a) never analyzed
-    const tweetCount = ((tr.socialBuzz as Record<string, unknown> | null)?.tweetCount as number) ?? 0;
-    if (tweetCount === 0) return true; // (b) zero tweet data — likely from a failed X refresh
+    if (!tr) return true; // never analyzed
     const analyzedAt = tr.analyzedAt ? new Date(tr.analyzedAt as string) : null;
-    if (!analyzedAt || analyzedAt < staleCutoff) return true; // (c) stale
-    return false; // (d) fresh + non-zero → skip
+    return !analyzedAt || analyzedAt < staleCutoff;
   });
   const skipped = baseEligible.length - eligible.length;
 
