@@ -42,26 +42,19 @@ export async function startScouting() {
   }
 
   isRunning = true;
-  log("Scouting service started", "scout");
+  log("Scouting service started (single run — no recurring interval)", "scout");
 
   await storage.createHistoryLog({
     action: "Scouting started",
-    reason: "Automated X/Twitter monitoring activated.",
+    reason: "Manual X/Twitter scan triggered.",
   });
 
   await runScanCycle();
 
-  const allConfig = await storage.getConfig();
-  const freqConfig = allConfig.find(c => c.key === "scoutFrequency");
-  const intervalMs = parseFrequency(freqConfig?.value || "6h");
-
-  scoutInterval = setInterval(async () => {
-    if (!scanInProgress) {
-      await runScanCycle();
-    }
-  }, intervalMs);
-
-  log(`Scouting interval set to ${intervalMs / 1000}s`, "scout");
+  // Single run only — stop after one cycle. No recurring interval.
+  // Press the button again to run another scan.
+  isRunning = false;
+  log("Scouting scan complete — stopped. Press Start to run again.", "scout");
 }
 
 export async function stopScouting() {

@@ -150,31 +150,27 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
     return;
   }
 
-  // Refresh builders with a Twitter handle using a staleness check + hard batch cap.
-  // Cap prevents runaway X API spend on every boot/deploy.
-  const X_STALE_DAYS = 7;
+  // First-time-only: only fetch builders who have NO X follower data yet.
+  // Never overwrite existing data — you already paid for it.
   const X_BATCH_CAP = 100;
-  const xStaleCutoff = new Date(Date.now() - X_STALE_DAYS * 24 * 60 * 60 * 1000);
-  const stale = allBuilders.filter(b => {
+  const noData = allBuilders.filter(b => {
     if (!b.twitterHandle) return false;
     const creds = b.credentials as Record<string, unknown> | null;
-    const lastUpdated = creds?.twitterFollowersUpdatedAt as string | undefined;
-    if (!lastUpdated) return true;
-    return new Date(lastUpdated) < xStaleCutoff;
+    return !creds?.twitterFollowers; // skip if any follower data already exists
   });
   // Priority: SCOUT locked first, then walletVerified, then by score desc
   const lockedIds = new Set((await db.select({ builderId: builderMarketStats.builderId }).from(builderMarketStats).where(sql`total_scout_locked > 0`)).map(r => r.builderId));
-  const eligible = stale.sort((a, b) => {
+  const eligible = noData.sort((a, b) => {
     const aLocked = lockedIds.has(a.id) ? 2 : a.walletVerified ? 1 : 0;
     const bLocked = lockedIds.has(b.id) ? 2 : b.walletVerified ? 1 : 0;
     if (bLocked !== aLocked) return bLocked - aLocked;
     return (b.score ?? 0) - (a.score ?? 0);
   }).slice(0, X_BATCH_CAP);
   if (eligible.length === 0) {
-    log("X follower refresh: all builders are fresh", "builder-snapshots");
+    log("X follower refresh: all builders already have X data — nothing to fetch", "builder-snapshots");
     return;
   }
-  log(`X follower refresh: processing ${eligible.length} of ${stale.length} stale builders (cap=${X_BATCH_CAP}, stale>${X_STALE_DAYS}d)`, "builder-snapshots");
+  log(`X follower refresh: fetching ${eligible.length} builders with no X data yet (${noData.length} total missing, cap=${X_BATCH_CAP})`, "builder-snapshots");
   let updated = 0;
   let failed = 0;
 
@@ -718,7 +714,9 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
   const processBuilder = async (builder: typeof prioritized[number]) => {
     try {
       const prevAnalyzedAt = (builder.traction as any)?.analyzedAt ? new Date((builder.traction as any).analyzedAt) : undefined;
-      const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle, { sinceDate: prevAnalyzedAt });
+      // Skip X if builder already has social buzz data — never overwrite paid X data.
+      const hasSocialBuzz = !!(builder.traction as any)?.socialBuzz;
+      const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle, { sinceDate: prevAnalyzedAt, skipSocialBuzz: hasSocialBuzz });
       await storage.updateBuilderTraction(builder.id, result);
       builder.traction = result as any;
 
