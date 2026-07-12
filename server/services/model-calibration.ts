@@ -193,11 +193,11 @@ function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Rec
   return { code: codeScore, social: socialScore, onchain: onchainScore, verification: verifyScore, ecosystem: ecosystemScore };
 }
 
-export async function runModelCalibration(): Promise<CalibrationRecord> {
-  log("Model calibration: starting...", "model-calibration");
+export async function runModelCalibration(force = false): Promise<CalibrationRecord> {
+  log(`Model calibration: starting${force ? " (forced)" : ""}...`, "model-calibration");
 
   const latest = await storage.getLatestCalibration();
-  if (latest) {
+  if (latest && !force) {
     const ageMs = Date.now() - new Date(latest.runAt).getTime();
     if (ageMs < CALIBRATION_STALE_DAYS * 24 * 60 * 60 * 1000) {
       log(`Model calibration: skipped — last run was ${Math.round(ageMs / (1000 * 60 * 60 * 24))}d ago (threshold: ${CALIBRATION_STALE_DAYS}d)`, "model-calibration");

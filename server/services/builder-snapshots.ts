@@ -197,14 +197,14 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
   }
 }
 
-async function refreshScoresBatch(allBuilders: Builder[]): Promise<void> {
+async function refreshScoresBatch(allBuilders: Builder[], force = false): Promise<void> {
   if (!isTalentConfigured()) {
     log("Score refresh skipped — TALENT_API_KEY not configured", "builder-snapshots");
     markDisabled("score-refresh", "TALENT_API_KEY missing");
     return;
   }
 
-  const staleCutoff = new Date(Date.now() - SCORE_REFRESH_STALE_DAYS * 24 * 60 * 60 * 1000);
+  const staleCutoff = force ? new Date(0) : new Date(Date.now() - SCORE_REFRESH_STALE_DAYS * 24 * 60 * 60 * 1000);
 
   const eligible = allBuilders.filter(b =>
     b.talentId &&
@@ -265,8 +265,8 @@ async function refreshScoresBatch(allBuilders: Builder[]): Promise<void> {
   }
 }
 
-async function refreshTractionBatch(allBuilders: Builder[]): Promise<void> {
-  const staleCutoff = new Date(Date.now() - TRACTION_STALE_DAYS * 24 * 60 * 60 * 1000);
+async function refreshTractionBatch(allBuilders: Builder[], force = false): Promise<void> {
+  const staleCutoff = force ? new Date(0) : new Date(Date.now() - TRACTION_STALE_DAYS * 24 * 60 * 60 * 1000);
 
   const eligible = allBuilders.filter(b => {
     if (!b.githubHandle) return false;
@@ -340,8 +340,8 @@ async function fetchFarcasterUser(username: string): Promise<{ username: string;
   };
 }
 
-async function refreshFarcasterBatch(allBuilders: Builder[]): Promise<void> {
-  const staleCutoff = new Date(Date.now() - FARCASTER_STALE_DAYS * 24 * 60 * 60 * 1000);
+async function refreshFarcasterBatch(allBuilders: Builder[], force = false): Promise<void> {
+  const staleCutoff = force ? new Date(0) : new Date(Date.now() - FARCASTER_STALE_DAYS * 24 * 60 * 60 * 1000);
 
   const eligible = allBuilders.filter(b => {
     const creds = b.credentials as Record<string, unknown> | null;
@@ -447,13 +447,13 @@ function ethBalanceBucket(eth: number): string {
   return "high";
 }
 
-async function refreshOnchainBatch(allBuilders: Builder[]): Promise<void> {
+async function refreshOnchainBatch(allBuilders: Builder[], force = false): Promise<void> {
   if (!process.env.ALCHEMY_API_KEY) {
     markDisabled("onchain-enrichment", "ALCHEMY_API_KEY missing");
     return;
   }
 
-  const staleCutoff = new Date(Date.now() - ONCHAIN_STALE_DAYS * 24 * 60 * 60 * 1000);
+  const staleCutoff = force ? new Date(0) : new Date(Date.now() - ONCHAIN_STALE_DAYS * 24 * 60 * 60 * 1000);
 
   const eligible = allBuilders.filter(b => {
     if (!b.mainWallet) return false;
@@ -588,6 +588,34 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
   await runWithTracking("score-computation", () => computeAndPersistAllScores(allBuilders));
 
   return { total: buildersToCapture.length, captured, unchanged };
+}
+
+export async function runBootstrapCycle(): Promise<{ scores: number; traction: number; farcaster: number; onchain: number; calibrated: boolean }> {
+  log("Bootstrap cycle: starting forced full data refresh + calibration", "builder-snapshots");
+  const allBuilders = await getAllBuildersPaginated();
+
+  await runWithTracking("x-follower-refresh", () => refreshXFollowers(allBuilders));
+  await runWithTracking("score-refresh", () => refreshScoresBatch(allBuilders, true));
+  await runWithTracking("traction-refresh", () => refreshTractionBatch(allBuilders, true));
+  await runWithTracking("farcaster-enrichment", () => refreshFarcasterBatch(allBuilders, true));
+  await runWithTracking("onchain-enrichment", () => refreshOnchainBatch(allBuilders, true));
+
+  const { runModelCalibration, invalidateCalibrationCache } = await import("./model-calibration");
+  await runModelCalibration(true);
+  invalidateCalibrationCache();
+
+  await computeAndPersistAllScores(allBuilders);
+
+  const scoreCount = allBuilders.filter(b => b.talentId && !b.talentId.startsWith("manual_")).length;
+  const tractionCount = allBuilders.filter(b => b.githubHandle).length;
+  const farcasterCount = allBuilders.filter(b => {
+    const creds = b.credentials as Record<string, unknown> | null;
+    return !!(creds?.farcasterHandle || b.twitterHandle);
+  }).length;
+  const onchainCount = allBuilders.filter(b => !!b.mainWallet).length;
+
+  log("Bootstrap cycle: complete", "builder-snapshots");
+  return { scores: scoreCount, traction: tractionCount, farcaster: farcasterCount, onchain: onchainCount, calibrated: true };
 }
 
 export async function computeAndPersistAllScores(allBuilders?: Builder[]): Promise<{ total: number; updated: number }> {

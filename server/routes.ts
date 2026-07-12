@@ -397,16 +397,41 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/admin/calibration/run", isAuthenticated, isAdmin, async (_req, res) => {
+  app.post("/api/admin/calibration/run", isAuthenticated, isAdmin, async (req, res) => {
     try {
+      const force = req.body?.force === true;
       const { runModelCalibration, invalidateCalibrationCache } = await import("./services/model-calibration");
-      const result = await runModelCalibration();
+      const result = await runModelCalibration(force);
       invalidateCalibrationCache();
       res.json({ success: true, populationSize: result.populationSize, runAt: result.runAt, bqiWeights: result.bqiWeights, radarWeights: result.radarWeights });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       res.status(500).json({ error: msg });
     }
+  });
+
+  let bootstrapState: { running: boolean; startedAt: string | null; completedAt: string | null; result: Record<string, unknown> | null; error: string | null } = {
+    running: false, startedAt: null, completedAt: null, result: null, error: null,
+  };
+
+  app.get("/api/admin/bootstrap/status", isAuthenticated, isAdmin, (_req, res) => {
+    res.json(bootstrapState);
+  });
+
+  app.post("/api/admin/bootstrap", isAuthenticated, isAdmin, (_req, res) => {
+    if (bootstrapState.running) {
+      return res.status(409).json({ error: "Bootstrap already running" });
+    }
+    bootstrapState = { running: true, startedAt: new Date().toISOString(), completedAt: null, result: null, error: null };
+    res.status(202).json({ message: "Bootstrap started" });
+
+    import("./services/builder-snapshots").then(({ runBootstrapCycle }) => {
+      return runBootstrapCycle();
+    }).then((result) => {
+      bootstrapState = { running: false, startedAt: bootstrapState.startedAt, completedAt: new Date().toISOString(), result: result as unknown as Record<string, unknown>, error: null };
+    }).catch((err) => {
+      bootstrapState = { running: false, startedAt: bootstrapState.startedAt, completedAt: new Date().toISOString(), result: null, error: err instanceof Error ? err.message : String(err) };
+    });
   });
 
   app.put("/api/config", isAuthenticated, isAdmin, async (req, res) => {
