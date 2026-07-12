@@ -67,6 +67,7 @@ interface AnalyticsIntelligenceData {
     onchainScore: number;
     twitterLikeVelocity: number;
     twitterEngagementRate: number;
+    github30dContributions: number;
   }>;
   signalCoverage?: Array<{
     field: string;
@@ -288,6 +289,26 @@ export function HiddenPotentialRow({ builder, isAdmin }: {
   );
 }
 
+function MiniSparkline({ values, color = "#10b981" }: { values: number[]; color?: string }) {
+  if (!values || values.length < 2) {
+    return <span className="inline-block w-14 h-5 rounded bg-foreground/5 text-[9px] text-muted-foreground/40 text-center leading-5">—</span>;
+  }
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = max - min || 1;
+  const w = 56, h = 20, pad = 2;
+  const pts = values.map((v, i) => {
+    const x = pad + (i / (values.length - 1)) * (w - pad * 2);
+    const y = pad + (1 - (v - min) / range) * (h - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+  return (
+    <svg width={w} height={h} className="inline-block overflow-visible">
+      <polyline points={pts} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" opacity={0.85} />
+    </svg>
+  );
+}
+
 function ScoreTrajectoryCard({ builders }: { builders: Array<{ id: number; name: string; bqi: number }> }) {
   const top5 = builders.slice(0, 5);
   const results = useQueries({
@@ -421,6 +442,38 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
     queryKey: ["/api/public/intelligence-models"],
     enabled: activeSection === "model",
     staleTime: 15 * 60 * 1000,
+  });
+
+  const { data: adminCalibrationHistory } = useQuery<Array<{
+    id: number;
+    runAt: string;
+    populationSize: number;
+    bqiWeights: { code: number; social: number; onchain: number; verification: number; ecosystem: number };
+    radarWeights: { currentStrength: number; trajectoryMomentum: number; earlySignalScore: number; consistencyScore: number };
+    notes?: string | null;
+  }>>({
+    queryKey: ["/api/admin/calibration/history"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/calibration/history?limit=20", { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: activeSection === "model",
+    staleTime: 15 * 60 * 1000,
+  });
+
+  const { data: leaderboardForSparklines } = useQuery<Array<{
+    builder: { id: number };
+    scoreHistory7d: number[];
+  }>>({
+    queryKey: ["/api/market/leaderboard", "sparklines"],
+    queryFn: async () => {
+      const res = await fetch("/api/market/leaderboard?limit=200", { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: activeSection === "model",
+    staleTime: 10 * 60 * 1000,
   });
 
   const { data: builderRevenue } = useQuery<{
@@ -567,6 +620,7 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
   }, [builderRevenue]);
 
   const [dimScatterX, setDimScatterX] = useState<"codeScore" | "socialScore">("codeScore");
+  const [velocityMetric, setVelocityMetric] = useState<"velocity" | "engagement" | "github30d">("velocity");
   const dimScatterData = useMemo(() => {
     if (!intelligence?.scoreDistribution) return [];
     return intelligence.scoreDistribution
@@ -582,17 +636,30 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
       }));
   }, [intelligence, dimScatterX]);
 
+  const sparklineMap = useMemo(() => {
+    const map = new Map<number, number[]>();
+    if (!leaderboardForSparklines) return map;
+    leaderboardForSparklines.forEach(e => map.set(e.builder.id, e.scoreHistory7d ?? []));
+    return map;
+  }, [leaderboardForSparklines]);
+
   const velocityLeaderboard = useMemo(() => {
     if (!intelligence?.scoreDistribution) return [];
+    const getSortVal = (b: typeof intelligence.scoreDistribution[0]) => {
+      if (velocityMetric === "engagement") return b.twitterEngagementRate;
+      if (velocityMetric === "github30d") return b.github30dContributions;
+      return b.twitterLikeVelocity;
+    };
     return [...intelligence.scoreDistribution]
-      .filter(b => b.twitterLikeVelocity > 0)
-      .sort((a, b) => b.twitterLikeVelocity - a.twitterLikeVelocity)
+      .filter(b => getSortVal(b) > 0)
+      .sort((a, b) => getSortVal(b) - getSortVal(a))
       .slice(0, 15);
-  }, [intelligence]);
+  }, [intelligence, velocityMetric]);
 
   const modelWeightHistory = useMemo(() => {
-    if (!intelligenceModels?.calibrationHistory) return [];
-    return [...intelligenceModels.calibrationHistory]
+    const history = adminCalibrationHistory ?? intelligenceModels?.calibrationHistory ?? [];
+    if (!history.length) return [];
+    return [...history]
       .reverse()
       .map(c => ({
         runAt: new Date(c.runAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
@@ -603,7 +670,7 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
         ecosystem: c.bqiWeights.ecosystem,
         popSize: c.populationSize,
       }));
-  }, [intelligenceModels]);
+  }, [adminCalibrationHistory, intelligenceModels]);
 
   const sections = [
     { id: "builders", label: "Builders", icon: Users },
@@ -1421,44 +1488,66 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
 
           {velocityLeaderboard.length > 0 && (
             <AnalyticsChartCard>
-              <AnalyticsChartLabel text="Velocity Leaderboard — top builders by Twitter like velocity" />
+              <div className="flex items-center justify-between gap-3 mb-1">
+                <AnalyticsChartLabel text="Velocity Leaderboard — top builders by signal" />
+                <div className="flex gap-1 font-mono text-[10px]" data-testid="toggle-velocity-metric">
+                  {(["velocity", "engagement", "github30d"] as const).map(m => (
+                    <button
+                      key={m}
+                      onClick={() => setVelocityMetric(m)}
+                      data-testid={`btn-velocity-metric-${m}`}
+                      className={`px-2 py-0.5 rounded border transition-colors ${velocityMetric === m ? "border-emerald-500 text-emerald-400 bg-emerald-500/10" : "border-foreground/10 text-muted-foreground hover:border-foreground/25"}`}
+                    >
+                      {m === "velocity" ? "Like Vel." : m === "engagement" ? "Engagement" : "GH 30d"}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="overflow-x-auto" data-testid="table-velocity-leaderboard">
                 <table className="w-full font-mono text-xs">
                   <thead>
                     <tr className="border-b border-foreground/10">
                       <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">#</th>
                       <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Builder</th>
-                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Like Velocity</th>
-                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Engagement</th>
+                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">
+                        {velocityMetric === "velocity" ? "Like Velocity" : velocityMetric === "engagement" ? "Eng. Rate" : "GH 30d Contribs"}
+                      </th>
                       <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">BQI</th>
-                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Social</th>
                       <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Archetype</th>
+                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">7d Score</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {velocityLeaderboard.map((b, i) => (
-                      <tr key={b.id} className="border-b border-foreground/5 hover:bg-foreground/[0.02]" data-testid={`row-velocity-${i}`}>
-                        <td className="py-2 text-muted-foreground/50">{i + 1}</td>
-                        <td className="py-2 font-medium">
-                          <Link href={`/builder/${b.id}`} className="hover:text-emerald-400 transition-colors" data-testid={`link-velocity-${b.id}`}>{b.name}</Link>
-                          {b.twitterHandle && <span className="text-muted-foreground/50 ml-1.5">@{b.twitterHandle}</span>}
-                        </td>
-                        <td className="py-2 text-right">
-                          <span className={`font-medium ${b.twitterLikeVelocity >= 100 ? "text-green-400" : b.twitterLikeVelocity >= 20 ? "text-amber-400" : "text-foreground"}`}>
-                            {b.twitterLikeVelocity.toLocaleString()}
-                          </span>
-                        </td>
-                        <td className="py-2 text-right text-muted-foreground">{b.twitterEngagementRate > 0 ? `${b.twitterEngagementRate.toFixed(2)}%` : "—"}</td>
-                        <td className="py-2 text-right font-medium">{b.builderQualityIndex}</td>
-                        <td className="py-2 text-right text-muted-foreground">{b.socialScore}</td>
-                        <td className="py-2">
-                          <span className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ARCHETYPE_COLORS[b.archetype] || "#94a3b8" }} />
-                            <span className="text-muted-foreground text-[10px]">{b.archetype}</span>
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
+                    {velocityLeaderboard.map((b, i) => {
+                      const metricVal = velocityMetric === "engagement" ? b.twitterEngagementRate : velocityMetric === "github30d" ? b.github30dContributions : b.twitterLikeVelocity;
+                      const isHigh = velocityMetric === "engagement" ? metricVal >= 3 : velocityMetric === "github30d" ? metricVal >= 100 : metricVal >= 100;
+                      const isMid = velocityMetric === "engagement" ? metricVal >= 1 : velocityMetric === "github30d" ? metricVal >= 20 : metricVal >= 20;
+                      const sparkValues = sparklineMap.get(b.id) ?? [];
+                      return (
+                        <tr key={b.id} className="border-b border-foreground/5 hover:bg-foreground/[0.02]" data-testid={`row-velocity-${i}`}>
+                          <td className="py-2 text-muted-foreground/50">{i + 1}</td>
+                          <td className="py-2 font-medium max-w-[140px]">
+                            <Link href={`/builder/${b.id}`} className="hover:text-emerald-400 transition-colors truncate block" data-testid={`link-velocity-${b.id}`}>{b.name}</Link>
+                            {b.twitterHandle && <span className="text-muted-foreground/50 text-[10px]">@{b.twitterHandle}</span>}
+                          </td>
+                          <td className="py-2 text-right">
+                            <span className={`font-medium ${isHigh ? "text-green-400" : isMid ? "text-amber-400" : "text-foreground"}`}>
+                              {velocityMetric === "engagement" ? `${metricVal.toFixed(2)}%` : metricVal.toLocaleString()}
+                            </span>
+                          </td>
+                          <td className="py-2 text-right font-medium">{b.builderQualityIndex}</td>
+                          <td className="py-2">
+                            <span className="flex items-center gap-1.5">
+                              <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: ARCHETYPE_COLORS[b.archetype] || "#94a3b8" }} />
+                              <span className="text-muted-foreground text-[10px] truncate">{b.archetype}</span>
+                            </span>
+                          </td>
+                          <td className="py-2 text-right">
+                            <MiniSparkline values={sparkValues} color={ARCHETYPE_COLORS[b.archetype] || "#10b981"} />
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1485,7 +1574,7 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
                   <BarChart data={modelWeightHistory} margin={{ top: 5, right: 10, bottom: 20, left: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.08} />
                     <XAxis dataKey="runAt" tick={{ fontSize: 9, fill: "var(--color-muted-foreground)" }} angle={-30} textAnchor="end" interval={0} />
-                    <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={(v: number) => `${v.toFixed(0)}%`} domain={[0, 50]} />
+                    <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={(v: number) => `${v.toFixed(0)}%`} domain={[0, 100]} />
                     <Tooltip content={({ active, payload, label }) => {
                       if (!active || !payload?.length) return null;
                       return (
@@ -1498,11 +1587,11 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
                       );
                     }} />
                     <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace" }} />
-                    <Bar dataKey="code" name="Code" fill="#3b82f6" opacity={0.85} stackId="a" />
-                    <Bar dataKey="social" name="Social" fill="#10b981" opacity={0.85} stackId="a" />
-                    <Bar dataKey="onchain" name="Onchain" fill="#8b5cf6" opacity={0.85} stackId="a" />
-                    <Bar dataKey="verification" name="Verify" fill="#f59e0b" opacity={0.85} stackId="a" />
-                    <Bar dataKey="ecosystem" name="Ecosystem" fill="#ef4444" opacity={0.85} stackId="a" />
+                    <Bar dataKey="code" name="Code" fill="#3b82f6" opacity={0.85} />
+                    <Bar dataKey="social" name="Social" fill="#10b981" opacity={0.85} />
+                    <Bar dataKey="onchain" name="Onchain" fill="#8b5cf6" opacity={0.85} />
+                    <Bar dataKey="verification" name="Verify" fill="#f59e0b" opacity={0.85} />
+                    <Bar dataKey="ecosystem" name="Ecosystem" fill="#ef4444" opacity={0.85} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

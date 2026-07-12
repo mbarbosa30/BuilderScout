@@ -2911,6 +2911,7 @@ export async function registerRoutes(
             onchainScore: Math.round((bqiData?.dimensions?.onchain ?? 0) * 100),
             twitterLikeVelocity: sharedGetCredNumZero(b, "twitterLikeVelocity"),
             twitterEngagementRate: sharedGetCredNumZero(b, "twitterEngagementRate"),
+            github30dContributions: sharedGetCredNumZero(b, "github30dContributions"),
           };
         });
 
