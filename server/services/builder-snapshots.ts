@@ -678,6 +678,9 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
   });
   const skipped = baseEligible.length - eligible.length;
 
+  // Highest score first — best builders get data before lower ones.
+  eligible.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+
   log(
     `Force traction refresh: ${eligible.length} to refresh (${baseEligible.length} base-eligible, ${skipped} skipped — fresh+non-zero tweets)`,
     "builder-snapshots"
