@@ -194,8 +194,10 @@ function computeDecayWeightedDelta(
     if (dtDays < 0.5) continue;
     const deltaPerDay = (curr.value - prev.value) / dtDays;
     const normalized = Math.min(1, Math.max(-0.5, deltaPerDay / dailyBaseline));
+    // Flat window: intervals ending within 30 days keep full weight.
+    // Beyond 30 days decay exponentially: 60d = 50%, 90d = 25% of full weight.
     const daysAgo = Math.max(0, (now - curr.timestamp) / (1000 * 60 * 60 * 24));
-    const decayWeight = Math.exp(-DECAY_K * daysAgo);
+    const decayWeight = Math.exp(-DECAY_K * Math.max(0, daysAgo - 30));
     weightedSum += normalized * decayWeight;
     decayWeightTotal += decayWeight;
     unweightedSum += normalized;
