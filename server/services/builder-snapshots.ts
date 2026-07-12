@@ -20,7 +20,7 @@ const PAGE_SIZE = 500;
 
 const TRACTION_BATCH_SIZE = parseInt(process.env.TRACTION_BATCH_SIZE || "50") || 50;
 const TRACTION_DELAY_MS = 4000;
-const TRACTION_STALE_DAYS = 7;
+const TRACTION_STALE_DAYS = 30;
 const TRACTION_MIN_SCORE = 20;
 
 const SCORE_REFRESH_BATCH_SIZE = parseInt(process.env.SCORE_REFRESH_BATCH_SIZE || "100") || 100;
@@ -677,14 +677,14 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
   // Tier 1 (SCOUT locked) and tier 2 (signed-up) should never be excluded by score.
   const baseEligible = allBuilders.filter(b => !!b.githubHandle);
 
-  // First-time-only: skip builders that already have any traction data stored.
-  // GitHub data is expensive (slow, rate-limited) — never re-fetch what's already in the DB.
-  // If you genuinely need to refresh a specific builder, clear their traction data first.
+  // Incremental: skip builders analyzed within the staleness window.
+  // For stale builders, sinceDate is passed so only NEW commits/activity are fetched — not a full re-fetch.
+  const staleCutoff = new Date(Date.now() - TRACTION_STALE_DAYS * 24 * 60 * 60 * 1000);
   const eligible = baseEligible.filter(b => {
     const tr = b.traction as Record<string, unknown> | null;
-    if (!tr) return true; // never analyzed
+    if (!tr) return true; // never analyzed — full fetch needed
     const analyzedAt = tr.analyzedAt ? new Date(tr.analyzedAt as string) : null;
-    return !analyzedAt; // only fetch if no analyzedAt recorded
+    return !analyzedAt || analyzedAt < staleCutoff; // stale → incremental update, fresh → skip
   });
   const skipped = baseEligible.length - eligible.length;
 
