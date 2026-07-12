@@ -149,22 +149,31 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
     return;
   }
 
-  // Refresh all builders with a Twitter handle, not just those with builder codes.
-  // Use staleness check so we don't hammer X on every daily cycle.
-  const X_STALE_DAYS = 3;
+  // Refresh builders with a Twitter handle using a staleness check + hard batch cap.
+  // Cap prevents runaway X API spend on every boot/deploy.
+  const X_STALE_DAYS = 7;
+  const X_BATCH_CAP = 100;
   const xStaleCutoff = new Date(Date.now() - X_STALE_DAYS * 24 * 60 * 60 * 1000);
-  const eligible = allBuilders.filter(b => {
+  const stale = allBuilders.filter(b => {
     if (!b.twitterHandle) return false;
     const creds = b.credentials as Record<string, unknown> | null;
     const lastUpdated = creds?.twitterFollowersUpdatedAt as string | undefined;
     if (!lastUpdated) return true;
     return new Date(lastUpdated) < xStaleCutoff;
   });
+  // Priority: SCOUT locked first, then walletVerified, then by score desc
+  const lockedIds = new Set((await db.select({ builderId: builderMarketStats.builderId }).from(builderMarketStats).where(sql`total_scout_locked > 0`)).map(r => r.builderId));
+  const eligible = stale.sort((a, b) => {
+    const aLocked = lockedIds.has(a.id) ? 2 : a.walletVerified ? 1 : 0;
+    const bLocked = lockedIds.has(b.id) ? 2 : b.walletVerified ? 1 : 0;
+    if (bLocked !== aLocked) return bLocked - aLocked;
+    return (b.score ?? 0) - (a.score ?? 0);
+  }).slice(0, X_BATCH_CAP);
   if (eligible.length === 0) {
     log("X follower refresh: all builders are fresh", "builder-snapshots");
     return;
   }
-  log(`Refreshing X followers for ${eligible.length} builders with Twitter handles`, "builder-snapshots");
+  log(`X follower refresh: processing ${eligible.length} of ${stale.length} stale builders (cap=${X_BATCH_CAP}, stale>${X_STALE_DAYS}d)`, "builder-snapshots");
   let updated = 0;
   let failed = 0;
 
@@ -343,7 +352,9 @@ async function refreshTractionBatch(allBuilders: Builder[], force = false): Prom
     const builder = batch[i];
     try {
       const prevAnalyzedAt = (builder.traction as any)?.analyzedAt ? new Date((builder.traction as any).analyzedAt) : undefined;
-      const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle, { sinceDate: prevAnalyzedAt });
+      // Daily auto batch: GitHub only — X is never called automatically to prevent runaway spend.
+      // Manual force refresh passes skipSocialBuzz=false and calls X.
+      const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle, { sinceDate: prevAnalyzedAt, skipSocialBuzz: true });
       await storage.updateBuilderTraction(builder.id, result);
       builder.traction = result as any;
 
@@ -614,7 +625,6 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
   // Track sub-driver health independently so we can see in the UI when X
   // throttling or Bankr re-enrichment is degraded without the parent
   // builder-snapshots driver being marked unhealthy.
-  await runWithTracking("x-follower-refresh", () => refreshXFollowers(allBuilders));
   await runWithTracking("score-refresh", () => refreshScoresBatch(allBuilders));
   await runWithTracking("traction-refresh", () => refreshTractionBatch(allBuilders));
   await runWithTracking("farcaster-enrichment", () => refreshFarcasterBatch(allBuilders));
@@ -827,7 +837,7 @@ export function startBuilderSnapshotService() {
     await captureAllBuilderSnapshots();
   }, {
     intervalMs: SNAPSHOT_INTERVAL_MS,
-    initialDelayMs: 5000,
+    initialDelayMs: SNAPSHOT_INTERVAL_MS, // never run on boot — only on schedule
     logSource: "builder-snapshots",
   });
 }
