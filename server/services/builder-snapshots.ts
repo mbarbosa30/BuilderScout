@@ -716,12 +716,19 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
 
   // Run 5 builders concurrently — ~5x faster than sequential.
   const CONCURRENCY = 5;
+  const BUILDER_TIMEOUT_MS = 90_000; // 90s max per builder — prevents any single hung GitHub call from blocking forever
   const processBuilder = async (builder: typeof prioritized[number]) => {
     try {
       const prevAnalyzedAt = (builder.traction as any)?.analyzedAt ? new Date((builder.traction as any).analyzedAt) : undefined;
       // Skip X if builder already has social buzz data — never overwrite paid X data.
       const hasSocialBuzz = !!(builder.traction as any)?.socialBuzz;
-      const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle, { sinceDate: prevAnalyzedAt, skipSocialBuzz: hasSocialBuzz });
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error(`Traction fetch timed out after ${BUILDER_TIMEOUT_MS / 1000}s`)), BUILDER_TIMEOUT_MS)
+      );
+      const result = await Promise.race([
+        analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle, { sinceDate: prevAnalyzedAt, skipSocialBuzz: hasSocialBuzz }),
+        timeoutPromise,
+      ]);
       await storage.updateBuilderTraction(builder.id, result);
       builder.traction = result as any;
 
