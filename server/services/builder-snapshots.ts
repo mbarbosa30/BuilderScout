@@ -147,9 +147,22 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
     return;
   }
 
-  const eligible = allBuilders.filter(b => b.builderCode != null && b.twitterHandle != null);
-  if (eligible.length === 0) return;
-  log(`Refreshing X followers for ${eligible.length} builders with builder codes`, "builder-snapshots");
+  // Refresh all builders with a Twitter handle, not just those with builder codes.
+  // Use staleness check so we don't hammer X on every daily cycle.
+  const X_STALE_DAYS = 3;
+  const xStaleCutoff = new Date(Date.now() - X_STALE_DAYS * 24 * 60 * 60 * 1000);
+  const eligible = allBuilders.filter(b => {
+    if (!b.twitterHandle) return false;
+    const creds = b.credentials as Record<string, unknown> | null;
+    const lastUpdated = creds?.twitterFollowersUpdatedAt as string | undefined;
+    if (!lastUpdated) return true;
+    return new Date(lastUpdated) < xStaleCutoff;
+  });
+  if (eligible.length === 0) {
+    log("X follower refresh: all builders are fresh", "builder-snapshots");
+    return;
+  }
+  log(`Refreshing X followers for ${eligible.length} builders with Twitter handles`, "builder-snapshots");
   let updated = 0;
   let failed = 0;
 
@@ -158,7 +171,7 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
       const result = await getUserByUsername(builder.twitterHandle!);
       if (result != null) {
         const prevCreds = (builder.credentials as Record<string, unknown>) || {};
-        const newCreds = { ...prevCreds, twitterFollowers: result.followersCount };
+        const newCreds = { ...prevCreds, twitterFollowers: result.followersCount, twitterFollowersUpdatedAt: new Date().toISOString() };
         const updatedBuilder = await storage.updateBuilderCredentials(builder.id, newCreds);
         if (updatedBuilder) {
           builder.credentials = updatedBuilder.credentials;
