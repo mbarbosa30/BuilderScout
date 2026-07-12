@@ -593,9 +593,11 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
 export async function runBootstrapCycle(): Promise<{ scores: number; traction: number; farcaster: number; onchain: number; calibrated: boolean }> {
   log("Bootstrap cycle: starting forced full data refresh + calibration", "builder-snapshots");
 
-  const BOOTSTRAP_TIMEOUT_MS = 30 * 60 * 1000;
+  // Traction is excluded — it processes 700+ builders via external APIs and takes 2+ hours.
+  // It runs on its own background schedule. Bootstrap focuses on the fast signals only.
+  const BOOTSTRAP_TIMEOUT_MS = 15 * 60 * 1000;
   const timeoutPromise = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error("Bootstrap cycle timed out after 30 minutes")), BOOTSTRAP_TIMEOUT_MS)
+    setTimeout(() => reject(new Error("Bootstrap cycle timed out after 15 minutes")), BOOTSTRAP_TIMEOUT_MS)
   );
 
   const work = async () => {
@@ -603,7 +605,6 @@ export async function runBootstrapCycle(): Promise<{ scores: number; traction: n
 
     await runWithTracking("x-follower-refresh", () => refreshXFollowers(allBuilders));
     await runWithTracking("score-refresh", () => refreshScoresBatch(allBuilders, true));
-    await runWithTracking("traction-refresh", () => refreshTractionBatch(allBuilders, true));
     await runWithTracking("farcaster-enrichment", () => refreshFarcasterBatch(allBuilders, true));
     await runWithTracking("onchain-enrichment", () => refreshOnchainBatch(allBuilders, true));
 
@@ -614,15 +615,14 @@ export async function runBootstrapCycle(): Promise<{ scores: number; traction: n
     await computeAndPersistAllScores(allBuilders);
 
     const scoreCount = allBuilders.filter(b => b.talentId && !b.talentId.startsWith("manual_")).length;
-    const tractionCount = allBuilders.filter(b => b.githubHandle).length;
     const farcasterCount = allBuilders.filter(b => {
       const creds = b.credentials as Record<string, unknown> | null;
       return !!(creds?.farcasterHandle || b.twitterHandle);
     }).length;
     const onchainCount = allBuilders.filter(b => !!b.mainWallet).length;
 
-    log("Bootstrap cycle: complete", "builder-snapshots");
-    return { scores: scoreCount, traction: tractionCount, farcaster: farcasterCount, onchain: onchainCount, calibrated: true };
+    log("Bootstrap cycle: complete (traction runs separately on background schedule)", "builder-snapshots");
+    return { scores: scoreCount, traction: 0, farcaster: farcasterCount, onchain: onchainCount, calibrated: true };
   };
 
   return Promise.race([work(), timeoutPromise]);
