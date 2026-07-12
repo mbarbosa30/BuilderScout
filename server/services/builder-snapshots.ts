@@ -694,12 +694,7 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
   const prioritized = [...tier1, ...tier2, ...tier3];
 
   log(
-    `Force traction refresh priority: tier1(SCOUT locked)=${tier1.length} tier2(signed-up)=${tier2.length} tier3(top50 rest)=${tier3.length}`,
-    "builder-snapshots"
-  );
-
-  log(
-    `Force traction refresh: ${eligible.length} to refresh (${baseEligible.length} base-eligible, ${skipped} skipped — fresh+non-zero tweets)`,
+    `Force traction refresh: processing ${prioritized.length} builders — tier1(SCOUT locked)=${tier1.length} tier2(signed-up)=${tier2.length} tier3(top50 rest)=${tier3.length} | ${skipped} of ${baseEligible.length} skipped (fresh)`,
     "builder-snapshots"
   );
 
