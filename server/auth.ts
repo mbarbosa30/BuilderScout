@@ -2732,7 +2732,9 @@ export const isAuthenticated: RequestHandler = (req, res, next) => {
 export const isAdmin: RequestHandler = async (req, res, next) => {
   try {
     const [user] = await db.select().from(users).where(eq(users.id, req.session.userId!));
-    if (!user?.isAdmin) {
+    const adminWallets = (process.env.ADMIN_WALLETS || "").split(",").map(w => w.trim().toLowerCase()).filter(Boolean);
+    const walletIsAdmin = user?.walletAddress && adminWallets.includes(user.walletAddress.toLowerCase());
+    if (!user?.isAdmin && !walletIsAdmin) {
       return res.status(403).json({ message: "Admin access required" });
     }
     next();

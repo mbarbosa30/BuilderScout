@@ -66,6 +66,7 @@ integrations = ["javascript_log_in_with_replit:2.0.0"]
 BANKR_DEPLOY_WALLET = "0xe5bc104d05c99799dc18e896dd1e444070faa2c7"
 BANKR_FEE_WALLET = "0x3fe8269bb22ea3901dfe4db18b241a87807f95d2"
 BANKR_FEE_SPLIT = "50"
+ADMIN_WALLETS = "0x1ef2e0219841d1a540d99c432a6eddb75deed1b7"
 
 [userenv.development]
 
