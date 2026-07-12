@@ -688,9 +688,7 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
 
   for (const builder of eligible) {
     try {
-      // Skip X/Twitter API (socialBuzz) — it costs money per search call.
-      // GitHub, npm, Tranco, Wayback, HackerNews are all free.
-      const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle, { skipSocialBuzz: true });
+      const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle);
       await storage.updateBuilderTraction(builder.id, result);
       builder.traction = result as any;
 

@@ -417,9 +417,12 @@ async function analyzeSocialBuzz(repos: GithubRepo[], githubHandle: string, twit
     totalReplies += r.replies;
   };
 
+  // Max 2 X API calls per builder: own tweets + mentions only.
+  // Project/URL queries removed — too many calls, noisy results, high tweet-read cost.
+  // max_results capped at 10 (down from 100) — enough to confirm X presence.
   if (twitterHandle) {
     const cleanHandle = twitterHandle.replace(/^@/, "");
-    const ownResult = await fetchTweetSearch(bearerToken, `from:${cleanHandle}`, seenIds, 100);
+    const ownResult = await fetchTweetSearch(bearerToken, `from:${cleanHandle}`, seenIds, 10);
     queriesRun++;
     if (!ownResult.rateLimited) {
       ownTweets = ownResult.newCount;
@@ -427,42 +430,14 @@ async function analyzeSocialBuzz(repos: GithubRepo[], githubHandle: string, twit
       console.log(`[Traction] Own tweets for @${cleanHandle}: ${ownTweets} (${ownResult.likes} likes)`);
     }
 
-    const mentionResult = await fetchTweetSearch(bearerToken, `@${cleanHandle} -from:${cleanHandle}`, seenIds, 100);
-    queriesRun++;
-    if (!mentionResult.rateLimited) {
-      mentionTweets = mentionResult.newCount;
-      addMetrics(mentionResult);
-      console.log(`[Traction] Mentions of @${cleanHandle}: ${mentionTweets} (${mentionResult.likes} likes)`);
-    }
-  }
-
-  const projectQueries: string[] = [];
-  const urls: string[] = [];
-  for (const repo of repos) {
-    if (repo.homepage) {
-      const domain = extractDomain(repo.homepage);
-      if (domain && !domain.includes("github.io") && domain !== "localhost" && !domain.includes("vercel.app") && !domain.includes("netlify.app")) {
-        urls.push(repo.homepage);
+    if (!ownResult.rateLimited) {
+      const mentionResult = await fetchTweetSearch(bearerToken, `@${cleanHandle} -from:${cleanHandle}`, seenIds, 10);
+      queriesRun++;
+      if (!mentionResult.rateLimited) {
+        mentionTweets = mentionResult.newCount;
+        addMetrics(mentionResult);
       }
     }
-  }
-  for (const url of urls.slice(0, 2)) {
-    projectQueries.push(`url:"${url}"`);
-  }
-  const topRepos = repos.filter((r) => r.stars >= 5).slice(0, 2);
-  for (const repo of topRepos) {
-    projectQueries.push(`"${repo.name}" (github OR project OR launch OR built)`);
-  }
-  if (projectQueries.length === 0 && !twitterHandle) {
-    projectQueries.push(`"${githubHandle}" (github OR project OR built OR shipped)`);
-  }
-
-  for (const query of projectQueries.slice(0, 4)) {
-    const result = await fetchTweetSearch(bearerToken, query, seenIds, 100);
-    queriesRun++;
-    if (result.rateLimited) break;
-    projectTweets += result.newCount;
-    addMetrics(result);
   }
 
   const tweetCount = ownTweets + mentionTweets + projectTweets;
