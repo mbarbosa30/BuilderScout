@@ -64,11 +64,20 @@ export function computeCohortPercentile(
   rawBqiMap: Map<number, number>
 ): { cohortPercentile: number; cohortSize: number } {
   const COHORT_WINDOW_MS = 90 * 24 * 60 * 60 * 1000;
-  const myCreatedAt = builder.createdAt ? new Date(builder.createdAt).getTime() : Date.now();
+  // Builders use discoveredAt (not createdAt) as the entry timestamp.
+  const myDiscoveredAt = builder.discoveredAt ? new Date(builder.discoveredAt).getTime() : null;
+  if (!myDiscoveredAt) {
+    // No discovery timestamp — cannot form a meaningful cohort; signal caller to skip blend.
+    return { cohortPercentile: -1, cohortSize: 0 };
+  }
   const cohort = allBuilders.filter(b => {
-    const bAt = b.createdAt ? new Date(b.createdAt).getTime() : null;
-    return bAt !== null && Math.abs(bAt - myCreatedAt) <= COHORT_WINDOW_MS;
+    const bAt = b.discoveredAt ? new Date(b.discoveredAt).getTime() : null;
+    return bAt !== null && Math.abs(bAt - myDiscoveredAt) <= COHORT_WINDOW_MS;
   });
+  // Need at least 2 peers for a meaningful percentile (self-only cohort is noise).
+  if (cohort.length < 2) {
+    return { cohortPercentile: -1, cohortSize: cohort.length };
+  }
   const cohortBqis = cohort.map(b => rawBqiMap.get(b.id) ?? 0);
   const myRawBqi = rawBqiMap.get(builder.id) ?? 0;
   return {
@@ -181,10 +190,12 @@ export function computeBqi(
     codeScore * w.code + socialScore * w.social + onchainScore * w.onchain + verifyScore * w.verification + ecosystemScore * w.ecosystem
   ), 100);
 
-  // Blend global percentile (70%) with cohort percentile (30%) when available.
-  // cohortInfo.cohortPercentile is a 0-1 fraction → multiply by 100 for 0-100 scale.
-  const bqi = cohortInfo
-    ? Math.min(100, Math.round(rawBqi * 0.70 + cohortInfo.cohortPercentile * 100 * 0.30))
+  // Blend global percentile (70%) with cohort percentile (30%) when the cohort is
+  // meaningful. cohortPercentile is a 0-1 fraction; -1 is the sentinel for "no usable
+  // cohort" (missing discoveredAt or fewer than 2 peers) — fall back to global only.
+  const hasValidCohort = cohortInfo && cohortInfo.cohortPercentile >= 0;
+  const bqi = hasValidCohort
+    ? Math.min(100, Math.round(rawBqi * 0.70 + cohortInfo!.cohortPercentile * 100 * 0.30))
     : rawBqi;
 
   const dimensions: BqiDimensions = {
@@ -216,8 +227,9 @@ export function computeBqi(
     bqi,
     archetype,
     dimensions,
-    cohortSize: cohortInfo?.cohortSize,
-    cohortPercentile: cohortInfo?.cohortPercentile,
+    // Expose cohort fields only when the blend was actually applied; mask the sentinel.
+    cohortSize: hasValidCohort ? cohortInfo!.cohortSize : undefined,
+    cohortPercentile: hasValidCohort ? cohortInfo!.cohortPercentile : undefined,
   };
 }
 
