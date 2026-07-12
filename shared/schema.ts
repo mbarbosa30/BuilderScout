@@ -44,8 +44,11 @@ const _credentialsBase = z.object({
   farcasterHandle: z.string().optional(),
   farcasterEnrichedAt: z.string().optional(),
   farcasterFollowerGrowthRate: z.number().optional(),
+  farcasterEngagementRate: z.number().optional(),
   directEthBalance: z.number().optional(),
+  directEthBalanceBucket: z.string().optional(),
   directTxCount: z.number().optional(),
+  directFirstTxDate: z.string().optional(),
   directEnrichedAt: z.string().optional(),
 }).partial().catchall(z.unknown());
 
@@ -90,8 +93,11 @@ export type BuilderCredentials = Record<string, unknown> & {
   talentBuilderRewardsUsd?: number;
   humanVerificationMethods?: string[];
   directEthBalance?: number;
+  directEthBalanceBucket?: string;
   directTxCount?: number;
+  directFirstTxDate?: string;
   directEnrichedAt?: string;
+  farcasterEngagementRate?: number;
 };
 
 export const builderSettingsSchema = z.object({

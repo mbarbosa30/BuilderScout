@@ -34,6 +34,28 @@ const ONCHAIN_STALE_DAYS = 7;
 
 const PG_INT_MAX = 2147483647;
 
+/**
+ * Consistent smart sort key for all enrichment batches.
+ * Lower value = higher priority. Three tiers:
+ *   Tier 1 (-Infinity):  No credentials at all — refresh first.
+ *   Tier 2 (very low):   Missing the specific enrichment data — high priority.
+ *   Tier 3 (timestamp):  Effective staleness = timestamp − score_bonus.
+ *                        High-score builders treated as if last updated up to 7d earlier.
+ */
+function smartSortKey(
+  builder: Builder,
+  hasEnrichmentData: boolean,
+  enrichmentTimestamp: number | null
+): number {
+  const creds = builder.credentials as Record<string, unknown> | null;
+  if (!creds || Object.keys(creds).length === 0) return -Infinity;
+  if (!hasEnrichmentData) return -Number.MAX_SAFE_INTEGER / 2;
+  const ts = enrichmentTimestamp ?? 0;
+  const score = builder.score ?? 0;
+  const activeBonus = (score / 100) * 7 * 24 * 60 * 60 * 1000;
+  return ts - activeBonus;
+}
+
 function getCredNum(builder: Builder, key: string): number | null {
   const creds = builder.credentials as Record<string, unknown> | null;
   if (!creds) return null;
@@ -196,15 +218,9 @@ async function refreshScoresBatch(allBuilders: Builder[]): Promise<void> {
   }
 
   eligible.sort((a, b) => {
-    const credsA = a.credentials as Record<string, unknown> | null;
-    const credsB = b.credentials as Record<string, unknown> | null;
-    const emptyA = !credsA || Object.keys(credsA).length === 0;
-    const emptyB = !credsB || Object.keys(credsB).length === 0;
-    if (emptyA && !emptyB) return -1;
-    if (!emptyA && emptyB) return 1;
-    const dateA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
-    const dateB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
-    return dateA - dateB;
+    const keyA = smartSortKey(a, true, a.updatedAt ? new Date(a.updatedAt).getTime() : null);
+    const keyB = smartSortKey(b, true, b.updatedAt ? new Date(b.updatedAt).getTime() : null);
+    return keyA - keyB;
   });
 
   const batch = eligible.slice(0, SCORE_REFRESH_BATCH_SIZE);
@@ -269,16 +285,11 @@ async function refreshTractionBatch(allBuilders: Builder[]): Promise<void> {
   eligible.sort((a, b) => {
     const ta = (a.traction as Record<string, unknown> | null);
     const tb = (b.traction as Record<string, unknown> | null);
-    if (!ta && tb) return -1;
-    if (ta && !tb) return 1;
-    if (!ta && !tb) {
-      const dateA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
-      const dateB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
-      return dateA - dateB;
-    }
-    const dateA = ta?.analyzedAt ? new Date(ta.analyzedAt as string).getTime() : 0;
-    const dateB = tb?.analyzedAt ? new Date(tb.analyzedAt as string).getTime() : 0;
-    return dateA - dateB;
+    const tsA = ta?.analyzedAt ? new Date(ta.analyzedAt as string).getTime() : null;
+    const tsB = tb?.analyzedAt ? new Date(tb.analyzedAt as string).getTime() : null;
+    const keyA = smartSortKey(a, !!ta, tsA);
+    const keyB = smartSortKey(b, !!tb, tsB);
+    return keyA - keyB;
   });
 
   const batch = eligible.slice(0, TRACTION_BATCH_SIZE);
@@ -348,13 +359,11 @@ async function refreshFarcasterBatch(allBuilders: Builder[]): Promise<void> {
   eligible.sort((a, b) => {
     const credsA = a.credentials as Record<string, unknown> | null;
     const credsB = b.credentials as Record<string, unknown> | null;
-    const hasA = !!(credsA?.farcasterEnrichedAt);
-    const hasB = !!(credsB?.farcasterEnrichedAt);
-    if (!hasA && hasB) return -1;
-    if (hasA && !hasB) return 1;
-    const dateA = credsA?.farcasterEnrichedAt ? new Date(credsA.farcasterEnrichedAt as string).getTime() : 0;
-    const dateB = credsB?.farcasterEnrichedAt ? new Date(credsB.farcasterEnrichedAt as string).getTime() : 0;
-    return dateA - dateB;
+    const tsA = credsA?.farcasterEnrichedAt ? new Date(credsA.farcasterEnrichedAt as string).getTime() : null;
+    const tsB = credsB?.farcasterEnrichedAt ? new Date(credsB.farcasterEnrichedAt as string).getTime() : null;
+    const keyA = smartSortKey(a, !!credsA?.farcasterEnrichedAt, tsA);
+    const keyB = smartSortKey(b, !!credsB?.farcasterEnrichedAt, tsB);
+    return keyA - keyB;
   });
 
   const batch = eligible.slice(0, FARCASTER_BATCH_SIZE);
@@ -380,10 +389,12 @@ async function refreshFarcasterBatch(allBuilders: Builder[]): Promise<void> {
             growthRate = ((data.followerCount - prevFollowers) / Math.max(prevFollowers, 1)) / daysSinceLast * 7;
           }
         }
+        const engagementRate = data.followerCount > 0 ? data.castCount / data.followerCount : 0;
         const patch: Record<string, unknown> = {
           farcasterHandle: data.username,
           farcasterFollowers: data.followerCount,
           farcasterCasts: data.castCount,
+          farcasterEngagementRate: isFinite(engagementRate) ? engagementRate : 0,
           farcasterEnrichedAt: new Date().toISOString(),
         };
         if (growthRate != null && isFinite(growthRate)) patch.farcasterFollowerGrowthRate = growthRate;
@@ -411,7 +422,7 @@ async function refreshFarcasterBatch(allBuilders: Builder[]): Promise<void> {
   }
 }
 
-async function alchemyRpc(method: string, params: unknown[]): Promise<string> {
+async function alchemyPost(method: string, params: unknown[]): Promise<unknown> {
   const apiKey = process.env.ALCHEMY_API_KEY!;
   const res = await fetch(`https://base-mainnet.g.alchemy.com/v2/${apiKey}`, {
     method: "POST",
@@ -420,9 +431,20 @@ async function alchemyRpc(method: string, params: unknown[]): Promise<string> {
     signal: AbortSignal.timeout(10000),
   });
   if (!res.ok) throw new Error(`Alchemy HTTP ${res.status}`);
-  const json = await res.json() as { result?: string; error?: { message: string } };
-  if (json.error) throw new Error(`Alchemy RPC error: ${json.error.message}`);
-  return json.result ?? "0x0";
+  const json = await res.json() as { result?: unknown; error?: { message: string } };
+  if (json.error) throw new Error(`Alchemy RPC error: ${(json.error as { message: string }).message}`);
+  return json.result ?? null;
+}
+
+async function alchemyRpc(method: string, params: unknown[]): Promise<string> {
+  return ((await alchemyPost(method, params)) as string) ?? "0x0";
+}
+
+function ethBalanceBucket(eth: number): string {
+  if (eth < 0.01) return "dust";
+  if (eth < 0.1) return "low";
+  if (eth < 1) return "medium";
+  return "high";
 }
 
 async function refreshOnchainBatch(allBuilders: Builder[]): Promise<void> {
@@ -448,13 +470,11 @@ async function refreshOnchainBatch(allBuilders: Builder[]): Promise<void> {
   eligible.sort((a, b) => {
     const credsA = a.credentials as Record<string, unknown> | null;
     const credsB = b.credentials as Record<string, unknown> | null;
-    const hasA = !!(credsA?.directEnrichedAt);
-    const hasB = !!(credsB?.directEnrichedAt);
-    if (!hasA && hasB) return -1;
-    if (hasA && !hasB) return 1;
-    const dateA = credsA?.directEnrichedAt ? new Date(credsA.directEnrichedAt as string).getTime() : 0;
-    const dateB = credsB?.directEnrichedAt ? new Date(credsB.directEnrichedAt as string).getTime() : 0;
-    return dateA - dateB;
+    const tsA = credsA?.directEnrichedAt ? new Date(credsA.directEnrichedAt as string).getTime() : null;
+    const tsB = credsB?.directEnrichedAt ? new Date(credsB.directEnrichedAt as string).getTime() : null;
+    const keyA = smartSortKey(a, !!credsA?.directEnrichedAt, tsA);
+    const keyB = smartSortKey(b, !!credsB?.directEnrichedAt, tsB);
+    return keyA - keyB;
   });
 
   const batch = eligible.slice(0, ONCHAIN_BATCH_SIZE);
@@ -470,15 +490,39 @@ async function refreshOnchainBatch(allBuilders: Builder[]): Promise<void> {
         alchemyRpc("eth_getBalance", [builder.mainWallet, "latest"]),
         alchemyRpc("eth_getTransactionCount", [builder.mainWallet, "latest"]),
       ]);
-      const ethBalance = parseInt(balanceHex, 16) / 1e18;
-      const txCount = parseInt(txCountHex, 16);
-      await storage.patchBuilderCredentials(builder.id, {
-        directEthBalance: isFinite(ethBalance) ? ethBalance : 0,
-        directTxCount: isFinite(txCount) ? txCount : 0,
+      const ethBalance = parseInt(balanceHex as string, 16) / 1e18;
+      const txCount = parseInt(txCountHex as string, 16);
+
+      let firstTxDate: string | undefined;
+      try {
+        type TransferResult = { transfers?: Array<{ metadata?: { blockTimestamp?: string } }> };
+        const transfersResult = await alchemyPost("alchemy_getAssetTransfers", [{
+          fromBlock: "0x0",
+          toBlock: "latest",
+          fromAddress: builder.mainWallet,
+          maxCount: "0x1",
+          order: "asc",
+          withMetadata: true,
+          category: ["external"],
+        }]) as TransferResult | null;
+        const ts = transfersResult?.transfers?.[0]?.metadata?.blockTimestamp;
+        if (ts) firstTxDate = ts;
+      } catch {
+        // first tx date is best-effort; silently skip
+      }
+
+      const safeEth = isFinite(ethBalance) ? ethBalance : 0;
+      const safeTx = isFinite(txCount) ? txCount : 0;
+      const patch: Record<string, unknown> = {
+        directEthBalance: safeEth,
+        directEthBalanceBucket: ethBalanceBucket(safeEth),
+        directTxCount: safeTx,
         directEnrichedAt: new Date().toISOString(),
-      });
+      };
+      if (firstTxDate) patch.directFirstTxDate = firstTxDate;
+      await storage.patchBuilderCredentials(builder.id, patch as any);
       enriched++;
-      log(`Onchain enriched for ${builder.displayName}: eth=${ethBalance.toFixed(4)}, txCount=${txCount}`, "builder-snapshots");
+      log(`Onchain enriched for ${builder.displayName}: eth=${safeEth.toFixed(4)} (${ethBalanceBucket(safeEth)}), txCount=${safeTx}${firstTxDate ? `, firstTx=${firstTxDate}` : ""}`, "builder-snapshots");
     } catch (err) {
       failed++;
       log(`Onchain enrichment failed for ${builder.displayName}: ${err instanceof Error ? err.message : String(err)}`, "builder-snapshots");

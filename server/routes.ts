@@ -351,7 +351,7 @@ export async function registerRoutes(
         SELECT
           COUNT(*)::int AS total,
           COUNT(CASE WHEN credentials->>'builderScore' IS NOT NULL THEN 1 END)::int AS has_tp_score,
-          COUNT(CASE WHEN github_handle IS NOT NULL THEN 1 END)::int AS has_github,
+          COUNT(CASE WHEN credentials->>'githubTotalContributions' IS NOT NULL THEN 1 END)::int AS has_github,
           COUNT(CASE WHEN credentials->>'farcasterFollowers' IS NOT NULL THEN 1 END)::int AS has_farcaster,
           COUNT(CASE WHEN credentials->>'farcasterEnrichedAt' IS NOT NULL THEN 1 END)::int AS has_farcaster_enriched,
           COUNT(CASE WHEN traction IS NOT NULL THEN 1 END)::int AS has_traction,
