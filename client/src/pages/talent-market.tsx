@@ -207,7 +207,7 @@ function InfoTip({ text }: { text: string }) {
 }
 
 const STAT_TIPS: Record<string, string> = {
-  "Global Pool": "Total SCOUT tokens locked across all builders in the conviction market.",
+  "Global Pool": "Total SCOUT tokens locked across all builders in the conviction market. Builders with more SCOUT locked get priority in data analysis and carry more weight in model training.",
   "Active Builders": "Number of builders with SCOUT locked on them in the market.",
   "Total Positions": "Total open backing positions across all scouts and builders.",
   "Portfolio Value": "Combined value of all your conviction positions at current unit prices.",

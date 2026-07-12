@@ -103,7 +103,7 @@ const MODEL_STACK = [
   },
   {
     layer: "Layer 4", label: "Normalized Score — Conviction Pricing", score: "market weight",
-    desc: "Final score driving conviction unit pricing in the SCOUT pool. Community conviction and model intelligence combined.",
+    desc: "Final score driving conviction unit pricing in the SCOUT pool. Community conviction and model intelligence combined. Builders with more SCOUT locked are analyzed first and carry more weight in model training — your backing actively shapes what the model learns.",
     color: "#f59e0b",
     segments: [
       { label: "Conviction Share", weight: 0.55, color: "#f59e0b" },

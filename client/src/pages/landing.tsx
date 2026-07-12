@@ -733,12 +733,12 @@ export default function Landing() {
                 {
                   step: "03",
                   title: "Lock $SCOUT",
-                  description: "Lock $SCOUT on a builder you believe in. 1% goes directly to the builder as income. Your position is denominated in conviction units priced by the builder's score ratio — locking early at a lower score means more units per SCOUT.",
+                  description: "Lock $SCOUT on a builder you believe in. 1% goes directly to the builder as income. Your position is denominated in conviction units priced by the builder's score ratio — locking early at a lower score means more units per SCOUT. Locking also signals the intelligence engine: builders with more SCOUT locked get analyzed first and carry more weight in model training.",
                 },
                 {
                   step: "04",
                   title: "Grow Together",
-                  description: "As a builder's BQI improves, their conviction unit price rises and yours are worth more. The pool is zero-sum: improving builders gain share from declining ones. Early backers of rising builders profit the most.",
+                  description: "As a builder's BQI improves, their conviction unit price rises and yours are worth more. The pool is zero-sum: improving builders gain share from declining ones. Early backers of rising builders profit the most. The more the community backs a builder, the more data the model collects on them — your conviction actively improves their measurement.",
                 },
                 {
                   step: "05",
