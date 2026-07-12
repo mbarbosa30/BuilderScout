@@ -97,7 +97,7 @@ function computeSustainedActivityProxy(
   );
   const snapCount = recentSnaps.length;
 
-  const metricFields = [
+  const snapshotMetricFields = [
     "githubTotalContributions",
     "githubStars",
     "githubRepositories",
@@ -107,6 +107,16 @@ function computeSustainedActivityProxy(
     "onchainTotalContractTx",
   ] as const;
 
+  const snapshotFieldMap: Record<string, keyof BuilderSnapshot> = {
+    githubTotalContributions: "githubContributions",
+    githubStars: "githubStars",
+    githubRepositories: "githubRepos",
+    githubCryptoRepoCommits: "githubCryptoCommits",
+    farcasterFollowers: "farcasterFollowers",
+    onchainMainnetContractsDeployed: "onchainContractsDeployed",
+    onchainTotalContractTx: "onchainContractTx",
+  };
+
   let growthScore = 0;
   if (recentSnaps.length >= 2) {
     const sorted = [...recentSnaps].sort(
@@ -115,23 +125,18 @@ function computeSustainedActivityProxy(
     const first = sorted[0];
     const last = sorted[sorted.length - 1];
     let growthCount = 0;
-    for (const field of metricFields) {
-      const snapshotFieldMap: Record<string, keyof BuilderSnapshot> = {
-        githubTotalContributions: "githubContributions",
-        githubStars: "githubStars",
-        githubRepositories: "githubRepos",
-        githubCryptoRepoCommits: "githubCryptoCommits",
-        farcasterFollowers: "farcasterFollowers",
-        onchainMainnetContractsDeployed: "onchainContractsDeployed",
-        onchainTotalContractTx: "onchainContractTx",
-      };
+    for (const field of snapshotMetricFields) {
       const col = snapshotFieldMap[field];
       if (!col) continue;
       const v0 = (first[col] as number | null) ?? 0;
       const v1 = (last[col] as number | null) ?? 0;
       if (v1 > v0) growthCount++;
     }
-    growthScore = growthCount / metricFields.length;
+    // github30dContributions has no snapshot column — use current credential value as a
+    // growth signal: any non-zero 30-day activity counts as positive growth evidence.
+    const gh30d = getCredNumZero(builder, "github30dContributions");
+    if (gh30d > 0) growthCount++;
+    growthScore = growthCount / (snapshotMetricFields.length + 1);
   }
 
   const normalizedSnapCount = Math.min(1, snapCount / 10);
@@ -156,7 +161,8 @@ function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Rec
     p(pop.ghDomainScore, g("githubDomainScore")) * 0.05 +
     p(pop.ghCrypto, g("githubCryptoRepoCommits")) * 0.15 +
     p(pop.ghBaseEco, g("githubBaseEcoCommits")) * 0.15 +
-    p(pop.gh7dContribs, g("github7dContributions")) * 0.10
+    p(pop.ghForks, g("githubForks")) * 0.05 +
+    p(pop.gh7dContribs, g("github7dContributions")) * 0.05
   );
 
   const twitterRecency = (() => {
@@ -203,12 +209,22 @@ function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Rec
   const ensOwned = getCredNumZero(builder, "ensOwnership") > 0 ? 1 : 0;
   const linkedinOk = getCredNumZero(builder, "linkedinVerified") > 0 ? 1 : 0;
   const rewardsRank = percentileRank(pop.builderRewards, getCredNumZero(builder, "talentBuilderRewardsUsd"));
-  const balanceRank = percentileRank(pop.walletBalance, getCredNumZero(builder, "onchainWalletBalance"));
+  const SIGNAL_COVERAGE_FIELDS = [
+    "githubTotalContributions", "githubStars", "githubRepositories",
+    "githubCryptoRepoCommits", "githubBaseEcoCommits",
+    "github30dContributions", "github7dContributions",
+    "farcasterFollowers", "farcasterCasts",
+    "twitterFollowers", "twitterLikeVelocity",
+    "onchainMainnetContractsDeployed", "onchainTotalContractTx",
+    "baseMainnetContractsDeployed", "talentBuilderRewardsUsd",
+  ];
+  const nonZeroCount = SIGNAL_COVERAGE_FIELDS.filter(f => g(f) > 0).length;
+  const signalCoverageScore = nonZeroCount / SIGNAL_COVERAGE_FIELDS.length;
   const ecosystemScore = (
     ensOwned * 0.25 +
     linkedinOk * 0.15 +
     rewardsRank * 0.35 +
-    balanceRank * 0.25
+    signalCoverageScore * 0.25
   );
 
   return { code: codeScore, social: socialScore, onchain: onchainScore, verification: verifyScore, ecosystem: ecosystemScore };
@@ -312,16 +328,19 @@ export async function runModelCalibration(force = false): Promise<CalibrationRec
   ];
 
   const RADAR_METRIC_WEIGHTS: Record<string, number> = {
-    githubTotalContributions: 0.18,
-    githubStars: 0.06,
-    githubRepositories: 0.07,
-    githubCryptoRepoCommits: 0.13,
-    farcasterFollowers: 0.08,
-    twitterFollowers: 0.09,
-    onchainMainnetContractsDeployed: 0.15,
-    onchainTotalContractTx: 0.10,
-    onchainActiveContracts: 0.10,
-    githubDomainScore: 0.06,
+    githubTotalContributions: 0.14,
+    githubStars: 0.04,
+    githubRepositories: 0.04,
+    githubCryptoRepoCommits: 0.10,
+    farcasterFollowers: 0.06,
+    twitterFollowers: 0.05,
+    twitterLikeVelocity: 0.10,
+    twitterEngagementRate: 0.08,
+    twitterTweetsPerWeek: 0.04,
+    onchainMainnetContractsDeployed: 0.12,
+    onchainTotalContractTx: 0.08,
+    onchainActiveContracts: 0.08,
+    githubDomainScore: 0.05,
   };
 
   const allRadarValues: Record<string, number[]> = {};

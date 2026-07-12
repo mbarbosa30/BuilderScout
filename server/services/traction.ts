@@ -702,7 +702,10 @@ export async function analyzeBuilderTraction(githubHandle: string, twitterHandle
     hackerNews,
   });
 
-  const domainCredentials = computeDomainCredentials(originalRepos);
+  const domainCredentials = {
+    ...computeDomainCredentials(originalRepos),
+    githubForks: totalForks,
+  };
 
   const result: TractionResult = {
     githubHandle,

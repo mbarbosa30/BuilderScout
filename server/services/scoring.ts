@@ -21,6 +21,7 @@ export interface PopulationArrays {
   ghContribs: number[];
   ghStars: number[];
   ghRepos: number[];
+  ghForks: number[];
   ghCrypto: number[];
   gh7dContribs: number[];
   ghBaseEco: number[];
@@ -97,6 +98,7 @@ export function buildPopulationArrays(allBuilders: Builder[]): PopulationArrays 
     ghContribs: allBuilders.map(b => getCredNumZero(b, "githubTotalContributions")),
     ghStars: allBuilders.map(b => getCredNumZero(b, "githubStars")),
     ghRepos: allBuilders.map(b => getCredNumZero(b, "githubRepositories")),
+    ghForks: allBuilders.map(b => getCredNumZero(b, "githubForks")),
     ghCrypto: allBuilders.map(b => getCredNumZero(b, "githubCryptoRepoCommits")),
     gh7dContribs: allBuilders.map(b => getCredNumZero(b, "github7dContributions")),
     ghBaseEco: allBuilders.map(b => getCredNumZero(b, "githubBaseEcoCommits")),
@@ -158,7 +160,8 @@ export function computeBqi(
     percentileRank(pop.ghDomainScore, getCredNumZero(builder, "githubDomainScore")) * 0.05 +
     percentileRank(pop.ghCrypto, getCredNumZero(builder, "githubCryptoRepoCommits")) * 0.15 +
     percentileRank(pop.ghBaseEco, getCredNumZero(builder, "githubBaseEcoCommits")) * 0.15 +
-    percentileRank(pop.gh7dContribs, getCredNumZero(builder, "github7dContributions")) * 0.10
+    percentileRank(pop.ghForks, getCredNumZero(builder, "githubForks")) * 0.05 +
+    percentileRank(pop.gh7dContribs, getCredNumZero(builder, "github7dContributions")) * 0.05
   );
 
   // Twitter recency: reward builders who tweet actively, penalise dormant accounts
@@ -206,12 +209,22 @@ export function computeBqi(
   const ensOwned = getCredNumZero(builder, "ensOwnership") > 0 ? 1 : 0;
   const linkedinOk = getCredNumZero(builder, "linkedinVerified") > 0 ? 1 : 0;
   const rewardsRank = percentileRank(pop.builderRewards, getCredNumZero(builder, "talentBuilderRewardsUsd"));
-  const balanceRank = percentileRank(pop.walletBalance, getCredNumZero(builder, "onchainWalletBalance"));
+  const SIGNAL_COVERAGE_FIELDS = [
+    "githubTotalContributions", "githubStars", "githubRepositories",
+    "githubCryptoRepoCommits", "githubBaseEcoCommits",
+    "github30dContributions", "github7dContributions",
+    "farcasterFollowers", "farcasterCasts",
+    "twitterFollowers", "twitterLikeVelocity",
+    "onchainMainnetContractsDeployed", "onchainTotalContractTx",
+    "baseMainnetContractsDeployed", "talentBuilderRewardsUsd",
+  ];
+  const nonZeroCount = SIGNAL_COVERAGE_FIELDS.filter(f => getCredNumZero(builder, f) > 0).length;
+  const signalCoverageScore = nonZeroCount / SIGNAL_COVERAGE_FIELDS.length;
   const ecosystemScore = (
     ensOwned * 0.25 +
     linkedinOk * 0.15 +
     rewardsRank * 0.35 +
-    balanceRank * 0.25
+    signalCoverageScore * 0.25
   );
 
   // Shape archetype classification from dimension scores (before BQI boost)
@@ -290,6 +303,9 @@ export const PREDICTIVE_CRED_FIELDS = [
   { credField: "onchainMainnetContractsDeployed", credKey: "mainnet_contracts" },
   { credField: "onchainTotalContractTx", credKey: "onchain_transactions" },
   { credField: "githubCryptoRepoCommits", credKey: "github_crypto_commits" },
+  { credField: "github30dContributions", credKey: "github_30d_contributions" },
+  { credField: "twitterLikeVelocity", credKey: "twitter_like_velocity" },
+  { credField: "twitterEngagementRate", credKey: "twitter_engagement_rate" },
 ] as const;
 
 export interface PredictivePopulation {
@@ -307,6 +323,9 @@ export function buildPredictivePopulation(pop: PopulationArrays): PredictivePopu
       { credField: "onchainTotalContractTx", credKey: "onchain_transactions", allVals: pop.contractTx },
       { credField: "githubCryptoRepoCommits", credKey: "github_crypto_commits", allVals: pop.ghCrypto },
       { credField: "githubDomainScore", credKey: "github_domain_score", allVals: pop.ghDomainScore },
+      { credField: "github30dContributions", credKey: "github_30d_contributions", allVals: pop.gh30dContribs },
+      { credField: "twitterLikeVelocity", credKey: "twitter_like_velocity", allVals: pop.twLikeVelocity },
+      { credField: "twitterEngagementRate", credKey: "twitter_engagement_rate", allVals: pop.twEngagementRate },
     ],
   };
 }
@@ -373,6 +392,7 @@ export const CREDENTIAL_KEYS_FULL = [
   "base_contract_tx", "base_contracts_deployed", "base_active_contracts",
   "github_stars", "github_followers", "github_repos",
   "mainnet_contracts", "builder_rewards",
+  "github_30d_contributions", "twitter_like_velocity", "twitter_engagement_rate",
 ];
 
 export function hasCredential(builder: Builder, credKey: string): boolean {
@@ -402,6 +422,9 @@ export function hasCredential(builder: Builder, credKey: string): boolean {
     case "github_repos": return hasValue("githubRepositories");
     case "mainnet_contracts": return hasValue("onchainMainnetContractsDeployed");
     case "builder_rewards": return hasValue("talentBuilderRewardsUsd");
+    case "github_30d_contributions": return hasValue("github30dContributions");
+    case "twitter_like_velocity": return hasValue("twitterLikeVelocity");
+    case "twitter_engagement_rate": return hasValue("twitterEngagementRate");
     default: {
       const methods = creds.humanVerificationMethods;
       return Array.isArray(methods) && methods.includes(credKey);
