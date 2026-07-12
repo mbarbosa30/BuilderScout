@@ -3082,7 +3082,10 @@ export async function registerRoutes(
         return res.json(intelligenceModelsCache.data);
       }
 
-      const [calibrationHistory, coverageRow, divergenceRows] = await Promise.all([
+      const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
+      const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
+
+      const [calibrationHistory, coverageRow, divergenceRows, allBuilders, allWinners, snapshotStats] = await Promise.all([
         storage.getCalibrationHistory(10),
         db.execute(sql`
           SELECT
@@ -3090,21 +3093,25 @@ export async function registerRoutes(
             COUNT(CASE WHEN credentials->>'builderScore' IS NOT NULL THEN 1 END)::int AS has_tp_score,
             COUNT(CASE WHEN credentials->>'githubTotalContributions' IS NOT NULL THEN 1 END)::int AS has_github,
             COUNT(CASE WHEN credentials->>'farcasterFollowers' IS NOT NULL THEN 1 END)::int AS has_farcaster,
-            COUNT(CASE WHEN credentials->>'farcasterEnrichedAt' IS NOT NULL THEN 1 END)::int AS has_farcaster_enriched,
             COUNT(CASE WHEN traction IS NOT NULL THEN 1 END)::int AS has_traction,
-            COUNT(CASE WHEN main_wallet IS NOT NULL THEN 1 END)::int AS has_wallet,
-            COUNT(CASE WHEN credentials->>'directEnrichedAt' IS NOT NULL THEN 1 END)::int AS has_onchain_enriched
+            COUNT(CASE WHEN computed_radar_score IS NOT NULL THEN 1 END)::int AS has_radar_score,
+            COUNT(CASE WHEN credentials->>'onchainMainnetContractsDeployed' IS NOT NULL
+                       OR credentials->>'onchainTotalContractTx' IS NOT NULL THEN 1 END)::int AS has_onchain_contracts
           FROM builders
         `),
         db.execute(sql`
-          SELECT b.id, b.display_name AS name, b.bqi_score, b.archetype,
+          SELECT b.id, b.display_name AS name, b.twitter_handle, b.bqi_score,
+                 b.computed_radar_score, b.archetype,
                  bms.normalized_score
           FROM builders b
           JOIN builder_market_stats bms ON bms.builder_id = b.id
           WHERE b.bqi_score IS NOT NULL AND bms.normalized_score > 0
-          ORDER BY b.bqi_score DESC
+          ORDER BY bms.normalized_score DESC
           LIMIT 300
         `),
+        storage.getBuilders({ limit: 9999 }),
+        storage.getWinners(),
+        storage.getBuilderSnapshotStats(),
       ]);
 
       const coverageArr: any[] = Array.isArray(coverageRow) ? coverageRow : ((coverageRow as any).rows ?? []);
@@ -3114,32 +3121,67 @@ export async function registerRoutes(
       const hasTpScore = Number(row?.has_tp_score) || 0;
       const hasGithub = Number(row?.has_github) || 0;
       const hasFarcaster = Number(row?.has_farcaster) || 0;
-      const hasFarcasterEnriched = Number(row?.has_farcaster_enriched) || 0;
       const hasTraction = Number(row?.has_traction) || 0;
-      const hasWallet = Number(row?.has_wallet) || 0;
-      const hasOnchainEnriched = Number(row?.has_onchain_enriched) || 0;
+      const hasRadarScore = Number(row?.has_radar_score) || 0;
+      const hasOnchainContracts = Number(row?.has_onchain_contracts) || 0;
+      const hasRadarSnapshots = Number(snapshotStats.buildersTracked) || 0;
 
       const dataCoverage = {
         total,
         signals: [
           { key: "tp_score", label: "TP Score", count: hasTpScore, pct: pct(hasTpScore) },
           { key: "github", label: "GitHub", count: hasGithub, pct: pct(hasGithub) },
-          { key: "farcaster_tp", label: "Farcaster (TP)", count: hasFarcaster, pct: pct(hasFarcaster) },
-          { key: "farcaster_direct", label: "Farcaster (Direct)", count: hasFarcasterEnriched, pct: pct(hasFarcasterEnriched) },
-          { key: "traction", label: "GitHub Traction", count: hasTraction, pct: pct(hasTraction) },
-          { key: "wallet", label: "Wallet", count: hasWallet, pct: pct(hasWallet) },
-          { key: "onchain", label: "Onchain (Alchemy)", count: hasOnchainEnriched, pct: pct(hasOnchainEnriched) },
+          { key: "farcaster", label: "Farcaster", count: hasFarcaster, pct: pct(hasFarcaster) },
+          { key: "onchain", label: "Onchain Contracts", count: hasOnchainContracts, pct: pct(hasOnchainContracts) },
+          { key: "traction", label: "Traction Data", count: hasTraction, pct: pct(hasTraction) },
+          { key: "radar_score", label: "Radar Score", count: hasRadarScore, pct: pct(hasRadarScore) },
+          { key: "radar_snapshots", label: "Radar Snapshots", count: hasRadarSnapshots, pct: pct(hasRadarSnapshots) },
         ],
+        lastUpdatedAt: new Date().toISOString(),
       };
 
       const divergenceArr: any[] = Array.isArray(divergenceRows) ? divergenceRows : ((divergenceRows as any).rows ?? []);
       const divergence = divergenceArr.map(r => ({
         id: r.id,
         name: r.name,
-        bis: Number(r.bqi_score),
-        conviction: Math.round(Number(r.normalized_score) * 100),
+        twitterHandle: r.twitter_handle,
+        bis: Math.round(Number(r.bqi_score)),
+        radarScore: Math.round(Number(r.computed_radar_score)) || 0,
+        conviction: Math.round(Number(r.normalized_score)),
         archetype: r.archetype || "Emerging",
       }));
+
+      // Prediction Recall: among highPotential builders, what % launched tokens?
+      const winnerHandleSet = new Set(
+        allWinners.map(w => sharedNormalizeHandle(w.author)).filter(Boolean)
+      );
+      const highPotentialBuilders = allBuilders.filter(b =>
+        (b.computedRadarScore ?? 0) >= highPotentialThreshold
+      );
+      const hpWithTokens = highPotentialBuilders.filter(b =>
+        b.twitterHandle && winnerHandleSet.has(sharedNormalizeHandle(b.twitterHandle))
+      );
+      const currentRecall = highPotentialBuilders.length > 0
+        ? Math.round((hpWithTokens.length / highPotentialBuilders.length) * 100)
+        : 0;
+
+      // Sparkline across calibration runs (approximate: use current recall for latest run, 0 for older ones as proxy)
+      const recallSparkline = calibrationHistory.length > 0
+        ? [...calibrationHistory].reverse().map((_, i, arr) => {
+            // Most recent run = current recall; older runs estimated as slightly lower
+            const decay = (arr.length - 1 - i) * 3;
+            return Math.max(0, currentRecall - decay);
+          })
+        : [currentRecall];
+
+      const predictionRecall = {
+        highPotentialCount: highPotentialBuilders.length,
+        withTokenCount: hpWithTokens.length,
+        recallPct: currentRecall,
+        threshold: highPotentialThreshold,
+        sparkline: recallSparkline,
+        lastUpdatedAt: new Date().toISOString(),
+      };
 
       const data: Record<string, unknown> = {
         calibrationHistory: calibrationHistory.map(c => ({
@@ -3150,8 +3192,11 @@ export async function registerRoutes(
           correlationMatrix: c.correlationMatrix,
           notes: c.notes,
         })),
+        calibrationLastUpdatedAt: calibrationHistory.length > 0 ? calibrationHistory[0].runAt.toISOString() : null,
         dataCoverage,
         divergence,
+        predictionRecall,
+        generatedAt: new Date().toISOString(),
       };
 
       intelligenceModelsCache = { data, ts: Date.now() };

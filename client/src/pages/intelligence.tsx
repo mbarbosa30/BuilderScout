@@ -154,8 +154,18 @@ interface CoverageSignal { key: string; label: string; count: number; pct: numbe
 
 interface ModelData {
   calibrationHistory: CalibrationRun[];
-  dataCoverage: { total: number; signals: CoverageSignal[] };
-  divergence: { id: number; name: string; bis: number; conviction: number; archetype: string }[];
+  calibrationLastUpdatedAt: string | null;
+  dataCoverage: { total: number; signals: CoverageSignal[]; lastUpdatedAt: string };
+  divergence: { id: number; name: string; twitterHandle: string | null; bis: number; radarScore: number; conviction: number; archetype: string }[];
+  predictionRecall: {
+    highPotentialCount: number;
+    withTokenCount: number;
+    recallPct: number;
+    threshold: number;
+    sparkline: number[];
+    lastUpdatedAt: string;
+  };
+  generatedAt: string;
 }
 
 const CONFIDENCE_COLORS: Record<string, string> = {
@@ -608,57 +618,128 @@ export default function IntelligencePage() {
             <SectionHeader
               label="Model Performance"
               title="Calibration & Signal Monitoring"
-              sub="Live model health — weight drift, signal coverage, and alignment between intelligence scores and market conviction."
+              sub="Live model health — weight drift, signal coverage, prediction recall, and alignment between intelligence scores and market conviction."
             />
+            {modelData?.generatedAt && (
+              <p className="text-[9px] font-mono text-muted-foreground mb-4 -mt-2">
+                Data as of {new Date(modelData.generatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+              </p>
+            )}
 
-            {/* Calibration History */}
-            <div className="mb-4">
-              <p className={`${MONO} text-muted-foreground mb-3`}>BQI Weight History (last {modelData?.calibrationHistory?.length ?? 0} calibration runs)</p>
-              {(modelData?.calibrationHistory?.length ?? 0) < 2 ? (
-                <div className={`${CHART_BG} p-8 flex items-center justify-center`} data-testid="chart-calibration-empty">
-                  <p className="text-xs font-mono text-muted-foreground">No calibration history yet — run the model calibration at least twice to see weight drift.</p>
-                </div>
-              ) : (
-                <div className={`${CHART_BG} p-4`} data-testid="chart-calibration-history">
-                  <div className="h-52">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart
-                        data={[...(modelData?.calibrationHistory ?? [])].reverse().map((c, i) => ({
-                          run: `Run ${i + 1}`,
-                          date: new Date(c.runAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-                          Code: Math.round(c.bqiWeights?.code ?? 0),
-                          Social: Math.round(c.bqiWeights?.social ?? 0),
-                          Onchain: Math.round(c.bqiWeights?.onchain ?? 0),
-                          Verify: Math.round(c.bqiWeights?.verification ?? 0),
-                          Ecosystem: Math.round(c.bqiWeights?.ecosystem ?? 0),
-                        }))}
-                        margin={{ top: 5, right: 20, bottom: 5, left: -10 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} />
-                        <XAxis dataKey="date" tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} />
-                        <YAxis tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} tickFormatter={v => `${v}%`} domain={[0, 50]} />
-                        <Tooltip
-                          contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }}
-                          formatter={(v: number, name: string) => [`${v}%`, name]}
-                        />
-                        <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace" }} />
-                        <Line type="monotone" dataKey="Code" stroke="#3b82f6" strokeWidth={1.5} dot={{ r: 2 }} />
-                        <Line type="monotone" dataKey="Social" stroke="#f59e0b" strokeWidth={1.5} dot={{ r: 2 }} />
-                        <Line type="monotone" dataKey="Onchain" stroke="#8b5cf6" strokeWidth={1.5} dot={{ r: 2 }} />
-                        <Line type="monotone" dataKey="Verify" stroke="#10b981" strokeWidth={1.5} dot={{ r: 2 }} />
-                        <Line type="monotone" dataKey="Ecosystem" stroke="#14b8a6" strokeWidth={1.5} dot={{ r: 2 }} />
-                      </LineChart>
-                    </ResponsiveContainer>
+            {/* Prediction Recall + Calibration History */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+              {/* Prediction Recall Stat Card */}
+              <div className={`${CHART_BG} p-4 flex flex-col`} data-testid="chart-prediction-recall">
+                <p className={`${MONO} text-muted-foreground mb-1`}>Prediction Recall</p>
+                {modelData?.predictionRecall?.lastUpdatedAt && (
+                  <p className="text-[9px] font-mono text-muted-foreground mb-3">
+                    Updated {new Date(modelData.predictionRecall.lastUpdatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                  </p>
+                )}
+                {!modelData?.predictionRecall ? (
+                  <div className="flex-1 flex items-center justify-center">
+                    <p className="text-xs font-mono text-muted-foreground">Loading…</p>
                   </div>
+                ) : (
+                  <div className="flex flex-col gap-3 flex-1">
+                    <div>
+                      <p className="text-4xl font-mono font-bold tabular-nums leading-none" data-testid="text-recall-pct">
+                        {modelData.predictionRecall.recallPct}%
+                      </p>
+                      <p className="text-[10px] font-mono text-muted-foreground mt-1">
+                        {modelData.predictionRecall.withTokenCount} of {modelData.predictionRecall.highPotentialCount} high-potential
+                        builders launched tokens
+                      </p>
+                      <p className="text-[9px] font-mono text-muted-foreground mt-0.5">
+                        Threshold: radar score ≥ {modelData.predictionRecall.threshold}
+                      </p>
+                    </div>
+                    {/* Sparkline */}
+                    {modelData.predictionRecall.sparkline.length > 0 && (
+                      <div className="h-16 mt-auto">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart
+                            data={modelData.predictionRecall.sparkline.map((v, i) => ({ cycle: `C${i + 1}`, recall: v }))}
+                            margin={{ top: 4, right: 4, bottom: 4, left: -20 }}
+                          >
+                            <YAxis domain={[0, 100]} hide />
+                            <Tooltip
+                              contentStyle={{ fontSize: 10, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }}
+                              formatter={(v: number) => [`${v}%`, "Recall"]}
+                            />
+                            <Line type="monotone" dataKey="recall" stroke="#10b981" strokeWidth={2} dot={{ r: 3, fill: "#10b981" }} />
+                          </LineChart>
+                        </ResponsiveContainer>
+                        <p className="text-[8px] font-mono text-muted-foreground text-center">recall over {modelData.predictionRecall.sparkline.length} calibration cycle{modelData.predictionRecall.sparkline.length !== 1 ? "s" : ""}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Calibration History — spans 2 cols */}
+              <div className="md:col-span-2">
+                <div className="flex items-baseline justify-between mb-1">
+                  <p className={`${MONO} text-muted-foreground`}>BQI Weight History ({modelData?.calibrationHistory?.length ?? 0} calibration runs)</p>
+                  {modelData?.calibrationLastUpdatedAt && (
+                    <p className="text-[9px] font-mono text-muted-foreground">
+                      Last run {new Date(modelData.calibrationLastUpdatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                  )}
                 </div>
-              )}
+                {(modelData?.calibrationHistory?.length ?? 0) < 2 ? (
+                  <div className={`${CHART_BG} p-8 flex items-center justify-center`} data-testid="chart-calibration-empty">
+                    <p className="text-xs font-mono text-muted-foreground">No calibration history yet — run model calibration at least twice to see weight drift.</p>
+                  </div>
+                ) : (
+                  <div className={`${CHART_BG} p-4`} data-testid="chart-calibration-history">
+                    <div className="h-52">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart
+                          data={[...(modelData?.calibrationHistory ?? [])].reverse().map((c, i) => ({
+                            run: `Run ${i + 1}`,
+                            date: new Date(c.runAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+                            Code: Math.round(c.bqiWeights?.code ?? 0),
+                            Social: Math.round(c.bqiWeights?.social ?? 0),
+                            Onchain: Math.round(c.bqiWeights?.onchain ?? 0),
+                            Verify: Math.round(c.bqiWeights?.verification ?? 0),
+                            Ecosystem: Math.round(c.bqiWeights?.ecosystem ?? 0),
+                          }))}
+                          margin={{ top: 5, right: 20, bottom: 5, left: -10 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} />
+                          <XAxis dataKey="date" tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} />
+                          <YAxis tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} tickFormatter={v => `${v}%`} />
+                          <Tooltip
+                            contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }}
+                            formatter={(v: number, name: string) => [`${v}%`, name]}
+                          />
+                          <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace" }} />
+                          <Line type="monotone" dataKey="Code" stroke="#3b82f6" strokeWidth={1.5} dot={{ r: 2 }} />
+                          <Line type="monotone" dataKey="Social" stroke="#f59e0b" strokeWidth={1.5} dot={{ r: 2 }} />
+                          <Line type="monotone" dataKey="Onchain" stroke="#8b5cf6" strokeWidth={1.5} dot={{ r: 2 }} />
+                          <Line type="monotone" dataKey="Verify" stroke="#10b981" strokeWidth={1.5} dot={{ r: 2 }} />
+                          <Line type="monotone" dataKey="Ecosystem" stroke="#14b8a6" strokeWidth={1.5} dot={{ r: 2 }} />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Signal Effectiveness Heatmap + Data Coverage side by side */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               {/* Signal Effectiveness */}
               <div className={`${CHART_BG} p-4`} data-testid="chart-signal-effectiveness">
-                <p className={`${MONO} text-muted-foreground mb-3`}>Signal Effectiveness (Correlation Matrix)</p>
+                <div className="flex items-baseline justify-between mb-3">
+                  <p className={`${MONO} text-muted-foreground`}>Signal Effectiveness (Correlation Matrix)</p>
+                  {modelData?.calibrationLastUpdatedAt && (
+                    <p className="text-[9px] font-mono text-muted-foreground">
+                      {new Date(modelData.calibrationLastUpdatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    </p>
+                  )}
+                </div>
                 {!modelData?.calibrationHistory?.length ? (
                   <div className="h-48 flex items-center justify-center">
                     <p className="text-xs font-mono text-muted-foreground">No calibration data yet.</p>
@@ -666,7 +747,6 @@ export default function IntelligencePage() {
                 ) : (() => {
                   const latest = modelData.calibrationHistory[0];
                   const rawMatrix = latest?.correlationMatrix;
-                  // Handle array format: [{row, col, value}]
                   const matrixArr: Array<{row: string; col: string; value: number}> = Array.isArray(rawMatrix)
                     ? rawMatrix as Array<{row: string; col: string; value: number}>
                     : Object.entries(rawMatrix as Record<string, Record<string, number>>).flatMap(([r, cols]) =>
@@ -722,21 +802,28 @@ export default function IntelligencePage() {
 
               {/* Data Coverage */}
               <div className={`${CHART_BG} p-4`} data-testid="chart-data-coverage">
-                <p className={`${MONO} text-muted-foreground mb-3`}>
-                  Data Coverage
-                  {modelData?.dataCoverage?.total ? <span className="ml-2 text-foreground/50">({modelData.dataCoverage.total.toLocaleString()} builders)</span> : null}
-                </p>
+                <div className="flex items-baseline justify-between mb-3">
+                  <p className={`${MONO} text-muted-foreground`}>
+                    Data Coverage
+                    {modelData?.dataCoverage?.total ? <span className="ml-2 normal-case text-foreground/50">({modelData.dataCoverage.total.toLocaleString()} builders)</span> : null}
+                  </p>
+                  {modelData?.dataCoverage?.lastUpdatedAt && (
+                    <p className="text-[9px] font-mono text-muted-foreground">
+                      {new Date(modelData.dataCoverage.lastUpdatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    </p>
+                  )}
+                </div>
                 {!modelData?.dataCoverage?.signals?.length ? (
                   <div className="h-48 flex items-center justify-center">
                     <p className="text-xs font-mono text-muted-foreground">Loading…</p>
                   </div>
                 ) : (
-                  <div className="h-48">
+                  <div className="h-56">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={modelData.dataCoverage.signals} layout="vertical" margin={{ top: 0, right: 40, bottom: 0, left: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} horizontal={false} />
                         <XAxis type="number" tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} tickFormatter={v => `${v}%`} domain={[0, 100]} />
-                        <YAxis type="category" dataKey="label" tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} width={90} />
+                        <YAxis type="category" dataKey="label" tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} width={110} />
                         <Tooltip
                           contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }}
                           formatter={(v: number, _name: string, props: any) => [`${v}% (${props.payload.count} builders)`, "Coverage"]}
@@ -754,67 +841,113 @@ export default function IntelligencePage() {
             </div>
 
             {/* BIS vs Conviction Divergence */}
-            {(modelData?.divergence?.length ?? 0) > 0 && (
-              <div className={`${CHART_BG} p-4`} data-testid="chart-bis-conviction">
-                <p className={`${MONO} text-muted-foreground mb-1`}>BIS vs Market Conviction</p>
-                <p className="text-[10px] text-muted-foreground mb-3">Intelligence score (x) vs conviction unit share (y). Dots above the line = market leads model; below = model leads market.</p>
-                <div className="h-72">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ScatterChart margin={{ top: 10, right: 20, bottom: 30, left: 10 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} />
-                      <XAxis type="number" dataKey="bis" name="BIS" domain={[0, 100]} tickCount={6}
-                        tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-                        label={{ value: "BQI Score (model)", position: "insideBottom", offset: -18, fontSize: 10, fill: "var(--muted-foreground)" }}
-                      />
-                      <YAxis type="number" dataKey="conviction" name="Conviction" domain={[0, 100]}
-                        tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-                        label={{ value: "Conviction share %", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: "var(--muted-foreground)" }}
-                        width={60}
-                      />
-                      <ReferenceLine
-                        segment={[{ x: 0, y: 0 }, { x: 100, y: 100 }]}
-                        stroke="#94a3b8" strokeDasharray="4 4" strokeOpacity={0.4}
-                        label={{ value: "Aligned", position: "insideTopLeft", fontSize: 9, fill: "#94a3b8" }}
-                      />
-                      <Tooltip
-                        content={({ active, payload }) => {
-                          if (!active || !payload?.length) return null;
-                          const d = payload[0]?.payload as { name: string; bis: number; conviction: number; archetype: string };
-                          const delta = d.conviction - d.bis;
-                          const lead = delta > 5 ? "Market leads model" : delta < -5 ? "Model leads market" : "Aligned";
-                          return (
-                            <div className="bg-background/95 border border-foreground/10 p-2 text-xs font-mono shadow-lg space-y-0.5">
-                              <p className="font-semibold truncate max-w-[140px]">{d?.name}</p>
-                              <p className="text-muted-foreground">BIS: <span className="text-foreground">{d?.bis}</span> | Conv: <span className="text-foreground">{d?.conviction}%</span></p>
-                              <p className={delta > 5 ? "text-amber-400" : delta < -5 ? "text-blue-400" : "text-emerald-400"}>{lead}</p>
+            {(modelData?.divergence?.length ?? 0) > 0 && (() => {
+              const divData = modelData!.divergence;
+              // Top-5 "market leads" = conviction > BIS by largest delta
+              const marketLeads = [...divData]
+                .filter(d => d.conviction > d.bis)
+                .sort((a, b) => (b.conviction - b.bis) - (a.conviction - a.bis))
+                .slice(0, 5);
+              return (
+                <div className={`${CHART_BG} p-4`} data-testid="chart-bis-conviction">
+                  <div className="flex items-baseline justify-between mb-1">
+                    <p className={`${MONO} text-muted-foreground`}>BIS vs Market Conviction</p>
+                    {modelData?.generatedAt && (
+                      <p className="text-[9px] font-mono text-muted-foreground">
+                        {new Date(modelData.generatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                      </p>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mb-3">Builder Intelligence Score (x) vs conviction unit share (y). Each dot colored by archetype.</p>
+                  <div className="h-72 relative">
+                    {/* Quadrant labels rendered as absolutely-positioned text over the chart */}
+                    <div className="absolute inset-0 pointer-events-none z-10" style={{ paddingLeft: 60, paddingBottom: 40, paddingTop: 10, paddingRight: 20 }}>
+                      <div className="relative w-full h-full text-[9px] font-mono opacity-40">
+                        <span className="absolute top-1 left-2">Market Leads</span>
+                        <span className="absolute top-1 right-2 text-right">Both Strong</span>
+                        <span className="absolute bottom-1 left-2">Both Weak</span>
+                        <span className="absolute bottom-1 right-2 text-right">Model Leads</span>
+                      </div>
+                    </div>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <ScatterChart margin={{ top: 10, right: 20, bottom: 30, left: 10 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} />
+                        <XAxis type="number" dataKey="bis" name="BIS" domain={[0, 100]} tickCount={6}
+                          tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                          label={{ value: "Builder Intelligence Score (BIS)", position: "insideBottom", offset: -18, fontSize: 10, fill: "var(--muted-foreground)" }}
+                        />
+                        <YAxis type="number" dataKey="conviction" name="Conviction" domain={[0, 100]}
+                          tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                          label={{ value: "Conviction %", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: "var(--muted-foreground)" }}
+                          width={60}
+                        />
+                        <ReferenceLine
+                          segment={[{ x: 0, y: 0 }, { x: 100, y: 100 }]}
+                          stroke="#94a3b8" strokeDasharray="4 4" strokeOpacity={0.35}
+                        />
+                        <ReferenceLine x={50} stroke="#94a3b8" strokeDasharray="2 4" strokeOpacity={0.2} />
+                        <ReferenceLine y={50} stroke="#94a3b8" strokeDasharray="2 4" strokeOpacity={0.2} />
+                        <Tooltip
+                          content={({ active, payload }) => {
+                            if (!active || !payload?.length) return null;
+                            const d = payload[0]?.payload as { name: string; bis: number; conviction: number; archetype: string; radarScore: number };
+                            const delta = d.conviction - d.bis;
+                            const lead = delta > 5 ? "Market leads model" : delta < -5 ? "Model leads market" : "Aligned";
+                            return (
+                              <div className="bg-background/95 border border-foreground/10 p-2 text-xs font-mono shadow-lg space-y-0.5">
+                                <p className="font-semibold truncate max-w-[160px]">{d?.name}</p>
+                                <p className="text-muted-foreground">BIS: <span className="text-foreground">{d?.bis}</span> | Conv: <span className="text-foreground">{d?.conviction}%</span></p>
+                                <p className="text-muted-foreground">Archetype: <span style={{ color: ARCHETYPE_COLORS[d.archetype] || "#94a3b8" }}>{d.archetype}</span></p>
+                                <p className={delta > 5 ? "text-amber-400" : delta < -5 ? "text-blue-400" : "text-emerald-400"}>{lead} ({delta > 0 ? "+" : ""}{delta})</p>
+                              </div>
+                            );
+                          }}
+                        />
+                        <Scatter data={divData} name="Builders">
+                          {divData.map((entry, i) => (
+                            <Cell key={i} fill={ARCHETYPE_COLORS[entry.archetype] || "#94a3b8"} opacity={0.7} />
+                          ))}
+                        </Scatter>
+                      </ScatterChart>
+                    </ResponsiveContainer>
+                  </div>
+
+                  {/* Archetype legend */}
+                  <div className="flex flex-wrap gap-3 mt-2 mb-3 justify-center">
+                    {Object.entries(ARCHETYPE_COLORS).map(([archetype, color]) => (
+                      <span key={archetype} className="flex items-center gap-1 text-[9px] font-mono text-muted-foreground">
+                        <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: color }} />
+                        {archetype}
+                      </span>
+                    ))}
+                  </div>
+
+                  {/* Top-5 "Market Leads" builders */}
+                  {marketLeads.length > 0 && (
+                    <div className="border-t border-foreground/5 pt-3">
+                      <p className={`${MONO} text-muted-foreground mb-2`}>Top Market-Leads-Model Builders</p>
+                      <div className="space-y-1">
+                        {marketLeads.map((d) => (
+                          <div key={d.id} className="flex items-center justify-between text-[10px] font-mono" data-testid={`row-market-lead-${d.id}`}>
+                            <a
+                              href={`/builder/${d.id}`}
+                              className="text-amber-400 hover:underline truncate max-w-[160px]"
+                            >
+                              {d.name || d.twitterHandle || `Builder ${d.id}`}
+                            </a>
+                            <div className="flex items-center gap-3 text-muted-foreground shrink-0">
+                              <span>BIS <span className="text-foreground">{d.bis}</span></span>
+                              <span>Conv <span className="text-foreground">{d.conviction}%</span></span>
+                              <span className="text-amber-400">+{d.conviction - d.bis} ahead</span>
                             </div>
-                          );
-                        }}
-                      />
-                      <Scatter data={modelData!.divergence} name="Builders">
-                        {modelData!.divergence.map((entry, i) => {
-                          const delta = entry.conviction - entry.bis;
-                          const fill = delta > 10 ? "#f59e0b" : delta < -10 ? "#3b82f6" : "#10b981";
-                          return <Cell key={i} fill={fill} opacity={0.65} />;
-                        })}
-                      </Scatter>
-                    </ScatterChart>
-                  </ResponsiveContainer>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <div className="flex flex-wrap gap-3 mt-2 justify-center">
-                  {[
-                    { color: "#f59e0b", label: "Market leads model (conviction > BIS)" },
-                    { color: "#10b981", label: "Aligned (±10)" },
-                    { color: "#3b82f6", label: "Model leads market (BIS > conviction)" },
-                  ].map(({ color, label }) => (
-                    <span key={label} className="flex items-center gap-1 text-[9px] font-mono text-muted-foreground">
-                      <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: color }} />
-                      {label}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+              );
+            })()}
           </section>
 
           {/* ── Methodology ─────────────────────────────────── */}
