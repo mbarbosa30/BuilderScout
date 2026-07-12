@@ -708,7 +708,7 @@ function TractionRefreshSection() {
     try {
       const res = await apiRequest("POST", "/api/admin/traction-refresh");
       if (res.status === 202) {
-        toast({ title: "Traction refresh started", description: "Fetching GitHub + X traction signals for all eligible builders (score ≥ 20, has GitHub). Runs without any stale-window filter — every eligible builder gets refreshed." });
+        toast({ title: "Traction refresh started", description: "Fetching GitHub + X traction signals. Skips builders with fresh non-zero tweet data (< 7 days). Always re-runs builders with no data or zero tweets." });
         queryClient.invalidateQueries({ queryKey: ["/api/admin/traction-refresh/status"] });
       } else if (res.status === 409) {
         toast({ title: "Already running", description: "A traction refresh is already in progress.", variant: "destructive" });
@@ -752,7 +752,7 @@ function TractionRefreshSection() {
         )}
         {!running && completedAt && !error && (
           <div className="text-xs text-green-500 font-mono">
-            ✓ Completed at {new Date(completedAt).toLocaleTimeString()} — {result?.refreshed ?? 0} refreshed, {result?.failed ?? 0} failed of {result?.eligible ?? 0} eligible
+            ✓ Completed at {new Date(completedAt).toLocaleTimeString()} — {result?.refreshed ?? 0} refreshed, {result?.failed ?? 0} failed, {result?.skipped ?? 0} skipped (fresh+non-zero) of {result?.eligible ?? 0} to refresh
           </div>
         )}
         {!running && error && (

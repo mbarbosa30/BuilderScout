@@ -655,10 +655,32 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
   return { total: buildersToCapture.length, captured, unchanged };
 }
 
-export async function runForceTractionRefresh(): Promise<{ refreshed: number; failed: number; eligible: number }> {
+export async function runForceTractionRefresh(): Promise<{ refreshed: number; failed: number; eligible: number; skipped: number }> {
   const allBuilders = await getAllBuildersPaginated();
-  const eligible = allBuilders.filter(b => b.githubHandle && (b.score ?? 0) >= TRACTION_MIN_SCORE);
-  log(`Force traction refresh: ${eligible.length} eligible builders (score≥${TRACTION_MIN_SCORE}, has GitHub)`, "builder-snapshots");
+
+  // Base eligibility: must have a GitHub handle and score >= threshold
+  const baseEligible = allBuilders.filter(b => b.githubHandle && (b.score ?? 0) >= TRACTION_MIN_SCORE);
+
+  // Smart filter: skip builders that already have fresh, non-zero tweet data.
+  // Always refresh:  (a) never analyzed, (b) socialBuzz.tweetCount === 0 (bad/zero data).
+  // Also refresh:    (c) stale (last analyzed > TRACTION_STALE_DAYS ago) even if tweets > 0.
+  // Skip:            (d) fresh (within TRACTION_STALE_DAYS) AND tweetCount > 0.
+  const staleCutoff = new Date(Date.now() - TRACTION_STALE_DAYS * 24 * 60 * 60 * 1000);
+  const eligible = baseEligible.filter(b => {
+    const tr = b.traction as Record<string, unknown> | null;
+    if (!tr) return true; // (a) never analyzed
+    const tweetCount = ((tr.socialBuzz as Record<string, unknown> | null)?.tweetCount as number) ?? 0;
+    if (tweetCount === 0) return true; // (b) zero tweet data — likely from a failed X refresh
+    const analyzedAt = tr.analyzedAt ? new Date(tr.analyzedAt as string) : null;
+    if (!analyzedAt || analyzedAt < staleCutoff) return true; // (c) stale
+    return false; // (d) fresh + non-zero → skip
+  });
+  const skipped = baseEligible.length - eligible.length;
+
+  log(
+    `Force traction refresh: ${eligible.length} to refresh (${baseEligible.length} base-eligible, ${skipped} skipped — fresh+non-zero tweets)`,
+    "builder-snapshots"
+  );
 
   const allWinners = await storage.getWinners().catch(() => [] as Awaited<ReturnType<typeof storage.getWinners>>);
   let refreshed = 0;
@@ -697,8 +719,8 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
     }
   }
 
-  log(`Force traction refresh complete: ${refreshed} refreshed, ${failed} failed of ${eligible.length} eligible`, "builder-snapshots");
-  return { refreshed, failed, eligible: eligible.length };
+  log(`Force traction refresh complete: ${refreshed} refreshed, ${failed} failed, ${skipped} skipped of ${baseEligible.length} base-eligible`, "builder-snapshots");
+  return { refreshed, failed, eligible: eligible.length, skipped };
 }
 
 export async function runBootstrapCycle(): Promise<{ scores: number; traction: number; farcaster: number; onchain: number; calibrated: boolean }> {
