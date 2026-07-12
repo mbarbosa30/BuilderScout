@@ -37,13 +37,17 @@ const CACHE_TTL = 60 * 60 * 1000;
 export async function githubFetch(path: string): Promise<any> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10000);
+  const headers: Record<string, string> = {
+    "Accept": "application/vnd.github.v3+json",
+    "User-Agent": "BuilderScout/1.0",
+  };
+  if (process.env.GITHUB_TOKEN) {
+    headers["Authorization"] = `Bearer ${process.env.GITHUB_TOKEN}`;
+  }
   try {
   const res = await fetch(`${GITHUB_API}${path}`, {
     signal: controller.signal,
-    headers: {
-      "Accept": "application/vnd.github.v3+json",
-      "User-Agent": "BuilderScout/1.0",
-    },
+    headers,
   });
   if (!res.ok) {
     if (res.status === 403 || res.status === 429) {

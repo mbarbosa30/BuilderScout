@@ -114,6 +114,9 @@ async function fetchGithubMetadata(owner: string, repo: string): Promise<UrlMeta
       "Accept": "application/vnd.github.v3+json",
       "User-Agent": "BuilderScout/1.0",
     };
+    if (process.env.GITHUB_TOKEN) {
+      headers["Authorization"] = `Bearer ${process.env.GITHUB_TOKEN}`;
+    }
 
     const repoRes = await fetchWithTimeout(`${GITHUB_API}/repos/${owner}/${repo}`, { headers });
     if (!repoRes.ok) return result;
