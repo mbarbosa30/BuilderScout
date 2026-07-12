@@ -1,7 +1,9 @@
 import { storage } from "../storage";
+import { db } from "../db";
 import { log } from "../index";
 import { createHash } from "crypto";
 import type { Builder, InsertBuilderSnapshot } from "@shared/schema";
+import { builderMarketStats } from "@shared/schema";
 import { buildPopulationArrays } from "./scoring";
 import { getUserWithEngagement } from "./twitter";
 import { reEnrichUnknownTokens } from "./bankr";
@@ -659,8 +661,12 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
 export async function runForceTractionRefresh(): Promise<{ refreshed: number; failed: number; eligible: number; skipped: number }> {
   const allBuilders = await getAllBuildersPaginated();
 
-  // Base eligibility: must have a GitHub handle and score >= threshold
-  const baseEligible = allBuilders.filter(b => b.githubHandle && (b.score ?? 0) >= TRACTION_MIN_SCORE);
+  // Fetch market stats to know who has SCOUT locked
+  const allMarketStats = await db.select({ builderId: builderMarketStats.builderId, totalScoutLocked: builderMarketStats.totalScoutLocked }).from(builderMarketStats);
+  const lockedBuilderIds = new Set(allMarketStats.filter(s => (s.totalScoutLocked ?? 0) > 0).map(s => s.builderId));
+
+  // Base eligibility: must have a GitHub handle
+  const baseEligible = allBuilders.filter(b => !!b.githubHandle);
 
   // Smart filter: skip builders that already have fresh, non-zero tweet data.
   // Always refresh:  (a) never analyzed, (b) socialBuzz.tweetCount === 0 (bad/zero data).
@@ -678,8 +684,21 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
   });
   const skipped = baseEligible.length - eligible.length;
 
-  // Highest score first — best builders get data before lower ones.
-  eligible.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  // Priority order (within each tier, highest score first):
+  //   Tier 1: builders with SCOUT locked in conviction market (most committed community)
+  //   Tier 2: signed-up builders (walletVerified = true)
+  //   Tier 3: top 50 by score (everyone else — cap at 50)
+  const tier1 = eligible.filter(b => lockedBuilderIds.has(b.id)).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  const tier1Ids = new Set(tier1.map(b => b.id));
+  const tier2 = eligible.filter(b => !tier1Ids.has(b.id) && b.walletVerified).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  const tier2Ids = new Set([...tier1Ids, ...tier2.map(b => b.id)]);
+  const tier3 = eligible.filter(b => !tier2Ids.has(b.id)).sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 50);
+  const prioritized = [...tier1, ...tier2, ...tier3];
+
+  log(
+    `Force traction refresh priority: tier1(SCOUT locked)=${tier1.length} tier2(signed-up)=${tier2.length} tier3(top50 rest)=${tier3.length}`,
+    "builder-snapshots"
+  );
 
   log(
     `Force traction refresh: ${eligible.length} to refresh (${baseEligible.length} base-eligible, ${skipped} skipped — fresh+non-zero tweets)`,
@@ -692,7 +711,7 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
 
   // Run 5 builders concurrently — ~5x faster than sequential.
   const CONCURRENCY = 5;
-  const processBuilder = async (builder: typeof eligible[number]) => {
+  const processBuilder = async (builder: typeof prioritized[number]) => {
     try {
       const prevAnalyzedAt = (builder.traction as any)?.analyzedAt ? new Date((builder.traction as any).analyzedAt) : undefined;
       const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle, { sinceDate: prevAnalyzedAt });
@@ -726,12 +745,12 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
     }
   };
 
-  for (let i = 0; i < eligible.length; i += CONCURRENCY) {
-    await Promise.all(eligible.slice(i, i + CONCURRENCY).map(processBuilder));
+  for (let i = 0; i < prioritized.length; i += CONCURRENCY) {
+    await Promise.all(prioritized.slice(i, i + CONCURRENCY).map(processBuilder));
   }
 
   log(`Force traction refresh complete: ${refreshed} refreshed, ${failed} failed, ${skipped} skipped of ${baseEligible.length} base-eligible`, "builder-snapshots");
-  return { refreshed, failed, eligible: eligible.length, skipped };
+  return { refreshed, failed, eligible: prioritized.length, skipped };
 }
 
 export async function runBootstrapCycle(): Promise<{ scores: number; traction: number; farcaster: number; onchain: number; calibrated: boolean }> {
