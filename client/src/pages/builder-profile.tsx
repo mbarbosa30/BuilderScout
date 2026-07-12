@@ -15,7 +15,7 @@ import {
   Tooltip, LineChart, Line, Legend,
 } from "recharts";
 import { apiRequest } from "@/lib/queryClient";
-import { formatPrice } from "@/lib/utils";
+import { formatPrice, ARCHETYPE_COLORS, DOMAIN_COLORS } from "@/lib/utils";
 
 interface BuilderProfileData {
   builder: {
@@ -37,6 +37,7 @@ interface BuilderProfileData {
     credentials: Record<string, unknown> | null;
     discoveredAt: string;
     updatedAt: string;
+    domainTag: string | null;
   };
   tokens: Array<{
     tokenAddress: string;
@@ -231,14 +232,6 @@ function aggregateDailyVolumes(snapshots: BuilderProfileData["tokenSnapshots"][s
       volume: vols[vols.length - 1],
     }));
 }
-
-const ARCHETYPE_COLORS: Record<string, string> = {
-  "Code-First": "#3b82f6",
-  "Social Builder": "#f59e0b",
-  "Onchain Native": "#8b5cf6",
-  "Full Stack": "#10b981",
-  "Emerging": "#94a3b8",
-};
 
 const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?: Array<{ name: string; value: number; color: string }>; label?: string }) => {
   if (!active || !payload?.length) return null;
@@ -458,6 +451,8 @@ export default function BuilderProfilePage() {
   const latestSnapshot = data.snapshots.length > 0 ? data.snapshots[data.snapshots.length - 1] : null;
   const archetype = latestSnapshot?.archetype || "Emerging";
   const archetypeColor = ARCHETYPE_COLORS[archetype] || "#94a3b8";
+  const domainTag = builder.domainTag;
+  const domainColor = domainTag ? (DOMAIN_COLORS[domainTag] || "#64748b") : null;
 
   return (
     <div className="min-h-screen bg-background relative z-10 flex flex-col overflow-x-hidden">
@@ -503,20 +498,29 @@ export default function BuilderProfilePage() {
               {builder.bio && (
                 <p className="text-sm text-muted-foreground mt-1.5 line-clamp-2" data-testid="text-builder-bio">{builder.bio}</p>
               )}
-              <div className="flex items-center gap-3 mt-3 flex-wrap">
+              <div className="flex items-center gap-2 mt-3 flex-wrap">
                 {builder.mainRole && (
-                  <span className="font-mono text-[10px] px-2 py-0.5 bg-foreground/5 border border-foreground/10 text-muted-foreground" data-testid="text-builder-role">
+                  <span className="font-mono text-[11px] px-2 py-0.5 bg-foreground/5 border border-foreground/10 text-muted-foreground/80" data-testid="text-builder-role">
                     {builder.mainRole}
                   </span>
                 )}
+                {domainTag && domainColor && (
+                  <span
+                    className="font-mono text-[11px] px-2 py-0.5 border font-semibold uppercase tracking-wide"
+                    style={{ borderColor: domainColor + "50", color: domainColor, backgroundColor: domainColor + "15" }}
+                    data-testid="text-builder-domain"
+                  >
+                    {domainTag}
+                  </span>
+                )}
                 <span
-                  className="font-mono text-[10px] px-2 py-0.5 border"
+                  className="font-mono text-[11px] px-2 py-0.5 border"
                   style={{ borderColor: archetypeColor + "40", color: archetypeColor, backgroundColor: archetypeColor + "10" }}
                   data-testid="text-builder-archetype"
                 >
                   {archetype}
                 </span>
-                {builder.tags.slice(0, 4).map((tag) => (
+                {builder.tags.slice(0, 3).map((tag) => (
                   <span key={tag} className="font-mono text-[10px] px-1.5 py-0.5 bg-foreground/5 text-muted-foreground/60">
                     {tag}
                   </span>
@@ -584,12 +588,15 @@ export default function BuilderProfilePage() {
             <p className="font-mono text-xl font-semibold" data-testid="text-score-talent">{builder.score ?? "—"}</p>
           </div>
           <div className={`${CHART_BG} p-3`}>
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
+            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground/70 mb-1 flex items-center gap-1.5">
               BQI <InfoTip text="Builder Quality Index — composite score measuring code, social, onchain, and community dimensions." />
             </p>
             <p className="font-mono text-xl font-semibold" data-testid="text-score-bqi">{latestSnapshot?.bqiScore ?? "—"}</p>
             {latestSnapshot?.archetype && (
-              <p className="font-mono text-[10px] mt-0.5" style={{ color: archetypeColor }}>{latestSnapshot.archetype}</p>
+              <p className="font-mono text-[11px] mt-0.5" style={{ color: archetypeColor }}>{latestSnapshot.archetype}</p>
+            )}
+            {domainTag && domainColor && (
+              <p className="font-mono text-[10px] mt-0.5" style={{ color: domainColor }}>{domainTag}</p>
             )}
           </div>
           <div className={`${CHART_BG} p-3`}>

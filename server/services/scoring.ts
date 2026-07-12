@@ -11,6 +11,7 @@ export interface BqiDimensions {
 export interface BqiResult {
   bqi: number;
   archetype: string;
+  domain: string | null;
   dimensions: BqiDimensions;
   cohortSize?: number;
   cohortPercentile?: number;
@@ -40,6 +41,7 @@ export interface PopulationArrays {
   baseActiveContracts: number[];
   walletBalance: number[];
   builderRewards: number[];
+  ghDomainScore: number[];
 }
 
 export function getCredNumZero(builder: Builder, key: string): number {
@@ -115,6 +117,7 @@ export function buildPopulationArrays(allBuilders: Builder[]): PopulationArrays 
     baseActiveContracts: allBuilders.map(b => getCredNumZero(b, "baseActiveContracts")),
     walletBalance: allBuilders.map(b => getCredNumZero(b, "onchainWalletBalance")),
     builderRewards: allBuilders.map(b => getCredNumZero(b, "talentBuilderRewardsUsd")),
+    ghDomainScore: allBuilders.map(b => getCredNumZero(b, "githubDomainScore")),
   };
 }
 
@@ -152,7 +155,7 @@ export function computeBqi(
     percentileRank(pop.ghContribs, getCredNumZero(builder, "githubTotalContributions")) * 0.20 +
     percentileRank(pop.gh30dContribs, getCredNumZero(builder, "github30dContributions")) * 0.20 +
     percentileRank(pop.ghStars, getCredNumZero(builder, "githubStars")) * 0.15 +
-    percentileRank(pop.ghRepos, getCredNumZero(builder, "githubRepositories")) * 0.05 +
+    percentileRank(pop.ghDomainScore, getCredNumZero(builder, "githubDomainScore")) * 0.05 +
     percentileRank(pop.ghCrypto, getCredNumZero(builder, "githubCryptoRepoCommits")) * 0.15 +
     percentileRank(pop.ghBaseEco, getCredNumZero(builder, "githubBaseEcoCommits")) * 0.15 +
     percentileRank(pop.gh7dContribs, getCredNumZero(builder, "github7dContributions")) * 0.10
@@ -248,9 +251,33 @@ export function computeBqi(
     }
   }
 
+  // Shape archetype overrides: check specific behavioral signals
+  const tractionData = builder.traction as Record<string, unknown> | null;
+  const totalForks = typeof tractionData?.totalForks === "number" ? tractionData.totalForks : 0;
+  const totalContribs = getCredNumZero(builder, "githubTotalContributions");
+  const serialLauncherCount = getCredNumZero(builder, "githubSerialLauncherCount");
+  const isConsistentShipper = (creds as Record<string, unknown> | null)?.githubConsistentShipper === true;
+
+  if (serialLauncherCount >= 2) {
+    archetype = "Serial Launcher";
+  } else if (totalForks >= 50 && totalContribs > 0 && totalForks / totalContribs > 0.03) {
+    archetype = "Open Source Maintainer";
+  } else if (isConsistentShipper && archetype !== "Emerging") {
+    archetype = "Consistent Shipper";
+  }
+
+  // Shape boosts: small BQI bonus for recognised shapes (capped at 100)
+  let bqiBoosted = bqi;
+  if (archetype === "Open Source Maintainer") bqiBoosted = Math.min(100, bqi + 3);
+  else if (archetype === "Consistent Shipper") bqiBoosted = Math.min(100, bqi + 2);
+
+  // Domain: read from credentials
+  const domain = ((creds as Record<string, unknown> | null)?.githubDomainTag as string | null) ?? null;
+
   return {
-    bqi,
+    bqi: bqiBoosted,
     archetype,
+    domain,
     dimensions,
     // Expose cohort fields only when the blend was actually applied; mask the sentinel.
     cohortSize: hasValidCohort ? cohortInfo!.cohortSize : undefined,
@@ -282,6 +309,7 @@ export function buildPredictivePopulation(pop: PopulationArrays): PredictivePopu
       { credField: "onchainMainnetContractsDeployed", credKey: "mainnet_contracts", allVals: pop.contracts },
       { credField: "onchainTotalContractTx", credKey: "onchain_transactions", allVals: pop.contractTx },
       { credField: "githubCryptoRepoCommits", credKey: "github_crypto_commits", allVals: pop.ghCrypto },
+      { credField: "githubDomainScore", credKey: "github_domain_score", allVals: pop.ghDomainScore },
     ],
   };
 }
@@ -319,6 +347,18 @@ export const ARCHETYPE_COLORS: Record<string, string> = {
   "Onchain Native": "#8b5cf6",
   "Full Stack": "#10b981",
   "Emerging": "#94a3b8",
+  "Open Source Maintainer": "#22c55e",
+  "Consistent Shipper": "#f97316",
+  "Serial Launcher": "#a855f7",
+};
+
+export const DOMAIN_COLORS: Record<string, string> = {
+  "AI": "#8b5cf6",
+  "DeFi": "#10b981",
+  "NFT": "#ec4899",
+  "Infra": "#64748b",
+  "Data": "#3b82f6",
+  "Security": "#ef4444",
 };
 
 export const CREDENTIAL_KEYS_FULL = [

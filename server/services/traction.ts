@@ -61,6 +61,68 @@ export interface TractionResult {
   ecosystemRepos: number;
   projects: ProjectTraction[];
   tractionLevel: "High" | "Medium" | "Low" | "None";
+  domainCredentials?: Record<string, number | string | null>;
+}
+
+const DOMAIN_DEFS: Array<{
+  tag: string;
+  keywords: string[];
+  languages: string[];
+}> = [
+  { tag: "AI", keywords: ["ai", "ml", "machine-learning", "deep-learning", "neural", "llm", "gpt", "transformer", "nlp", "computer-vision", "generative", "diffusion", "rag", "embedding", "pytorch", "tensorflow"], languages: ["Python", "Julia"] },
+  { tag: "DeFi", keywords: ["defi", "dex", "amm", "yield", "liquidity", "lending", "staking", "vault", "swap", "protocol", "uniswap", "aave", "compound", "perpetual", "options", "leverage", "dao"], languages: ["Solidity", "Vyper"] },
+  { tag: "NFT", keywords: ["nft", "collectible", "mint", "metadata", "erc721", "erc1155", "marketplace", "opensea", "pfp", "generative-art", "collection"], languages: [] },
+  { tag: "Infra", keywords: ["infra", "infrastructure", "devops", "tooling", "sdk", "cli", "library", "framework", "indexer", "node", "rpc", "relay", "sequencer", "bridge", "prover", "rollup"], languages: ["Go", "Rust", "C++", "C", "Zig"] },
+  { tag: "Data", keywords: ["data", "analytics", "dashboard", "metrics", "subgraph", "query", "pipeline", "warehouse", "etl", "visualization", "graph", "explorer"], languages: [] },
+  { tag: "Security", keywords: ["security", "audit", "vulnerability", "pentest", "ctf", "fuzzing", "formal-verification", "invariant", "exploit", "hack", "bounty", "slither", "foundry-test"], languages: [] },
+];
+
+export function computeDomainCredentials(repos: GithubRepo[]): Record<string, number | string | null> {
+  const scores: Record<string, number> = {};
+  for (const d of DOMAIN_DEFS) scores[d.tag] = 0;
+
+  for (const repo of repos.filter(r => !r.isFork)) {
+    const text = [(repo.name || ""), (repo.description || "")].join(" ").toLowerCase();
+    const topics = (repo.topics || []).map(t => t.toLowerCase());
+    const lang = (repo.language || "").toLowerCase();
+
+    for (const d of DOMAIN_DEFS) {
+      let points = 0;
+      if (d.keywords.some(kw => text.includes(kw))) points++;
+      if (d.languages.length > 0 && d.languages.some(l => l.toLowerCase() === lang)) points++;
+      if (topics.length > 0 && d.keywords.some(kw => topics.some(t => t === kw || t.includes(kw)))) points++;
+      scores[d.tag] += points;
+    }
+  }
+
+  const normalizedScores: Record<string, number> = {};
+  for (const d of DOMAIN_DEFS) {
+    normalizedScores[d.tag] = Math.min(100, scores[d.tag] * 10);
+  }
+
+  const dominant = DOMAIN_DEFS.reduce<{ tag: string; score: number } | null>((best, d) => {
+    const s = normalizedScores[d.tag];
+    if (s < 20) return best;
+    if (!best || s > best.score) return { tag: d.tag, score: s };
+    return best;
+  }, null);
+
+  const maxScore = Math.max(...DOMAIN_DEFS.map(d => normalizedScores[d.tag]));
+  const sortedScores = DOMAIN_DEFS.map(d => normalizedScores[d.tag]).sort((a, b) => b - a);
+  const compositeScore = sortedScores.length >= 2
+    ? Math.round(sortedScores[0] * 0.6 + sortedScores[1] * 0.4)
+    : maxScore;
+
+  return {
+    githubDomainScoreAI: normalizedScores["AI"],
+    githubDomainScoreDeFi: normalizedScores["DeFi"],
+    githubDomainScoreNFT: normalizedScores["NFT"],
+    githubDomainScoreInfra: normalizedScores["Infra"],
+    githubDomainScoreData: normalizedScores["Data"],
+    githubDomainScoreSecurity: normalizedScores["Security"],
+    githubDomainScore: compositeScore,
+    githubDomainTag: dominant?.tag ?? null,
+  };
 }
 
 const tractionCache = new Map<string, { data: TractionResult; timestamp: number }>();
@@ -599,6 +661,8 @@ export async function analyzeBuilderTraction(githubHandle: string, twitterHandle
     hackerNews,
   });
 
+  const domainCredentials = computeDomainCredentials(originalRepos);
+
   const result: TractionResult = {
     githubHandle,
     analyzedAt: new Date().toISOString(),
@@ -620,6 +684,7 @@ export async function analyzeBuilderTraction(githubHandle: string, twitterHandle
     ecosystemRepos,
     projects,
     tractionLevel,
+    domainCredentials,
   };
 
   console.log(`[Traction] Analysis complete for @${githubHandle}: level=${tractionLevel}, stars=${totalStars}, npm=${totalNpmDownloads}, commits/mo=${activity.monthlyCommits}, tweets=${socialBuzz?.tweetCount ?? 0}, hn=${hackerNews?.totalStories ?? 0}`);

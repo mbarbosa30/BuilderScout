@@ -21,6 +21,7 @@ interface GithubRepo {
   url: string;
   homepage: string | null;
   isFork: boolean;
+  topics: string[];
 }
 
 export type { GithubRepo, GithubProfile };
@@ -91,6 +92,7 @@ export async function getTopRepos(handle: string, limit = 5): Promise<GithubRepo
     url: r.html_url || "",
     homepage: r.homepage || null,
     isFork: r.fork || false,
+    topics: Array.isArray(r.topics) ? r.topics : [],
   }));
 }
 

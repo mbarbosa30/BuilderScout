@@ -862,6 +862,23 @@ export async function registerRoutes(
       if (!builder.githubHandle) return res.status(400).json({ error: "Builder has no GitHub handle" });
       const result = await traction.analyzeBuilderTraction(builder.githubHandle, builder.twitterHandle);
       await storage.updateBuilderTraction(id, result);
+
+      if (result.domainCredentials) {
+        try {
+          const allWinners = await storage.getWinners();
+          const handle = (builder.twitterHandle || "").replace(/^@/, "").toLowerCase();
+          const serialLauncherCount = handle
+            ? allWinners.filter(w => w.author.replace(/^@/, "").toLowerCase() === handle).length
+            : 0;
+          await storage.patchBuilderCredentials(id, {
+            ...result.domainCredentials,
+            githubSerialLauncherCount: serialLauncherCount,
+          } as any);
+        } catch (err) {
+          console.warn("[Traction] Failed to patch domain credentials:", err);
+        }
+      }
+
       res.json(result);
     } catch (err: unknown) {
       console.error("Traction analysis error:", err);
@@ -3923,6 +3940,7 @@ export async function registerRoutes(
           credentials: isRequestAdmin ? builder.credentials : null,
           discoveredAt: builder.discoveredAt,
           updatedAt: builder.updatedAt,
+          domainTag: ((builder.credentials as Record<string, unknown> | null)?.githubDomainTag as string | null) ?? null,
         },
         tokens: tokenMarketData,
         tokenSnapshots: tokenSnapshotMap,

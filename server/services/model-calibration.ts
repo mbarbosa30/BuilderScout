@@ -148,7 +148,7 @@ function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Rec
     p(pop.ghContribs, g("githubTotalContributions")) * 0.20 +
     p(pop.gh30dContribs, g("github30dContributions")) * 0.20 +
     p(pop.ghStars, g("githubStars")) * 0.15 +
-    p(pop.ghRepos, g("githubRepositories")) * 0.05 +
+    p(pop.ghDomainScore, g("githubDomainScore")) * 0.05 +
     p(pop.ghCrypto, g("githubCryptoRepoCommits")) * 0.15 +
     p(pop.ghBaseEco, g("githubBaseEcoCommits")) * 0.15 +
     p(pop.gh7dContribs, g("github7dContributions")) * 0.10
@@ -308,7 +308,7 @@ export async function runModelCalibration(force = false): Promise<CalibrationRec
 
   const RADAR_METRIC_WEIGHTS: Record<string, number> = {
     githubTotalContributions: 0.18,
-    githubStars: 0.10,
+    githubStars: 0.06,
     githubRepositories: 0.07,
     githubCryptoRepoCommits: 0.13,
     farcasterFollowers: 0.08,
@@ -316,6 +316,7 @@ export async function runModelCalibration(force = false): Promise<CalibrationRec
     onchainMainnetContractsDeployed: 0.15,
     onchainTotalContractTx: 0.10,
     onchainActiveContracts: 0.10,
+    githubDomainScore: 0.04,
   };
 
   const allRadarValues: Record<string, number[]> = {};
