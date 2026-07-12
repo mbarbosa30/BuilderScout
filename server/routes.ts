@@ -3102,12 +3102,12 @@ export async function registerRoutes(
         db.execute(sql`
           SELECT b.id, b.display_name AS name, b.twitter_handle, b.bqi_score,
                  b.computed_radar_score, b.archetype,
-                 bms.normalized_score
+                 COALESCE(bms.normalized_score, 0) AS normalized_score
           FROM builders b
-          JOIN builder_market_stats bms ON bms.builder_id = b.id
-          WHERE b.bqi_score IS NOT NULL AND bms.normalized_score > 0
-          ORDER BY bms.normalized_score DESC
-          LIMIT 300
+          LEFT JOIN builder_market_stats bms ON bms.builder_id = b.id
+          WHERE b.bqi_score IS NOT NULL
+          ORDER BY b.bqi_score DESC
+          LIMIT 1000
         `),
         storage.getBuilders({ limit: 9999 }),
         storage.getWinners(),
@@ -3178,14 +3178,19 @@ export async function registerRoutes(
           continue;
         }
 
+        // Cohort: builders whose CURRENT computed_radar_score >= threshold (proxy for
+        // historical high-potential flag, as snapshots don't store computed_radar_score)
+        // AND who have a bqi_score snapshot within ±7 days of the calibration run.
         const recallRows = await db.execute(sql`
           WITH cohort AS (
             SELECT DISTINCT ON (bs.builder_id)
               bs.builder_id,
               bs.bqi_score AS base_score
             FROM builder_snapshots bs
+            JOIN builders b ON b.id = bs.builder_id
             WHERE bs.snapshot_at BETWEEN ${new Date(runAt.getTime() - 7 * 86400000)} AND ${new Date(runAt.getTime() + 7 * 86400000)}
-              AND bs.bqi_score >= ${highPotentialThreshold}
+              AND b.computed_radar_score >= ${highPotentialThreshold}
+              AND bs.bqi_score IS NOT NULL
             ORDER BY bs.builder_id, ABS(EXTRACT(EPOCH FROM (bs.snapshot_at - ${runAt})))
           ),
           followup AS (
@@ -3195,6 +3200,7 @@ export async function registerRoutes(
             FROM builder_snapshots bs
             JOIN cohort c ON c.builder_id = bs.builder_id
             WHERE bs.snapshot_at BETWEEN ${new Date(followupAt.getTime() - 7 * 86400000)} AND ${new Date(followupAt.getTime() + 7 * 86400000)}
+              AND bs.bqi_score IS NOT NULL
             ORDER BY bs.builder_id, ABS(EXTRACT(EPOCH FROM (bs.snapshot_at - ${followupAt})))
           )
           SELECT
