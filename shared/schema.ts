@@ -199,12 +199,17 @@ export const builders = pgTable("builders", {
   credentials: jsonb("credentials").$type<BuilderCredentials>(),
   settings: jsonb("settings").$type<BuilderSettings>(),
   selfclawAgents: jsonb("selfclaw_agents").$type<BuilderSelfclawAgents>(),
+  bqiScore: integer("bqi_score"),
+  archetype: text("archetype"),
+  computedRadarScore: integer("computed_radar_score"),
+  scoredAt: timestamp("scored_at"),
   discoveredAt: timestamp("discovered_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => [
   index("idx_builders_twitter").on(table.twitterHandle),
   index("idx_builders_wallet").on(table.mainWallet),
   index("idx_builders_score").on(table.score),
+  index("idx_builders_bqi_score").on(table.bqiScore),
 ]);
 
 export const insertBuilderSchema = createInsertSchema(builders).omit({ id: true, discoveredAt: true, updatedAt: true });

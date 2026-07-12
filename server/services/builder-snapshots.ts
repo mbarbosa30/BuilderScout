@@ -9,7 +9,7 @@ import { scheduleDriver, runWithTracking, markDisabled } from "./system-health";
 import { analyzeBuilderTraction } from "./traction";
 import { getBuilderCredentials, isConfigured as isTalentConfigured } from "./talent";
 import { runModelCalibration, invalidateCalibrationCache } from "./model-calibration";
-import { computeBqiCalibrated } from "./calibrated-scoring";
+import { computeBqiCalibrated, computeBqiBatch, computeRadarBatchCalibrated } from "./calibrated-scoring";
 
 const DEFAULT_INTERVAL_HOURS = 24;
 const SNAPSHOT_INTERVAL_MS = (parseInt(process.env.BUILDER_SNAPSHOT_INTERVAL_HOURS || String(DEFAULT_INTERVAL_HOURS)) || DEFAULT_INTERVAL_HOURS) * 60 * 60 * 1000;
@@ -337,7 +337,55 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
     invalidateCalibrationCache();
   });
 
+  await runWithTracking("score-computation", () => computeAndPersistAllScores(allBuilders));
+
   return { total: buildersToCapture.length, captured, unchanged };
+}
+
+export async function computeAndPersistAllScores(allBuilders?: Builder[]): Promise<{ total: number; updated: number }> {
+  const builders = allBuilders ?? await getAllBuildersPaginated();
+  if (builders.length === 0) return { total: 0, updated: 0 };
+
+  const pop = buildPopulationArrays(builders);
+  const bqiMap = await computeBqiBatch(builders, pop);
+
+  const allSnapshots = await storage.getAllBuilderSnapshots(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000));
+  const radarAssessments = await computeRadarBatchCalibrated(builders, allSnapshots);
+  const radarMap = new Map(radarAssessments.map(a => [a.builderId, a.radarScore]));
+
+  let updated = 0;
+  for (const builder of builders) {
+    const bqi = bqiMap.get(builder.id);
+    if (!bqi) continue;
+    try {
+      await storage.updateBuilderComputedScores(builder.id, {
+        bqiScore: bqi.bqi,
+        archetype: bqi.archetype,
+        computedRadarScore: radarMap.get(builder.id) ?? 0,
+      });
+      updated++;
+    } catch (err) {
+      log(`Score persist failed for builder ${builder.id}: ${err instanceof Error ? err.message : String(err)}`, "score-computation");
+    }
+  }
+
+  log(`Score persistence complete: ${updated}/${builders.length} builders updated`, "score-computation");
+  return { total: builders.length, updated };
+}
+
+export async function seedComputedScoresIfNeeded(): Promise<void> {
+  try {
+    const nullCount = await storage.countBuildersWithNullBqiScore();
+    if (nullCount < 100) {
+      log(`Score seed: ${nullCount} builders have null bqi_score (below threshold, skipping)`, "score-computation");
+      return;
+    }
+    log(`Score seed: ${nullCount} builders need scores — running initial computation`, "score-computation");
+    const result = await computeAndPersistAllScores();
+    log(`Score seed complete: ${result.updated}/${result.total} scores persisted`, "score-computation");
+  } catch (err) {
+    log(`Score seed error (non-fatal): ${err instanceof Error ? err.message : String(err)}`, "score-computation");
+  }
 }
 
 export function startBuilderSnapshotService() {

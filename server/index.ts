@@ -5,7 +5,7 @@ import { serveStatic } from "./static";
 import { createServer } from "http";
 import { setupAuth, registerAuthRoutes } from "./auth";
 import { startSnapshotService } from "./services/token-snapshots";
-import { startBuilderSnapshotService } from "./services/builder-snapshots";
+import { startBuilderSnapshotService, seedComputedScoresIfNeeded } from "./services/builder-snapshots";
 import { refreshAllNormalizedScores, startMarketSnapshotService, startDepositVerifier } from "./services/talent-market";
 import { startRevenuePolling } from "./services/inference-tracker";
 import { startFeeDistributionScheduler } from "./services/fee-distribution";
@@ -190,6 +190,9 @@ app.use((req, res, next) => {
       log(`serving on port ${port}`);
       startSnapshotService();
       startBuilderSnapshotService();
+      seedComputedScoresIfNeeded().catch(err => {
+        log(`Score seed error: ${err instanceof Error ? err.message : String(err)}`, "boot");
+      });
       startMarketSnapshotService();
       startRevenuePolling();
       startFeeDistributionScheduler();

@@ -36,6 +36,7 @@ import {
   computeBqiCalibrated,
   computeRadarCalibrated,
   computeRadarBatchCalibrated,
+  computeBqiBatch,
 } from "./services/calibrated-scoring";
 import { trackInference, getEconomicsSummary } from "./services/inference-tracker";
 import * as uniswapSwap from "./services/uniswap-swap";
@@ -2605,11 +2606,7 @@ export async function registerRoutes(
       }
 
       const pop = buildPopulationArrays(allBuilders);
-
-      const builderBqiMap = new Map<number, BqiResult>();
-      await Promise.all(allBuilders.map(async (b) => {
-        builderBqiMap.set(b.id, await computeBqiCalibrated(b, pop));
-      }));
+      const builderBqiMap = await computeBqiBatch(allBuilders, pop);
 
       const archetypeCounts: Record<string, number> = {};
       const archetypeDimSums: Record<string, { code: number; social: number; onchain: number; verification: number; ecosystem: number; count: number }> = {};
@@ -2941,14 +2938,28 @@ export async function registerRoutes(
         return res.json({ risingStars: radarCache.data.filter(a => a.highPotential).sort((a, b) => b.radarScore - a.radarScore).slice(0, 25) });
       }
 
-      const [allBuilders, allSnapshots, thresholdConfig] = await Promise.all([
+      const [allBuilders, thresholdConfig] = await Promise.all([
         storage.getBuilders({ limit: 9999 }),
-        storage.getAllBuilderSnapshots(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)),
         storage.getConfigByKey("talentRadarThreshold"),
       ]);
 
       const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
-      const assessments = await computeRadarBatchCalibrated(allBuilders, allSnapshots, { highPotentialThreshold });
+
+      // Use pre-computed radar scores to narrow candidates; full assessment only for top 50 + unscored
+      const withScores = allBuilders.filter(b => b.computedRadarScore != null);
+      const withoutScores = allBuilders.filter(b => b.computedRadarScore == null);
+      const topCandidateIds = new Set(
+        withScores
+          .filter(b => (b.computedRadarScore ?? 0) >= highPotentialThreshold)
+          .sort((a, b) => (b.computedRadarScore ?? 0) - (a.computedRadarScore ?? 0))
+          .slice(0, 50)
+          .map(b => b.id)
+      );
+      for (const b of withoutScores) topCandidateIds.add(b.id);
+      const candidates = allBuilders.filter(b => topCandidateIds.has(b.id));
+
+      const allSnapshots = await storage.getAllBuilderSnapshots(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000));
+      const assessments = await computeRadarBatchCalibrated(candidates, allSnapshots, { highPotentialThreshold });
       radarCache = { data: assessments, ts: Date.now() };
 
       const risingStars = assessments
@@ -2972,44 +2983,45 @@ export async function registerRoutes(
         return res.json({ scatter: data, highPotentialCount: data.filter((d: any) => d.highPotential).length });
       }
 
-      const allBuilders = await storage.getBuilders({ limit: 9999 });
-      const pop = buildPopulationArrays(allBuilders);
+      const [allBuilders, thresholdConfig] = await Promise.all([
+        storage.getBuilders({ limit: 9999 }),
+        storage.getConfigByKey("talentRadarThreshold"),
+      ]);
+      const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
 
-      const bqiMap = new Map<number, { bqi: number; archetype: string }>();
-      await Promise.all(allBuilders.map(async (b) => {
-        const result = await computeBqiCalibrated(b, pop);
-        bqiMap.set(b.id, { bqi: result.bqi, archetype: result.archetype });
-      }));
+      // Split into pre-computed (fast path) vs null (need live computation)
+      const nullBuilders = allBuilders.filter(b => b.bqiScore == null || b.computedRadarScore == null);
+      const liveBqiMap = new Map<number, { bqi: number; archetype: string }>();
+      const liveRadarMap = new Map<number, number>();
 
-      let assessments: TalentRadarAssessment[] = radarCache?.data ?? [];
-      if (!assessments.length) {
-        const [allSnapshots, thresholdConfig] = await Promise.all([
-          storage.getAllBuilderSnapshots(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)),
-          storage.getConfigByKey("talentRadarThreshold"),
-        ]);
-        const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
-        assessments = await computeRadarBatchCalibrated(allBuilders, allSnapshots, { highPotentialThreshold });
-        radarCache = { data: assessments, ts: Date.now() };
+      if (nullBuilders.length > 0) {
+        const pop = buildPopulationArrays(allBuilders);
+        const liveBqi = await computeBqiBatch(nullBuilders, pop);
+        for (const [id, r] of liveBqi) {
+          liveBqiMap.set(id, { bqi: r.bqi, archetype: r.archetype });
+        }
+        const snapshots = await storage.getAllBuilderSnapshots(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000));
+        const liveRadar = await computeRadarBatchCalibrated(nullBuilders, snapshots, { highPotentialThreshold });
+        for (const a of liveRadar) {
+          liveRadarMap.set(a.builderId, a.radarScore);
+        }
       }
 
-      const assessmentMap = new Map(assessments.map(a => [a.builderId, a]));
-
-      const scatter = allBuilders
-        .filter(b => bqiMap.has(b.id) && assessmentMap.has(b.id))
-        .map(b => {
-          const bqi = bqiMap.get(b.id)!;
-          const radar = assessmentMap.get(b.id)!;
-          return {
-            builderId: b.id,
-            name: b.displayName,
-            bqi: bqi.bqi,
-            radarScore: radar.radarScore,
-            archetype: bqi.archetype,
-            color: ARCHETYPE_COLORS[bqi.archetype] || "#94a3b8",
-            highPotential: radar.highPotential,
-            confidence: radar.confidence,
-          };
-        });
+      const scatter = allBuilders.map(b => {
+        const bqi = b.bqiScore ?? liveBqiMap.get(b.id)?.bqi ?? 0;
+        const archetype = b.archetype ?? liveBqiMap.get(b.id)?.archetype ?? "Emerging";
+        const radarScore = b.computedRadarScore ?? liveRadarMap.get(b.id) ?? 0;
+        return {
+          builderId: b.id,
+          name: b.displayName,
+          bqi,
+          radarScore,
+          archetype,
+          color: ARCHETYPE_COLORS[archetype] || "#94a3b8",
+          highPotential: radarScore >= highPotentialThreshold,
+          confidence: "medium" as const,
+        };
+      }).filter(d => d.bqi > 0 || d.radarScore > 0);
 
       intelligenceScatterCache = { data: scatter, ts: Date.now() };
       res.json({ scatter, highPotentialCount: scatter.filter(d => d.highPotential).length });

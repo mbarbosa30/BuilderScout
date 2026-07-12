@@ -182,6 +182,9 @@ export interface IStorage {
   createCalibrationRun(data: InsertModelCalibration): Promise<ModelCalibration>;
   getLatestCalibration(): Promise<ModelCalibration | undefined>;
   getCalibrationHistory(limit?: number): Promise<ModelCalibration[]>;
+
+  updateBuilderComputedScores(id: number, scores: { bqiScore: number; archetype: string; computedRadarScore: number }): Promise<void>;
+  countBuildersWithNullBqiScore(): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -861,6 +864,17 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(modelCalibration)
       .orderBy(desc(modelCalibration.runAt))
       .limit(limit);
+  }
+
+  async updateBuilderComputedScores(id: number, scores: { bqiScore: number; archetype: string; computedRadarScore: number }): Promise<void> {
+    await db.update(builders)
+      .set({ bqiScore: scores.bqiScore, archetype: scores.archetype, computedRadarScore: scores.computedRadarScore, scoredAt: new Date() })
+      .where(eq(builders.id, id));
+  }
+
+  async countBuildersWithNullBqiScore(): Promise<number> {
+    const [row] = await db.select({ count: drizzleCount() }).from(builders).where(sql`${builders.bqiScore} IS NULL`);
+    return row?.count ?? 0;
   }
 
   async getBuilderTransactions(builderId: number, limit: number): Promise<{ transactions: MarketTransaction[]; totalFeeIncome: number; totalTransactions: number }> {
