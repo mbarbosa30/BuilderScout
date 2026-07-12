@@ -176,10 +176,10 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
           twitterFollowers: result.followersCount,
           twitterFollowing: result.followingCount,
           twitterTweetCount: result.tweetCount,
-          twitterAvgLikes: result.avgLikes,
-          twitterAvgReplies: result.avgReplies,
-          twitterAvgRetweets: result.avgRetweets,
-          twitterAvgImpressions: result.avgImpressions,
+          twitterLikeVelocity: result.likeVelocity,
+          twitterEngagementRate: result.engagementRate,
+          twitterTweetsPerWeek: result.tweetsPerWeek,
+          twitterMomentum: result.momentum,
           twitterRecentTweetCount: result.recentTweetCount,
           twitterLastTweetAt: result.lastTweetAt,
           twitterFollowersUpdatedAt: new Date().toISOString(),
@@ -189,21 +189,26 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
           builder.credentials = updatedBuilder.credentials;
         }
         updated++;
-        log(`X updated for ${builder.displayName}: ${result.followersCount} followers, avg ${result.avgLikes} likes/tweet`, "builder-snapshots");
+        log(`X updated for ${builder.displayName}: ${result.followersCount} followers, ${result.likeVelocity.toFixed(1)} likes/day, momentum ${result.momentum.toFixed(2)}x`, "builder-snapshots");
       } else {
         failed++;
         log(`X fetch returned null for ${builder.displayName} (@${builder.twitterHandle})`, "builder-snapshots");
       }
     } catch (err: any) {
-      // 402 = X account has no API credits — bail immediately instead of
-      // hammering the API 31 times and marking the driver unhealthy.
+      // 402 = X account has no API credits — bail immediately.
       if (err?.xBillingError) {
         log("X follower refresh disabled — account has no API credits (HTTP 402). Top up credits in the X Developer Portal to re-enable.", "builder-snapshots");
         markDisabled("x-follower-refresh", "X API billing error (HTTP 402) — no credits");
         return;
       }
+      // 429 = rate limited — stop hitting the API for this cycle, try again next run.
+      const code = err?.code ?? err?.status ?? err?.response?.status;
+      if (err?.xRateLimited || code === 429) {
+        log(`X follower refresh rate limited (429) after ${updated} updated — stopping cycle, will resume next run`, "builder-snapshots");
+        break;
+      }
       failed++;
-      log(`X follower fetch failed for ${builder.displayName}: ${err instanceof Error ? err.message : String(err)}`, "builder-snapshots");
+      log(`X fetch failed for ${builder.displayName}: ${err instanceof Error ? err.message : String(err)}`, "builder-snapshots");
     }
 
     if (eligible.indexOf(builder) < eligible.length - 1) {

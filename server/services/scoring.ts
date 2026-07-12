@@ -27,8 +27,10 @@ export interface PopulationArrays {
   fcFollowers: number[];
   fcCasts: number[];
   twFollowers: number[];
-  twAvgLikes: number[];
-  twAvgRetweets: number[];
+  twLikeVelocity: number[];
+  twEngagementRate: number[];
+  twTweetsPerWeek: number[];
+  gh30dContribs: number[];
   contracts: number[];
   contractTx: number[];
   activeContracts: number[];
@@ -100,8 +102,10 @@ export function buildPopulationArrays(allBuilders: Builder[]): PopulationArrays 
     fcFollowers: allBuilders.map(b => getCredNumZero(b, "farcasterFollowers")),
     fcCasts: allBuilders.map(b => getCredNumZero(b, "farcasterCasts")),
     twFollowers: allBuilders.map(b => getCredNumZero(b, "twitterFollowers")),
-    twAvgLikes: allBuilders.map(b => getCredNumZero(b, "twitterAvgLikes")),
-    twAvgRetweets: allBuilders.map(b => getCredNumZero(b, "twitterAvgRetweets")),
+    twLikeVelocity: allBuilders.map(b => getCredNumZero(b, "twitterLikeVelocity")),
+    twEngagementRate: allBuilders.map(b => getCredNumZero(b, "twitterEngagementRate")),
+    twTweetsPerWeek: allBuilders.map(b => getCredNumZero(b, "twitterTweetsPerWeek")),
+    gh30dContribs: allBuilders.map(b => getCredNumZero(b, "github30dContributions")),
     contracts: allBuilders.map(b => getCredNumZero(b, "onchainMainnetContractsDeployed")),
     contractTx: allBuilders.map(b => getCredNumZero(b, "onchainTotalContractTx")),
     activeContracts: allBuilders.map(b => getCredNumZero(b, "onchainActiveContracts")),
@@ -145,12 +149,13 @@ export function computeBqi(
   const w = weights ?? DEFAULT_BQI_WEIGHTS;
 
   const codeScore = (
-    percentileRank(pop.ghContribs, getCredNumZero(builder, "githubTotalContributions")) * 0.30 +
+    percentileRank(pop.ghContribs, getCredNumZero(builder, "githubTotalContributions")) * 0.20 +
+    percentileRank(pop.gh30dContribs, getCredNumZero(builder, "github30dContributions")) * 0.20 +
     percentileRank(pop.ghStars, getCredNumZero(builder, "githubStars")) * 0.15 +
-    percentileRank(pop.ghRepos, getCredNumZero(builder, "githubRepositories")) * 0.10 +
+    percentileRank(pop.ghRepos, getCredNumZero(builder, "githubRepositories")) * 0.05 +
     percentileRank(pop.ghCrypto, getCredNumZero(builder, "githubCryptoRepoCommits")) * 0.15 +
     percentileRank(pop.ghBaseEco, getCredNumZero(builder, "githubBaseEcoCommits")) * 0.15 +
-    percentileRank(pop.gh7dContribs, getCredNumZero(builder, "github7dContributions")) * 0.15
+    percentileRank(pop.gh7dContribs, getCredNumZero(builder, "github7dContributions")) * 0.10
   );
 
   // Twitter recency: reward builders who tweet actively, penalise dormant accounts
@@ -170,9 +175,10 @@ export function computeBqi(
     percentileRank(pop.fcFollowers, getCredNumZero(builder, "farcasterFollowers")) * 0.25 +
     percentileRank(pop.fcCasts, getCredNumZero(builder, "farcasterCasts")) * 0.15 +
     percentileRank(pop.ghFollowers, getCredNumZero(builder, "githubFollowers")) * 0.10 +
-    percentileRank(pop.twFollowers, getCredNumZero(builder, "twitterFollowers")) * 0.15 +
-    percentileRank(pop.twAvgLikes, getCredNumZero(builder, "twitterAvgLikes")) * 0.15 +
-    percentileRank(pop.twAvgRetweets, getCredNumZero(builder, "twitterAvgRetweets")) * 0.10 +
+    percentileRank(pop.twFollowers, getCredNumZero(builder, "twitterFollowers")) * 0.10 +
+    percentileRank(pop.twLikeVelocity, getCredNumZero(builder, "twitterLikeVelocity")) * 0.15 +
+    percentileRank(pop.twEngagementRate, getCredNumZero(builder, "twitterEngagementRate")) * 0.10 +
+    percentileRank(pop.twTweetsPerWeek, getCredNumZero(builder, "twitterTweetsPerWeek")) * 0.05 +
     twitterRecency * 0.10
   );
 

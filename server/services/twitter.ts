@@ -108,10 +108,11 @@ export interface UserEngagement {
   followersCount: number;
   followingCount: number;
   tweetCount: number;
-  avgLikes: number;
-  avgReplies: number;
-  avgRetweets: number;
-  avgImpressions: number;
+  // Velocity & trend signals
+  likeVelocity: number;       // likes per day across sampled tweets
+  engagementRate: number;     // likes / impressions (content quality regardless of follower count)
+  tweetsPerWeek: number;      // posting frequency
+  momentum: number;           // ratio: recent 5 avg likes / older 5 avg likes (>1 = growing)
   recentTweetCount: number;
   lastTweetAt: string | null;
 }
@@ -130,8 +131,7 @@ export async function getUserWithEngagement(username: string): Promise<UserEngag
     const followingCount = user.public_metrics?.following_count || 0;
     const tweetCount = user.public_metrics?.tweet_count || 0;
 
-    // Fetch last 20 tweets for engagement metrics
-    let avgLikes = 0, avgReplies = 0, avgRetweets = 0, avgImpressions = 0;
+    let likeVelocity = 0, engagementRate = 0, tweetsPerWeek = 0, momentum = 1;
     let recentTweetCount = 0;
     let lastTweetAt: string | null = null;
 
@@ -141,34 +141,49 @@ export async function getUserWithEngagement(username: string): Promise<UserEngag
         "tweet.fields": ["created_at", "public_metrics"],
         exclude: ["retweets", "replies"],
       });
-      const tweets = timeline.data?.data || [];
+      const tweets = (timeline.data?.data || [])
+        .filter(t => t.created_at)
+        .sort((a, b) => new Date(b.created_at!).getTime() - new Date(a.created_at!).getTime());
+
       recentTweetCount = tweets.length;
+
       if (tweets.length > 0) {
+        lastTweetAt = tweets[0].created_at!;
+
         const totals = tweets.reduce((acc, t) => ({
           likes: acc.likes + (t.public_metrics?.like_count || 0),
-          replies: acc.replies + (t.public_metrics?.reply_count || 0),
-          retweets: acc.retweets + (t.public_metrics?.retweet_count || 0),
           impressions: acc.impressions + (t.public_metrics?.impression_count || 0),
-        }), { likes: 0, replies: 0, retweets: 0, impressions: 0 });
-        avgLikes = Math.round(totals.likes / tweets.length);
-        avgReplies = Math.round(totals.replies / tweets.length);
-        avgRetweets = Math.round(totals.retweets / tweets.length);
-        avgImpressions = Math.round(totals.impressions / tweets.length);
-        const sorted = tweets
-          .filter(t => t.created_at)
-          .sort((a, b) => new Date(b.created_at!).getTime() - new Date(a.created_at!).getTime());
-        lastTweetAt = sorted[0]?.created_at || null;
+        }), { likes: 0, impressions: 0 });
+
+        // Span in days between newest and oldest sampled tweet
+        const newestMs = new Date(tweets[0].created_at!).getTime();
+        const oldestMs = new Date(tweets[tweets.length - 1].created_at!).getTime();
+        const spanDays = Math.max((newestMs - oldestMs) / (1000 * 60 * 60 * 24), 1);
+
+        likeVelocity = totals.likes / spanDays;
+        engagementRate = totals.impressions > 0 ? totals.likes / totals.impressions : 0;
+        tweetsPerWeek = (tweets.length / spanDays) * 7;
+
+        // Momentum: avg likes of most recent 5 vs oldest 5 in the sample
+        const avg = (arr: typeof tweets) =>
+          arr.length === 0 ? 0 : arr.reduce((s, t) => s + (t.public_metrics?.like_count || 0), 0) / arr.length;
+        const recentAvg = avg(tweets.slice(0, 5));
+        const olderAvg = avg(tweets.slice(-5));
+        momentum = (recentAvg + 1) / (olderAvg + 1); // +1 avoids div-by-zero; >1 = growing
       }
     } catch {
-      // Timeline may be restricted — fall back to followers-only
+      // Timeline may be restricted — followers-only fallback
     }
 
-    return { id: user.id, name: user.name, username: user.username, followersCount, followingCount, tweetCount, avgLikes, avgReplies, avgRetweets, avgImpressions, recentTweetCount, lastTweetAt };
+    return { id: user.id, name: user.name, username: user.username, followersCount, followingCount, tweetCount, likeVelocity, engagementRate, tweetsPerWeek, momentum, recentTweetCount, lastTweetAt };
   } catch (err: any) {
     const code = err?.code ?? err?.status ?? err?.response?.status;
     const detail = err?.data?.detail || err?.data?.title || err?.message || String(err);
     if (code === 402) {
       throw Object.assign(new Error(`X API billing error (HTTP 402): ${detail}`), { xBillingError: true });
+    }
+    if (code === 429) {
+      throw Object.assign(new Error(`X API rate limited (HTTP 429)`), { xRateLimited: true });
     }
     console.warn(`[Twitter] getUserWithEngagement @${handle} failed${code ? ` (HTTP ${code})` : ""}: ${detail}`);
     return null;

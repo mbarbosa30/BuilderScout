@@ -145,12 +145,13 @@ function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Rec
   const p = (arr: number[], val: number) => percentileRank(arr, val);
 
   const codeScore = (
-    p(pop.ghContribs, g("githubTotalContributions")) * 0.30 +
+    p(pop.ghContribs, g("githubTotalContributions")) * 0.20 +
+    p(pop.gh30dContribs, g("github30dContributions")) * 0.20 +
     p(pop.ghStars, g("githubStars")) * 0.15 +
-    p(pop.ghRepos, g("githubRepositories")) * 0.10 +
+    p(pop.ghRepos, g("githubRepositories")) * 0.05 +
     p(pop.ghCrypto, g("githubCryptoRepoCommits")) * 0.15 +
     p(pop.ghBaseEco, g("githubBaseEcoCommits")) * 0.15 +
-    p(pop.gh7dContribs, g("github7dContributions")) * 0.15
+    p(pop.gh7dContribs, g("github7dContributions")) * 0.10
   );
 
   const twitterRecency = (() => {
@@ -169,9 +170,10 @@ function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Rec
     p(pop.fcFollowers, g("farcasterFollowers")) * 0.25 +
     p(pop.fcCasts, g("farcasterCasts")) * 0.15 +
     p(pop.ghFollowers, g("githubFollowers")) * 0.10 +
-    p(pop.twFollowers, g("twitterFollowers")) * 0.15 +
-    p(pop.twAvgLikes, g("twitterAvgLikes")) * 0.15 +
-    p(pop.twAvgRetweets, g("twitterAvgRetweets")) * 0.10 +
+    p(pop.twFollowers, g("twitterFollowers")) * 0.10 +
+    p(pop.twLikeVelocity, g("twitterLikeVelocity")) * 0.15 +
+    p(pop.twEngagementRate, g("twitterEngagementRate")) * 0.10 +
+    p(pop.twTweetsPerWeek, g("twitterTweetsPerWeek")) * 0.05 +
     twitterRecency * 0.10
   );
 
