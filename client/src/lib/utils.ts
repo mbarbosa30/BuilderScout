@@ -127,18 +127,25 @@ export const ARCHETYPE_COLORS: Record<string, string> = {
   "Onchain Native": "#8b5cf6",
   "Full Stack": "#10b981",
   "Emerging": "#94a3b8",
-  "Open Source Maintainer": "#22c55e",
-  "Consistent Shipper": "#f97316",
-  "Serial Launcher": "#a855f7",
+  "Open Source Maintainer": "#14b8a6",
+  "Consistent Shipper": "#84cc16",
+  "AI Builder": "#8b5cf6",
+  "DeFi Protocol": "#10b981",
+  "NFT/GameFi": "#ec4899",
+  "Infrastructure": "#0ea5e9",
+  "Data/Analytics": "#f59e0b",
+  "Security": "#ef4444",
+  "Serial Launcher": "#f97316",
 };
 
 export const DOMAIN_COLORS: Record<string, string> = {
-  "AI": "#8b5cf6",
-  "DeFi": "#10b981",
-  "NFT": "#ec4899",
-  "Infra": "#64748b",
-  "Data": "#3b82f6",
+  "AI Builder": "#8b5cf6",
+  "DeFi Protocol": "#10b981",
+  "NFT/GameFi": "#ec4899",
+  "Infrastructure": "#0ea5e9",
+  "Data/Analytics": "#f59e0b",
   "Security": "#ef4444",
+  "Serial Launcher": "#f97316",
 };
 
 export function formatAnalyticsNum(v: number | null | undefined): string {

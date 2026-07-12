@@ -12,6 +12,7 @@ import {
   formatEventDate,
   VERIFICATION_METHOD_LABELS,
   timeAgo,
+  ARCHETYPE_COLORS,
 } from "@/lib/utils";
 import { ReviewScoreBar, PipelineStep, SkeletonRow } from "@/components/dashboard/shared";
 import {
@@ -55,6 +56,15 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import {
   Dialog,
@@ -101,6 +111,7 @@ export interface BuilderRecord {
   credentials: Record<string, number | string | null> | null;
   walletVerified?: boolean;
   builderCode?: string | null;
+  archetype?: string | null;
   discoveredAt: string;
   updatedAt: string;
 }
@@ -573,6 +584,7 @@ export function DiscoverBuildersPanel() {
   const [filterTwitter, setFilterTwitter] = useState(false);
   const [filterGithub, setFilterGithub] = useState(false);
   const [filterRanked, setFilterRanked] = useState(true);
+  const [filterArchetype, setFilterArchetype] = useState<string>("all");
   const [builderSortBy, setBuilderSortBy] = useState<string>("rank");
   const [page, setPage] = useState(0);
   const [addHandle, setAddHandle] = useState("");
@@ -589,7 +601,7 @@ export function DiscoverBuildersPanel() {
     queryKey: ["/api/builders/stats"],
   });
 
-  const { data: builders = [], isLoading } = useQuery<BuilderRecord[]>({
+  const { data: rawBuilders = [], isLoading } = useQuery<BuilderRecord[]>({
     queryKey: ["/api/builders", debouncedSearch, filterTwitter, filterGithub, filterRanked, page],
     queryFn: async () => {
       const params = new URLSearchParams({
@@ -605,6 +617,15 @@ export function DiscoverBuildersPanel() {
       return res.json();
     },
   });
+
+  const builders = useMemo(() => {
+    if (!filterArchetype || filterArchetype === "all") return rawBuilders;
+    return rawBuilders.filter(b => {
+      const shape = b.archetype ?? null;
+      const domain = (b.credentials?.githubDomainTag as string | null) ?? null;
+      return shape === filterArchetype || domain === filterArchetype;
+    });
+  }, [rawBuilders, filterArchetype]);
 
   const syncMutation = useMutation({
     mutationFn: async () => {
@@ -751,6 +772,34 @@ export function DiscoverBuildersPanel() {
               />
               <Label className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Ranked</Label>
             </div>
+            <Select
+              value={filterArchetype}
+              onValueChange={(v) => { setFilterArchetype(v); setPage(0); }}
+              data-testid="select-filter-archetype"
+            >
+              <SelectTrigger className="h-8 w-44 text-xs font-mono">
+                <SelectValue placeholder="Archetype" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" className="text-xs font-mono">All Archetypes</SelectItem>
+                <SelectGroup>
+                  <SelectLabel className="text-[10px] font-mono uppercase tracking-[0.1em] text-muted-foreground px-2 py-1">Domain</SelectLabel>
+                  {["AI Builder","DeFi Protocol","NFT/GameFi","Infrastructure","Data/Analytics","Security","Serial Launcher"].map(d => (
+                    <SelectItem key={d} value={d} className="text-xs font-mono">
+                      <span style={{ color: ARCHETYPE_COLORS[d] ?? "#94a3b8" }}>{d}</span>
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+                <SelectGroup>
+                  <SelectLabel className="text-[10px] font-mono uppercase tracking-[0.1em] text-muted-foreground px-2 py-1">Shape</SelectLabel>
+                  {["Code-First","Onchain Native","Social Builder","Full Stack","Open Source Maintainer","Consistent Shipper","Emerging"].map(s => (
+                    <SelectItem key={s} value={s} className="text-xs font-mono">
+                      <span style={{ color: ARCHETYPE_COLORS[s] ?? "#94a3b8" }}>{s}</span>
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="flex items-center gap-1.5">

@@ -214,26 +214,7 @@ export function computeBqi(
     balanceRank * 0.25
   );
 
-  const rawBqi = Math.min(Math.round(
-    codeScore * w.code + socialScore * w.social + onchainScore * w.onchain + verifyScore * w.verification + ecosystemScore * w.ecosystem
-  ), 100);
-
-  // Blend global percentile (70%) with cohort percentile (30%) when the cohort is
-  // meaningful. cohortPercentile is a 0-1 fraction; -1 is the sentinel for "no usable
-  // cohort" (missing discoveredAt or fewer than 2 peers) — fall back to global only.
-  const hasValidCohort = cohortInfo && cohortInfo.cohortPercentile >= 0;
-  const bqi = hasValidCohort
-    ? Math.min(100, Math.round(rawBqi * 0.70 + cohortInfo!.cohortPercentile * 100 * 0.30))
-    : rawBqi;
-
-  const dimensions: BqiDimensions = {
-    code: codeScore,
-    social: socialScore,
-    onchain: onchainScore,
-    verification: verifyScore,
-    ecosystem: ecosystemScore,
-  };
-
+  // Shape archetype classification from dimension scores (before BQI boost)
   const dimScores: Record<string, number> = { code: codeScore, social: socialScore, onchain: onchainScore };
   const maxDim = Math.max(codeScore, socialScore, onchainScore);
   const aboveThreshold = [codeScore, socialScore, onchainScore].filter(d => d >= 0.4).length;
@@ -255,27 +236,43 @@ export function computeBqi(
   const tractionData = builder.traction as Record<string, unknown> | null;
   const totalForks = typeof tractionData?.totalForks === "number" ? tractionData.totalForks : 0;
   const totalContribs = getCredNumZero(builder, "githubTotalContributions");
-  const serialLauncherCount = getCredNumZero(builder, "githubSerialLauncherCount");
-  const isConsistentShipper = (creds as Record<string, unknown> | null)?.githubConsistentShipper === true;
 
-  if (serialLauncherCount >= 2) {
-    archetype = "Serial Launcher";
-  } else if (totalForks >= 50 && totalContribs > 0 && totalForks / totalContribs > 0.03) {
+  if (totalForks >= 50 && totalContribs > 0 && totalForks / totalContribs > 0.05) {
     archetype = "Open Source Maintainer";
-  } else if (isConsistentShipper && archetype !== "Emerging") {
-    archetype = "Consistent Shipper";
   }
+  // Consistent Shipper: requires last-4-snapshot github30dContributions variance —
+  // unavailable in the per-builder scoring context; detection deferred to snapshot refresh.
 
-  // Shape boosts: small BQI bonus for recognised shapes (capped at 100)
-  let bqiBoosted = bqi;
-  if (archetype === "Open Source Maintainer") bqiBoosted = Math.min(100, bqi + 3);
-  else if (archetype === "Consistent Shipper") bqiBoosted = Math.min(100, bqi + 2);
+  // Shape boosts: +3/+2 points added to code percentile (capped at 1.0); rawBqi recomputed.
+  let boostedCodeScore = codeScore;
+  if (archetype === "Open Source Maintainer") boostedCodeScore = Math.min(1, codeScore + 0.03);
+  else if (archetype === "Consistent Shipper") boostedCodeScore = Math.min(1, codeScore + 0.02);
 
-  // Domain: read from credentials
-  const domain = ((creds as Record<string, unknown> | null)?.githubDomainTag as string | null) ?? null;
+  const rawBqi = Math.min(Math.round(
+    boostedCodeScore * w.code + socialScore * w.social + onchainScore * w.onchain + verifyScore * w.verification + ecosystemScore * w.ecosystem
+  ), 100);
+
+  // Blend global percentile (70%) with cohort percentile (30%) when the cohort is
+  // meaningful. cohortPercentile is a 0-1 fraction; -1 is the sentinel for "no usable
+  // cohort" (missing discoveredAt or fewer than 2 peers) — fall back to global only.
+  const hasValidCohort = cohortInfo && cohortInfo.cohortPercentile >= 0;
+  const bqi = hasValidCohort
+    ? Math.min(100, Math.round(rawBqi * 0.70 + cohortInfo!.cohortPercentile * 100 * 0.30))
+    : rawBqi;
+
+  const dimensions: BqiDimensions = {
+    code: boostedCodeScore,
+    social: socialScore,
+    onchain: onchainScore,
+    verification: verifyScore,
+    ecosystem: ecosystemScore,
+  };
+
+  // Domain tag: read from credentials (Serial Launcher override written during traction refresh)
+  const domain = (creds?.githubDomainTag as string | null) ?? null;
 
   return {
-    bqi: bqiBoosted,
+    bqi,
     archetype,
     domain,
     dimensions,
@@ -347,18 +344,25 @@ export const ARCHETYPE_COLORS: Record<string, string> = {
   "Onchain Native": "#8b5cf6",
   "Full Stack": "#10b981",
   "Emerging": "#94a3b8",
-  "Open Source Maintainer": "#22c55e",
-  "Consistent Shipper": "#f97316",
-  "Serial Launcher": "#a855f7",
+  "Open Source Maintainer": "#14b8a6",
+  "Consistent Shipper": "#84cc16",
+  "AI Builder": "#8b5cf6",
+  "DeFi Protocol": "#10b981",
+  "NFT/GameFi": "#ec4899",
+  "Infrastructure": "#0ea5e9",
+  "Data/Analytics": "#f59e0b",
+  "Security": "#ef4444",
+  "Serial Launcher": "#f97316",
 };
 
 export const DOMAIN_COLORS: Record<string, string> = {
-  "AI": "#8b5cf6",
-  "DeFi": "#10b981",
-  "NFT": "#ec4899",
-  "Infra": "#64748b",
-  "Data": "#3b82f6",
+  "AI Builder": "#8b5cf6",
+  "DeFi Protocol": "#10b981",
+  "NFT/GameFi": "#ec4899",
+  "Infrastructure": "#0ea5e9",
+  "Data/Analytics": "#f59e0b",
   "Security": "#ef4444",
+  "Serial Launcher": "#f97316",
 };
 
 export const CREDENTIAL_KEYS_FULL = [

@@ -866,12 +866,20 @@ export async function registerRoutes(
       if (result.domainCredentials) {
         try {
           const allWinners = await storage.getWinners();
-          const handle = (builder.twitterHandle || "").replace(/^@/, "").toLowerCase();
-          const serialLauncherCount = handle
-            ? allWinners.filter(w => w.author.replace(/^@/, "").toLowerCase() === handle).length
-            : 0;
+          let serialLauncherCount = 0;
+          if (builder.builderCode) {
+            serialLauncherCount = allWinners.filter(w => w.builderCode === builder.builderCode).length;
+          } else if (builder.twitterHandle) {
+            const handle = builder.twitterHandle.replace(/^@/, "").toLowerCase();
+            serialLauncherCount = allWinners.filter(w => w.author.replace(/^@/, "").toLowerCase() === handle).length;
+          }
+
+          const rawDomainTag = result.domainCredentials.githubDomainTag as string | null ?? null;
+          const finalDomainTag = rawDomainTag ?? (serialLauncherCount >= 2 ? "Serial Launcher" : null);
+
           await storage.patchBuilderCredentials(id, {
             ...result.domainCredentials,
+            githubDomainTag: finalDomainTag,
             githubSerialLauncherCount: serialLauncherCount,
           } as any);
         } catch (err) {

@@ -105,6 +105,7 @@ function computeSustainedActivityProxy(
     "farcasterFollowers",
     "onchainMainnetContractsDeployed",
     "onchainTotalContractTx",
+    "githubDomainScore",
   ] as const;
 
   let growthScore = 0;

@@ -64,64 +64,105 @@ export interface TractionResult {
   domainCredentials?: Record<string, number | string | null>;
 }
 
-const DOMAIN_DEFS: Array<{
+interface DomainDef {
   tag: string;
+  credKey: string;
+  topics: string[];
   keywords: string[];
   languages: string[];
-}> = [
-  { tag: "AI", keywords: ["ai", "ml", "machine-learning", "deep-learning", "neural", "llm", "gpt", "transformer", "nlp", "computer-vision", "generative", "diffusion", "rag", "embedding", "pytorch", "tensorflow"], languages: ["Python", "Julia"] },
-  { tag: "DeFi", keywords: ["defi", "dex", "amm", "yield", "liquidity", "lending", "staking", "vault", "swap", "protocol", "uniswap", "aave", "compound", "perpetual", "options", "leverage", "dao"], languages: ["Solidity", "Vyper"] },
-  { tag: "NFT", keywords: ["nft", "collectible", "mint", "metadata", "erc721", "erc1155", "marketplace", "opensea", "pfp", "generative-art", "collection"], languages: [] },
-  { tag: "Infra", keywords: ["infra", "infrastructure", "devops", "tooling", "sdk", "cli", "library", "framework", "indexer", "node", "rpc", "relay", "sequencer", "bridge", "prover", "rollup"], languages: ["Go", "Rust", "C++", "C", "Zig"] },
-  { tag: "Data", keywords: ["data", "analytics", "dashboard", "metrics", "subgraph", "query", "pipeline", "warehouse", "etl", "visualization", "graph", "explorer"], languages: [] },
-  { tag: "Security", keywords: ["security", "audit", "vulnerability", "pentest", "ctf", "fuzzing", "formal-verification", "invariant", "exploit", "hack", "bounty", "slither", "foundry-test"], languages: [] },
+}
+
+const DOMAIN_DEFS: DomainDef[] = [
+  {
+    tag: "AI Builder",
+    credKey: "githubAiTopicScore",
+    topics: ["machine-learning","deep-learning","llm","large-language-model","ai","artificial-intelligence","neural-network","generative-ai","rag","langchain","pytorch","tensorflow","transformers","stable-diffusion","ai-agent","openai","anthropic","computer-vision","nlp","huggingface"],
+    keywords: ["llm","gpt","claude","gemini","neural","diffusion","embedding","inference","fine-tun","rag","agent","copilot"],
+    languages: ["Python","Jupyter Notebook"],
+  },
+  {
+    tag: "DeFi Protocol",
+    credKey: "githubDefiTopicScore",
+    topics: ["defi","amm","dex","yield","liquidity","vault","lending","protocol","uniswap","aave","compound","flash-loan","perpetual","staking","governance"],
+    keywords: ["swap","vault","pool","liquidity","amm","dex","yield","defi","protocol","staking","lend","borrow"],
+    languages: ["Solidity","Vyper"],
+  },
+  {
+    tag: "NFT/GameFi",
+    credKey: "githubNftTopicScore",
+    topics: ["nft","erc721","erc1155","gaming","metaverse","gamefi","web3-gaming","play-to-earn","generative-art","digital-art"],
+    keywords: ["nft","mint","token-uri","erc721","erc1155","game","metaverse","collectible","pfp"],
+    languages: ["Solidity"],
+  },
+  {
+    tag: "Infrastructure",
+    credKey: "githubInfraTopicScore",
+    topics: ["sdk","cli","library","framework","tooling","rpc","indexer","subgraph","node","devtools","developer-tools","scaffolding","boilerplate"],
+    keywords: ["sdk","cli","toolkit","framework","library","devtool","scaffold","boilerplate","plugin","middleware","connector","adapter"],
+    languages: ["TypeScript","Go","Rust"],
+  },
+  {
+    tag: "Data/Analytics",
+    credKey: "githubDataTopicScore",
+    topics: ["analytics","subgraph","dashboard","data-visualization","dune","data-pipeline","etl","metrics","monitoring"],
+    keywords: ["analytics","dashboard","subgraph","pipeline","dune","metrics","visualization","monitoring","indexer","data"],
+    languages: ["Python","TypeScript","SQL"],
+  },
+  {
+    tag: "Security",
+    credKey: "githubSecurityTopicScore",
+    topics: ["security","audit","ctf","vulnerability","fuzzing","smart-contract-security","bug-bounty","penetration-testing","solidity-security"],
+    keywords: ["audit","fuzz","ctf","exploit","vulnerability","reentrancy","security","bugbounty","pentest"],
+    languages: ["Solidity","Python","Rust"],
+  },
 ];
 
+function scoreDomainForRepo(repo: GithubRepo, def: DomainDef): number {
+  let points = 0;
+  const repoTopics = (repo.topics || []).map(t => t.toLowerCase());
+  if (def.topics.some(t => repoTopics.includes(t))) points++;
+  const lang = (repo.language || "").toLowerCase();
+  if (def.languages.length > 0 && def.languages.some(l => l.toLowerCase() === lang)) points++;
+  const text = [(repo.name || ""), (repo.description || "")].join(" ").toLowerCase();
+  if (def.keywords.some(kw => text.includes(kw))) points++;
+  return points;
+}
+
 export function computeDomainCredentials(repos: GithubRepo[]): Record<string, number | string | null> {
-  const scores: Record<string, number> = {};
-  for (const d of DOMAIN_DEFS) scores[d.tag] = 0;
+  const ownedRepos = repos.filter(r => !r.isFork);
 
-  for (const repo of repos.filter(r => !r.isFork)) {
-    const text = [(repo.name || ""), (repo.description || "")].join(" ").toLowerCase();
-    const topics = (repo.topics || []).map(t => t.toLowerCase());
-    const lang = (repo.language || "").toLowerCase();
+  const rawTotals: Record<string, number> = {};
+  for (const def of DOMAIN_DEFS) rawTotals[def.credKey] = 0;
 
-    for (const d of DOMAIN_DEFS) {
-      let points = 0;
-      if (d.keywords.some(kw => text.includes(kw))) points++;
-      if (d.languages.length > 0 && d.languages.some(l => l.toLowerCase() === lang)) points++;
-      if (topics.length > 0 && d.keywords.some(kw => topics.some(t => t === kw || t.includes(kw)))) points++;
-      scores[d.tag] += points;
+  for (const repo of ownedRepos) {
+    for (const def of DOMAIN_DEFS) {
+      rawTotals[def.credKey] += scoreDomainForRepo(repo, def);
     }
   }
 
-  const normalizedScores: Record<string, number> = {};
-  for (const d of DOMAIN_DEFS) {
-    normalizedScores[d.tag] = Math.min(100, scores[d.tag] * 10);
+  const topicScores: Record<string, number> = {};
+  for (const def of DOMAIN_DEFS) {
+    topicScores[def.credKey] = Math.min(100, rawTotals[def.credKey] * 7);
   }
 
-  const dominant = DOMAIN_DEFS.reduce<{ tag: string; score: number } | null>((best, d) => {
-    const s = normalizedScores[d.tag];
-    if (s < 20) return best;
-    if (!best || s > best.score) return { tag: d.tag, score: s };
+  const maxScore = DOMAIN_DEFS.reduce((max, def) => Math.max(max, topicScores[def.credKey]), 0);
+
+  const winner = DOMAIN_DEFS.reduce<{ tag: string; score: number } | null>((best, def) => {
+    const s = topicScores[def.credKey];
+    if (s < 40) return best;
+    if (!best || s > best.score) return { tag: def.tag, score: s };
     return best;
   }, null);
 
-  const maxScore = Math.max(...DOMAIN_DEFS.map(d => normalizedScores[d.tag]));
-  const sortedScores = DOMAIN_DEFS.map(d => normalizedScores[d.tag]).sort((a, b) => b - a);
-  const compositeScore = sortedScores.length >= 2
-    ? Math.round(sortedScores[0] * 0.6 + sortedScores[1] * 0.4)
-    : maxScore;
-
   return {
-    githubDomainScoreAI: normalizedScores["AI"],
-    githubDomainScoreDeFi: normalizedScores["DeFi"],
-    githubDomainScoreNFT: normalizedScores["NFT"],
-    githubDomainScoreInfra: normalizedScores["Infra"],
-    githubDomainScoreData: normalizedScores["Data"],
-    githubDomainScoreSecurity: normalizedScores["Security"],
-    githubDomainScore: compositeScore,
-    githubDomainTag: dominant?.tag ?? null,
+    githubAiTopicScore: topicScores["githubAiTopicScore"],
+    githubDefiTopicScore: topicScores["githubDefiTopicScore"],
+    githubNftTopicScore: topicScores["githubNftTopicScore"],
+    githubInfraTopicScore: topicScores["githubInfraTopicScore"],
+    githubDataTopicScore: topicScores["githubDataTopicScore"],
+    githubSecurityTopicScore: topicScores["githubSecurityTopicScore"],
+    githubDomainScore: maxScore,
+    githubDomainTag: winner?.tag ?? null,
   };
 }
 

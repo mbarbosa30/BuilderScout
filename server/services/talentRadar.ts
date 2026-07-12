@@ -30,11 +30,12 @@ const METRIC_KEYS = [
   "onchainMainnetContractsDeployed",
   "onchainTotalContractTx",
   "onchainActiveContracts",
+  "githubDomainScore",
 ] as const;
 
 const METRIC_WEIGHTS: Record<string, number> = {
   githubTotalContributions: 0.18,
-  githubStars: 0.10,
+  githubStars: 0.06,
   githubRepositories: 0.07,
   githubCryptoRepoCommits: 0.13,
   farcasterFollowers: 0.08,
@@ -42,6 +43,7 @@ const METRIC_WEIGHTS: Record<string, number> = {
   onchainMainnetContractsDeployed: 0.15,
   onchainTotalContractTx: 0.10,
   onchainActiveContracts: 0.10,
+  githubDomainScore: 0.06,
 };
 
 const METRIC_LABELS: Record<string, string> = {
@@ -54,6 +56,7 @@ const METRIC_LABELS: Record<string, string> = {
   onchainMainnetContractsDeployed: "mainnet contracts deployed",
   onchainTotalContractTx: "contract transactions",
   onchainActiveContracts: "active contracts",
+  githubDomainScore: "domain expertise score",
 };
 
 const SUCCESSFUL_BUILDER_BASELINES_DAY7: Record<string, number> = {
@@ -66,6 +69,7 @@ const SUCCESSFUL_BUILDER_BASELINES_DAY7: Record<string, number> = {
   onchainMainnetContractsDeployed: 1,
   onchainTotalContractTx: 5,
   onchainActiveContracts: 1,
+  githubDomainScore: 20,
 };
 
 const SUCCESSFUL_BUILDER_BASELINES_DAY30: Record<string, number> = {
@@ -78,6 +82,7 @@ const SUCCESSFUL_BUILDER_BASELINES_DAY30: Record<string, number> = {
   onchainMainnetContractsDeployed: 3,
   onchainTotalContractTx: 20,
   onchainActiveContracts: 2,
+  githubDomainScore: 40,
 };
 
 const HIGH_POTENTIAL_THRESHOLD = 65;
