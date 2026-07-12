@@ -677,13 +677,14 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
   // Tier 1 (SCOUT locked) and tier 2 (signed-up) should never be excluded by score.
   const baseEligible = allBuilders.filter(b => !!b.githubHandle);
 
-  // Skip builders analyzed within the stale window — no wasted API calls regardless of X status.
-  const staleCutoff = new Date(Date.now() - TRACTION_STALE_DAYS * 24 * 60 * 60 * 1000);
+  // First-time-only: skip builders that already have any traction data stored.
+  // GitHub data is expensive (slow, rate-limited) — never re-fetch what's already in the DB.
+  // If you genuinely need to refresh a specific builder, clear their traction data first.
   const eligible = baseEligible.filter(b => {
     const tr = b.traction as Record<string, unknown> | null;
     if (!tr) return true; // never analyzed
     const analyzedAt = tr.analyzedAt ? new Date(tr.analyzedAt as string) : null;
-    return !analyzedAt || analyzedAt < staleCutoff;
+    return !analyzedAt; // only fetch if no analyzedAt recorded
   });
   const skipped = baseEligible.length - eligible.length;
 
