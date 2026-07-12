@@ -39,7 +39,7 @@ function Formula({ tex, display = true, className = "" }: { tex: string; display
   if (display) {
     return (
       <div
-        className={`my-5 py-4 px-6 border border-foreground/8 bg-foreground/[0.02] rounded overflow-x-auto ${className}`}
+        className={`my-5 py-4 px-6 border border-foreground/[0.12] bg-foreground/[0.02] rounded overflow-x-auto ${className}`}
         data-testid="formula-block"
       >
         <div ref={ref} className="text-center" />
@@ -88,7 +88,7 @@ export default function WhitepaperPage() {
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-wp-badge">Whitepaper v1.1</p>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-wp-title">
               $SCOUT<br />
-              <span className="text-muted-foreground">Builders Conviction Market</span>
+              <span className="text-foreground/65">Builders Conviction Market</span>
             </h1>
             <p className="text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-wp-subtitle">
               A community-driven fair launch DeFi primitive where demand funds builders and supply burns benefit everyone. One token, collective builder success.
@@ -97,7 +97,7 @@ export default function WhitepaperPage() {
 
           <div className="flex flex-col lg:flex-row gap-8 lg:gap-16">
             <aside className="lg:w-56 shrink-0 lg:sticky lg:top-20 lg:self-start" data-testid="nav-wp-toc">
-              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Contents</p>
+              <p className="font-mono text-[11px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Contents</p>
               <nav className="flex flex-wrap gap-x-4 gap-y-1 lg:flex-col lg:gap-x-0 lg:space-y-1">
                 {SECTIONS.map((s) => (
                   <button

@@ -224,7 +224,7 @@ function StatCard({ label, value, sub, icon: Icon, trend }: {
   return (
     <div className={`${CHART_BG} p-4`}>
       <div className="flex items-center gap-2 mb-1">
-        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/40">{label}</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/65">{label}</p>
         {tip && <InfoTip text={tip} />}
       </div>
       <div className="flex items-baseline gap-2 min-w-0">
@@ -242,7 +242,7 @@ function StatCard({ label, value, sub, icon: Icon, trend }: {
           </span>
         )}
       </div>
-      {sub && <p className="font-mono text-[11px] text-muted-foreground/50 mt-0.5">{sub}</p>}
+      {sub && <p className="font-mono text-[11px] text-muted-foreground/70 mt-0.5">{sub}</p>}
     </div>
   );
 }
@@ -328,11 +328,11 @@ function LockDialog({ builder, availableBalance, open, onOpenChange, onLock, isP
         <div className="p-4 space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">Unit Price <InfoTip text="Cost per conviction unit — rises when more SCOUT is locked on this builder." /></p>
+              <p className="font-mono text-[11px] text-muted-foreground/75 uppercase flex items-center gap-1.5">Unit Price <InfoTip text="Cost per conviction unit — rises when more SCOUT is locked on this builder." /></p>
               <p className="font-mono text-lg font-semibold">{builder.stats.sharePrice.toFixed(4)}</p>
             </div>
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">Market Score <InfoTip text="Blended conviction score combining market activity and builder reputation." /></p>
+              <p className="font-mono text-[11px] text-muted-foreground/75 uppercase flex items-center gap-1.5">Market Score <InfoTip text="Blended conviction score combining market activity and builder reputation." /></p>
               <p className="font-mono text-lg font-semibold">{builder.stats.normalizedScore.toFixed(1)}</p>
             </div>
           </div>
@@ -482,15 +482,15 @@ function UnlockDialog({ position, open, onOpenChange, onUnlock, isPending, isSuc
         <div className="p-4 space-y-4">
           <div className="grid grid-cols-3 gap-3">
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">Conviction Units <InfoTip text="Your share of this builder's pool — value changes as their score changes." /></p>
+              <p className="font-mono text-[11px] text-muted-foreground/75 uppercase flex items-center gap-1.5">Conviction Units <InfoTip text="Your share of this builder's pool — value changes as their score changes." /></p>
               <p className="font-mono text-sm font-semibold">{position.position.shares.toFixed(2)}</p>
             </div>
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase">Current Value</p>
+              <p className="font-mono text-[11px] text-muted-foreground/75 uppercase">Current Value</p>
               <p className="font-mono text-sm font-semibold">{position.currentValue.toFixed(2)}</p>
             </div>
             <div className={`${CHART_BG} p-3`}>
-              <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">P&L <InfoTip text="Profit or loss — the difference between current value and what you locked." /></p>
+              <p className="font-mono text-[11px] text-muted-foreground/75 uppercase flex items-center gap-1.5">P&L <InfoTip text="Profit or loss — the difference between current value and what you locked." /></p>
               <p className={`font-mono text-sm font-semibold ${position.pnl >= 0 ? "text-green-500" : "text-red-500"}`}>
                 {position.pnl >= 0 ? "+" : ""}{position.pnl.toFixed(2)}
               </p>
@@ -684,7 +684,7 @@ function DivergenceTable({ leaderboard }: { leaderboard: LeaderboardEntry[] }) {
         <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground/60 flex items-center gap-1.5">Market vs Machine Divergence <InfoTip text="Shows where market conviction differs from algorithm-based scores — signals potential mispricing." /></p>
       </div>
       <div className="space-y-2">
-        <div className="grid grid-cols-4 gap-2 font-mono text-[10px] text-muted-foreground/50 uppercase pb-1 border-b border-foreground/5">
+        <div className="grid grid-cols-4 gap-2 font-mono text-[11px] text-muted-foreground/65 uppercase pb-1 border-b border-foreground/8">
           <span>Builder</span>
           <span className="text-right">Market</span>
           <span className="text-right">Score</span>

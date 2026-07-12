@@ -371,13 +371,13 @@ export default function Landing() {
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6 sm:mb-8" data-testid="text-badge">DeFi Primitive for Builder Capital Allocation</p>
               <h1 className="text-[clamp(1.75rem,6vw,4.25rem)] font-light tracking-[-0.04em] leading-[1.15] mb-6 sm:mb-8" data-testid="text-headline">
                 Back Builders,<br />
-                <span className="font-medium italic text-foreground/50">with Conviction.</span>
+                <span className="font-medium italic text-foreground/65">with Conviction.</span>
               </h1>
               <p className="text-sm sm:text-lg text-muted-foreground max-w-2xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
                 Lock $SCOUT on builders you believe in. When they improve, your share of the pool grows when your builder outperforms.
               </p>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-4 mb-10 sm:mb-14">
-                <button onClick={() => scrollTo("auth")} className="px-5 py-2.5 border border-emerald-500/30 text-emerald-400/90 hover:bg-emerald-500/5 transition-colors font-mono text-sm uppercase tracking-[0.1em] w-full sm:w-auto" data-testid="button-hero-cta">
+                <button onClick={() => scrollTo("auth")} className="px-5 py-2.5 border border-emerald-500/50 text-emerald-400 hover:bg-emerald-500/8 transition-colors font-mono text-sm uppercase tracking-[0.1em] w-full sm:w-auto" data-testid="button-hero-cta">
                   Get Started
                 </button>
                 <a href="/market" className="h-10 sm:h-12 px-4 font-mono text-sm uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors inline-flex items-center justify-center border border-foreground/5 sm:border-0" data-testid="button-hero-market">
@@ -387,27 +387,27 @@ export default function Landing() {
 
               <div className="flex flex-wrap items-baseline gap-6 sm:gap-0 font-mono border-t border-foreground/5 pt-5 sm:pt-6">
                 <div className="sm:pr-8" data-testid="stat-total-locked">
-                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">SCOUT Locked</p>
+                  <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground/80 mb-1">SCOUT Locked</p>
                   <span className="text-lg sm:text-2xl font-bold text-foreground">{formatScoutAmount(marketOverview?.totalScoutLocked)}</span>
                 </div>
                 <span className="text-foreground/15 hidden sm:inline self-center">|</span>
                 <div className="sm:px-8" data-testid="stat-scout-burned">
-                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">SCOUT Burned</p>
+                  <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground/80 mb-1">SCOUT Burned</p>
                   <span className="text-lg sm:text-2xl font-bold text-foreground">{formatScoutAmount(marketOverview?.totalBurned)}</span>
                 </div>
                 <span className="text-foreground/15 hidden sm:inline self-center">|</span>
                 <div className="sm:px-8" data-testid="stat-builders-tracked">
-                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Builders Tracked</p>
+                  <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground/80 mb-1">Builders Tracked</p>
                   <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalBuildersTracked ?? "—"}</span>
                 </div>
                 <span className="text-foreground/15 hidden sm:inline self-center">|</span>
                 <div className="sm:px-8" data-testid="stat-active-builders">
-                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Active Builders</p>
+                  <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground/80 mb-1">Active Builders</p>
                   <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalBuilders ?? "—"}</span>
                 </div>
                 <span className="text-foreground/15 hidden sm:inline self-center">|</span>
                 <div className="sm:pl-8" data-testid="stat-positions">
-                  <p className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground/70 mb-1">Positions</p>
+                  <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground/80 mb-1">Positions</p>
                   <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalPositions ?? "—"}</span>
                 </div>
               </div>

@@ -39,7 +39,7 @@ function SectionHeader({ label, title, sub }: { label: string; title: string; su
   return (
     <div className="mb-6">
       <p className={`${MONO} text-primary mb-1`}>{label}</p>
-      <h2 className="text-xl font-bold tracking-[-0.02em]">{title}</h2>
+      <h2 className="text-2xl font-bold tracking-[-0.02em]">{title}</h2>
       {sub && <p className="text-sm text-muted-foreground mt-1">{sub}</p>}
     </div>
   );
@@ -55,7 +55,7 @@ function WeightBar({ segments }: { segments: { label: string; weight: number; co
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-0.5">
         {segments.map((s, i) => (
-          <span key={i} className="flex items-center gap-1 text-[10px] font-mono text-muted-foreground">
+          <span key={i} className="flex items-center gap-1 text-[11px] font-mono text-muted-foreground">
             <span className="w-1.5 h-1.5 rounded-sm inline-block" style={{ backgroundColor: s.color }} />
             {s.label} {Math.round(s.weight * 100)}%
           </span>
