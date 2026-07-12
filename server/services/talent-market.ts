@@ -12,8 +12,8 @@ import {
 import { eq, desc, asc, and, gte, sql, count as drizzleCount } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "@shared/schema";
-import { computeBqi, buildPopulationArrays } from "./scoring";
-import { computeTalentRadarBatch } from "./talentRadar";
+import { buildPopulationArrays } from "./scoring";
+import { computeBqiCalibrated, computeRadarBatchCalibrated } from "./calibrated-scoring";
 import {
   SCOUT_TOKEN_ADDRESS,
   POOL_WALLET_ADDRESS,
@@ -267,7 +267,7 @@ async function computeBuilderIntelligenceScores(
     )
     .orderBy(asc(builderSnapshots.snapshotAt));
 
-  const radarResults = computeTalentRadarBatch(
+  const radarResults = await computeRadarBatchCalibrated(
     marketBuilderRows,
     allSnapshots,
   );
@@ -286,7 +286,7 @@ async function computeBuilderIntelligenceScores(
   for (const builder of marketBuilderRows) {
     const talentScore = (builder.score ?? 0) / 100;
 
-    const bqiResult = computeBqi(builder, pop);
+    const bqiResult = await computeBqiCalibrated(builder, pop);
     const bqiScore = bqiResult.bqi / 100;
 
     const radarScore = (radarMap.get(builder.id) ?? 0) / 100;

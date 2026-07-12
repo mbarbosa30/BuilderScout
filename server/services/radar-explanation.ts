@@ -4,10 +4,11 @@ import { storage } from "../storage";
 import { trackInference } from "./inference-tracker";
 import type { Builder, BuilderSnapshot, RadarExplanation } from "@shared/schema";
 import {
-  computeBqi, buildPopulationArrays, buildPredictivePopulation,
+  buildPopulationArrays, buildPredictivePopulation,
   computePredictiveScore, computeLiftMap, normalizeHandle,
   getCredNumZero, CREDENTIAL_KEYS_FULL,
 } from "./scoring";
+import { computeBqiCalibrated } from "./calibrated-scoring";
 
 const xai = new OpenAI({
   apiKey: process.env.XAI_API_KEY,
@@ -235,7 +236,7 @@ export async function getOrGenerateExplanation(
   const winnerHandleSet = new Set(allWinners.map(w => normalizeHandle(w.author)));
 
   const pop = buildPopulationArrays(allBuilders);
-  const bqiResult = computeBqi(builder, pop);
+  const bqiResult = await computeBqiCalibrated(builder, pop);
 
   const successHandles = new Set<string>();
   for (const b of allBuilders) {
@@ -251,7 +252,7 @@ export async function getOrGenerateExplanation(
   const archetypeCounts: Record<string, number> = {};
   let bqiSum = 0, scoreSum = 0, scoredCount = 0;
   for (const b of allBuilders) {
-    const bData = computeBqi(b, pop);
+    const bData = await computeBqiCalibrated(b, pop);
     bqiSum += bData.bqi;
     archetypeCounts[bData.archetype] = (archetypeCounts[bData.archetype] || 0) + 1;
     if (b.score != null) { scoreSum += b.score; scoredCount++; }
