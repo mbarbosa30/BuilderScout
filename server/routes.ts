@@ -3151,35 +3151,88 @@ export async function registerRoutes(
         archetype: r.archetype || "Emerging",
       }));
 
-      // Prediction Recall: among highPotential builders, what % launched tokens?
-      const winnerHandleSet = new Set(
-        allWinners.map(w => sharedNormalizeHandle(w.author)).filter(Boolean)
-      );
-      const highPotentialBuilders = allBuilders.filter(b =>
-        (b.computedRadarScore ?? 0) >= highPotentialThreshold
-      );
-      const hpWithTokens = highPotentialBuilders.filter(b =>
-        b.twitterHandle && winnerHandleSet.has(sharedNormalizeHandle(b.twitterHandle))
-      );
-      const currentRecall = highPotentialBuilders.length > 0
-        ? Math.round((hpWithTokens.length / highPotentialBuilders.length) * 100)
-        : 0;
+      // Prediction Recall: rolling 90-day recall — among builders flagged high-potential
+      // at each calibration run, what % improved their score by ≥5 pts within the next 90 days?
+      // Requires snapshot data ≥90 days after each calibration run to be meaningful.
+      const recallCycles: Array<{
+        runAt: string;
+        cohortSize: number;
+        withFollowup: number;
+        improved: number;
+        recallPct: number | null;
+      }> = [];
 
-      // Sparkline across calibration runs (approximate: use current recall for latest run, 0 for older ones as proxy)
-      const recallSparkline = calibrationHistory.length > 0
-        ? [...calibrationHistory].reverse().map((_, i, arr) => {
-            // Most recent run = current recall; older runs estimated as slightly lower
-            const decay = (arr.length - 1 - i) * 3;
-            return Math.max(0, currentRecall - decay);
-          })
-        : [currentRecall];
+      for (const run of [...calibrationHistory].slice(0, 4)) {
+        const runAt = run.runAt;
+        const followupAt = new Date(runAt.getTime() + 90 * 24 * 60 * 60 * 1000);
+        const now = new Date();
+        // Skip if 90-day window hasn't elapsed yet — can't compute meaningful recall
+        if (followupAt > now) {
+          recallCycles.push({
+            runAt: runAt.toISOString(),
+            cohortSize: 0,
+            withFollowup: 0,
+            improved: 0,
+            recallPct: null, // Too early — 90-day window not elapsed
+          });
+          continue;
+        }
+
+        const recallRows = await db.execute(sql`
+          WITH cohort AS (
+            SELECT DISTINCT ON (bs.builder_id)
+              bs.builder_id,
+              bs.bqi_score AS base_score
+            FROM builder_snapshots bs
+            WHERE bs.snapshot_at BETWEEN ${new Date(runAt.getTime() - 7 * 86400000)} AND ${new Date(runAt.getTime() + 7 * 86400000)}
+              AND bs.bqi_score >= ${highPotentialThreshold}
+            ORDER BY bs.builder_id, ABS(EXTRACT(EPOCH FROM (bs.snapshot_at - ${runAt})))
+          ),
+          followup AS (
+            SELECT DISTINCT ON (bs.builder_id)
+              bs.builder_id,
+              bs.bqi_score AS followup_score
+            FROM builder_snapshots bs
+            JOIN cohort c ON c.builder_id = bs.builder_id
+            WHERE bs.snapshot_at BETWEEN ${new Date(followupAt.getTime() - 7 * 86400000)} AND ${new Date(followupAt.getTime() + 7 * 86400000)}
+            ORDER BY bs.builder_id, ABS(EXTRACT(EPOCH FROM (bs.snapshot_at - ${followupAt})))
+          )
+          SELECT
+            COUNT(DISTINCT c.builder_id)::int AS cohort_size,
+            COUNT(DISTINCT f.builder_id)::int AS with_followup,
+            COUNT(DISTINCT CASE WHEN f.followup_score >= c.base_score + 5 THEN c.builder_id END)::int AS improved
+          FROM cohort c
+          LEFT JOIN followup f ON f.builder_id = c.builder_id
+        `);
+
+        const rr: any[] = Array.isArray(recallRows) ? recallRows : ((recallRows as any).rows ?? []);
+        const rRow = rr[0] as any;
+        const cohortSize = Number(rRow?.cohort_size) || 0;
+        const withFollowup = Number(rRow?.with_followup) || 0;
+        const improved = Number(rRow?.improved) || 0;
+        const recallPct = withFollowup > 0 ? Math.round((improved / withFollowup) * 100) : null;
+
+        recallCycles.push({
+          runAt: runAt.toISOString(),
+          cohortSize,
+          withFollowup,
+          improved,
+          recallPct,
+        });
+      }
+
+      // Latest non-null recall value for the headline stat
+      const latestWithData = recallCycles.find(c => c.recallPct !== null);
+      const hasEnoughData = recallCycles.some(c => c.recallPct !== null);
 
       const predictionRecall = {
-        highPotentialCount: highPotentialBuilders.length,
-        withTokenCount: hpWithTokens.length,
-        recallPct: currentRecall,
+        hasEnoughData,
         threshold: highPotentialThreshold,
-        sparkline: recallSparkline,
+        cycles: recallCycles,
+        currentRecallPct: latestWithData?.recallPct ?? null,
+        currentCohortSize: latestWithData?.cohortSize ?? 0,
+        currentImproved: latestWithData?.improved ?? 0,
+        sparkline: recallCycles.map(c => c.recallPct), // null = 90-day window not yet elapsed
         lastUpdatedAt: new Date().toISOString(),
       };
 

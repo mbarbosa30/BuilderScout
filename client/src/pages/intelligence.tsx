@@ -158,11 +158,13 @@ interface ModelData {
   dataCoverage: { total: number; signals: CoverageSignal[]; lastUpdatedAt: string };
   divergence: { id: number; name: string; twitterHandle: string | null; bis: number; radarScore: number; conviction: number; archetype: string }[];
   predictionRecall: {
-    highPotentialCount: number;
-    withTokenCount: number;
-    recallPct: number;
+    hasEnoughData: boolean;
     threshold: number;
-    sparkline: number[];
+    cycles: Array<{ runAt: string; cohortSize: number; withFollowup: number; improved: number; recallPct: number | null }>;
+    currentRecallPct: number | null;
+    currentCohortSize: number;
+    currentImproved: number;
+    sparkline: Array<number | null>;
     lastUpdatedAt: string;
   };
   generatedAt: string;
@@ -640,39 +642,58 @@ export default function IntelligencePage() {
                   <div className="flex-1 flex items-center justify-center">
                     <p className="text-xs font-mono text-muted-foreground">Loading…</p>
                   </div>
+                ) : !modelData.predictionRecall.hasEnoughData ? (
+                  <div className="flex-1 flex flex-col justify-center gap-2">
+                    <p className="text-[10px] font-mono text-muted-foreground leading-relaxed">
+                      Needs 90+ days of post-calibration snapshots to compute recall.
+                    </p>
+                    <p className="text-[9px] font-mono text-muted-foreground">
+                      Tracks: high-potential builders (radar ≥ {modelData.predictionRecall.threshold}) who improved score by ≥5 pts within 90 days.
+                    </p>
+                    <p className="text-[9px] font-mono text-muted-foreground">
+                      {modelData.predictionRecall.cycles.length} calibration cycle{modelData.predictionRecall.cycles.length !== 1 ? "s" : ""} tracked — earliest follow-up due{" "}
+                      {modelData.predictionRecall.cycles[0]
+                        ? new Date(new Date(modelData.predictionRecall.cycles[0].runAt).getTime() + 90 * 86400000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+                        : "—"}
+                      .
+                    </p>
+                  </div>
                 ) : (
                   <div className="flex flex-col gap-3 flex-1">
                     <div>
                       <p className="text-4xl font-mono font-bold tabular-nums leading-none" data-testid="text-recall-pct">
-                        {modelData.predictionRecall.recallPct}%
+                        {modelData.predictionRecall.currentRecallPct}%
                       </p>
                       <p className="text-[10px] font-mono text-muted-foreground mt-1">
-                        {modelData.predictionRecall.withTokenCount} of {modelData.predictionRecall.highPotentialCount} high-potential
-                        builders launched tokens
+                        {modelData.predictionRecall.currentImproved} of {modelData.predictionRecall.currentCohortSize} high-potential
+                        builders improved ≥5 pts within 90 days
                       </p>
                       <p className="text-[9px] font-mono text-muted-foreground mt-0.5">
                         Threshold: radar score ≥ {modelData.predictionRecall.threshold}
                       </p>
                     </div>
-                    {/* Sparkline */}
-                    {modelData.predictionRecall.sparkline.length > 0 && (
-                      <div className="h-16 mt-auto">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <LineChart
-                            data={modelData.predictionRecall.sparkline.map((v, i) => ({ cycle: `C${i + 1}`, recall: v }))}
-                            margin={{ top: 4, right: 4, bottom: 4, left: -20 }}
-                          >
-                            <YAxis domain={[0, 100]} hide />
-                            <Tooltip
-                              contentStyle={{ fontSize: 10, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }}
-                              formatter={(v: number) => [`${v}%`, "Recall"]}
-                            />
-                            <Line type="monotone" dataKey="recall" stroke="#10b981" strokeWidth={2} dot={{ r: 3, fill: "#10b981" }} />
-                          </LineChart>
-                        </ResponsiveContainer>
-                        <p className="text-[8px] font-mono text-muted-foreground text-center">recall over {modelData.predictionRecall.sparkline.length} calibration cycle{modelData.predictionRecall.sparkline.length !== 1 ? "s" : ""}</p>
-                      </div>
-                    )}
+                    {/* Sparkline — only non-null values */}
+                    {(() => {
+                      const sparkData = modelData.predictionRecall.cycles
+                        .filter(c => c.recallPct !== null)
+                        .map((c, i) => ({ cycle: `C${i + 1}`, recall: c.recallPct as number }));
+                      if (sparkData.length < 2) return null;
+                      return (
+                        <div className="h-16 mt-auto">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <LineChart data={sparkData} margin={{ top: 4, right: 4, bottom: 4, left: -20 }}>
+                              <YAxis domain={[0, 100]} hide />
+                              <Tooltip
+                                contentStyle={{ fontSize: 10, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }}
+                                formatter={(v: number) => [`${v}%`, "Recall"]}
+                              />
+                              <Line type="monotone" dataKey="recall" stroke="#10b981" strokeWidth={2} dot={{ r: 3, fill: "#10b981" }} />
+                            </LineChart>
+                          </ResponsiveContainer>
+                          <p className="text-[8px] font-mono text-muted-foreground text-center">recall over {sparkData.length} calibration cycle{sparkData.length !== 1 ? "s" : ""}</p>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
               </div>
@@ -830,7 +851,7 @@ export default function IntelligencePage() {
                         />
                         <Bar dataKey="pct" radius={[0, 2, 2, 0]} label={{ position: "right", fontSize: 9, fill: "var(--muted-foreground)", formatter: (v: number) => `${v}%` }}>
                           {modelData.dataCoverage.signals.map((s) => (
-                            <Cell key={s.key} fill={s.pct >= 60 ? "#10b981" : s.pct >= 30 ? "#f59e0b" : "#ef4444"} />
+                            <Cell key={s.key} fill={s.pct >= 70 ? "#10b981" : s.pct >= 30 ? "#f59e0b" : "#ef4444"} />
                           ))}
                         </Bar>
                       </BarChart>
@@ -864,7 +885,7 @@ export default function IntelligencePage() {
                     <div className="absolute inset-0 pointer-events-none z-10" style={{ paddingLeft: 60, paddingBottom: 40, paddingTop: 10, paddingRight: 20 }}>
                       <div className="relative w-full h-full text-[9px] font-mono opacity-40">
                         <span className="absolute top-1 left-2">Market Leads</span>
-                        <span className="absolute top-1 right-2 text-right">Both Strong</span>
+                        <span className="absolute top-1 right-2 text-right">Aligned High</span>
                         <span className="absolute bottom-1 left-2">Both Weak</span>
                         <span className="absolute bottom-1 right-2 text-right">Model Leads</span>
                       </div>
