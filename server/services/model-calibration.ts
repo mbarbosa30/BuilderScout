@@ -273,17 +273,30 @@ export async function runModelCalibration(force = false): Promise<CalibrationRec
   }
 
   const PAGE_SIZE = 500;
-  const allBuilders: Builder[] = [];
+  const rawBuilders: Builder[] = [];
   let offset = 0;
   while (true) {
     const batch = await storage.getBuilders({ limit: PAGE_SIZE, offset });
-    allBuilders.push(...batch);
+    rawBuilders.push(...batch);
     if (batch.length < PAGE_SIZE) break;
     offset += PAGE_SIZE;
   }
 
+  // Only train on builders with meaningful data:
+  // must have a GitHub handle (basis of most signals) and a non-zero score.
+  // Builders with no credentials are pure noise and skew the correlations.
+  const allBuilders = rawBuilders.filter(b => {
+    if (!b.githubHandle) return false;
+    if ((b.score ?? 0) <= 0) return false;
+    const creds = b.credentials as Record<string, unknown> | null;
+    if (!creds || Object.keys(creds).length === 0) return false;
+    return true;
+  });
+
+  log(`Model calibration: training population = ${allBuilders.length} / ${rawBuilders.length} builders (filtered to GitHub + scored + credentials)`, "model-calibration");
+
   if (allBuilders.length < 10) {
-    throw new Error(`Model calibration: insufficient population (${allBuilders.length} builders)`);
+    throw new Error(`Model calibration: insufficient training population (${allBuilders.length} builders with good data)`);
   }
 
   const allSnapshots = await storage.getAllBuilderSnapshots(
