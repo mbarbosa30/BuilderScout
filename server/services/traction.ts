@@ -395,6 +395,33 @@ async function fetchTweetSearch(
   }
 }
 
+// Fetch X user profile metrics — 1 API call per builder, no tweet reads.
+// Returns tweet_count (lifetime) and followers_count as engagement proxy.
+async function fetchXUserMetrics(bearerToken: string, handle: string): Promise<{
+  tweetCount: number; followersCount: number; listedCount: number; rateLimited: boolean;
+} | null> {
+  try {
+    const res = await fetch(
+      `https://api.x.com/2/users/by/username/${encodeURIComponent(handle)}?user.fields=public_metrics`,
+      { headers: { Authorization: `Bearer ${bearerToken}` }, signal: AbortSignal.timeout(10000) }
+    );
+    if (res.status === 429) return { tweetCount: 0, followersCount: 0, listedCount: 0, rateLimited: true };
+    if (res.status === 404) return null; // account not found
+    if (!res.ok) return null;
+    const data = await res.json();
+    const m = data?.data?.public_metrics;
+    if (!m) return null;
+    return {
+      tweetCount: m.tweet_count ?? 0,
+      followersCount: m.followers_count ?? 0,
+      listedCount: m.listed_count ?? 0,
+      rateLimited: false,
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function analyzeSocialBuzz(repos: GithubRepo[], githubHandle: string, twitterHandle?: string | null): Promise<SocialBuzz | null> {
   const bearerToken = process.env.X_BEARER_TOKEN;
   if (!bearerToken) {
@@ -402,57 +429,34 @@ async function analyzeSocialBuzz(repos: GithubRepo[], githubHandle: string, twit
     return null;
   }
 
-  let ownTweets = 0;
-  let mentionTweets = 0;
-  let projectTweets = 0;
-  let totalLikes = 0;
-  let totalRetweets = 0;
-  let totalReplies = 0;
-  let queriesRun = 0;
-  const seenIds = new Set<string>();
+  if (!twitterHandle) return null;
 
-  const addMetrics = (r: { newCount: number; likes: number; retweets: number; replies: number }) => {
-    totalLikes += r.likes;
-    totalRetweets += r.retweets;
-    totalReplies += r.replies;
-  };
-
-  // Max 2 X API calls per builder: own tweets + mentions only.
-  // Project/URL queries removed — too many calls, noisy results, high tweet-read cost.
-  // max_results capped at 10 (down from 100) — enough to confirm X presence.
-  if (twitterHandle) {
-    const cleanHandle = twitterHandle.replace(/^@/, "");
-    const ownResult = await fetchTweetSearch(bearerToken, `from:${cleanHandle}`, seenIds, 10);
-    queriesRun++;
-    if (!ownResult.rateLimited) {
-      ownTweets = ownResult.newCount;
-      addMetrics(ownResult);
-      console.log(`[Traction] Own tweets for @${cleanHandle}: ${ownTweets} (${ownResult.likes} likes)`);
-    }
-
-    if (!ownResult.rateLimited) {
-      const mentionResult = await fetchTweetSearch(bearerToken, `@${cleanHandle} -from:${cleanHandle}`, seenIds, 10);
-      queriesRun++;
-      if (!mentionResult.rateLimited) {
-        mentionTweets = mentionResult.newCount;
-        addMetrics(mentionResult);
-      }
-    }
+  // 1 API call per builder — user profile lookup, no tweet reads.
+  const cleanHandle = twitterHandle.replace(/^@/, "");
+  const metrics = await fetchXUserMetrics(bearerToken, cleanHandle);
+  if (!metrics) return null;
+  if (metrics.rateLimited) {
+    console.log(`[Traction] X API rate limited for @${cleanHandle}`);
+    return null;
   }
 
-  const tweetCount = ownTweets + mentionTweets + projectTweets;
-  const engagementScore = totalLikes + (totalRetweets * 3) + (totalReplies * 2);
+  // tweetCount capped at 200 so lifetime-active tweeters don't dominate scoring thresholds.
+  // engagementScore = followers as reach proxy (thresholds: >500 High, >50 Medium, >0 Low).
+  const tweetCount = Math.min(metrics.tweetCount, 200);
+  const engagementScore = metrics.followersCount;
+
+  console.log(`[Traction] X profile @${cleanHandle}: ${metrics.tweetCount} tweets, ${metrics.followersCount} followers`);
 
   return {
     tweetCount,
-    totalLikes,
-    totalRetweets,
-    totalReplies,
+    totalLikes: 0,
+    totalRetweets: 0,
+    totalReplies: 0,
     engagementScore,
-    ownTweets,
-    mentionTweets,
-    projectTweets,
-    projectUrlsSearched: queriesRun,
+    ownTweets: tweetCount,
+    mentionTweets: 0,
+    projectTweets: 0,
+    projectUrlsSearched: 1,
   };
 }
 
