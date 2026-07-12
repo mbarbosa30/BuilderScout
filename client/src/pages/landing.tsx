@@ -678,7 +678,7 @@ export default function Landing() {
             </div>
 
             {/* Differentiation callout */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-foreground/5 border border-foreground/5" data-testid="section-differentiation">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-foreground/5 border border-foreground/5 mb-8" data-testid="section-differentiation">
               <div className="bg-background p-5">
                 <div className="flex items-center gap-2 mb-2">
                   <Zap className="h-3.5 w-3.5 text-emerald-400" />
@@ -693,6 +693,16 @@ export default function Landing() {
                 </div>
                 <p className="text-sm text-muted-foreground leading-relaxed">Conviction backed by data — a 5-dimension BQI score, Talent Protocol credentials, and Grok AI scouting that surfaces builders before the crowd.</p>
               </div>
+            </div>
+
+            {/* Intelligence section CTAs */}
+            <div className="flex flex-wrap items-center gap-6 border-t border-foreground/5 pt-6" data-testid="section-intelligence-ctas">
+              <a href="/intelligence" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-intelligence-dashboard">
+                Explore the Intelligence Dashboard →
+              </a>
+              <a href="/market" className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground hover:underline" data-testid="link-full-market">
+                View full market →
+              </a>
             </div>
           </div>
         </section>
