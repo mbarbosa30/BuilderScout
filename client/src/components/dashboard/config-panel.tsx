@@ -1189,11 +1189,31 @@ function SystemHealthSection() {
                   </div>
                 </div>
               )}
-              {!calibration.lastRunAt && (
-                <div className="text-[10px] text-muted-foreground/70 font-mono">
-                  No calibration run yet — will auto-run after first nightly snapshot cycle.
-                </div>
-              )}
+              <div className="pt-1">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="font-mono text-[11px] h-7"
+                  data-testid="button-run-calibration"
+                  onClick={async () => {
+                    try {
+                      const res = await fetch("/api/admin/calibration/run", {
+                        method: "POST",
+                        credentials: "include",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ force: true }),
+                      });
+                      const data = await res.json();
+                      if (!res.ok) throw new Error(data.error || "Failed");
+                      toast({ title: "Calibration complete", description: `Population: ${data.populationSize} builders` });
+                    } catch (err) {
+                      toast({ title: "Calibration failed", description: String(err), variant: "destructive" });
+                    }
+                  }}
+                >
+                  Run Now (force)
+                </Button>
+              </div>
             </div>
           </div>
         )}
