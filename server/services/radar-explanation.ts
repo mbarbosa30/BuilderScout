@@ -236,7 +236,7 @@ export async function getOrGenerateExplanation(
   const winnerHandleSet = new Set(allWinners.map(w => normalizeHandle(w.author)));
 
   const pop = buildPopulationArrays(allBuilders);
-  const bqiResult = await computeBqiCalibrated(builder, pop);
+  const bqiResult = await computeBqiCalibrated(builder, pop, allBuilders);
 
   const successHandles = new Set<string>();
   for (const b of allBuilders) {
@@ -249,12 +249,17 @@ export async function getOrGenerateExplanation(
   const predPop = buildPredictivePopulation(pop);
   const predictiveScore = computePredictiveScore(builder, predPop, liftMap);
 
+  // Use batch computation for population stats to avoid O(N²) single-builder calls
+  const { computeBqiBatch } = await import("./calibrated-scoring");
+  const allBqiMap = await computeBqiBatch(allBuilders, pop);
   const archetypeCounts: Record<string, number> = {};
   let bqiSum = 0, scoreSum = 0, scoredCount = 0;
   for (const b of allBuilders) {
-    const bData = await computeBqiCalibrated(b, pop);
-    bqiSum += bData.bqi;
-    archetypeCounts[bData.archetype] = (archetypeCounts[bData.archetype] || 0) + 1;
+    const bData = allBqiMap.get(b.id);
+    if (bData) {
+      bqiSum += bData.bqi;
+      archetypeCounts[bData.archetype] = (archetypeCounts[bData.archetype] || 0) + 1;
+    }
     if (b.score != null) { scoreSum += b.score; scoredCount++; }
   }
 

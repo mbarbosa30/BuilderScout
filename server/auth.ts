@@ -986,7 +986,7 @@ function registerBuilderRoutes(app: Express) {
 
       const allBuilders = await db.select().from(builders);
       const pop = buildPopulationArrays(allBuilders);
-      const bqiResult = await computeBqiCalibrated(builder, pop);
+      const bqiResult = await computeBqiCalibrated(builder, pop, allBuilders);
 
       const credPercentiles: Record<string, number> = {
         contributions: Math.round(percentileRank(pop.ghContribs, getCredNumZero(builder, "githubTotalContributions")) * 100),

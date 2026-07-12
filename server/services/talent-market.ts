@@ -286,7 +286,7 @@ async function computeBuilderIntelligenceScores(
   for (const builder of marketBuilderRows) {
     const talentScore = (builder.score ?? 0) / 100;
 
-    const bqiResult = await computeBqiCalibrated(builder, pop);
+    const bqiResult = await computeBqiCalibrated(builder, pop, allBuilderRows);
     const bqiScore = bqiResult.bqi / 100;
 
     const radarScore = (radarMap.get(builder.id) ?? 0) / 100;

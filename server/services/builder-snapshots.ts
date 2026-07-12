@@ -95,7 +95,7 @@ export async function captureBuilderSnapshot(builder: Builder, allBuilders?: Bui
   let bqiData = { bqi: 0, archetype: "Emerging" };
   if (allBuilders && allBuilders.length > 0) {
     const pop = buildPopulationArrays(allBuilders);
-    const result = await computeBqiCalibrated(builder, pop);
+    const result = await computeBqiCalibrated(builder, pop, allBuilders);
     bqiData = { bqi: result.bqi, archetype: result.archetype };
   }
 

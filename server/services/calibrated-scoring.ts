@@ -60,21 +60,26 @@ export async function computeRadarBatchCalibrated(
 }
 
 export async function computeBqiBatch(
-  allBuilders: Builder[],
-  pop: PopulationArrays
+  builders: Builder[],
+  pop: PopulationArrays,
+  cohortUniverse?: Builder[]
 ): Promise<Map<number, ReturnType<typeof computeBqi>>> {
   const { bqiWeights } = await loadWeights();
+  // When computing cohort percentiles for a subset (e.g. null-score builders),
+  // callers can pass the full population as cohortUniverse so percentile ranking
+  // is always against the whole dataset, not just the target subset.
+  const universe = cohortUniverse ?? builders;
 
-  // Pass 1: raw BQI for every builder using global percentile only.
+  // Pass 1: raw BQI for the full cohort universe.
   const rawBqiMap = new Map<number, number>();
-  for (const b of allBuilders) {
+  for (const b of universe) {
     rawBqiMap.set(b.id, computeBqi(b, pop, bqiWeights).bqi);
   }
 
-  // Pass 2: final BQI blending 70% global + 30% cohort percentile.
+  // Pass 2: final BQI (70% global + 30% cohort) for target builders only.
   const map = new Map<number, ReturnType<typeof computeBqi>>();
-  for (const b of allBuilders) {
-    const cohortInfo = computeCohortPercentile(b, allBuilders, rawBqiMap);
+  for (const b of builders) {
+    const cohortInfo = computeCohortPercentile(b, universe, rawBqiMap);
     map.set(b.id, computeBqi(b, pop, bqiWeights, cohortInfo));
   }
   return map;

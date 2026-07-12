@@ -240,6 +240,7 @@ export function computeTalentRadar(
   currentStrength = Math.min(1, currentStrength + humanBonus + twitterBonus);
 
   let trajectoryMomentum = 0;
+  let recencyFactor: string | null = null;
   const factorContributions: { factor: string; contribution: number }[] = [];
 
   if (snapshotCount >= 1) {
@@ -277,16 +278,14 @@ export function computeTalentRadar(
     const momentumDiff = decayPts - plainPts;
     if (Math.abs(momentumDiff) > 15) {
       if (momentumDiff > 0) {
-        factorContributions.push({
-          factor: `Recent acceleration (+${momentumDiff} pts vs historical avg)`,
-          contribution: momentumDiff / 100,
-        });
+        recencyFactor = `Recent acceleration (+${momentumDiff} pts vs historical avg)`;
       } else {
-        factorContributions.push({
-          factor: `Activity declining (${momentumDiff} pts vs historical avg)`,
-          contribution: momentumDiff / 200,
-        });
+        recencyFactor = `Activity declining (${momentumDiff} pts vs historical avg)`;
       }
+      factorContributions.push({
+        factor: recencyFactor,
+        contribution: momentumDiff / 100,
+      });
     }
   } else {
     trajectoryMomentum = 0;
@@ -385,6 +384,13 @@ export function computeTalentRadar(
 
   factorContributions.sort((a, b) => b.contribution - a.contribution);
   const topFactors = factorContributions.slice(0, 5).map(f => f.factor);
+  // Force-include the recency factor regardless of contribution sort order so
+  // "Recent acceleration" / "Activity declining" always appears when recency
+  // materially shifts the trajectory score.
+  if (recencyFactor && !topFactors.includes(recencyFactor)) {
+    topFactors.unshift(recencyFactor);
+    topFactors.splice(5);
+  }
 
   return {
     builderId: builder.id,

@@ -3039,7 +3039,7 @@ export async function registerRoutes(
 
       if (nullBuilders.length > 0) {
         const pop = buildPopulationArrays(allBuilders);
-        const liveBqi = await computeBqiBatch(nullBuilders, pop);
+        const liveBqi = await computeBqiBatch(nullBuilders, pop, allBuilders);
         for (const [id, r] of liveBqi) {
           liveBqiMap.set(id, { bqi: r.bqi, archetype: r.archetype });
         }
@@ -3648,7 +3648,7 @@ export async function registerRoutes(
         [radarAssessment] = await Promise.all([
           computeRadarCalibrated(builder, recentSnapshots, allBuilders, { highPotentialThreshold }),
         ]);
-        const bqiResult = await computeBqiCalibrated(builder, pop);
+        const bqiResult = await computeBqiCalibrated(builder, pop, allBuilders);
         bqiDimensions = {
           code: Math.round(bqiResult.dimensions.code * 100),
           social: Math.round(bqiResult.dimensions.social * 100),
