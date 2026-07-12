@@ -204,21 +204,22 @@ app.use((req, res, next) => {
         log(`Failed to recalculate market scores: ${err instanceof Error ? err.message : String(err)}`, "market");
       });
 
-      // 10 min after boot: if last calibration is >24h old (or never ran), run a
-      // full bootstrap cycle — force-refreshes all signals and recalibrates the model.
+      // 10 min after boot: if last calibration is >3d old (or never ran), re-train
+      // the model on current DB data. No external API fetching — the daily snapshot
+      // schedule handles data collection independently.
       setTimeout(() => {
         import("./services/model-calibration").then(({ getCalibration }) => getCalibration()).then(async (cal) => {
           const ageMs = cal ? Date.now() - new Date(cal.runAt).getTime() : Infinity;
           const ageH = Math.round(ageMs / (1000 * 60 * 60));
-          if (ageMs > 24 * 60 * 60 * 1000) {
-            log(`Auto-bootstrap: last calibration ${isFinite(ageH) ? `${ageH}h` : "never"} ago — running full data refresh + calibration`, "boot");
+          if (ageMs > 3 * 24 * 60 * 60 * 1000) {
+            log(`Auto-bootstrap: last calibration ${isFinite(ageH) ? `${ageH}h` : "never"} ago — re-calibrating model`, "boot");
             runBootstrapCycle().then(() => {
               log("Auto-bootstrap: complete", "boot");
             }).catch(err => {
               log(`Auto-bootstrap error: ${err instanceof Error ? err.message : String(err)}`, "boot");
             });
           } else {
-            log(`Auto-bootstrap: skipped — last calibration ${ageH}h ago (threshold: 24h)`, "boot");
+            log(`Auto-bootstrap: skipped — last calibration ${ageH}h ago (threshold: 72h)`, "boot");
           }
         }).catch(err => {
           log(`Auto-bootstrap check failed: ${err instanceof Error ? err.message : String(err)}`, "boot");

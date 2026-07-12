@@ -27,6 +27,8 @@ export interface PopulationArrays {
   fcFollowers: number[];
   fcCasts: number[];
   twFollowers: number[];
+  twAvgLikes: number[];
+  twAvgRetweets: number[];
   contracts: number[];
   contractTx: number[];
   activeContracts: number[];
@@ -98,6 +100,8 @@ export function buildPopulationArrays(allBuilders: Builder[]): PopulationArrays 
     fcFollowers: allBuilders.map(b => getCredNumZero(b, "farcasterFollowers")),
     fcCasts: allBuilders.map(b => getCredNumZero(b, "farcasterCasts")),
     twFollowers: allBuilders.map(b => getCredNumZero(b, "twitterFollowers")),
+    twAvgLikes: allBuilders.map(b => getCredNumZero(b, "twitterAvgLikes")),
+    twAvgRetweets: allBuilders.map(b => getCredNumZero(b, "twitterAvgRetweets")),
     contracts: allBuilders.map(b => getCredNumZero(b, "onchainMainnetContractsDeployed")),
     contractTx: allBuilders.map(b => getCredNumZero(b, "onchainTotalContractTx")),
     activeContracts: allBuilders.map(b => getCredNumZero(b, "onchainActiveContracts")),
@@ -149,12 +153,27 @@ export function computeBqi(
     percentileRank(pop.gh7dContribs, getCredNumZero(builder, "github7dContributions")) * 0.15
   );
 
+  // Twitter recency: reward builders who tweet actively, penalise dormant accounts
+  const twitterRecency = (() => {
+    const creds = builder.credentials as Record<string, unknown> | null;
+    const lastTweetAt = creds?.twitterLastTweetAt as string | undefined;
+    if (!lastTweetAt || !builder.twitterHandle) return 0;
+    const daysSince = (Date.now() - new Date(lastTweetAt).getTime()) / (1000 * 60 * 60 * 24);
+    if (daysSince < 7) return 1.0;
+    if (daysSince < 30) return 0.7;
+    if (daysSince < 90) return 0.4;
+    if (daysSince < 180) return 0.2;
+    return 0;
+  })();
+
   const socialScore = (
-    percentileRank(pop.fcFollowers, getCredNumZero(builder, "farcasterFollowers")) * 0.30 +
-    percentileRank(pop.fcCasts, getCredNumZero(builder, "farcasterCasts")) * 0.20 +
-    percentileRank(pop.ghFollowers, getCredNumZero(builder, "githubFollowers")) * 0.15 +
-    percentileRank(pop.twFollowers, getCredNumZero(builder, "twitterFollowers")) * 0.20 +
-    (builder.twitterHandle ? 0.15 : 0)
+    percentileRank(pop.fcFollowers, getCredNumZero(builder, "farcasterFollowers")) * 0.25 +
+    percentileRank(pop.fcCasts, getCredNumZero(builder, "farcasterCasts")) * 0.15 +
+    percentileRank(pop.ghFollowers, getCredNumZero(builder, "githubFollowers")) * 0.10 +
+    percentileRank(pop.twFollowers, getCredNumZero(builder, "twitterFollowers")) * 0.15 +
+    percentileRank(pop.twAvgLikes, getCredNumZero(builder, "twitterAvgLikes")) * 0.15 +
+    percentileRank(pop.twAvgRetweets, getCredNumZero(builder, "twitterAvgRetweets")) * 0.10 +
+    twitterRecency * 0.10
   );
 
   const onchainScore = (

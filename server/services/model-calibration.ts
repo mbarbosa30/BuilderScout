@@ -9,7 +9,7 @@ import {
   type PopulationArrays,
 } from "./scoring";
 
-const CALIBRATION_STALE_DAYS = 7;
+const CALIBRATION_STALE_DAYS = 3;
 
 export interface BqiCalibrationWeights {
   code: number;
@@ -153,12 +153,26 @@ function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Rec
     p(pop.gh7dContribs, g("github7dContributions")) * 0.15
   );
 
+  const twitterRecency = (() => {
+    const creds = builder.credentials as Record<string, unknown> | null;
+    const lastTweetAt = creds?.twitterLastTweetAt as string | undefined;
+    if (!lastTweetAt || !builder.twitterHandle) return 0;
+    const daysSince = (Date.now() - new Date(lastTweetAt).getTime()) / (1000 * 60 * 60 * 24);
+    if (daysSince < 7) return 1.0;
+    if (daysSince < 30) return 0.7;
+    if (daysSince < 90) return 0.4;
+    if (daysSince < 180) return 0.2;
+    return 0;
+  })();
+
   const socialScore = (
-    p(pop.fcFollowers, g("farcasterFollowers")) * 0.30 +
-    p(pop.fcCasts, g("farcasterCasts")) * 0.20 +
-    p(pop.ghFollowers, g("githubFollowers")) * 0.15 +
-    p(pop.twFollowers, g("twitterFollowers")) * 0.20 +
-    (builder.twitterHandle ? 0.15 : 0)
+    p(pop.fcFollowers, g("farcasterFollowers")) * 0.25 +
+    p(pop.fcCasts, g("farcasterCasts")) * 0.15 +
+    p(pop.ghFollowers, g("githubFollowers")) * 0.10 +
+    p(pop.twFollowers, g("twitterFollowers")) * 0.15 +
+    p(pop.twAvgLikes, g("twitterAvgLikes")) * 0.15 +
+    p(pop.twAvgRetweets, g("twitterAvgRetweets")) * 0.10 +
+    twitterRecency * 0.10
   );
 
   const onchainScore = (
