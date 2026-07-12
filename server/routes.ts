@@ -347,7 +347,7 @@ export async function registerRoutes(
     try {
       const { db } = await import("./db");
       const { sql: sqlTag } = await import("drizzle-orm");
-      const [row] = await db.execute(sqlTag`
+      const result = await db.execute(sqlTag`
         SELECT
           COUNT(*)::int AS total,
           COUNT(CASE WHEN credentials->>'builderScore' IS NOT NULL THEN 1 END)::int AS has_tp_score,
@@ -359,6 +359,7 @@ export async function registerRoutes(
           COUNT(CASE WHEN credentials->>'directEnrichedAt' IS NOT NULL THEN 1 END)::int AS has_onchain_enriched
         FROM builders
       `);
+      const row = (result as any).rows?.[0] ?? (Array.isArray(result) ? result[0] : result);
       const total = Number((row as any).total) || 0;
       const pct = (n: number) => total > 0 ? Math.round((n / total) * 100) : 0;
       const hasTpScore = Number((row as any).has_tp_score);
