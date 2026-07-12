@@ -798,12 +798,20 @@ function SystemHealthSection() {
     bqiWeights: Record<string, number> | null;
     radarWeights: Record<string, number> | null;
   };
+  type CoverageSignal = { key: string; label: string; count: number; pct: number };
+  type CoverageData = { total: number; signals: CoverageSignal[] };
   type HealthData = { drivers: Driver[]; calibration: CalibrationMeta };
 
   const { data, isLoading } = useQuery<HealthData>({
     queryKey: ["/api/admin/system-health"],
     queryFn: () => apiRequest("GET", "/api/admin/system-health").then(r => r.json()),
     refetchInterval: 15000,
+  });
+
+  const { data: coverage, isLoading: coverageLoading } = useQuery<CoverageData>({
+    queryKey: ["/api/admin/data-coverage"],
+    queryFn: () => apiRequest("GET", "/api/admin/data-coverage").then(r => r.json()),
+    refetchInterval: 60000,
   });
   const drivers = data?.drivers ?? [];
   const calibration = data?.calibration ?? null;
@@ -928,6 +936,36 @@ function SystemHealthSection() {
             </div>
           </div>
         )}
+
+        <div className="border border-foreground/10 mt-4">
+          <div className="px-3 py-2 border-b border-foreground/10 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground flex items-center justify-between">
+            <span>Data Coverage</span>
+            {coverage && <span className="text-[10px] text-muted-foreground">{coverage.total.toLocaleString()} builders</span>}
+          </div>
+          {coverageLoading ? (
+            <div className="px-3 py-4 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin inline mr-2" />Loading...</div>
+          ) : !coverage ? (
+            <div className="px-3 py-4 text-xs text-muted-foreground">No data.</div>
+          ) : (
+            <div className="px-3 py-3 grid grid-cols-2 md:grid-cols-4 gap-3">
+              {coverage.signals.map(s => (
+                <div key={s.key} className="space-y-1" data-testid={`coverage-signal-${s.key}`}>
+                  <div className="font-mono text-[10px] text-muted-foreground">{s.label}</div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 h-1 bg-foreground/10 overflow-hidden">
+                      <div
+                        className={`h-full transition-all ${s.pct >= 80 ? "bg-emerald-400" : s.pct >= 40 ? "bg-amber-400" : "bg-red-400"}`}
+                        style={{ width: `${s.pct}%` }}
+                      />
+                    </div>
+                    <span className="font-mono text-[11px] w-8 text-right">{s.pct}%</span>
+                  </div>
+                  <div className="font-mono text-[10px] text-muted-foreground/60">{s.count.toLocaleString()}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -343,6 +343,49 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/admin/data-coverage", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const { db } = await import("./db");
+      const { sql: sqlTag } = await import("drizzle-orm");
+      const [row] = await db.execute(sqlTag`
+        SELECT
+          COUNT(*)::int AS total,
+          COUNT(CASE WHEN credentials->>'builderScore' IS NOT NULL THEN 1 END)::int AS has_tp_score,
+          COUNT(CASE WHEN github_handle IS NOT NULL THEN 1 END)::int AS has_github,
+          COUNT(CASE WHEN credentials->>'farcasterFollowers' IS NOT NULL THEN 1 END)::int AS has_farcaster,
+          COUNT(CASE WHEN credentials->>'farcasterEnrichedAt' IS NOT NULL THEN 1 END)::int AS has_farcaster_enriched,
+          COUNT(CASE WHEN traction IS NOT NULL THEN 1 END)::int AS has_traction,
+          COUNT(CASE WHEN main_wallet IS NOT NULL THEN 1 END)::int AS has_wallet,
+          COUNT(CASE WHEN credentials->>'directEnrichedAt' IS NOT NULL THEN 1 END)::int AS has_onchain_enriched
+        FROM builders
+      `);
+      const total = Number((row as any).total) || 0;
+      const pct = (n: number) => total > 0 ? Math.round((n / total) * 100) : 0;
+      const hasTpScore = Number((row as any).has_tp_score);
+      const hasGithub = Number((row as any).has_github);
+      const hasFarcaster = Number((row as any).has_farcaster);
+      const hasFarcasterEnriched = Number((row as any).has_farcaster_enriched);
+      const hasTraction = Number((row as any).has_traction);
+      const hasWallet = Number((row as any).has_wallet);
+      const hasOnchainEnriched = Number((row as any).has_onchain_enriched);
+      res.json({
+        total,
+        signals: [
+          { key: "tp_score", label: "TP Score", count: hasTpScore, pct: pct(hasTpScore) },
+          { key: "github", label: "GitHub", count: hasGithub, pct: pct(hasGithub) },
+          { key: "farcaster_tp", label: "Farcaster (TP)", count: hasFarcaster, pct: pct(hasFarcaster) },
+          { key: "farcaster_direct", label: "Farcaster (Direct)", count: hasFarcasterEnriched, pct: pct(hasFarcasterEnriched) },
+          { key: "traction", label: "GitHub Traction", count: hasTraction, pct: pct(hasTraction) },
+          { key: "wallet", label: "Wallet", count: hasWallet, pct: pct(hasWallet) },
+          { key: "onchain", label: "Onchain (Alchemy)", count: hasOnchainEnriched, pct: pct(hasOnchainEnriched) },
+        ],
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
   app.get("/api/admin/calibration/history", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const limit = Math.min(parseInt(req.query.limit as string) || 10, 30);

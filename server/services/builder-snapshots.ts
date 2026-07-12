@@ -15,14 +15,22 @@ const DEFAULT_INTERVAL_HOURS = 24;
 const SNAPSHOT_INTERVAL_MS = (parseInt(process.env.BUILDER_SNAPSHOT_INTERVAL_HOURS || String(DEFAULT_INTERVAL_HOURS)) || DEFAULT_INTERVAL_HOURS) * 60 * 60 * 1000;
 const PAGE_SIZE = 500;
 
-const TRACTION_BATCH_SIZE = parseInt(process.env.TRACTION_BATCH_SIZE || "10") || 10;
+const TRACTION_BATCH_SIZE = parseInt(process.env.TRACTION_BATCH_SIZE || "50") || 50;
 const TRACTION_DELAY_MS = 4000;
 const TRACTION_STALE_DAYS = 7;
 const TRACTION_MIN_SCORE = 20;
 
-const SCORE_REFRESH_BATCH_SIZE = parseInt(process.env.SCORE_REFRESH_BATCH_SIZE || "25") || 25;
+const SCORE_REFRESH_BATCH_SIZE = parseInt(process.env.SCORE_REFRESH_BATCH_SIZE || "100") || 100;
 const SCORE_REFRESH_DELAY_MS = 1500;
 const SCORE_REFRESH_STALE_DAYS = 3;
+
+const FARCASTER_BATCH_SIZE = parseInt(process.env.FARCASTER_BATCH_SIZE || "50") || 50;
+const FARCASTER_DELAY_MS = 600;
+const FARCASTER_STALE_DAYS = 3;
+
+const ONCHAIN_BATCH_SIZE = parseInt(process.env.ONCHAIN_BATCH_SIZE || "20") || 20;
+const ONCHAIN_DELAY_MS = 300;
+const ONCHAIN_STALE_DAYS = 7;
 
 const PG_INT_MAX = 2147483647;
 
@@ -188,6 +196,12 @@ async function refreshScoresBatch(allBuilders: Builder[]): Promise<void> {
   }
 
   eligible.sort((a, b) => {
+    const credsA = a.credentials as Record<string, unknown> | null;
+    const credsB = b.credentials as Record<string, unknown> | null;
+    const emptyA = !credsA || Object.keys(credsA).length === 0;
+    const emptyB = !credsB || Object.keys(credsB).length === 0;
+    if (emptyA && !emptyB) return -1;
+    if (!emptyA && emptyB) return 1;
     const dateA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
     const dateB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
     return dateA - dateB;
@@ -257,7 +271,11 @@ async function refreshTractionBatch(allBuilders: Builder[]): Promise<void> {
     const tb = (b.traction as Record<string, unknown> | null);
     if (!ta && tb) return -1;
     if (ta && !tb) return 1;
-    if (!ta && !tb) return 0;
+    if (!ta && !tb) {
+      const dateA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+      const dateB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+      return dateA - dateB;
+    }
     const dateA = ta?.analyzedAt ? new Date(ta.analyzedAt as string).getTime() : 0;
     const dateB = tb?.analyzedAt ? new Date(tb.analyzedAt as string).getTime() : 0;
     return dateA - dateB;
@@ -294,6 +312,190 @@ async function refreshTractionBatch(allBuilders: Builder[]): Promise<void> {
   }
 }
 
+async function fetchFarcasterUser(username: string): Promise<{ username: string; followerCount: number; castCount: number } | null> {
+  const url = `https://api.warpcast.com/v2/user-by-username?username=${encodeURIComponent(username)}`;
+  const res = await fetch(url, {
+    headers: { "Accept": "application/json" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) return null;
+  const json = await res.json() as { result?: { user?: { username?: string; followerCount?: number; profile?: { castCount?: { count?: number } } } } };
+  const user = json?.result?.user;
+  if (!user) return null;
+  return {
+    username: user.username ?? username,
+    followerCount: user.followerCount ?? 0,
+    castCount: user.profile?.castCount?.count ?? 0,
+  };
+}
+
+async function refreshFarcasterBatch(allBuilders: Builder[]): Promise<void> {
+  const staleCutoff = new Date(Date.now() - FARCASTER_STALE_DAYS * 24 * 60 * 60 * 1000);
+
+  const eligible = allBuilders.filter(b => {
+    const creds = b.credentials as Record<string, unknown> | null;
+    const handle = (creds?.farcasterHandle as string | undefined) || b.twitterHandle;
+    if (!handle) return false;
+    const enrichedAt = creds?.farcasterEnrichedAt as string | undefined;
+    return !enrichedAt || new Date(enrichedAt) < staleCutoff;
+  });
+
+  if (eligible.length === 0) {
+    log("Farcaster refresh: all builders are fresh", "builder-snapshots");
+    return;
+  }
+
+  eligible.sort((a, b) => {
+    const credsA = a.credentials as Record<string, unknown> | null;
+    const credsB = b.credentials as Record<string, unknown> | null;
+    const hasA = !!(credsA?.farcasterEnrichedAt);
+    const hasB = !!(credsB?.farcasterEnrichedAt);
+    if (!hasA && hasB) return -1;
+    if (hasA && !hasB) return 1;
+    const dateA = credsA?.farcasterEnrichedAt ? new Date(credsA.farcasterEnrichedAt as string).getTime() : 0;
+    const dateB = credsB?.farcasterEnrichedAt ? new Date(credsB.farcasterEnrichedAt as string).getTime() : 0;
+    return dateA - dateB;
+  });
+
+  const batch = eligible.slice(0, FARCASTER_BATCH_SIZE);
+  log(`Farcaster refresh: running for ${batch.length} builders (${eligible.length} stale, batch=${FARCASTER_BATCH_SIZE})`, "builder-snapshots");
+
+  let refreshed = 0;
+  let failed = 0;
+  let notFound = 0;
+
+  for (let i = 0; i < batch.length; i++) {
+    const builder = batch[i];
+    const creds = builder.credentials as Record<string, unknown> | null;
+    const username = (creds?.farcasterHandle as string | undefined) || builder.twitterHandle!;
+    try {
+      const data = await fetchFarcasterUser(username);
+      if (data) {
+        const prevFollowers = getCredNum(builder, "farcasterFollowers");
+        const prevEnrichedAt = creds?.farcasterEnrichedAt as string | undefined;
+        let growthRate: number | undefined;
+        if (prevFollowers != null && prevEnrichedAt && data.followerCount >= 0) {
+          const daysSinceLast = (Date.now() - new Date(prevEnrichedAt).getTime()) / (1000 * 60 * 60 * 24);
+          if (daysSinceLast > 0.5) {
+            growthRate = ((data.followerCount - prevFollowers) / Math.max(prevFollowers, 1)) / daysSinceLast * 7;
+          }
+        }
+        const patch: Record<string, unknown> = {
+          farcasterHandle: data.username,
+          farcasterFollowers: data.followerCount,
+          farcasterCasts: data.castCount,
+          farcasterEnrichedAt: new Date().toISOString(),
+        };
+        if (growthRate != null && isFinite(growthRate)) patch.farcasterFollowerGrowthRate = growthRate;
+        await storage.patchBuilderCredentials(builder.id, patch as any);
+        refreshed++;
+        log(`Farcaster refreshed for ${builder.displayName} (@${data.username}): followers=${data.followerCount}`, "builder-snapshots");
+      } else {
+        notFound++;
+        await storage.patchBuilderCredentials(builder.id, { farcasterEnrichedAt: new Date().toISOString() } as any);
+      }
+    } catch (err) {
+      failed++;
+      log(`Farcaster refresh failed for ${builder.displayName}: ${err instanceof Error ? err.message : String(err)}`, "builder-snapshots");
+    }
+
+    if (i < batch.length - 1) {
+      await new Promise(resolve => setTimeout(resolve, FARCASTER_DELAY_MS));
+    }
+  }
+
+  log(`Farcaster refresh complete: ${refreshed} refreshed, ${notFound} not found, ${failed} failed out of ${batch.length}`, "builder-snapshots");
+
+  if (refreshed === 0 && notFound === 0 && failed > 0) {
+    throw new Error(`Farcaster refresh failed for all ${failed} builders in batch`);
+  }
+}
+
+async function alchemyRpc(method: string, params: unknown[]): Promise<string> {
+  const apiKey = process.env.ALCHEMY_API_KEY!;
+  const res = await fetch(`https://base-mainnet.g.alchemy.com/v2/${apiKey}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) throw new Error(`Alchemy HTTP ${res.status}`);
+  const json = await res.json() as { result?: string; error?: { message: string } };
+  if (json.error) throw new Error(`Alchemy RPC error: ${json.error.message}`);
+  return json.result ?? "0x0";
+}
+
+async function refreshOnchainBatch(allBuilders: Builder[]): Promise<void> {
+  if (!process.env.ALCHEMY_API_KEY) {
+    markDisabled("onchain-enrichment", "ALCHEMY_API_KEY missing");
+    return;
+  }
+
+  const staleCutoff = new Date(Date.now() - ONCHAIN_STALE_DAYS * 24 * 60 * 60 * 1000);
+
+  const eligible = allBuilders.filter(b => {
+    if (!b.mainWallet) return false;
+    const creds = b.credentials as Record<string, unknown> | null;
+    const enrichedAt = creds?.directEnrichedAt as string | undefined;
+    return !enrichedAt || new Date(enrichedAt) < staleCutoff;
+  });
+
+  if (eligible.length === 0) {
+    log("Onchain enrichment: all builders are fresh", "builder-snapshots");
+    return;
+  }
+
+  eligible.sort((a, b) => {
+    const credsA = a.credentials as Record<string, unknown> | null;
+    const credsB = b.credentials as Record<string, unknown> | null;
+    const hasA = !!(credsA?.directEnrichedAt);
+    const hasB = !!(credsB?.directEnrichedAt);
+    if (!hasA && hasB) return -1;
+    if (hasA && !hasB) return 1;
+    const dateA = credsA?.directEnrichedAt ? new Date(credsA.directEnrichedAt as string).getTime() : 0;
+    const dateB = credsB?.directEnrichedAt ? new Date(credsB.directEnrichedAt as string).getTime() : 0;
+    return dateA - dateB;
+  });
+
+  const batch = eligible.slice(0, ONCHAIN_BATCH_SIZE);
+  log(`Onchain enrichment: running for ${batch.length} builders (${eligible.length} eligible, batch=${ONCHAIN_BATCH_SIZE})`, "builder-snapshots");
+
+  let enriched = 0;
+  let failed = 0;
+
+  for (let i = 0; i < batch.length; i++) {
+    const builder = batch[i];
+    try {
+      const [balanceHex, txCountHex] = await Promise.all([
+        alchemyRpc("eth_getBalance", [builder.mainWallet, "latest"]),
+        alchemyRpc("eth_getTransactionCount", [builder.mainWallet, "latest"]),
+      ]);
+      const ethBalance = parseInt(balanceHex, 16) / 1e18;
+      const txCount = parseInt(txCountHex, 16);
+      await storage.patchBuilderCredentials(builder.id, {
+        directEthBalance: isFinite(ethBalance) ? ethBalance : 0,
+        directTxCount: isFinite(txCount) ? txCount : 0,
+        directEnrichedAt: new Date().toISOString(),
+      });
+      enriched++;
+      log(`Onchain enriched for ${builder.displayName}: eth=${ethBalance.toFixed(4)}, txCount=${txCount}`, "builder-snapshots");
+    } catch (err) {
+      failed++;
+      log(`Onchain enrichment failed for ${builder.displayName}: ${err instanceof Error ? err.message : String(err)}`, "builder-snapshots");
+    }
+
+    if (i < batch.length - 1) {
+      await new Promise(resolve => setTimeout(resolve, ONCHAIN_DELAY_MS));
+    }
+  }
+
+  log(`Onchain enrichment complete: ${enriched} enriched, ${failed} failed out of ${batch.length}`, "builder-snapshots");
+
+  if (enriched === 0 && failed > 0) {
+    throw new Error(`Onchain enrichment failed for all ${failed} builders in batch`);
+  }
+}
+
 export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<{ total: number; captured: number; unchanged: number }> {
   const allBuilders = await getAllBuildersPaginated();
 
@@ -303,6 +505,8 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
   await runWithTracking("x-follower-refresh", () => refreshXFollowers(allBuilders));
   await runWithTracking("score-refresh", () => refreshScoresBatch(allBuilders));
   await runWithTracking("traction-refresh", () => refreshTractionBatch(allBuilders));
+  await runWithTracking("farcaster-enrichment", () => refreshFarcasterBatch(allBuilders));
+  await runWithTracking("onchain-enrichment", () => refreshOnchainBatch(allBuilders));
   await runWithTracking("bankr-re-enrich", async () => {
     // reEnrichUnknownTokens returns counts instead of throwing on
     // per-token failures. Convert "tried but enriched 0 of N" into
@@ -392,6 +596,9 @@ export function startBuilderSnapshotService() {
   log("Starting builder snapshot service (24h interval)", "builder-snapshots");
   if (!process.env.BANKR_API_KEY) {
     markDisabled("bankr-re-enrich", "BANKR_API_KEY missing");
+  }
+  if (!process.env.ALCHEMY_API_KEY) {
+    markDisabled("onchain-enrichment", "ALCHEMY_API_KEY missing");
   }
   scheduleDriver("builder-snapshots", async () => {
     await captureAllBuilderSnapshots();

@@ -13,7 +13,7 @@ export type BuilderTraction = Record<string, unknown> & {
   tractionLevel?: string;
 };
 
-export const builderCredentialsSchema = z.object({
+const _credentialsBase = z.object({
   fetchedAt: z.union([z.string(), z.number()]).optional(),
   builderScore: z.number().optional(),
   builderScoreRank: z.number().optional(),
@@ -41,7 +41,23 @@ export const builderCredentialsSchema = z.object({
   baseMainnetContractsDeployed: z.number().optional(),
   talentBuilderRewardsUsd: z.number().optional(),
   humanVerificationMethods: z.array(z.string()).optional(),
+  farcasterHandle: z.string().optional(),
+  farcasterEnrichedAt: z.string().optional(),
+  farcasterFollowerGrowthRate: z.number().optional(),
+  directEthBalance: z.number().optional(),
+  directTxCount: z.number().optional(),
+  directEnrichedAt: z.string().optional(),
 }).partial().catchall(z.unknown());
+
+export const builderCredentialsSchema = z.preprocess((data) => {
+  if (data == null || typeof data !== "object" || Array.isArray(data)) return data;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
+    if (v !== null) out[k] = v;
+  }
+  return out;
+}, _credentialsBase);
+
 export type BuilderCredentials = Record<string, unknown> & {
   fetchedAt?: string | number;
   builderScore?: number;
@@ -56,6 +72,9 @@ export type BuilderCredentials = Record<string, unknown> & {
   githubCryptoRepoCommits?: number;
   farcasterFollowers?: number;
   farcasterCasts?: number;
+  farcasterHandle?: string;
+  farcasterEnrichedAt?: string;
+  farcasterFollowerGrowthRate?: number;
   twitterFollowers?: number;
   ensOwnership?: boolean;
   linkedinVerified?: boolean;
@@ -70,6 +89,9 @@ export type BuilderCredentials = Record<string, unknown> & {
   baseMainnetContractsDeployed?: number;
   talentBuilderRewardsUsd?: number;
   humanVerificationMethods?: string[];
+  directEthBalance?: number;
+  directTxCount?: number;
+  directEnrichedAt?: string;
 };
 
 export const builderSettingsSchema = z.object({
