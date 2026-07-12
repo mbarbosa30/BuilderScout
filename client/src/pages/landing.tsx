@@ -11,9 +11,11 @@ import { useSiweSignIn } from "@/hooks/use-siwe-sign-in";
 import { PublicNav, PublicFooter } from "@/components/public-nav";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, AlertCircle, Wallet, Flame, Lock, Gift, ArrowRight } from "lucide-react";
+import { Loader2, AlertCircle, Wallet, Flame, Lock, Gift, ArrowRight, Code2, Share2, Layers, ShieldCheck, Globe, Brain, Zap } from "lucide-react";
 import { useAccount, useDisconnect } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
+import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from "recharts";
+import { ARCHETYPE_COLORS } from "@/lib/utils";
 
 interface MarketOverview {
   totalScoutLocked: number;
@@ -544,6 +546,157 @@ export default function Landing() {
           </section>
         )}
 
+        {/* Intelligence Engine */}
+        <section className="border-t border-foreground/5" data-testid="section-intelligence">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-intelligence">Intelligence Engine</p>
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-intelligence-title">
+              How we score builders
+            </h2>
+            <p className="text-muted-foreground max-w-xl mb-8" data-testid="text-intelligence-description">
+              Every builder is evaluated across 5 independent dimensions using 24+ live signals updated daily.
+            </p>
+
+            {/* Live stats strip */}
+            <div className="flex flex-wrap gap-x-6 gap-y-1.5 font-mono text-[11px] border border-foreground/5 bg-foreground/[0.02] px-4 py-3 mb-10" data-testid="bar-intelligence-stats">
+              <span className="text-muted-foreground/70">
+                <span className="text-foreground font-medium" data-testid="stat-intel-tracked">{marketOverview?.totalBuildersTracked ?? "—"}</span> builders tracked
+              </span>
+              <span className="text-foreground/15 hidden sm:inline self-center">·</span>
+              <span className="text-muted-foreground/70"><span className="text-foreground font-medium">24+</span> signals per builder</span>
+              <span className="text-foreground/15 hidden sm:inline self-center">·</span>
+              <span className="text-muted-foreground/70">Updated daily</span>
+              <span className="text-foreground/15 hidden sm:inline self-center">·</span>
+              <span className="text-muted-foreground/70">Powered by <span className="text-foreground/90">Grok AI</span> + <span className="text-foreground/90">Talent Protocol</span></span>
+            </div>
+
+            {/* BQI dimension grid */}
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-px bg-foreground/5 border border-foreground/5 mb-10" data-testid="grid-bqi-dimensions">
+              {[
+                {
+                  name: "Code Output",
+                  weight: "30%",
+                  icon: <Code2 className="h-4 w-4 text-blue-400" />,
+                  color: "text-blue-400",
+                  signals: ["GitHub commits", "Crypto repo work", "30d contribution velocity"],
+                },
+                {
+                  name: "Social Reach",
+                  weight: "25%",
+                  icon: <Share2 className="h-4 w-4 text-amber-400" />,
+                  color: "text-amber-400",
+                  signals: ["Twitter followers", "Like velocity", "Farcaster activity"],
+                },
+                {
+                  name: "Onchain Activity",
+                  weight: "30%",
+                  icon: <Layers className="h-4 w-4 text-violet-400" />,
+                  color: "text-violet-400",
+                  signals: ["Contracts deployed", "Base deployments", "Contract transaction volume"],
+                },
+                {
+                  name: "Verification",
+                  weight: "5%",
+                  icon: <ShieldCheck className="h-4 w-4 text-emerald-400" />,
+                  color: "text-emerald-400",
+                  signals: ["Coinbase verified", "World ID", "Talent Passport"],
+                },
+                {
+                  name: "Ecosystem",
+                  weight: "10%",
+                  icon: <Globe className="h-4 w-4 text-teal-400" />,
+                  color: "text-teal-400",
+                  signals: ["Builder rewards", "Protocol integrations", "Ecosystem contributions"],
+                },
+              ].map((dim) => (
+                <div key={dim.name} className="bg-background p-4 sm:p-5 flex flex-col gap-2.5" data-testid={`card-dimension-${dim.name.toLowerCase().replace(/\s+/g, "-")}`}>
+                  <div className="flex items-center justify-between">
+                    {dim.icon}
+                    <span className={`font-mono text-[10px] font-bold ${dim.color} border border-current/20 px-1.5 py-0.5 rounded`}>{dim.weight}</span>
+                  </div>
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground/90">{dim.name}</p>
+                  <ul className="space-y-1">
+                    {dim.signals.map(s => (
+                      <li key={s} className="text-[10px] text-muted-foreground/70 leading-snug">· {s}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+
+            {/* Radar chart + Archetypes side by side */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
+              {/* Sample radar */}
+              <div className="border border-foreground/5 bg-foreground/[0.02] p-5 flex flex-col" data-testid="card-radar-example">
+                <div className="flex items-center gap-2 mb-1">
+                  <Brain className="h-3.5 w-3.5 text-muted-foreground/50" />
+                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60">Example profile</p>
+                </div>
+                <p className="font-mono text-xs font-medium mb-4 text-foreground/80">Alex.eth — Onchain Native</p>
+                <div className="h-48 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <RadarChart data={[
+                      { dim: "Code", val: 78 },
+                      { dim: "Social", val: 52 },
+                      { dim: "Onchain", val: 88 },
+                      { dim: "Verify", val: 65 },
+                      { dim: "Ecosystem", val: 71 },
+                    ]} margin={{ top: 5, right: 20, bottom: 5, left: 20 }}>
+                      <PolarGrid stroke="var(--color-foreground)" opacity={0.07} />
+                      <PolarAngleAxis dataKey="dim" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)", fontFamily: "monospace" }} />
+                      <PolarRadiusAxis tick={false} axisLine={false} domain={[0, 100]} />
+                      <Radar dataKey="val" stroke="#8b5cf6" fill="#8b5cf6" fillOpacity={0.18} strokeWidth={1.5} />
+                    </RadarChart>
+                  </ResponsiveContainer>
+                </div>
+                <p className="text-[10px] text-muted-foreground/40 font-mono mt-2 text-center">Real builder profiles show this breakdown in the Market</p>
+              </div>
+
+              {/* Archetype pills */}
+              <div className="flex flex-col justify-center" data-testid="section-archetypes">
+                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-3">Builder Archetypes</p>
+                <p className="text-sm text-muted-foreground mb-5">Every builder is classified into an archetype based on their signal profile.</p>
+                <div className="space-y-2">
+                  {[
+                    { name: "Code-First", desc: "Deep technical output, active GitHub, crypto repo commits" },
+                    { name: "Onchain Native", desc: "Contracts deployed, Base ecosystem activity, on-chain volume" },
+                    { name: "Social Builder", desc: "High engagement rate, growing Twitter velocity, Farcaster presence" },
+                    { name: "Full Stack", desc: "Balanced across all dimensions — code, onchain, and social" },
+                    { name: "Consistent Shipper", desc: "Strong 30-day contribution velocity, steady cadence" },
+                    { name: "Emerging", desc: "Early-stage — signals accumulating, high upside potential" },
+                  ].map(a => (
+                    <div key={a.name} className="flex items-start gap-3" data-testid={`pill-archetype-${a.name.toLowerCase().replace(/\s+/g, "-")}`}>
+                      <span className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5" style={{ backgroundColor: ARCHETYPE_COLORS[a.name] ?? "#94a3b8" }} />
+                      <div className="min-w-0">
+                        <span className="font-mono text-[11px] font-semibold text-foreground/90">{a.name}</span>
+                        <p className="text-[11px] text-muted-foreground/70 leading-snug">{a.desc}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Differentiation callout */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-foreground/5 border border-foreground/5" data-testid="section-differentiation">
+              <div className="bg-background p-5">
+                <div className="flex items-center gap-2 mb-2">
+                  <Zap className="h-3.5 w-3.5 text-emerald-400" />
+                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-400">Not follower counts</p>
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed">Actual builder output — GitHub commits, smart contract deployments, Base ecosystem contributions, and velocity signals updated every 24h.</p>
+              </div>
+              <div className="bg-background p-5">
+                <div className="flex items-center gap-2 mb-2">
+                  <Brain className="h-3.5 w-3.5 text-blue-400" />
+                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-blue-400">Not launchpad speculation</p>
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed">Conviction backed by data — a 5-dimension BQI score, Talent Protocol credentials, and Grok AI scouting that surfaces builders before the crowd.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* How It Works */}
         <section id="how-it-works" className="border-t border-foreground/5" data-testid="section-how-it-works">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
@@ -560,27 +713,27 @@ export default function Landing() {
                 {
                   step: "01",
                   title: "Discover",
-                  description: "BuilderScout surfaces builders who are shipping real projects. Reputation verified through Talent Protocol credentials, onchain activity, and AI-powered predictions — not follower counts.",
+                  description: "Grok AI and Talent Protocol scan 351+ builders across GitHub, Base, Farcaster, and X daily. Each builder is classified into an archetype — Code-First, Onchain Native, Social Builder, and more — so you find the right type to back.",
                 },
                 {
                   step: "02",
                   title: "Evaluate",
-                  description: "Each builder has a score reflecting code output, onchain deployments, social growth, and consistency. Higher-scored builders have proven more — backing them early at lower scores gives you more upside.",
+                  description: "Every builder gets a Builder Quality Index (BQI) across 5 dimensions: Code Output, Onchain Activity, Social Reach, Verification, and Ecosystem. 24+ live signals. The Intelligence page shows score trajectories, dimension scatter, and hidden-potential rankings.",
                 },
                 {
                   step: "03",
                   title: "Lock $SCOUT",
-                  description: "Lock $SCOUT on a builder you believe in. A 1% fee goes directly to the builder as income. The rest backs your position — the earlier you lock, the more you benefit from their growth.",
+                  description: "Lock $SCOUT on a builder you believe in. 1% goes directly to the builder as income. Your position is denominated in conviction units priced by the builder's score ratio — locking early at a lower score means more units per SCOUT.",
                 },
                 {
                   step: "04",
                   title: "Grow Together",
-                  description: "When builder scores improve, your position is worth more. The market rewards those who spotted talent early. Builders who decline lose value — conviction has to be earned.",
+                  description: "As a builder's BQI improves, their conviction unit price rises and yours are worth more. The pool is zero-sum: improving builders gain share from declining ones. Early backers of rising builders profit the most.",
                 },
                 {
                   step: "05",
                   title: "Unlock & Burn",
-                  description: "Unlock anytime to receive $SCOUT at the current value. 1% is permanently burned on every unlock — reducing total supply and making remaining $SCOUT scarcer over time.",
+                  description: "Unlock anytime to receive $SCOUT at the current value. 1% is permanently burned on every unlock — reducing total supply and making remaining $SCOUT scarcer as the ecosystem grows.",
                 },
               ].map((item) => (
                 <div key={item.step} className="border-t border-foreground/5 py-6 sm:py-8 flex items-start gap-4 sm:gap-8 md:gap-12" data-testid={`card-step-${item.step}`}>
