@@ -334,12 +334,38 @@ async function refreshTractionBatch(allBuilders: Builder[], force = false): Prom
   let refreshed = 0;
   let failed = 0;
 
+  // Fetch winners once for serial-launcher detection across all builders in the batch
+  const allWinners = await storage.getWinners().catch(() => [] as Awaited<ReturnType<typeof storage.getWinners>>);
+
   for (let i = 0; i < batch.length; i++) {
     const builder = batch[i];
     try {
       const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle);
       await storage.updateBuilderTraction(builder.id, result);
       builder.traction = result as any;
+
+      // Persist domain credentials derived from traction analysis
+      if (result.domainCredentials) {
+        try {
+          let serialLauncherCount = 0;
+          if (builder.builderCode) {
+            serialLauncherCount = allWinners.filter(w => w.builderCode === builder.builderCode).length;
+          } else if (builder.twitterHandle) {
+            const handle = builder.twitterHandle.replace(/^@/, "").toLowerCase();
+            serialLauncherCount = allWinners.filter(w => w.author.replace(/^@/, "").toLowerCase() === handle).length;
+          }
+          const rawDomainTag = (result.domainCredentials as Record<string, unknown>).githubDomainTag as string | null ?? null;
+          const finalDomainTag = rawDomainTag ?? (serialLauncherCount >= 2 ? "Serial Launcher" : null);
+          await storage.patchBuilderCredentials(builder.id, {
+            ...result.domainCredentials,
+            githubDomainTag: finalDomainTag,
+            serialLauncherCount,
+          } as any);
+        } catch (credErr) {
+          log(`Domain credential patch failed for ${builder.displayName}: ${credErr instanceof Error ? credErr.message : String(credErr)}`, "builder-snapshots");
+        }
+      }
+
       refreshed++;
       log(`Traction refreshed for ${builder.displayName} (@${builder.githubHandle}): level=${result.tractionLevel}, stars=${result.totalStars}`, "builder-snapshots");
     } catch (err) {

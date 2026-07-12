@@ -105,7 +105,6 @@ function computeSustainedActivityProxy(
     "farcasterFollowers",
     "onchainMainnetContractsDeployed",
     "onchainTotalContractTx",
-    "githubDomainScore",
   ] as const;
 
   let growthScore = 0;
@@ -317,7 +316,7 @@ export async function runModelCalibration(force = false): Promise<CalibrationRec
     onchainMainnetContractsDeployed: 0.15,
     onchainTotalContractTx: 0.10,
     onchainActiveContracts: 0.10,
-    githubDomainScore: 0.04,
+    githubDomainScore: 0.06,
   };
 
   const allRadarValues: Record<string, number[]> = {};

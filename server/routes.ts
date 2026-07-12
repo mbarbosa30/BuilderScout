@@ -28,7 +28,7 @@ import {
   computeBqi as sharedComputeBqi, buildPopulationArrays, buildPredictivePopulation,
   computePredictiveScore as sharedComputePredictiveScore, computeLiftMap,
   normalizeHandle as sharedNormalizeHandle, getCredNumZero as sharedGetCredNumZero,
-  hasCredential as sharedHasCredential, ARCHETYPE_COLORS, CREDENTIAL_KEYS_FULL,
+  hasCredential as sharedHasCredential, ARCHETYPE_COLORS, DOMAIN_COLORS, CREDENTIAL_KEYS_FULL,
   type PopulationArrays, type BqiResult,
 } from "./services/scoring";
 import { getCalibration } from "./services/model-calibration";
@@ -880,7 +880,7 @@ export async function registerRoutes(
           await storage.patchBuilderCredentials(id, {
             ...result.domainCredentials,
             githubDomainTag: finalDomainTag,
-            githubSerialLauncherCount: serialLauncherCount,
+            serialLauncherCount,
           } as any);
         } catch (err) {
           console.warn("[Traction] Failed to patch domain credentials:", err);
@@ -2726,8 +2726,9 @@ export async function registerRoutes(
 
       const archetypeCounts: Record<string, number> = {};
       const archetypeDimSums: Record<string, { code: number; social: number; onchain: number; verification: number; ecosystem: number; count: number }> = {};
+      const domainCounts: Record<string, number> = {};
       let bqiSum = 0;
-      for (const [, v] of builderBqiMap) {
+      for (const [bid, v] of builderBqiMap) {
         bqiSum += v.bqi;
         archetypeCounts[v.archetype] = (archetypeCounts[v.archetype] || 0) + 1;
         if (!archetypeDimSums[v.archetype]) {
@@ -2740,6 +2741,12 @@ export async function registerRoutes(
         s.verification += v.dimensions.verification;
         s.ecosystem += v.dimensions.ecosystem;
         s.count++;
+        // Aggregate domain tag distribution from credentials
+        const builderForDomain = allBuilders.find(b => b.id === bid);
+        const domainTag = (builderForDomain?.credentials as Record<string, unknown> | null)?.githubDomainTag as string | null;
+        if (domainTag) {
+          domainCounts[domainTag] = (domainCounts[domainTag] || 0) + 1;
+        }
       }
 
       const archetypeDistribution = Object.entries(archetypeCounts).map(([name, count]) => ({
@@ -2747,6 +2754,13 @@ export async function registerRoutes(
         count,
         percent: allBuilders.length > 0 ? (count / allBuilders.length) * 100 : 0,
         color: ARCHETYPE_COLORS[name] || "#94a3b8",
+      })).sort((a, b) => b.count - a.count);
+
+      const domainDistribution = Object.entries(domainCounts).map(([name, count]) => ({
+        name,
+        count,
+        percent: allBuilders.length > 0 ? (count / allBuilders.length) * 100 : 0,
+        color: DOMAIN_COLORS[name] || "#94a3b8",
       })).sort((a, b) => b.count - a.count);
 
       const archetypeRadar = Object.entries(archetypeDimSums).map(([name, s]) => ({
@@ -3031,6 +3045,7 @@ export async function registerRoutes(
         avgScore: allScouts.length > 0 ? allScouts.reduce((s, sc) => s + sc.score, 0) / allScouts.length : 0,
         avgBqi,
         archetypeDistribution,
+        domainDistribution,
         archetypeRadar,
         credentialDepth,
         correlationMatrix,
