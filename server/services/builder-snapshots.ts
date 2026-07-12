@@ -665,8 +665,8 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
   const allMarketStats = await db.select({ builderId: builderMarketStats.builderId, totalScoutLocked: builderMarketStats.totalScoutLocked }).from(builderMarketStats);
   const lockedBuilderIds = new Set(allMarketStats.filter(s => (s.totalScoutLocked ?? 0) > 0).map(s => s.builderId));
 
-  // Base eligibility: must have a GitHub handle
-  const baseEligible = allBuilders.filter(b => !!b.githubHandle);
+  // Base eligibility: must have a GitHub handle and score >= threshold
+  const baseEligible = allBuilders.filter(b => !!b.githubHandle && (b.score ?? 0) >= TRACTION_MIN_SCORE);
 
   // Skip builders analyzed within the stale window — no wasted API calls regardless of X status.
   const staleCutoff = new Date(Date.now() - TRACTION_STALE_DAYS * 24 * 60 * 60 * 1000);
