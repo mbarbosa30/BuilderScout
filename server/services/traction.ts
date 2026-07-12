@@ -161,11 +161,13 @@ async function getRepoCommitActivity(owner: string, repo: string): Promise<{ mon
 
 async function getRepoContributorCount(owner: string, repo: string): Promise<number> {
   try {
+    const headers: Record<string, string> = {
+      "Accept": "application/vnd.github.v3+json",
+      "User-Agent": "BuilderScout/1.0",
+    };
+    if (process.env.GITHUB_TOKEN) headers["Authorization"] = `Bearer ${process.env.GITHUB_TOKEN}`;
     const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contributors?per_page=1&anon=1`, {
-      headers: {
-        "Accept": "application/vnd.github.v3+json",
-        "User-Agent": "BuilderScout/1.0",
-      },
+      headers,
       signal: AbortSignal.timeout(10000),
     });
     if (!res.ok) return 0;
@@ -205,7 +207,7 @@ async function analyzeGitHubActivity(owner: string, repos: GithubRepo[]): Promis
   let healthSum = 0;
   let healthCount = 0;
 
-  const topRepos = repos.slice(0, 15);
+  const topRepos = repos.slice(0, 5);
 
   const activityPromises = topRepos.map(async (repo) => {
     const [commits, contributors, health] = await Promise.all([
@@ -518,7 +520,7 @@ export async function analyzeBuilderTraction(githubHandle: string, twitterHandle
     }
   }
 
-  const npmPromises = originalRepos.slice(0, 20).map(async (repo) => {
+  const npmPromises = originalRepos.slice(0, 5).map(async (repo) => {
     const pkgName = await getPackageNameFromRepo(githubHandle, repo.name);
     if (!pkgName) return null;
     const downloads = await getNpmDownloads(pkgName);

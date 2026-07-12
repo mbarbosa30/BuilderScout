@@ -592,30 +592,40 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
 
 export async function runBootstrapCycle(): Promise<{ scores: number; traction: number; farcaster: number; onchain: number; calibrated: boolean }> {
   log("Bootstrap cycle: starting forced full data refresh + calibration", "builder-snapshots");
-  const allBuilders = await getAllBuildersPaginated();
 
-  await runWithTracking("x-follower-refresh", () => refreshXFollowers(allBuilders));
-  await runWithTracking("score-refresh", () => refreshScoresBatch(allBuilders, true));
-  await runWithTracking("traction-refresh", () => refreshTractionBatch(allBuilders, true));
-  await runWithTracking("farcaster-enrichment", () => refreshFarcasterBatch(allBuilders, true));
-  await runWithTracking("onchain-enrichment", () => refreshOnchainBatch(allBuilders, true));
+  const BOOTSTRAP_TIMEOUT_MS = 30 * 60 * 1000;
+  const timeoutPromise = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error("Bootstrap cycle timed out after 30 minutes")), BOOTSTRAP_TIMEOUT_MS)
+  );
 
-  const { runModelCalibration, invalidateCalibrationCache } = await import("./model-calibration");
-  await runModelCalibration(true);
-  invalidateCalibrationCache();
+  const work = async () => {
+    const allBuilders = await getAllBuildersPaginated();
 
-  await computeAndPersistAllScores(allBuilders);
+    await runWithTracking("x-follower-refresh", () => refreshXFollowers(allBuilders));
+    await runWithTracking("score-refresh", () => refreshScoresBatch(allBuilders, true));
+    await runWithTracking("traction-refresh", () => refreshTractionBatch(allBuilders, true));
+    await runWithTracking("farcaster-enrichment", () => refreshFarcasterBatch(allBuilders, true));
+    await runWithTracking("onchain-enrichment", () => refreshOnchainBatch(allBuilders, true));
 
-  const scoreCount = allBuilders.filter(b => b.talentId && !b.talentId.startsWith("manual_")).length;
-  const tractionCount = allBuilders.filter(b => b.githubHandle).length;
-  const farcasterCount = allBuilders.filter(b => {
-    const creds = b.credentials as Record<string, unknown> | null;
-    return !!(creds?.farcasterHandle || b.twitterHandle);
-  }).length;
-  const onchainCount = allBuilders.filter(b => !!b.mainWallet).length;
+    const { runModelCalibration, invalidateCalibrationCache } = await import("./model-calibration");
+    await runModelCalibration(true);
+    invalidateCalibrationCache();
 
-  log("Bootstrap cycle: complete", "builder-snapshots");
-  return { scores: scoreCount, traction: tractionCount, farcaster: farcasterCount, onchain: onchainCount, calibrated: true };
+    await computeAndPersistAllScores(allBuilders);
+
+    const scoreCount = allBuilders.filter(b => b.talentId && !b.talentId.startsWith("manual_")).length;
+    const tractionCount = allBuilders.filter(b => b.githubHandle).length;
+    const farcasterCount = allBuilders.filter(b => {
+      const creds = b.credentials as Record<string, unknown> | null;
+      return !!(creds?.farcasterHandle || b.twitterHandle);
+    }).length;
+    const onchainCount = allBuilders.filter(b => !!b.mainWallet).length;
+
+    log("Bootstrap cycle: complete", "builder-snapshots");
+    return { scores: scoreCount, traction: tractionCount, farcaster: farcasterCount, onchain: onchainCount, calibrated: true };
+  };
+
+  return Promise.race([work(), timeoutPromise]);
 }
 
 export async function computeAndPersistAllScores(allBuilders?: Builder[]): Promise<{ total: number; updated: number }> {
