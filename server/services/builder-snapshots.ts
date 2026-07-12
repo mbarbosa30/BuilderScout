@@ -340,7 +340,8 @@ async function refreshTractionBatch(allBuilders: Builder[], force = false): Prom
   for (let i = 0; i < batch.length; i++) {
     const builder = batch[i];
     try {
-      const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle);
+      const prevAnalyzedAt = (builder.traction as any)?.analyzedAt ? new Date((builder.traction as any).analyzedAt) : undefined;
+      const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle, { sinceDate: prevAnalyzedAt });
       await storage.updateBuilderTraction(builder.id, result);
       builder.traction = result as any;
 
@@ -688,7 +689,8 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
 
   for (const builder of eligible) {
     try {
-      const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle);
+      const prevAnalyzedAt = (builder.traction as any)?.analyzedAt ? new Date((builder.traction as any).analyzedAt) : undefined;
+      const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle, { sinceDate: prevAnalyzedAt });
       await storage.updateBuilderTraction(builder.id, result);
       builder.traction = result as any;
 

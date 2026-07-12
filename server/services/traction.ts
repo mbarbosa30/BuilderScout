@@ -360,6 +360,7 @@ async function fetchTweetSearch(
   query: string,
   seenIds: Set<string>,
   maxResults: number = 100,
+  startTime?: Date,
 ): Promise<{ count: number; newCount: number; likes: number; retweets: number; replies: number; rateLimited: boolean }> {
   try {
     const params = new URLSearchParams({
@@ -367,6 +368,13 @@ async function fetchTweetSearch(
       max_results: String(Math.min(maxResults, 100)),
       "tweet.fields": "public_metrics",
     });
+    // X recent search only covers last 7 days; only add start_time if within that window.
+    if (startTime) {
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      if (startTime > sevenDaysAgo) {
+        params.set("start_time", startTime.toISOString());
+      }
+    }
     const res = await fetch(`https://api.x.com/2/tweets/search/recent?${params}`, {
       headers: { Authorization: `Bearer ${bearerToken}` },
       signal: AbortSignal.timeout(10000),
@@ -422,7 +430,7 @@ async function fetchXUserMetrics(bearerToken: string, handle: string): Promise<{
   }
 }
 
-async function analyzeSocialBuzz(repos: GithubRepo[], githubHandle: string, twitterHandle?: string | null): Promise<SocialBuzz | null> {
+async function analyzeSocialBuzz(repos: GithubRepo[], githubHandle: string, twitterHandle?: string | null, sinceDate?: Date): Promise<SocialBuzz | null> {
   const bearerToken = process.env.X_BEARER_TOKEN;
   if (!bearerToken) {
     console.log("[Traction] No X_BEARER_TOKEN, skipping social buzz analysis");
@@ -441,9 +449,10 @@ async function analyzeSocialBuzz(repos: GithubRepo[], githubHandle: string, twit
     return null;
   }
 
-  // Call 2: last 10 tweets — real likes/retweets for velocity/momentum. 10 tweet reads.
+  // Call 2: up to 10 tweets since last fetch (or all-time last 10 if never fetched).
+  // start_time scopes to only new tweets since last analysis — could be 0 reads if quiet period.
   const seenIds = new Set<string>();
-  const recentResult = await fetchTweetSearch(bearerToken, `from:${cleanHandle}`, seenIds, 10);
+  const recentResult = await fetchTweetSearch(bearerToken, `from:${cleanHandle}`, seenIds, 10, sinceDate);
 
   const totalLikes = recentResult.likes;
   const totalRetweets = recentResult.retweets;
@@ -583,7 +592,7 @@ function computeTractionLevel(params: {
   return "None";
 }
 
-export async function analyzeBuilderTraction(githubHandle: string, twitterHandle?: string | null, opts?: { skipSocialBuzz?: boolean }): Promise<TractionResult> {
+export async function analyzeBuilderTraction(githubHandle: string, twitterHandle?: string | null, opts?: { skipSocialBuzz?: boolean; sinceDate?: Date }): Promise<TractionResult> {
   const normalizedHandle = githubHandle.toLowerCase();
   const normalizedTwitter = twitterHandle ? twitterHandle.replace(/^@/, "").toLowerCase() : "";
   const cacheKey = normalizedTwitter ? `${normalizedHandle}:${normalizedTwitter}` : normalizedHandle;
@@ -639,7 +648,7 @@ export async function analyzeBuilderTraction(githubHandle: string, twitterHandle
     Promise.all(trafficPromises),
     ecosystemPromise,
     analyzeGitHubActivity(githubHandle, originalRepos),
-    opts?.skipSocialBuzz ? Promise.resolve(null) : analyzeSocialBuzz(originalRepos, githubHandle, twitterHandle),
+    opts?.skipSocialBuzz ? Promise.resolve(null) : analyzeSocialBuzz(originalRepos, githubHandle, twitterHandle, opts?.sinceDate),
     analyzeHackerNews(originalRepos, githubHandle),
   ]);
 
