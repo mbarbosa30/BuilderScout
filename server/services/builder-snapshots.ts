@@ -3,7 +3,7 @@ import { log } from "../index";
 import { createHash } from "crypto";
 import type { Builder, InsertBuilderSnapshot } from "@shared/schema";
 import { buildPopulationArrays } from "./scoring";
-import { getUserByUsername } from "./twitter";
+import { getUserWithEngagement } from "./twitter";
 import { reEnrichUnknownTokens } from "./bankr";
 import { scheduleDriver, runWithTracking, markDisabled } from "./system-health";
 import { analyzeBuilderTraction } from "./traction";
@@ -168,19 +168,31 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
 
   for (const builder of eligible) {
     try {
-      const result = await getUserByUsername(builder.twitterHandle!);
+      const result = await getUserWithEngagement(builder.twitterHandle!);
       if (result != null) {
         const prevCreds = (builder.credentials as Record<string, unknown>) || {};
-        const newCreds = { ...prevCreds, twitterFollowers: result.followersCount, twitterFollowersUpdatedAt: new Date().toISOString() };
+        const newCreds = {
+          ...prevCreds,
+          twitterFollowers: result.followersCount,
+          twitterFollowing: result.followingCount,
+          twitterTweetCount: result.tweetCount,
+          twitterAvgLikes: result.avgLikes,
+          twitterAvgReplies: result.avgReplies,
+          twitterAvgRetweets: result.avgRetweets,
+          twitterAvgImpressions: result.avgImpressions,
+          twitterRecentTweetCount: result.recentTweetCount,
+          twitterLastTweetAt: result.lastTweetAt,
+          twitterFollowersUpdatedAt: new Date().toISOString(),
+        };
         const updatedBuilder = await storage.updateBuilderCredentials(builder.id, newCreds);
         if (updatedBuilder) {
           builder.credentials = updatedBuilder.credentials;
         }
         updated++;
-        log(`X followers updated for ${builder.displayName}: ${result.followersCount}`, "builder-snapshots");
+        log(`X updated for ${builder.displayName}: ${result.followersCount} followers, avg ${result.avgLikes} likes/tweet`, "builder-snapshots");
       } else {
         failed++;
-        log(`X follower fetch returned null for ${builder.displayName} (@${builder.twitterHandle})`, "builder-snapshots");
+        log(`X fetch returned null for ${builder.displayName} (@${builder.twitterHandle})`, "builder-snapshots");
       }
     } catch (err: any) {
       // 402 = X account has no API credits — bail immediately instead of

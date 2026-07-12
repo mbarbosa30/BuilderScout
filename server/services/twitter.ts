@@ -101,6 +101,80 @@ export async function sendDM(userId: string, text: string): Promise<{ eventId: s
   };
 }
 
+export interface UserEngagement {
+  id: string;
+  name: string;
+  username: string;
+  followersCount: number;
+  followingCount: number;
+  tweetCount: number;
+  avgLikes: number;
+  avgReplies: number;
+  avgRetweets: number;
+  avgImpressions: number;
+  recentTweetCount: number;
+  lastTweetAt: string | null;
+}
+
+export async function getUserWithEngagement(username: string): Promise<UserEngagement | null> {
+  const client = getClient();
+  const handle = username.replace(/^@/, "");
+  try {
+    const userResult = await client.v2.userByUsername(handle, {
+      "user.fields": ["public_metrics", "name"],
+    });
+    if (!userResult.data) return null;
+
+    const user = userResult.data;
+    const followersCount = user.public_metrics?.followers_count || 0;
+    const followingCount = user.public_metrics?.following_count || 0;
+    const tweetCount = user.public_metrics?.tweet_count || 0;
+
+    // Fetch last 20 tweets for engagement metrics
+    let avgLikes = 0, avgReplies = 0, avgRetweets = 0, avgImpressions = 0;
+    let recentTweetCount = 0;
+    let lastTweetAt: string | null = null;
+
+    try {
+      const timeline = await client.v2.userTimeline(user.id, {
+        max_results: 20,
+        "tweet.fields": ["created_at", "public_metrics"],
+        exclude: ["retweets", "replies"],
+      });
+      const tweets = timeline.data?.data || [];
+      recentTweetCount = tweets.length;
+      if (tweets.length > 0) {
+        const totals = tweets.reduce((acc, t) => ({
+          likes: acc.likes + (t.public_metrics?.like_count || 0),
+          replies: acc.replies + (t.public_metrics?.reply_count || 0),
+          retweets: acc.retweets + (t.public_metrics?.retweet_count || 0),
+          impressions: acc.impressions + (t.public_metrics?.impression_count || 0),
+        }), { likes: 0, replies: 0, retweets: 0, impressions: 0 });
+        avgLikes = Math.round(totals.likes / tweets.length);
+        avgReplies = Math.round(totals.replies / tweets.length);
+        avgRetweets = Math.round(totals.retweets / tweets.length);
+        avgImpressions = Math.round(totals.impressions / tweets.length);
+        const sorted = tweets
+          .filter(t => t.created_at)
+          .sort((a, b) => new Date(b.created_at!).getTime() - new Date(a.created_at!).getTime());
+        lastTweetAt = sorted[0]?.created_at || null;
+      }
+    } catch {
+      // Timeline may be restricted — fall back to followers-only
+    }
+
+    return { id: user.id, name: user.name, username: user.username, followersCount, followingCount, tweetCount, avgLikes, avgReplies, avgRetweets, avgImpressions, recentTweetCount, lastTweetAt };
+  } catch (err: any) {
+    const code = err?.code ?? err?.status ?? err?.response?.status;
+    const detail = err?.data?.detail || err?.data?.title || err?.message || String(err);
+    if (code === 402) {
+      throw Object.assign(new Error(`X API billing error (HTTP 402): ${detail}`), { xBillingError: true });
+    }
+    console.warn(`[Twitter] getUserWithEngagement @${handle} failed${code ? ` (HTTP ${code})` : ""}: ${detail}`);
+    return null;
+  }
+}
+
 export async function getUserByUsername(username: string): Promise<{ id: string; name: string; username: string; followersCount: number } | null> {
   const client = getClient();
   const handle = username.replace(/^@/, "");
