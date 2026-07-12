@@ -84,6 +84,8 @@ const HIGH_POTENTIAL_THRESHOLD = 65;
 const CONFIDENCE_HIGH_SNAPSHOTS = 5;
 const CONFIDENCE_MEDIUM_SNAPSHOTS = 2;
 
+const DECAY_K = Math.LN2 / 30; // half-life = 30 days → 60d=50%, 90d=25%
+
 export interface RadarWeights {
   currentStrength: number;
   trajectoryMomentum: number;
@@ -166,6 +168,46 @@ function computeAcceleration(series: { timestamp: number; value: number }[]): nu
   return v2 - v1;
 }
 
+/**
+ * Computes recency-decay-weighted and plain (unweighted) normalized momentum
+ * for a metric time series. Each consecutive interval's normalized delta is
+ * weighted by exp(-DECAY_K * daysAgo) so recent intervals count far more.
+ *
+ * Returns values in [-0.5, 1] — same range as normalizedVelocity in the
+ * legacy computation, so trajectoryMomentum stays in [0, 1] after clamping.
+ */
+function computeDecayWeightedDelta(
+  series: { timestamp: number; value: number }[],
+  dailyBaseline: number
+): { weighted: number; unweighted: number } {
+  if (series.length < 2) return { weighted: 0, unweighted: 0 };
+  const now = Date.now();
+  let weightedSum = 0;
+  let decayWeightTotal = 0;
+  let unweightedSum = 0;
+  let intervalCount = 0;
+
+  for (let i = 1; i < series.length; i++) {
+    const prev = series[i - 1];
+    const curr = series[i];
+    const dtDays = (curr.timestamp - prev.timestamp) / (1000 * 60 * 60 * 24);
+    if (dtDays < 0.5) continue;
+    const deltaPerDay = (curr.value - prev.value) / dtDays;
+    const normalized = Math.min(1, Math.max(-0.5, deltaPerDay / dailyBaseline));
+    const daysAgo = Math.max(0, (now - curr.timestamp) / (1000 * 60 * 60 * 24));
+    const decayWeight = Math.exp(-DECAY_K * daysAgo);
+    weightedSum += normalized * decayWeight;
+    decayWeightTotal += decayWeight;
+    unweightedSum += normalized;
+    intervalCount++;
+  }
+
+  return {
+    weighted: decayWeightTotal > 0 ? weightedSum / decayWeightTotal : 0,
+    unweighted: intervalCount > 0 ? unweightedSum / intervalCount : 0,
+  };
+}
+
 export function computeTalentRadar(
   builder: Builder,
   snapshots: BuilderSnapshot[],
@@ -202,32 +244,50 @@ export function computeTalentRadar(
 
   if (snapshotCount >= 1) {
     const timeSeries = buildTimeSeries(snapshots, builder);
-    let weightedVelocity = 0;
-    let weightedAccel = 0;
+    let decayWeightedSum = 0;
+    let plainSum = 0;
+    let totalMetricWeight = 0;
 
     for (const ts of timeSeries) {
-      const weight = METRIC_WEIGHTS[ts.key] || 0;
-      const velocity = computeVelocity(ts.values);
-      const accel = computeAcceleration(ts.values);
-
+      const metricWeight = METRIC_WEIGHTS[ts.key] || 0;
+      if (!metricWeight) continue;
       const baseline = SUCCESSFUL_BUILDER_BASELINES_DAY30[ts.key] || 1;
-      const normalizedVelocity = Math.min(1, Math.max(-0.5, velocity / (baseline / 30)));
-      const normalizedAccel = Math.min(0.5, Math.max(-0.25, accel / (baseline / 30)));
+      const { weighted, unweighted } = computeDecayWeightedDelta(ts.values, baseline / 30);
 
-      weightedVelocity += normalizedVelocity * weight;
-      weightedAccel += normalizedAccel * weight;
+      decayWeightedSum += weighted * metricWeight;
+      plainSum += unweighted * metricWeight;
+      totalMetricWeight += metricWeight;
 
-      if (velocity > 0) {
+      if (weighted > 0) {
         factorContributions.push({
-          factor: `Growing ${METRIC_LABELS[ts.key] || ts.key} (+${velocity.toFixed(1)}/day)`,
-          contribution: normalizedVelocity * weight,
+          factor: `Growing ${METRIC_LABELS[ts.key] || ts.key}`,
+          contribution: weighted * metricWeight,
         });
       }
     }
 
-    trajectoryMomentum = Math.max(0, Math.min(1,
-      weightedVelocity * 0.7 + weightedAccel * 0.3
-    ));
+    const normalizedDecay = totalMetricWeight > 0 ? decayWeightedSum / totalMetricWeight : 0;
+    const normalizedPlain = totalMetricWeight > 0 ? plainSum / totalMetricWeight : 0;
+
+    trajectoryMomentum = Math.max(0, Math.min(1, normalizedDecay));
+
+    // Surface recency as a named factor when it materially shifts the score (>15 pts on trajectory component)
+    const decayPts = Math.round(normalizedDecay * 100);
+    const plainPts = Math.round(normalizedPlain * 100);
+    const momentumDiff = decayPts - plainPts;
+    if (Math.abs(momentumDiff) > 15) {
+      if (momentumDiff > 0) {
+        factorContributions.push({
+          factor: `Recent acceleration (+${momentumDiff} pts vs historical avg)`,
+          contribution: momentumDiff / 100,
+        });
+      } else {
+        factorContributions.push({
+          factor: `Activity declining (${momentumDiff} pts vs historical avg)`,
+          contribution: momentumDiff / 200,
+        });
+      }
+    }
   } else {
     trajectoryMomentum = 0;
   }

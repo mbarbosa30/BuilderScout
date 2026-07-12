@@ -12,6 +12,8 @@ export interface BqiResult {
   bqi: number;
   archetype: string;
   dimensions: BqiDimensions;
+  cohortSize?: number;
+  cohortPercentile?: number;
 }
 
 export interface PopulationArrays {
@@ -48,6 +50,31 @@ export function percentileRank(values: number[], val: number): number {
   const below = values.filter(v => v < val).length;
   const equal = values.filter(v => v === val).length;
   return (below + 0.5 * equal) / values.length;
+}
+
+/**
+ * Computes a builder's BQI percentile within their cohort (builders discovered
+ * within ±90 days). Requires a pre-built map of raw (pre-cohort-blend) BQI
+ * scores for all builders so the result is O(N) per call and the caller
+ * controls the two-pass sequencing.
+ */
+export function computeCohortPercentile(
+  builder: Builder,
+  allBuilders: Builder[],
+  rawBqiMap: Map<number, number>
+): { cohortPercentile: number; cohortSize: number } {
+  const COHORT_WINDOW_MS = 90 * 24 * 60 * 60 * 1000;
+  const myCreatedAt = builder.createdAt ? new Date(builder.createdAt).getTime() : Date.now();
+  const cohort = allBuilders.filter(b => {
+    const bAt = b.createdAt ? new Date(b.createdAt).getTime() : null;
+    return bAt !== null && Math.abs(bAt - myCreatedAt) <= COHORT_WINDOW_MS;
+  });
+  const cohortBqis = cohort.map(b => rawBqiMap.get(b.id) ?? 0);
+  const myRawBqi = rawBqiMap.get(builder.id) ?? 0;
+  return {
+    cohortPercentile: percentileRank(cohortBqis, myRawBqi),
+    cohortSize: cohort.length,
+  };
 }
 
 export function buildPopulationArrays(allBuilders: Builder[]): PopulationArrays {
@@ -96,7 +123,12 @@ export const DEFAULT_BQI_WEIGHTS: BqiWeights = {
   ecosystem: 10,
 };
 
-export function computeBqi(builder: Builder, pop: PopulationArrays, weights?: BqiWeights): BqiResult {
+export function computeBqi(
+  builder: Builder,
+  pop: PopulationArrays,
+  weights?: BqiWeights,
+  cohortInfo?: { cohortPercentile: number; cohortSize: number }
+): BqiResult {
   const w = weights ?? DEFAULT_BQI_WEIGHTS;
 
   const codeScore = (
@@ -145,9 +177,15 @@ export function computeBqi(builder: Builder, pop: PopulationArrays, weights?: Bq
     balanceRank * 0.25
   );
 
-  const bqi = Math.min(Math.round(
+  const rawBqi = Math.min(Math.round(
     codeScore * w.code + socialScore * w.social + onchainScore * w.onchain + verifyScore * w.verification + ecosystemScore * w.ecosystem
   ), 100);
+
+  // Blend global percentile (70%) with cohort percentile (30%) when available.
+  // cohortInfo.cohortPercentile is a 0-1 fraction → multiply by 100 for 0-100 scale.
+  const bqi = cohortInfo
+    ? Math.min(100, Math.round(rawBqi * 0.70 + cohortInfo.cohortPercentile * 100 * 0.30))
+    : rawBqi;
 
   const dimensions: BqiDimensions = {
     code: codeScore,
@@ -174,7 +212,13 @@ export function computeBqi(builder: Builder, pop: PopulationArrays, weights?: Bq
     }
   }
 
-  return { bqi, archetype, dimensions };
+  return {
+    bqi,
+    archetype,
+    dimensions,
+    cohortSize: cohortInfo?.cohortSize,
+    cohortPercentile: cohortInfo?.cohortPercentile,
+  };
 }
 
 export const PREDICTIVE_CRED_FIELDS = [
