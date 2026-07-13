@@ -929,6 +929,9 @@ export default function BuilderPortal() {
   const [codeWalletInput, setCodeWalletInput] = useState("");
   const [simulatingId, setSimulatingId] = useState<number | null>(null);
   const [dismissedWelcome, setDismissedWelcome] = useState(false);
+  const [dismissedValueProp, setDismissedValueProp] = useState(() => {
+    try { return localStorage.getItem("dismissed-value-prop") === "1"; } catch { return false; }
+  });
   const [onboardingCollapsed, setOnboardingCollapsed] = useState<boolean | null>(null);
   const [showTokenLaunchPrompt, setShowTokenLaunchPrompt] = useState(false);
   const [simulationResult, setSimulationResult] = useState<any>(null);
@@ -1607,6 +1610,17 @@ export default function BuilderPortal() {
     },
   });
 
+  const { data: campaignStatus } = useQuery<{ eligible: boolean; totalAllocated: number; totalVested: number; totalWithdrawn: number; campaignBalance: number } | null>({
+    queryKey: ["/api/market/campaign/status"],
+    queryFn: async () => {
+      const res = await fetch("/api/market/campaign/status", { credentials: "include" });
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: activeTab === "dashboard" && user?.role === "builder",
+    staleTime: 5 * 60 * 1000,
+  });
+
   const { data: analytics } = useQuery<BuilderAnalytics>({
     queryKey: ["/api/builder/analytics"],
     queryFn: async () => {
@@ -1917,6 +1931,132 @@ export default function BuilderPortal() {
 
               {activeTab === "dashboard" && (
                 <>
+                  {/* Hero stat strip */}
+                  {(() => {
+                    const myLbEntry = marketLeaderboard.find(e => e.builder.id === profileId);
+                    const sparkline = myLbEntry?.sparkline7d ?? [];
+                    const lockedTrend7d = sparkline.length >= 2
+                      ? ((sparkline[sparkline.length - 1] / sparkline[0]) - 1) * 100
+                      : null;
+                    const myLbBuilder = leaderboard.find(b => b.id === profileId);
+                    const compositeScore = myLbBuilder?.compositeScore ?? null;
+                    return (
+                      <section className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-testid="section-hero-stats">
+                        <div className="border border-foreground/5 p-4" data-testid="hero-stat-locked">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">SCOUT locked on me</p>
+                          <p className="font-mono text-2xl font-bold text-emerald-500">{marketStats?.totalScoutLocked != null ? Math.round(marketStats.totalScoutLocked).toLocaleString() : "—"}</p>
+                          <div className="flex items-center gap-2 mt-1">
+                            {marketStats?.backersCount != null && <span className="font-mono text-[10px] text-muted-foreground/60">{marketStats.backersCount} backer{marketStats.backersCount !== 1 ? "s" : ""}</span>}
+                            {lockedTrend7d != null && lockedTrend7d !== 0 && (
+                              <span className={`font-mono text-[10px] flex items-center gap-0.5 ${lockedTrend7d > 0 ? "text-emerald-500" : "text-red-400"}`}>
+                                {lockedTrend7d > 0 ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}
+                                {Math.abs(lockedTrend7d).toFixed(1)}% 7d
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="border border-foreground/5 p-4" data-testid="hero-stat-fees">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Fees earned (30d)</p>
+                          <p className="font-mono text-2xl font-bold">{feeHistory?.summary?.total30d != null ? formatUsd(feeHistory.summary.total30d) : "—"}</p>
+                          {feeHistory?.summary?.total7d != null && <p className="font-mono text-[10px] text-muted-foreground/60 mt-1">{formatUsd(feeHistory.summary.total7d)} past 7d</p>}
+                        </div>
+                        <div className="border border-foreground/5 p-4" data-testid="hero-stat-bqi">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">BQI Score</p>
+                          <div className="flex items-baseline gap-2">
+                            <p className="font-mono text-2xl font-bold">{statusData?.bqiScore ?? latestSnapshot?.bqiScore ?? "—"}</p>
+                            {latestSnapshot?.bqiScore != null && previousSnapshot?.bqiScore != null && (() => {
+                              const delta = latestSnapshot.bqiScore! - previousSnapshot.bqiScore!;
+                              if (delta === 0) return null;
+                              return <span className={`font-mono text-xs ${delta > 0 ? "text-emerald-500" : "text-red-400"}`}>{delta > 0 ? "+" : ""}{delta.toFixed(1)}</span>;
+                            })()}
+                          </div>
+                          <p className="font-mono text-[10px] text-muted-foreground/60 mt-1">{statusData?.archetype ?? latestSnapshot?.archetype ?? "—"}</p>
+                        </div>
+                        <div className="border border-foreground/5 p-4" data-testid="hero-stat-intelligence">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Intelligence</p>
+                          <p className="font-mono text-2xl font-bold">{compositeScore != null ? compositeScore.toFixed(1) : "—"}</p>
+                          {radarData?.confidence && <p className="font-mono text-[10px] text-muted-foreground/60 mt-1">{radarData.confidence} confidence</p>}
+                        </div>
+                      </section>
+                    );
+                  })()}
+
+
+                  {/* Value-prop banner */}
+                  {!dismissedValueProp && (() => {
+                    return (
+                      <section className="border border-emerald-500/20 bg-emerald-500/[0.02] p-4 sm:p-5" data-testid="section-value-prop">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex-1 min-w-0">
+                            <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium text-emerald-500 mb-3">Your edge as a builder</h2>
+                            <div className="space-y-2.5">
+                              <div className="flex items-start gap-2.5">
+                                <Lock className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                                <p className="text-xs text-muted-foreground"><span className="text-foreground font-medium">Direct lock income</span> — earn 1% of every SCOUT locked on you by backers, paid immediately.</p>
+                              </div>
+                              <div className="flex items-start gap-2.5">
+                                <LineChart className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                                <p className="text-xs text-muted-foreground"><span className="text-foreground font-medium">Swap fee share</span> — earn 50% of Bankr's 1.2% trading fee on every trade of your token.</p>
+                              </div>
+                              <div className="flex items-start gap-2.5">
+                                <Award className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                                <p className="text-xs text-muted-foreground"><span className="text-foreground font-medium">100K SCOUT backing budget</span> — {campaignStatus?.eligible ? <span className="text-emerald-500">available to claim</span> : campaignStatus?.campaignBalance != null ? <span>{Math.round(campaignStatus.campaignBalance).toLocaleString()} SCOUT remaining</span> : <span className="text-amber-400">requires Talent Protocol profile</span>}.</p>
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => { setDismissedValueProp(true); try { localStorage.setItem("dismissed-value-prop", "1"); } catch {} }}
+                            className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                            data-testid="button-dismiss-value-prop"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </section>
+                    );
+                  })()}
+
+                  {/* BQI summary card */}
+                  {snapshots && snapshots.length >= 2 && (
+                    <section className="border border-foreground/5 p-4" data-testid="section-bqi-summary">
+                      <div className="flex items-center justify-between mb-3">
+                        <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+                          <Activity className="h-4 w-4" /> BQI Trend
+                        </h2>
+                        <button onClick={() => setActiveTab("status")} className="font-mono text-[10px] uppercase tracking-[0.1em] text-emerald-500 hover:text-emerald-400 flex items-center gap-1 transition-colors" data-testid="link-bqi-detail">
+                          Full detail <ArrowRight className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className="shrink-0">
+                          <div className="flex items-baseline gap-2">
+                            <span className="font-mono text-3xl font-bold">{latestSnapshot?.bqiScore ?? "—"}</span>
+                            {latestSnapshot?.bqiScore != null && previousSnapshot?.bqiScore != null && (() => {
+                              const delta = latestSnapshot.bqiScore! - previousSnapshot.bqiScore!;
+                              if (delta === 0) return null;
+                              return (
+                                <span className={`font-mono text-sm flex items-center gap-0.5 ${delta > 0 ? "text-emerald-500" : "text-red-400"}`}>
+                                  {delta > 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+                                  {delta > 0 ? "+" : ""}{delta.toFixed(1)}
+                                </span>
+                              );
+                            })()}
+                          </div>
+                          <p className="font-mono text-[10px] text-muted-foreground/60 mt-1">{latestSnapshot?.archetype ?? statusData?.archetype ?? "—"}</p>
+                        </div>
+                        <div className="flex-1 min-w-0 h-10">
+                          <MiniSparkline
+                            data={snapshots.slice(-14).map(s => s.bqiScore ?? 0).filter((_, i, arr) => arr.some(v => v > 0))}
+                            color={(() => {
+                              const vals = snapshots.slice(-2).map(s => s.bqiScore ?? 0);
+                              return vals[1] >= vals[0] ? "rgb(16,185,129)" : "rgb(248,113,113)";
+                            })()}
+                          />
+                        </div>
+                      </div>
+                    </section>
+                  )}
+
                   <CampaignStrip />
 
                   {!user?.emailVerified && (
@@ -1945,14 +2085,14 @@ export default function BuilderPortal() {
                         key: "talent",
                         done: hasTalentProfile,
                         title: "Link Talent Protocol profile",
-                        why: "A strong Talent profile improves your builder score, unlocks credentials, and boosts your leaderboard ranking.",
+                        why: "Unlocks your BQI score and leaderboard ranking — a higher BQI directly increases your daily SCOUT rewards and share price.",
                         action: !hasTalentProfile ? { label: "Go to Talent Protocol", url: "https://www.talent.app" } : null,
                       },
                       {
                         key: "code",
                         done: hasBuilderCode,
                         title: "Builder code created",
-                        why: "Your ERC-8021 builder code links every transaction to you onchain. It's auto-generated when your Talent profile is linked.",
+                        why: "Required to receive lock fees. Every SCOUT locked on you pays you 1% instantly — no code, no income attribution.",
                         action: !hasBuilderCode
                           ? (hasTalentProfile
                             ? { label: "Sync Profile", onClick: () => refreshMutation.mutate() }
@@ -1963,14 +2103,14 @@ export default function BuilderPortal() {
                         key: "projects",
                         done: hasProjects,
                         title: "Add at least one project",
-                        why: "Projects showcase what you're building. Adding URLs auto-fetches metadata, stars, and tech stack for richer analytics.",
+                        why: "Enables fee tracking and volume analytics. Projects with tokens earn you 50% of swap fees on every Bankr trade.",
                         action: !hasProjects ? { label: "Add Project", onClick: () => { setActiveTab("projects"); setShowProjectForm(true); } } : null,
                       },
                       {
                         key: "tokens",
                         done: hasTokens,
                         title: "Link a token to a project",
-                        why: "Adding tokens enables fee tracking, volume analytics, and earnings. Graduated tokens pair with $SCOUT for ongoing income.",
+                        why: "Activates swap fee sharing. Graduated tokens pair with $SCOUT, adding ongoing LP fee income on top of your trading fees.",
                         action: !hasTokens ? { label: "Go to Projects", onClick: () => setActiveTab("projects") } : null,
                       },
                     ];
