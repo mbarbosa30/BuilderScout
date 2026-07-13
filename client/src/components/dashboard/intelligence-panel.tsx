@@ -604,7 +604,8 @@ export function WalletBackfillSection() {
     },
     onSuccess: () => {
       toast({ title: "Wallet Backfill Started", description: "Fetching wallets from Talent Protocol for builders without one..." });
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/wallet-backfill/status"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/builders/wallet-backfill/status"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/builders/wallet-backfill/coverage"] });
     },
     onError: (err: Error) => {
       toast({ title: "Backfill Failed", description: err.message, variant: "destructive" });
