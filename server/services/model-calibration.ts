@@ -8,6 +8,9 @@ import {
   computeBqi,
   percentileRank,
   getCredNumZero,
+  deriveTwitterLikeVelocity,
+  deriveTwitterEngagementRate,
+  deriveTwitterTweetsPerWeek,
   type PopulationArrays,
 } from "./scoring";
 
@@ -240,9 +243,9 @@ function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Rec
     p(pop.fcCasts, g("farcasterCasts")) * 0.15 +
     p(pop.ghFollowers, g("githubFollowers")) * 0.10 +
     p(pop.twFollowers, g("twitterFollowers")) * 0.10 +
-    p(pop.twLikeVelocity, g("twitterLikeVelocity")) * 0.15 +
-    p(pop.twEngagementRate, g("twitterEngagementRate")) * 0.10 +
-    p(pop.twTweetsPerWeek, g("twitterTweetsPerWeek")) * 0.05 +
+    p(pop.twLikeVelocity, deriveTwitterLikeVelocity(b)) * 0.15 +
+    p(pop.twEngagementRate, deriveTwitterEngagementRate(b)) * 0.10 +
+    p(pop.twTweetsPerWeek, deriveTwitterTweetsPerWeek(b)) * 0.05 +
     twitterRecency * 0.10
   );
 
@@ -438,15 +441,25 @@ export async function runModelCalibration(force = false): Promise<CalibrationRec
 
   const allRadarValues: Record<string, number[]> = {};
   for (const key of Object.keys(RADAR_METRIC_WEIGHTS)) {
-    allRadarValues[key] = allBuilders.map(b => getCredNumZero(b, key));
+    // Use derived helpers for twitter fields so legacy builders (which stored twitterAvgLikes
+    // instead of twitterLikeVelocity) still contribute non-zero values to the population arrays.
+    if (key === "twitterLikeVelocity") {
+      allRadarValues[key] = allBuilders.map(b => deriveTwitterLikeVelocity(b));
+    } else if (key === "twitterEngagementRate") {
+      allRadarValues[key] = allBuilders.map(b => deriveTwitterEngagementRate(b));
+    } else if (key === "twitterTweetsPerWeek") {
+      allRadarValues[key] = allBuilders.map(b => deriveTwitterTweetsPerWeek(b));
+    } else {
+      allRadarValues[key] = allBuilders.map(b => getCredNumZero(b, key));
+    }
   }
 
   for (const b of allBuilders) {
-    const creds = b.credentials as Record<string, unknown> | null;
-    const getNum = (k: string) => {
-      if (!creds) return 0;
-      const v = creds[k];
-      return typeof v === "number" && isFinite(v) ? v : 0;
+    const getNum = (k: string): number => {
+      if (k === "twitterLikeVelocity") return deriveTwitterLikeVelocity(b);
+      if (k === "twitterEngagementRate") return deriveTwitterEngagementRate(b);
+      if (k === "twitterTweetsPerWeek") return deriveTwitterTweetsPerWeek(b);
+      return getCredNumZero(b, k);
     };
 
     let currentStrength = 0;

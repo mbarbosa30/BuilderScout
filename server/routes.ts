@@ -413,7 +413,13 @@ export async function registerRoutes(
           COUNT(CASE WHEN credentials->>'farcasterEnrichedAt' IS NOT NULL THEN 1 END)::int AS has_farcaster_enriched,
           COUNT(CASE WHEN traction IS NOT NULL THEN 1 END)::int AS has_traction,
           COUNT(CASE WHEN main_wallet IS NOT NULL THEN 1 END)::int AS has_wallet,
-          COUNT(CASE WHEN credentials->>'directEnrichedAt' IS NOT NULL THEN 1 END)::int AS has_onchain_enriched
+          COUNT(CASE WHEN credentials->>'directEnrichedAt' IS NOT NULL THEN 1 END)::int AS has_onchain_enriched,
+          COUNT(CASE WHEN credentials->>'twitterFollowers' IS NOT NULL THEN 1 END)::int AS has_tw_followers,
+          COUNT(CASE WHEN (credentials->>'twitterLikeVelocity' IS NOT NULL OR credentials->>'twitterAvgLikes' IS NOT NULL) THEN 1 END)::int AS has_tw_engagement,
+          COUNT(CASE WHEN credentials->>'github30dContributions' IS NOT NULL THEN 1 END)::int AS has_gh30d,
+          COUNT(CASE WHEN credentials->>'githubDomainScore' IS NOT NULL THEN 1 END)::int AS has_domain_score,
+          COUNT(CASE WHEN credentials->>'onchainMainnetContractsDeployed' IS NOT NULL THEN 1 END)::int AS has_contracts,
+          COUNT(CASE WHEN credentials->>'baseMainnetContractsDeployed' IS NOT NULL THEN 1 END)::int AS has_base_contracts
         FROM builders
       `);
       const row = (result as any).rows?.[0] ?? (Array.isArray(result) ? result[0] : result);
@@ -426,6 +432,12 @@ export async function registerRoutes(
       const hasTraction = Number((row as any).has_traction);
       const hasWallet = Number((row as any).has_wallet);
       const hasOnchainEnriched = Number((row as any).has_onchain_enriched);
+      const hasTwFollowers = Number((row as any).has_tw_followers);
+      const hasTwEngagement = Number((row as any).has_tw_engagement);
+      const hasGh30d = Number((row as any).has_gh30d);
+      const hasDomainScore = Number((row as any).has_domain_score);
+      const hasContracts = Number((row as any).has_contracts);
+      const hasBaseContracts = Number((row as any).has_base_contracts);
       res.json({
         total,
         signals: [
@@ -436,6 +448,12 @@ export async function registerRoutes(
           { key: "traction", label: "GitHub Traction", count: hasTraction, pct: pct(hasTraction) },
           { key: "wallet", label: "Wallet", count: hasWallet, pct: pct(hasWallet) },
           { key: "onchain", label: "Onchain (Alchemy)", count: hasOnchainEnriched, pct: pct(hasOnchainEnriched) },
+          { key: "tw_followers", label: "Twitter Followers", count: hasTwFollowers, pct: pct(hasTwFollowers) },
+          { key: "tw_engagement", label: "Twitter Engagement*", count: hasTwEngagement, pct: pct(hasTwEngagement) },
+          { key: "gh30d", label: "GH 30d Contribs", count: hasGh30d, pct: pct(hasGh30d) },
+          { key: "domain_score", label: "Domain Score", count: hasDomainScore, pct: pct(hasDomainScore) },
+          { key: "contracts", label: "Mainnet Contracts", count: hasContracts, pct: pct(hasContracts) },
+          { key: "base_contracts", label: "Base Contracts", count: hasBaseContracts, pct: pct(hasBaseContracts) },
         ],
       });
     } catch (err) {

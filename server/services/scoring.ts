@@ -52,6 +52,49 @@ export function getCredNumZero(builder: Builder, key: string): number {
   return typeof v === "number" && isFinite(v) ? v : 0;
 }
 
+/**
+ * Twitter derived metrics — scoring.ts expects twitterLikeVelocity / twitterEngagementRate /
+ * twitterTweetsPerWeek, but legacy builders (credentials written by the old traction path) only
+ * have twitterAvgLikes / twitterAvgImpressions / twitterRecentTweetCount.
+ *
+ * These helpers check the canonical field first; if absent they compute an equivalent proxy
+ * from the raw fields — zero API cost, purely derived at read-time.
+ */
+export function deriveTwitterLikeVelocity(builder: Builder): number {
+  const creds = builder.credentials as Record<string, unknown> | null;
+  if (!creds) return 0;
+  if (typeof creds.twitterLikeVelocity === "number" && isFinite(creds.twitterLikeVelocity) && creds.twitterLikeVelocity > 0)
+    return creds.twitterLikeVelocity;
+  // Legacy: twitterAvgLikes = average likes per tweet over sampled window — same unit as likeVelocity proxy
+  if (typeof creds.twitterAvgLikes === "number" && isFinite(creds.twitterAvgLikes) && creds.twitterAvgLikes > 0)
+    return creds.twitterAvgLikes;
+  return 0;
+}
+
+export function deriveTwitterEngagementRate(builder: Builder): number {
+  const creds = builder.credentials as Record<string, unknown> | null;
+  if (!creds) return 0;
+  if (typeof creds.twitterEngagementRate === "number" && isFinite(creds.twitterEngagementRate) && creds.twitterEngagementRate > 0)
+    return creds.twitterEngagementRate;
+  // Legacy: compute (avgLikes + avgRetweets) / avgImpressions
+  const avgLikes = typeof creds.twitterAvgLikes === "number" ? creds.twitterAvgLikes : 0;
+  const avgRetweets = typeof creds.twitterAvgRetweets === "number" ? creds.twitterAvgRetweets : 0;
+  const avgImpressions = typeof creds.twitterAvgImpressions === "number" ? creds.twitterAvgImpressions : 0;
+  if (avgImpressions > 0) return (avgLikes + avgRetweets) / avgImpressions;
+  return 0;
+}
+
+export function deriveTwitterTweetsPerWeek(builder: Builder): number {
+  const creds = builder.credentials as Record<string, unknown> | null;
+  if (!creds) return 0;
+  if (typeof creds.twitterTweetsPerWeek === "number" && isFinite(creds.twitterTweetsPerWeek) && creds.twitterTweetsPerWeek > 0)
+    return creds.twitterTweetsPerWeek;
+  // Legacy: twitterRecentTweetCount covers ~28-day window → divide by 4 for weekly rate
+  if (typeof creds.twitterRecentTweetCount === "number" && isFinite(creds.twitterRecentTweetCount) && creds.twitterRecentTweetCount > 0)
+    return creds.twitterRecentTweetCount / 4;
+  return 0;
+}
+
 export function percentileRank(values: number[], val: number): number {
   if (values.length === 0 || val <= 0) return 0;
   const below = values.filter(v => v < val).length;
@@ -106,9 +149,9 @@ export function buildPopulationArrays(allBuilders: Builder[]): PopulationArrays 
     fcFollowers: allBuilders.map(b => getCredNumZero(b, "farcasterFollowers")),
     fcCasts: allBuilders.map(b => getCredNumZero(b, "farcasterCasts")),
     twFollowers: allBuilders.map(b => getCredNumZero(b, "twitterFollowers")),
-    twLikeVelocity: allBuilders.map(b => getCredNumZero(b, "twitterLikeVelocity")),
-    twEngagementRate: allBuilders.map(b => getCredNumZero(b, "twitterEngagementRate")),
-    twTweetsPerWeek: allBuilders.map(b => getCredNumZero(b, "twitterTweetsPerWeek")),
+    twLikeVelocity: allBuilders.map(b => deriveTwitterLikeVelocity(b)),
+    twEngagementRate: allBuilders.map(b => deriveTwitterEngagementRate(b)),
+    twTweetsPerWeek: allBuilders.map(b => deriveTwitterTweetsPerWeek(b)),
     gh30dContribs: allBuilders.map(b => getCredNumZero(b, "github30dContributions")),
     contracts: allBuilders.map(b => getCredNumZero(b, "onchainMainnetContractsDeployed")),
     contractTx: allBuilders.map(b => getCredNumZero(b, "onchainTotalContractTx")),
@@ -182,9 +225,9 @@ export function computeBqi(
     percentileRank(pop.fcCasts, getCredNumZero(builder, "farcasterCasts")) * 0.15 +
     percentileRank(pop.ghFollowers, getCredNumZero(builder, "githubFollowers")) * 0.10 +
     percentileRank(pop.twFollowers, getCredNumZero(builder, "twitterFollowers")) * 0.10 +
-    percentileRank(pop.twLikeVelocity, getCredNumZero(builder, "twitterLikeVelocity")) * 0.15 +
-    percentileRank(pop.twEngagementRate, getCredNumZero(builder, "twitterEngagementRate")) * 0.10 +
-    percentileRank(pop.twTweetsPerWeek, getCredNumZero(builder, "twitterTweetsPerWeek")) * 0.05 +
+    percentileRank(pop.twLikeVelocity, deriveTwitterLikeVelocity(builder)) * 0.15 +
+    percentileRank(pop.twEngagementRate, deriveTwitterEngagementRate(builder)) * 0.10 +
+    percentileRank(pop.twTweetsPerWeek, deriveTwitterTweetsPerWeek(builder)) * 0.05 +
     twitterRecency * 0.10
   );
 
@@ -423,8 +466,8 @@ export function hasCredential(builder: Builder, credKey: string): boolean {
     case "mainnet_contracts": return hasValue("onchainMainnetContractsDeployed");
     case "builder_rewards": return hasValue("talentBuilderRewardsUsd");
     case "github_30d_contributions": return hasValue("github30dContributions");
-    case "twitter_like_velocity": return hasValue("twitterLikeVelocity");
-    case "twitter_engagement_rate": return hasValue("twitterEngagementRate");
+    case "twitter_like_velocity": return hasValue("twitterLikeVelocity") || hasValue("twitterAvgLikes");
+    case "twitter_engagement_rate": return hasValue("twitterEngagementRate") || hasValue("twitterAvgImpressions");
     default: {
       const methods = creds.humanVerificationMethods;
       return Array.isArray(methods) && methods.includes(credKey);

@@ -164,13 +164,21 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
     return;
   }
 
-  // First-time-only: only fetch builders who have NO X follower data yet.
-  // Never overwrite existing data — you already paid for it.
+  // Fetch builders who either:
+  // (a) have NO X follower data yet, or
+  // (b) have twitterFollowers from the legacy code path but are missing the computed engagement
+  //     metrics (twitterLikeVelocity / twitterEngagementRate) that only getUserWithEngagement provides.
+  // Legacy builders stored twitterAvgLikes/twitterAvgImpressions — scoring.ts now derives from
+  // those fields, but real computed values are more accurate. Drip-feed them over time.
   const X_BATCH_CAP = 100;
   const noData = allBuilders.filter(b => {
     if (!b.twitterHandle) return false;
     const creds = b.credentials as Record<string, unknown> | null;
-    return !creds?.twitterFollowers; // skip if any follower data already exists
+    // No data at all — highest priority
+    if (!creds?.twitterFollowers) return true;
+    // Has legacy data but missing computed engagement metrics — schedule for re-enrichment
+    if (creds?.twitterLikeVelocity == null && creds?.twitterEngagementRate == null) return true;
+    return false;
   });
   // Priority: SCOUT locked first, then walletVerified, then by score desc
   const lockedIds = new Set((await db.select({ builderId: builderMarketStats.builderId }).from(builderMarketStats).where(sql`total_scout_locked > 0`)).map(r => r.builderId));
@@ -632,6 +640,64 @@ async function refreshOnchainBatch(allBuilders: Builder[], force = false): Promi
   }
 }
 
+/**
+ * Lightweight incremental domain scoring for builders who have a GitHub handle
+ * but no githubDomainScore yet. Only calls GitHub (no X API), caps at 15/day,
+ * and only patches domain credentials — does NOT update builder.traction.
+ *
+ * This covers the 87% of builders that traction refresh (score >= 20 gate) skips.
+ */
+async function enrichMissingDomainScores(allBuilders: Builder[]): Promise<void> {
+  const DOMAIN_ENRICH_BATCH = parseInt(process.env.DOMAIN_ENRICH_BATCH || "15") || 15;
+  const DOMAIN_ENRICH_DELAY_MS = 3000;
+
+  const missing = allBuilders.filter(b => {
+    if (!b.githubHandle) return false;
+    const creds = b.credentials as Record<string, unknown> | null;
+    if (creds?.githubDomainScore != null) return false; // already enriched
+    return true;
+  });
+
+  if (missing.length === 0) {
+    log("Domain enrichment: all github builders already have domain scores", "builder-snapshots");
+    return;
+  }
+
+  // Priority: walletVerified first, then score desc, then all others
+  const prioritized = missing.sort((a, b) => {
+    if (a.walletVerified && !b.walletVerified) return -1;
+    if (!a.walletVerified && b.walletVerified) return 1;
+    return (b.score ?? 0) - (a.score ?? 0);
+  }).slice(0, DOMAIN_ENRICH_BATCH);
+
+  log(`Domain enrichment: enriching ${prioritized.length} builders missing domain scores (${missing.length} total missing, cap=${DOMAIN_ENRICH_BATCH})`, "builder-snapshots");
+
+  let enriched = 0;
+  let failed = 0;
+
+  for (let i = 0; i < prioritized.length; i++) {
+    const builder = prioritized[i];
+    try {
+      const result = await analyzeBuilderTraction(builder.githubHandle!, null, { skipSocialBuzz: true });
+      if (result.domainCredentials) {
+        await storage.patchBuilderCredentials(builder.id, result.domainCredentials as Record<string, unknown>);
+        enriched++;
+      }
+    } catch (err) {
+      failed++;
+      log(`Domain enrichment failed for ${builder.displayName ?? builder.githubHandle}: ${err instanceof Error ? err.message : String(err)}`, "builder-snapshots");
+    }
+    if (i < prioritized.length - 1) {
+      await new Promise(resolve => setTimeout(resolve, DOMAIN_ENRICH_DELAY_MS));
+    }
+  }
+
+  log(`Domain enrichment complete: ${enriched} enriched, ${failed} failed out of ${prioritized.length}`, "builder-snapshots");
+  if (enriched === 0 && failed > 0) {
+    throw new Error(`Domain enrichment failed for all ${failed} builders in batch`);
+  }
+}
+
 export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<{ total: number; captured: number; unchanged: number }> {
   const allBuilders = await getAllBuildersPaginated();
 
@@ -640,6 +706,7 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
   // builder-snapshots driver being marked unhealthy.
   await runWithTracking("score-refresh", () => refreshScoresBatch(allBuilders));
   await runWithTracking("traction-refresh", () => refreshTractionBatch(allBuilders));
+  await runWithTracking("domain-enrichment", () => enrichMissingDomainScores(allBuilders));
   await runWithTracking("farcaster-enrichment", () => refreshFarcasterBatch(allBuilders));
   await runWithTracking("onchain-enrichment", () => refreshOnchainBatch(allBuilders));
   await runWithTracking("bankr-re-enrich", async () => {
