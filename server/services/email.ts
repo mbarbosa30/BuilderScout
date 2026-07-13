@@ -105,6 +105,26 @@ export async function sendBuilderAlert(
   <li>Higher scores increase the value of conviction units locked on you.</li>
 </ul>
 <a href="${portalUrl}/portal" style="display:inline-block;padding:10px 20px;background:#111;color:#fff;text-decoration:none;font-size:13px;font-weight:600;">View your dashboard</a>`;
+  } else if (alertType === "fee") {
+    const feeAmount = details.feeAmount as number;
+    subject = `You earned ${feeAmount.toLocaleString()} SCOUT in fees`;
+    bodyHtml = `
+<h2 style="margin:0 0 8px;font-size:20px;font-weight:700;">Fee earnings: ${feeAmount.toLocaleString()} SCOUT</h2>
+<p style="margin:0 0 24px;font-size:14px;color:#555;">You earned builder fees from recent trading activity on your profile.</p>
+<ul style="margin:0 0 24px;padding:0 0 0 18px;font-size:14px;color:#333;line-height:1.8;">
+  <li>Fee earned: <strong>${feeAmount.toLocaleString()} SCOUT</strong></li>
+  <li>Builder fees (1%) accrue every time SCOUT is locked on you.</li>
+  <li>View your full earnings breakdown in the portal.</li>
+</ul>
+<a href="${portalUrl}/portal" style="display:inline-block;padding:10px 20px;background:#111;color:#fff;text-decoration:none;font-size:13px;font-weight:600;">View earnings</a>`;
+  } else if (alertType === "milestone") {
+    const milestone = details.milestone as string;
+    subject = `Milestone reached: ${milestone}`;
+    bodyHtml = `
+<h2 style="margin:0 0 8px;font-size:20px;font-weight:700;">New milestone</h2>
+<p style="margin:0 0 24px;font-size:14px;color:#555;">Congratulations — you've reached a new milestone on BuilderScout.</p>
+<div style="border:1px solid #e5e5e5;padding:16px 20px;margin:0 0 24px;font-size:15px;font-weight:700;">${milestone}</div>
+<a href="${portalUrl}/portal" style="display:inline-block;padding:10px 20px;background:#111;color:#fff;text-decoration:none;font-size:13px;font-weight:600;">View your profile</a>`;
   } else {
     subject = `BuilderScout update for ${builderName}`;
     bodyHtml = `<p style="font-size:14px;color:#333;">You have a new update on BuilderScout.</p>
@@ -126,15 +146,27 @@ export async function sendBuilderAlert(
 export async function sendBuilderDigest(
   to: string,
   builderName: string,
-  stats: { score: number; bqiScore: number; archetype: string; totalScoutLocked: number },
+  stats: { score: number; bqiScore: number; archetype: string; totalScoutLocked: number; rank?: number },
   unsubUrl: string,
+  signal?: { type: string; subject: string; details: Record<string, unknown>; previewText: string },
 ): Promise<void> {
   const portalUrl = process.env.APP_URL ?? "https://builderscout.ai";
-  const subject = `Your BuilderScout weekly summary`;
+  const subject = signal?.subject ?? `Your BuilderScout weekly summary`;
+
+  let leadHtml = "";
+  if (signal?.type === "rank" && stats.rank) {
+    leadHtml = `<p style="margin:0 0 16px;font-size:14px;color:#555;">You're ranked <strong>#${stats.rank}</strong> on the BuilderScout leaderboard. Keep building to climb higher.</p>`;
+  } else if (signal?.type === "lock") {
+    leadHtml = `<p style="margin:0 0 16px;font-size:14px;color:#555;"><strong>${stats.totalScoutLocked.toLocaleString()} SCOUT</strong> is currently backing your builder profile. Strong conviction from the community.</p>`;
+  } else if (signal?.type === "score") {
+    leadHtml = `<p style="margin:0 0 16px;font-size:14px;color:#555;">Your Builder Quality Index of <strong>${stats.bqiScore}</strong> puts you in the <strong>${stats.archetype}</strong> category.</p>`;
+  } else {
+    leadHtml = `<p style="margin:0 0 16px;font-size:14px;color:#555;">Here's your BuilderScout snapshot.</p>`;
+  }
 
   const bodyHtml = `
 <h2 style="margin:0 0 8px;font-size:20px;font-weight:700;">Hey ${builderName},</h2>
-<p style="margin:0 0 24px;font-size:14px;color:#555;">Here's your BuilderScout snapshot for the week.</p>
+${leadHtml}
 <table cellpadding="0" cellspacing="0" style="width:100%;margin-bottom:24px;border:1px solid #e5e5e5;">
 <tr style="background:#f9f9f9;">
   <td style="padding:10px 14px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#999;border-bottom:1px solid #e5e5e5;" colspan="2">Your metrics</td>
@@ -151,6 +183,10 @@ export async function sendBuilderDigest(
   <td style="padding:10px 14px;font-size:13px;color:#333;border-bottom:1px solid #f0f0f0;">Archetype</td>
   <td style="padding:10px 14px;font-size:13px;font-weight:700;text-align:right;border-bottom:1px solid #f0f0f0;">${stats.archetype}</td>
 </tr>
+${stats.rank ? `<tr>
+  <td style="padding:10px 14px;font-size:13px;color:#333;border-bottom:1px solid #f0f0f0;">Leaderboard Rank</td>
+  <td style="padding:10px 14px;font-size:13px;font-weight:700;text-align:right;border-bottom:1px solid #f0f0f0;">#${stats.rank}</td>
+</tr>` : ""}
 <tr>
   <td style="padding:10px 14px;font-size:13px;color:#333;">Total SCOUT locked</td>
   <td style="padding:10px 14px;font-size:13px;font-weight:700;text-align:right;">${stats.totalScoutLocked.toLocaleString()} SCOUT</td>

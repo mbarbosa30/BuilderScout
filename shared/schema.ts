@@ -727,14 +727,25 @@ export type ScoutDailyRewardEntry = typeof scoutDailyRewardEntries.$inferSelect;
 export const builderEmailLog = pgTable("builder_email_log", {
   id: serial("id").primaryKey(),
   builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
   type: text("type").notNull(),
   subject: text("subject").notNull(),
   previewText: text("preview_text"),
   sentAt: timestamp("sent_at").defaultNow().notNull(),
 }, (table) => [
   index("idx_builder_email_log_builder_sent").on(table.builderId, table.sentAt),
+  index("idx_builder_email_log_user_sent").on(table.userId, table.sentAt),
 ]);
 
 export const insertBuilderEmailLogSchema = createInsertSchema(builderEmailLog).omit({ id: true, sentAt: true });
 export type InsertBuilderEmailLog = z.infer<typeof insertBuilderEmailLogSchema>;
 export type BuilderEmailLog = typeof builderEmailLog.$inferSelect;
+
+export const notifDigestRuns = pgTable("notif_digest_runs", {
+  id: serial("id").primaryKey(),
+  ranAt: timestamp("ran_at").defaultNow().notNull(),
+  sent: integer("sent").notNull().default(0),
+  skipped: integer("skipped").notNull().default(0),
+});
+
+export type NotifDigestRun = typeof notifDigestRuns.$inferSelect;

@@ -1,48 +1,69 @@
 import { db } from "../db";
-import { builders, builderEmailLog } from "@shared/schema";
+import { builders, builderEmailLog, notifDigestRuns, builderMarketStats } from "@shared/schema";
 import { users } from "@shared/models/auth";
-import { eq, and, sql, desc, gte } from "drizzle-orm";
+import { eq, and, sql, desc, gte, lt } from "drizzle-orm";
 import { sendBuilderAlert, sendBuilderDigest } from "./email";
 import crypto from "crypto";
 
 const log = (msg: string) => console.log(`[builder-notifications] ${msg}`);
 
-const LOCK_THRESHOLD = 500;
-const SCORE_JUMP_THRESHOLD = 5;
+// --- Env-configurable thresholds ---
+const LOCK_THRESHOLD = parseFloat(process.env.NOTIF_LOCK_THRESHOLD ?? "500");
+const SCORE_DELTA = parseFloat(process.env.NOTIF_SCORE_DELTA ?? "5");
+const FEE_THRESHOLD = parseFloat(process.env.NOTIF_FEE_THRESHOLD ?? "100");
 const LOCK_COOLDOWN_HOURS = 48;
 const SCORE_COOLDOWN_HOURS = 72;
+const FEE_COOLDOWN_HOURS = 48;
+const MILESTONE_COOLDOWN_HOURS = 72;
 const DIGEST_QUIET_DAYS = 5;
 
-async function getBuilderEmail(builderId: number): Promise<{ email: string; name: string; unsubToken: string } | null> {
+// --- Helpers ---
+
+async function getBuilderEmailInfo(builderId: number): Promise<{
+  email: string;
+  name: string;
+  unsubToken: string;
+  userId: string;
+} | null> {
   const [row] = await db
-    .select({ email: users.email, name: builders.displayName, unsubToken: builders.emailUnsubToken, enabled: builders.emailNotificationsEnabled })
+    .select({
+      email: users.email,
+      name: builders.displayName,
+      unsubToken: builders.emailUnsubToken,
+      enabled: builders.emailNotificationsEnabled,
+      userId: users.id,
+    })
     .from(users)
     .innerJoin(builders, eq(users.builderId, builders.id))
     .where(and(eq(builders.id, builderId), eq(users.emailVerified, true)));
 
   if (!row?.email || !row.enabled) return null;
 
-  if (!row.unsubToken) {
-    const token = crypto.randomBytes(24).toString("hex");
+  let token = row.unsubToken;
+  if (!token) {
+    token = crypto.randomBytes(24).toString("hex");
     await db.update(builders).set({ emailUnsubToken: token }).where(eq(builders.id, builderId));
-    return { email: row.email, name: row.name, unsubToken: token };
   }
-  return { email: row.email, name: row.name, unsubToken: row.unsubToken };
+  return { email: row.email, name: row.name, unsubToken: token, userId: row.userId };
 }
 
 async function getLastSentAt(builderId: number, type?: string): Promise<Date | null> {
   const conditions = type
     ? and(eq(builderEmailLog.builderId, builderId), eq(builderEmailLog.type, type))
     : eq(builderEmailLog.builderId, builderId);
-  const [row] = await db.select({ sentAt: builderEmailLog.sentAt }).from(builderEmailLog).where(conditions).orderBy(desc(builderEmailLog.sentAt)).limit(1);
+  const [row] = await db
+    .select({ sentAt: builderEmailLog.sentAt })
+    .from(builderEmailLog)
+    .where(conditions)
+    .orderBy(desc(builderEmailLog.sentAt))
+    .limit(1);
   return row?.sentAt ?? null;
 }
 
 async function checkCooldown(builderId: number, type: string, cooldownHours: number): Promise<boolean> {
   const last = await getLastSentAt(builderId, type);
   if (!last) return true;
-  const elapsed = (Date.now() - last.getTime()) / (1000 * 60 * 60);
-  return elapsed >= cooldownHours;
+  return (Date.now() - last.getTime()) / (1000 * 60 * 60) >= cooldownHours;
 }
 
 async function checkDailyLimit(builderId: number): Promise<boolean> {
@@ -54,8 +75,8 @@ async function checkDailyLimit(builderId: number): Promise<boolean> {
   return (row?.count ?? 0) === 0;
 }
 
-async function logEmail(builderId: number, type: string, subject: string, previewText?: string): Promise<void> {
-  await db.insert(builderEmailLog).values({ builderId, type, subject, previewText: previewText ?? null });
+async function logEmail(builderId: number, userId: number | null, type: string, subject: string, previewText?: string): Promise<void> {
+  await db.insert(builderEmailLog).values({ builderId, userId, type, subject, previewText: previewText ?? null });
 }
 
 function unsubUrl(token: string): string {
@@ -63,18 +84,20 @@ function unsubUrl(token: string): string {
   return `${base}/api/builder/notifications/unsubscribe?token=${token}`;
 }
 
+// --- Real-time alerts ---
+
 export async function sendLockAlert(builderId: number, amount: number, lockerName?: string): Promise<void> {
   if (amount < LOCK_THRESHOLD) return;
   try {
-    const allowed = await checkCooldown(builderId, "realtime_lock", LOCK_COOLDOWN_HOURS) && await checkDailyLimit(builderId);
-    if (!allowed) return;
-    const info = await getBuilderEmail(builderId);
+    const ok = await checkCooldown(builderId, "realtime_lock", LOCK_COOLDOWN_HOURS) && await checkDailyLimit(builderId);
+    if (!ok) return;
+    const info = await getBuilderEmailInfo(builderId);
     if (!info) return;
 
     const subject = `${amount.toLocaleString()} SCOUT locked on you`;
     const previewText = `${lockerName ?? "Someone"} just locked ${amount.toLocaleString()} SCOUT on your builder profile.`;
     await sendBuilderAlert(info.email, info.name, "lock", { amount, lockerName: lockerName ?? "A backer" }, unsubUrl(info.unsubToken));
-    await logEmail(builderId, "realtime_lock", subject, previewText);
+    await logEmail(builderId, info.userId, "realtime_lock", subject, previewText);
     log(`Lock alert sent → builder ${builderId} (${amount} SCOUT)`);
   } catch (err) {
     log(`Lock alert error for builder ${builderId}: ${err instanceof Error ? err.message : String(err)}`);
@@ -83,26 +106,133 @@ export async function sendLockAlert(builderId: number, amount: number, lockerNam
 
 export async function sendScoreAlert(builderId: number, oldScore: number, newScore: number): Promise<void> {
   const delta = newScore - oldScore;
-  if (delta < SCORE_JUMP_THRESHOLD) return;
+  if (delta < SCORE_DELTA) return;
   try {
-    const allowed = await checkCooldown(builderId, "realtime_score", SCORE_COOLDOWN_HOURS) && await checkDailyLimit(builderId);
-    if (!allowed) return;
-    const info = await getBuilderEmail(builderId);
+    const ok = await checkCooldown(builderId, "realtime_score", SCORE_COOLDOWN_HOURS) && await checkDailyLimit(builderId);
+    if (!ok) return;
+    const info = await getBuilderEmailInfo(builderId);
     if (!info) return;
 
     const subject = `Your BQI score jumped +${delta} points`;
     const previewText = `Your Builder Quality Index rose from ${oldScore} to ${newScore}.`;
     await sendBuilderAlert(info.email, info.name, "score", { oldScore, newScore, delta }, unsubUrl(info.unsubToken));
-    await logEmail(builderId, "realtime_score", subject, previewText);
+    await logEmail(builderId, info.userId, "realtime_score", subject, previewText);
     log(`Score alert sent → builder ${builderId} (${oldScore}→${newScore})`);
   } catch (err) {
     log(`Score alert error for builder ${builderId}: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
+export async function sendFeeAlert(builderId: number, feeAmount: number): Promise<void> {
+  if (feeAmount < FEE_THRESHOLD) return;
+  try {
+    const ok = await checkCooldown(builderId, "realtime_fee", FEE_COOLDOWN_HOURS) && await checkDailyLimit(builderId);
+    if (!ok) return;
+    const info = await getBuilderEmailInfo(builderId);
+    if (!info) return;
+
+    const subject = `You earned ${feeAmount.toLocaleString()} SCOUT in fees`;
+    const previewText = `Your builder fee earnings: ${feeAmount.toLocaleString()} SCOUT from trading activity.`;
+    await sendBuilderAlert(info.email, info.name, "fee", { feeAmount }, unsubUrl(info.unsubToken));
+    await logEmail(builderId, info.userId, "realtime_fee", subject, previewText);
+    log(`Fee alert sent → builder ${builderId} (${feeAmount} SCOUT)`);
+  } catch (err) {
+    log(`Fee alert error for builder ${builderId}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+export async function sendMilestoneAlert(builderId: number, milestone: string, value?: number): Promise<void> {
+  try {
+    const ok = await checkCooldown(builderId, "realtime_milestone", MILESTONE_COOLDOWN_HOURS) && await checkDailyLimit(builderId);
+    if (!ok) return;
+    const info = await getBuilderEmailInfo(builderId);
+    if (!info) return;
+
+    const subject = `Milestone reached: ${milestone}`;
+    const previewText = `Congratulations! You've reached a new milestone on BuilderScout.`;
+    await sendBuilderAlert(info.email, info.name, "milestone", { milestone, value }, unsubUrl(info.unsubToken));
+    await logEmail(builderId, info.userId, "realtime_milestone", subject, previewText);
+    log(`Milestone alert sent → builder ${builderId} (${milestone})`);
+  } catch (err) {
+    log(`Milestone alert error for builder ${builderId}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+// --- Digest job ---
+
+interface DigestSignal {
+  type: "lock" | "score" | "fee" | "rank" | "general";
+  subject: string;
+  details: Record<string, unknown>;
+  previewText: string;
+}
+
+async function pickDigestSignal(
+  builderId: number,
+  score: number,
+  bqiScore: number,
+  archetype: string,
+  totalScoutLocked: number,
+): Promise<DigestSignal> {
+  // Find most relevant thing since last email (or last 30d)
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+  // Check for recent lock activity
+  const [recentLock] = await db
+    .select({ subject: builderEmailLog.subject, sentAt: builderEmailLog.sentAt })
+    .from(builderEmailLog)
+    .where(and(eq(builderEmailLog.builderId, builderId), eq(builderEmailLog.type, "realtime_lock"), gte(builderEmailLog.sentAt, since)))
+    .orderBy(desc(builderEmailLog.sentAt))
+    .limit(1);
+
+  // Leaderboard rank (simple: count builders with higher score)
+  const [rankRow] = await db.execute(sql`
+    SELECT count(*)::int AS rank FROM builders WHERE score > ${score} AND score IS NOT NULL
+  `).then((r: any) => (r.rows ?? r) as any[]);
+  const rank = (rankRow?.rank ?? 0) + 1;
+
+  // Priority: significant locked SCOUT > good rank > score > general
+  if (totalScoutLocked >= 1000 && !recentLock) {
+    return {
+      type: "lock",
+      subject: `You have ${totalScoutLocked.toLocaleString()} SCOUT locked on you`,
+      details: { totalScoutLocked, score, bqiScore, archetype },
+      previewText: `${totalScoutLocked.toLocaleString()} SCOUT is backing your builder profile right now.`,
+    };
+  }
+
+  if (rank <= 20) {
+    return {
+      type: "rank",
+      subject: `You're ranked #${rank} on BuilderScout`,
+      details: { rank, score, bqiScore, archetype, totalScoutLocked },
+      previewText: `Your builder profile is in the top ${rank} on the leaderboard.`,
+    };
+  }
+
+  if (bqiScore >= 50) {
+    return {
+      type: "score",
+      subject: `Your BQI score is ${bqiScore} — keep building`,
+      details: { score, bqiScore, archetype, totalScoutLocked },
+      previewText: `You have a BQI of ${bqiScore} and are classified as ${archetype}.`,
+    };
+  }
+
+  return {
+    type: "general",
+    subject: `Your BuilderScout weekly summary`,
+    details: { score, bqiScore, archetype, totalScoutLocked },
+    previewText: `Score: ${score} · BQI: ${bqiScore} · ${totalScoutLocked.toLocaleString()} SCOUT locked`,
+  };
+}
+
 export async function runDigestJob(): Promise<{ sent: number; skipped: number }> {
   log("Running daily digest job...");
   const cutoff = new Date(Date.now() - DIGEST_QUIET_DAYS * 24 * 60 * 60 * 1000);
+  const todayMidnightUtc = new Date(Date.UTC(
+    new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()
+  ));
 
   const eligible = await db
     .select({
@@ -111,44 +241,62 @@ export async function runDigestJob(): Promise<{ sent: number; skipped: number }>
       score: builders.score,
       bqiScore: builders.bqiScore,
       archetype: builders.archetype,
-      totalScoutLocked: sql<number>`coalesce((select total_scout_locked from builder_market_stats where builder_id = ${builders.id} limit 1), 0)::int`,
+      userId: users.id,
+      email: users.email,
+      unsubToken: builders.emailUnsubToken,
     })
     .from(builders)
     .innerJoin(users, eq(users.builderId, builders.id))
-    .where(and(eq(users.emailVerified, true), eq(builders.emailNotificationsEnabled, true)))
-    .orderBy(desc(builders.score));
+    .where(and(eq(users.emailVerified, true), eq(builders.emailNotificationsEnabled, true)));
 
   let sent = 0;
   let skipped = 0;
 
   for (const row of eligible) {
     try {
+      // Skip if already received any email today
+      const [todayRow] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(builderEmailLog)
+        .where(and(eq(builderEmailLog.builderId, row.builderId), gte(builderEmailLog.sentAt, todayMidnightUtc)));
+      if ((todayRow?.count ?? 0) > 0) { skipped++; continue; }
+
+      // Skip if received any email within quiet period
       const lastSent = await getLastSentAt(row.builderId);
       if (lastSent && lastSent > cutoff) { skipped++; continue; }
-      const allowed = await checkDailyLimit(row.builderId);
-      if (!allowed) { skipped++; continue; }
 
-      const [userRow] = await db.select({ email: users.email, unsubToken: builders.emailUnsubToken })
-        .from(users)
-        .innerJoin(builders, eq(users.builderId, builders.id))
-        .where(eq(builders.id, row.builderId));
-      if (!userRow?.email) { skipped++; continue; }
+      // Get market stats for locked amount
+      const [marketRow] = await db
+        .select({ totalScoutLocked: builderMarketStats.totalScoutLocked })
+        .from(builderMarketStats)
+        .where(eq(builderMarketStats.builderId, row.builderId));
+      const totalScoutLocked = marketRow?.totalScoutLocked ?? 0;
 
-      let unsubToken = userRow.unsubToken;
+      // Ensure unsubscribe token exists
+      let unsubToken = row.unsubToken;
       if (!unsubToken) {
         unsubToken = crypto.randomBytes(24).toString("hex");
         await db.update(builders).set({ emailUnsubToken: unsubToken }).where(eq(builders.id, row.builderId));
       }
 
-      const subject = `Your BuilderScout weekly summary`;
+      const signal = await pickDigestSignal(
+        row.builderId,
+        row.score ?? 0,
+        row.bqiScore ?? 0,
+        row.archetype ?? "Emerging",
+        totalScoutLocked,
+      );
+
       const stats = {
         score: row.score ?? 0,
         bqiScore: row.bqiScore ?? 0,
         archetype: row.archetype ?? "Emerging",
-        totalScoutLocked: row.totalScoutLocked ?? 0,
+        totalScoutLocked,
+        rank: signal.type === "rank" ? (signal.details.rank as number) : undefined,
       };
-      await sendBuilderDigest(userRow.email, row.displayName, stats, unsubUrl(unsubToken));
-      await logEmail(row.builderId, "digest", subject, `Score: ${stats.score} · BQI: ${stats.bqiScore} · ${stats.totalScoutLocked} SCOUT locked`);
+
+      await sendBuilderDigest(row.email, row.displayName, stats, unsubUrl(unsubToken), signal);
+      await logEmail(row.builderId, row.userId, "digest", signal.subject, signal.previewText);
       sent++;
     } catch (err) {
       log(`Digest error for builder ${row.builderId}: ${err instanceof Error ? err.message : String(err)}`);
@@ -156,9 +304,13 @@ export async function runDigestJob(): Promise<{ sent: number; skipped: number }>
     }
   }
 
+  // Persist run record
+  await db.insert(notifDigestRuns).values({ sent, skipped });
   log(`Digest complete — sent: ${sent}, skipped: ${skipped}`);
   return { sent, skipped };
 }
+
+// --- Scheduler ---
 
 let schedulerStarted = false;
 
@@ -166,7 +318,7 @@ export function startNotificationsScheduler(): void {
   if (schedulerStarted) return;
   schedulerStarted = true;
 
-  const digestHourUtc = parseInt(process.env.NOTIF_DIGEST_HOUR_UTC ?? "9");
+  const digestHourUtc = parseInt(process.env.NOTIF_DIGEST_HOUR_UTC ?? "9", 10);
 
   function scheduleNext(): void {
     const now = new Date();

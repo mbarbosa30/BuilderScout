@@ -3816,9 +3816,14 @@ export async function registerRoutes(
       console.log(`[lock-route] userId=${userId}, builderId=${parsed.data.builderId}, amount=${parsed.data.amount}`);
       const result = await talentMarket.lockScout(userId, parsed.data.builderId, parsed.data.amount);
       res.json(result);
-      import("./services/builder-notifications").then(m =>
-        m.sendLockAlert(parsed.data.builderId, parsed.data.amount)
-      ).catch(() => {});
+      import("./services/builder-notifications").then(async m => {
+        await m.sendLockAlert(parsed.data.builderId, parsed.data.amount).catch(() => {});
+        const feeAmount = Math.round(parsed.data.amount * 0.01 * 100) / 100;
+        await m.sendFeeAlert(parsed.data.builderId, feeAmount).catch(() => {});
+        if (result?.totalScoutLocked > 0 && result?.prevTotalScoutLocked === 0) {
+          await m.sendMilestoneAlert(parsed.data.builderId, "First SCOUT conviction received!").catch(() => {});
+        }
+      }).catch(() => {});
     } catch (err: unknown) {
       res.status(400).json({ error: (err instanceof Error ? err.message : "Failed to lock SCOUT") });
     }
@@ -4716,6 +4721,18 @@ export async function registerRoutes(
       const { runDigestJob } = await import("./services/builder-notifications");
       const result = await runDigestJob();
       res.json(result);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  app.get("/api/admin/notifications/runs", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const { notifDigestRuns: runsTable } = await import("@shared/schema");
+      const limit = Math.min(parseInt(req.query.limit as string) || 30, 100);
+      const rows = await db.select().from(runsTable).orderBy(desc(runsTable.ranAt)).limit(limit);
+      res.json(rows);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       res.status(500).json({ error: msg });
