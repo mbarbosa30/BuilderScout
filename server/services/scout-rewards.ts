@@ -117,6 +117,7 @@ async function fetchEligibleBuilders(): Promise<EligibleBuilder[]> {
   return rows
     .filter((r): r is EligibleBuilder =>
       r.mainWallet !== null &&
+      /^0x[a-fA-F0-9]{40}$/.test(r.mainWallet) &&
       r.bqiScore !== null &&
       r.bqiScore > SCOUT_REWARDS_DUST_THRESHOLD,
     );
