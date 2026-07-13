@@ -243,9 +243,9 @@ function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Rec
     p(pop.fcCasts, g("farcasterCasts")) * 0.15 +
     p(pop.ghFollowers, g("githubFollowers")) * 0.10 +
     p(pop.twFollowers, g("twitterFollowers")) * 0.10 +
-    p(pop.twLikeVelocity, deriveTwitterLikeVelocity(b)) * 0.15 +
-    p(pop.twEngagementRate, deriveTwitterEngagementRate(b)) * 0.10 +
-    p(pop.twTweetsPerWeek, deriveTwitterTweetsPerWeek(b)) * 0.05 +
+    p(pop.twLikeVelocity, deriveTwitterLikeVelocity(builder)) * 0.15 +
+    p(pop.twEngagementRate, deriveTwitterEngagementRate(builder)) * 0.10 +
+    p(pop.twTweetsPerWeek, deriveTwitterTweetsPerWeek(builder)) * 0.05 +
     twitterRecency * 0.10
   );
 

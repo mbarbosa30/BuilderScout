@@ -5,7 +5,7 @@ import { log } from "../index";
 import { createHash } from "crypto";
 import type { Builder, InsertBuilderSnapshot } from "@shared/schema";
 import { builderMarketStats } from "@shared/schema";
-import { buildPopulationArrays } from "./scoring";
+import { buildPopulationArrays, deriveTwitterLikeVelocity, deriveTwitterEngagementRate, deriveTwitterTweetsPerWeek } from "./scoring";
 import { getUserWithEngagement } from "./twitter";
 import { reEnrichUnknownTokens } from "./bankr";
 import { scheduleDriver, runWithTracking, markDisabled } from "./system-health";
@@ -394,8 +394,23 @@ async function refreshTractionBatch(allBuilders: Builder[], force = false): Prom
           const serialLauncherCount = distinctTokens.size;
           const rawDomainTag = (result.domainCredentials as Record<string, unknown>).githubDomainTag as string | null ?? null;
           const finalDomainTag = rawDomainTag ?? (serialLauncherCount >= 2 ? "Serial Launcher" : null);
+          // Write-through: materialize derived twitter keys from legacy raw fields (no extra API call).
+          // Builders with twitterAvgLikes but no twitterLikeVelocity get the computed proxy
+          // written to credentials so future reads via getCredNumZero work correctly.
+          const derivedTwitterPatch: Record<string, unknown> = {};
+          const creds = builder.credentials as Record<string, unknown> | null;
+          if (creds?.twitterLikeVelocity == null) {
+            const v = deriveTwitterLikeVelocity(builder); if (v > 0) derivedTwitterPatch.twitterLikeVelocity = v;
+          }
+          if (creds?.twitterEngagementRate == null) {
+            const v = deriveTwitterEngagementRate(builder); if (v > 0) derivedTwitterPatch.twitterEngagementRate = v;
+          }
+          if (creds?.twitterTweetsPerWeek == null) {
+            const v = deriveTwitterTweetsPerWeek(builder); if (v > 0) derivedTwitterPatch.twitterTweetsPerWeek = v;
+          }
           await storage.patchBuilderCredentials(builder.id, {
             ...result.domainCredentials,
+            ...derivedTwitterPatch,
             githubDomainTag: finalDomainTag,
             serialLauncherCount,
           } as any);
@@ -831,8 +846,21 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
           const serialLauncherCount = distinctTokens.size;
           const rawDomainTag = (result.domainCredentials as Record<string, unknown>).githubDomainTag as string | null ?? null;
           const finalDomainTag = rawDomainTag ?? (serialLauncherCount >= 2 ? "Serial Launcher" : null);
+          // Write-through: materialize derived twitter keys from legacy raw fields (no extra API call).
+          const derivedTwitterPatch2: Record<string, unknown> = {};
+          const creds2 = builder.credentials as Record<string, unknown> | null;
+          if (creds2?.twitterLikeVelocity == null) {
+            const v = deriveTwitterLikeVelocity(builder); if (v > 0) derivedTwitterPatch2.twitterLikeVelocity = v;
+          }
+          if (creds2?.twitterEngagementRate == null) {
+            const v = deriveTwitterEngagementRate(builder); if (v > 0) derivedTwitterPatch2.twitterEngagementRate = v;
+          }
+          if (creds2?.twitterTweetsPerWeek == null) {
+            const v = deriveTwitterTweetsPerWeek(builder); if (v > 0) derivedTwitterPatch2.twitterTweetsPerWeek = v;
+          }
           await storage.patchBuilderCredentials(builder.id, {
             ...result.domainCredentials,
+            ...derivedTwitterPatch2,
             githubDomainTag: finalDomainTag,
             serialLauncherCount,
           } as any);
