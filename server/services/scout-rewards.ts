@@ -107,7 +107,6 @@ async function fetchEligibleBuilders(): Promise<EligibleBuilder[]> {
     .from(builders)
     .where(
       and(
-        eq(builders.walletVerified, true),
         isNotNull(builders.mainWallet),
         isNotNull(builders.bqiScore),
         gt(builders.bqiScore, SCOUT_REWARDS_DUST_THRESHOLD),
