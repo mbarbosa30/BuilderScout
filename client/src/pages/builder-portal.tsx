@@ -566,6 +566,77 @@ function MiniSparkline({ data, color }: { data: number[]; color: string }) {
   );
 }
 
+function DailyRewardsSection() {
+  type RewardEntry = {
+    id: number;
+    runDate: string;
+    bqiScore: number;
+    scoutAmount: number;
+    txHash: string | null;
+    status: string;
+    error: string | null;
+    processedAt: string | null;
+  };
+
+  const { data: history = [], isLoading } = useQuery<RewardEntry[]>({
+    queryKey: ["/api/builder/rewards/history"],
+    queryFn: () => apiRequest("GET", "/api/builder/rewards/history").then(r => r.json()),
+    retry: false,
+  });
+
+  if (isLoading) return null;
+  if (history.length === 0) return null;
+
+  const totalSent = history.filter(h => h.status === "sent").reduce((s, h) => s + h.scoutAmount, 0);
+  const statusColor = (s: string) =>
+    s === "sent" ? "text-emerald-500"
+    : s === "failed" ? "text-red-400"
+    : "text-muted-foreground";
+
+  return (
+    <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-daily-rewards">
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
+          <Award className="h-4 w-4" /> Daily Rewards
+        </h2>
+        <span className="font-mono text-[10px] text-emerald-500/80" data-testid="text-rewards-total">
+          {Math.round(totalSent).toLocaleString()} SCOUT earned
+        </span>
+      </div>
+      <div className="space-y-1.5">
+        {history.slice(0, 7).map(entry => (
+          <div key={entry.id} className="flex items-center justify-between gap-3 text-xs" data-testid={`row-reward-${entry.id}`}>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-mono text-[10px] text-muted-foreground shrink-0">{entry.runDate}</span>
+              <span className="font-mono text-[10px] text-muted-foreground/50 shrink-0">BQI {entry.bqiScore}</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className={`font-mono text-[11px] font-medium ${statusColor(entry.status)}`}>
+                {entry.status === "sent" ? `+${entry.scoutAmount.toFixed(1)}` : entry.status}
+                {entry.status === "sent" && <span className="text-muted-foreground ml-1">SCOUT</span>}
+              </span>
+              {entry.txHash && (
+                <a
+                  href={`https://basescan.org/tx/${entry.txHash}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-muted-foreground/40 hover:text-primary transition-colors"
+                  data-testid={`link-reward-tx-${entry.id}`}
+                >
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+            </div>
+          </div>
+        ))}
+        {history.length > 7 && (
+          <p className="font-mono text-[10px] text-muted-foreground/40 pt-1">+{history.length - 7} more entries</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function PipelineIndicator({ status }: { status: PipelineStatus }) {
   const steps = [
     { key: "joined", label: "Joined" },
@@ -2010,6 +2081,8 @@ export default function BuilderPortal() {
                       </div>
                     )}
                   </section>
+
+                  <DailyRewardsSection />
 
                   <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-profile">
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">

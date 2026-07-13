@@ -569,6 +569,26 @@ export async function registerRoutes(
     });
   });
 
+  app.get("/api/builder/rewards/history", isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const [user] = await db.select().from(users).where(eq(users.id, userId));
+      if (!user || !user.walletAddress) return res.status(404).json({ error: "Builder not found" });
+      const walletLower = user.walletAddress.toLowerCase();
+      const [builder] = await db
+        .select({ id: buildersTable.id })
+        .from(buildersTable)
+        .where(sql`lower(${buildersTable.mainWallet}) = ${walletLower}`);
+      if (!builder) return res.json([]);
+      const { listBuilderRewardHistory } = await import("./services/scout-rewards");
+      const history = await listBuilderRewardHistory(builder.id, 30);
+      res.json(history);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
   app.put("/api/config", isAuthenticated, isAdmin, async (req, res) => {
     const parsed = configUpdateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });

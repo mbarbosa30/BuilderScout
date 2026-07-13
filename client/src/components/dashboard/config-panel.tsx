@@ -120,6 +120,7 @@ export function ConfigPanel({ configData, updateConfig, isAdmin }: ConfigPanelPr
     { id: "pools", label: "Pools" },
   ];
   if (isAdmin) configSections.push({ id: "fees", label: "Fees" });
+  if (isAdmin) configSections.push({ id: "rewards", label: "Rewards" });
   if (isAdmin) configSections.push({ id: "x-refresh", label: "X Refresh" });
   if (isAdmin) configSections.push({ id: "traction-refresh", label: "Traction Refresh" });
   if (isAdmin) configSections.push({ id: "bootstrap", label: "Bootstrap" });
@@ -388,6 +389,8 @@ export function ConfigPanel({ configData, updateConfig, isAdmin }: ConfigPanelPr
         </div>
 
         {isAdmin && <FeeDistributionSection />}
+
+        {isAdmin && <RewardsSection />}
 
         {isAdmin && <XRefreshSection />}
 
@@ -1056,6 +1059,127 @@ function FeeDistributionSection() {
         <p className="text-[11px] text-muted-foreground">
           Recipients & schedule are env-configurable via <span className="font-mono">FEE_RECIPIENT_A</span>, <span className="font-mono">FEE_RECIPIENT_B</span>, <span className="font-mono">FEE_DIST_HOUR_UTC</span>.
         </p>
+      </div>
+    </div>
+  );
+}
+
+function RewardsSection() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  type RewardRun = {
+    id: number;
+    runDate: string;
+    status: string;
+    totalBuilders: number | null;
+    totalScoutAllocated: number | null;
+    totalScoutSent: number | null;
+    cappedAt: number | null;
+    error: string | null;
+    startedAt: string;
+    completedAt: string | null;
+  };
+
+  const { data: runs = [], isLoading } = useQuery<RewardRun[]>({
+    queryKey: ["/api/admin/scout-rewards/runs"],
+    queryFn: () => apiRequest("GET", "/api/admin/scout-rewards/runs?limit=30").then(r => r.json()),
+    refetchInterval: 15000,
+  });
+
+  const runMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/admin/scout-rewards/run");
+      return res.json();
+    },
+    onSuccess: (data: RewardRun) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/scout-rewards/runs"] });
+      toast({ title: "Rewards run completed", description: `Status: ${data.status} — sent ${data.totalScoutSent?.toFixed(1) ?? "0"} SCOUT` });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Run failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const latest = runs[0];
+  const fmt = (n: number | null) => n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 1 });
+  const statusColor = (s: string) =>
+    s === "completed" ? "bg-emerald-400"
+    : s === "failed" ? "bg-red-400"
+    : s === "running" ? "bg-amber-400"
+    : "bg-muted-foreground/30";
+
+  return (
+    <div id="config-rewards" className="border-t border-foreground/10 py-6 scroll-mt-20">
+      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Daily SCOUT Rewards — Score-Based Builder Distribution</p>
+      <div className="space-y-4">
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Each day at {10}:00 UTC, builders with a verified wallet and BQI score above the dust threshold receive SCOUT proportional to their score. Total emissions are capped at {(10000).toLocaleString()} SCOUT/day. Use "Run now" to trigger manually.
+        </p>
+        <p className="text-[11px] text-muted-foreground">
+          Schedule & cap: <span className="font-mono">SCOUT_REWARDS_HOUR_UTC</span> (default 10), <span className="font-mono">SCOUT_REWARDS_DAILY_CAP</span> (default 10,000), <span className="font-mono">SCOUT_REWARDS_DUST_THRESHOLD</span> (default 10).
+        </p>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => runMutation.mutate()}
+            disabled={runMutation.isPending}
+            className="px-4 py-2 border border-emerald-400/40 text-emerald-400 hover:bg-emerald-400/5 font-mono text-[11px] uppercase tracking-[0.1em] transition-colors disabled:opacity-50"
+            data-testid="button-rewards-run"
+          >
+            {runMutation.isPending ? (
+              <span className="flex items-center gap-2"><Loader2 className="h-3 w-3 animate-spin" /> Running...</span>
+            ) : "Run Now"}
+          </button>
+          {latest && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <div className={`h-2 w-2 ${statusColor(latest.status)}`} />
+              <span className="font-mono text-[11px]">Last: {latest.runDate} — {latest.status}</span>
+              {latest.totalScoutSent != null && (
+                <span className="font-mono text-[11px] text-emerald-500/80">{fmt(latest.totalScoutSent)} SCOUT sent</span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="border border-foreground/10">
+          <div className="grid grid-cols-12 gap-2 px-3 py-2 border-b border-foreground/10 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+            <div className="col-span-2">Date</div>
+            <div className="col-span-2">Status</div>
+            <div className="col-span-1 text-right">Builders</div>
+            <div className="col-span-2 text-right">Allocated</div>
+            <div className="col-span-2 text-right">Sent</div>
+            <div className="col-span-2 text-right">Cap</div>
+            <div className="col-span-1">Duration</div>
+          </div>
+          {isLoading ? (
+            <div className="px-3 py-4 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin inline mr-2" />Loading...</div>
+          ) : runs.length === 0 ? (
+            <div className="px-3 py-4 text-xs text-muted-foreground">No runs yet.</div>
+          ) : (
+            runs.map(r => {
+              const durationMs = r.completedAt ? new Date(r.completedAt).getTime() - new Date(r.startedAt).getTime() : null;
+              const durationStr = durationMs == null ? "—" : durationMs < 60000 ? `${Math.round(durationMs / 1000)}s` : `${Math.round(durationMs / 60000)}m`;
+              return (
+                <div key={r.id} className="grid grid-cols-12 gap-2 px-3 py-2 border-b border-foreground/5 last:border-b-0 text-xs items-center" data-testid={`row-rewards-run-${r.id}`}>
+                  <div className="col-span-2 font-mono text-[11px]">{r.runDate}</div>
+                  <div className="col-span-2 flex items-center gap-2">
+                    <div className={`h-1.5 w-1.5 ${statusColor(r.status)}`} />
+                    <span className="font-mono text-[10px]">{r.status}</span>
+                  </div>
+                  <div className="col-span-1 text-right font-mono text-[11px]">{r.totalBuilders ?? "—"}</div>
+                  <div className="col-span-2 text-right font-mono text-[11px]">{fmt(r.totalScoutAllocated)}</div>
+                  <div className="col-span-2 text-right font-mono text-[11px] text-emerald-500/80">{fmt(r.totalScoutSent)}</div>
+                  <div className="col-span-2 text-right font-mono text-[11px] text-amber-400/80">{r.cappedAt != null ? fmt(r.cappedAt) : "none"}</div>
+                  <div className="col-span-1 font-mono text-[11px] text-muted-foreground">{durationStr}</div>
+                  {r.error && (
+                    <div className="col-span-12 text-[10px] text-red-400/80 font-mono pl-1 pt-1">⚠ {r.error}</div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
     </div>
   );
