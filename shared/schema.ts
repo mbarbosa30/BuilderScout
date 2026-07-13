@@ -707,7 +707,7 @@ export const scoutDailyRewardEntries = pgTable("scout_daily_reward_entries", {
   rewardId: integer("reward_id").notNull().references(() => scoutDailyRewards.id, { onDelete: "cascade" }),
   builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
   walletAddress: text("wallet_address").notNull(),
-  bqiScore: integer("bqi_score").notNull(),
+  bqiScore: real("bqi_score").notNull(),
   scoutAmount: real("scout_amount").notNull(),
   txHash: text("tx_hash"),
   status: text("status").notNull().default("pending"),

@@ -182,29 +182,40 @@ export async function runScoutRewards(opts: { manual?: boolean } = {}): Promise<
       cappedAt: cappedAt ?? undefined,
     });
 
-    // Load already-processed entries for this run (resume safety)
-    // Only skip builders whose entry is already "sent" — retry failed/pending ones
+    // Load already-processed entries for this run (resume safety).
+    // "sent" entries are final — skip them.
+    // "broadcasting" entries were already submitted to the chain before a potential
+    //   crash; skipping them prevents double-sends. They need manual admin review.
+    // "failed"/"pending" entries are safe to retry.
     const existingEntries = await db
       .select()
       .from(scoutDailyRewardEntries)
       .where(eq(scoutDailyRewardEntries.rewardId, run.id));
 
-    const sentBuilderIds = new Set(
-      existingEntries.filter(e => e.status === "sent").map(e => e.builderId),
+    const skipBuilderIds = new Set(
+      existingEntries
+        .filter(e => e.status === "sent" || e.status === "broadcasting")
+        .map(e => e.builderId),
     );
     const retryEntryMap = new Map(
       existingEntries
-        .filter(e => e.status !== "sent")
+        .filter(e => e.status !== "sent" && e.status !== "broadcasting")
         .map(e => [e.builderId, e.id]),
     );
+
+    // Warn about any stuck "broadcasting" entries from a previous crash
+    const broadcastingEntries = existingEntries.filter(e => e.status === "broadcasting");
+    if (broadcastingEntries.length > 0) {
+      log(`scout-rewards: WARNING — ${broadcastingEntries.length} entries in "broadcasting" state from a prior crash; skipping to prevent double-send. Manual review required.`, "rewards");
+    }
 
     let totalSent = existingEntries
       .filter(e => e.status === "sent")
       .reduce((s, e) => s + e.scoutAmount, 0);
 
     for (const builder of eligible) {
-      // Skip builders already successfully paid
-      if (sentBuilderIds.has(builder.id)) continue;
+      // Skip builders already paid or whose tx was broadcast before a crash
+      if (skipBuilderIds.has(builder.id)) continue;
 
       const amount = Math.round(builder.bqiScore * scaleFactor * 1000) / 1000;
       if (amount <= 0) continue;
@@ -244,7 +255,16 @@ export async function runScoutRewards(opts: { manual?: boolean } = {}): Promise<
 
       try {
         log(`scout-rewards: sending ${amount} SCOUT → ${builder.mainWallet} (${builder.displayName})`, "rewards");
+
+        // Mark "broadcasting" BEFORE the onchain call so a crash after tx submission
+        // but before DB update does not cause a double-send on resume.
+        await db
+          .update(scoutDailyRewardEntries)
+          .set({ status: "broadcasting" })
+          .where(eq(scoutDailyRewardEntries.id, entryId));
+
         const txHash = await sendScoutTokens(builder.mainWallet, amount);
+
         await db
           .update(scoutDailyRewardEntries)
           .set({ status: "sent", txHash, processedAt: new Date() })
