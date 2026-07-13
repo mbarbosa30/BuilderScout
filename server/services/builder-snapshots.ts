@@ -349,11 +349,13 @@ async function refreshTractionBatch(allBuilders: Builder[], force = false): Prom
     const builder = batch[i];
     try {
       const prevAnalyzedAt = (builder.traction as any)?.analyzedAt ? new Date((builder.traction as any).analyzedAt) : undefined;
+      const prevSocialBuzz = (builder.traction as any)?.socialBuzz ?? null;
       // Daily auto batch: GitHub only — X is never called automatically to prevent runaway spend.
-      // Manual force refresh passes skipSocialBuzz=false and calls X.
       const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle, { sinceDate: prevAnalyzedAt, skipSocialBuzz: true });
-      await storage.updateBuilderTraction(builder.id, result);
-      builder.traction = result as any;
+      // updateBuilderTraction does a full replace — preserve existing X data so a skipped X call doesn't null it out.
+      const resultToSave = (result.socialBuzz === null && prevSocialBuzz) ? { ...result, socialBuzz: prevSocialBuzz } : result;
+      await storage.updateBuilderTraction(builder.id, resultToSave);
+      builder.traction = resultToSave as any;
 
       // Persist domain credentials derived from traction analysis
       if (result.domainCredentials) {
@@ -720,8 +722,9 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
   const processBuilder = async (builder: typeof prioritized[number]) => {
     try {
       const prevAnalyzedAt = (builder.traction as any)?.analyzedAt ? new Date((builder.traction as any).analyzedAt) : undefined;
-      // Skip X if builder already has social buzz data — never overwrite paid X data.
-      const hasSocialBuzz = !!(builder.traction as any)?.socialBuzz;
+      // Skip X if builder already has social buzz data — never call the X API again for paid data.
+      const prevSocialBuzz = (builder.traction as any)?.socialBuzz ?? null;
+      const hasSocialBuzz = !!prevSocialBuzz;
       const timeoutPromise = new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error(`Traction fetch timed out after ${BUILDER_TIMEOUT_MS / 1000}s`)), BUILDER_TIMEOUT_MS)
       );
@@ -729,8 +732,10 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
         analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle, { sinceDate: prevAnalyzedAt, skipSocialBuzz: hasSocialBuzz }),
         timeoutPromise,
       ]);
-      await storage.updateBuilderTraction(builder.id, result);
-      builder.traction = result as any;
+      // updateBuilderTraction does a full replace — preserve existing X data so a skipped X call doesn't null it out.
+      const resultToSave = (result.socialBuzz === null && prevSocialBuzz) ? { ...result, socialBuzz: prevSocialBuzz } : result;
+      await storage.updateBuilderTraction(builder.id, resultToSave);
+      builder.traction = resultToSave as any;
 
       if (result.domainCredentials) {
         try {
