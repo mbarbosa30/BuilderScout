@@ -55,6 +55,7 @@ interface LeaderboardEntry {
     mainRole: string | null;
     builderCode: string | null;
     domainTag: string | null;
+    archetype: string | null;
   };
   priceChange24h: number;
   sparkline7d: number[];
@@ -1373,7 +1374,7 @@ export default function TalentMarketPage() {
 
   const SortHeader = ({ field, label, className = "" }: { field: typeof sortField; label: string; className?: string }) => (
     <th
-      className={`py-2 px-2 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/30 font-medium cursor-pointer hover:text-muted-foreground transition-colors select-none ${className}`}
+      className={`py-2 px-2 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium cursor-pointer hover:text-muted-foreground transition-colors select-none ${className}`}
       onClick={() => handleSort(field)}
       data-testid={`sort-${field}`}
     >
@@ -1703,16 +1704,16 @@ export default function TalentMarketPage() {
               <table className="w-full font-mono text-sm" data-testid="table-market-builders">
                 <thead>
                   <tr className="border-b border-foreground/5">
-                    <th className="text-left py-2 pr-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/30 font-medium w-8">#</th>
-                    <th className="text-left py-2 pr-3 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/30 font-medium min-w-[140px]">Builder</th>
+                    <th className="text-left py-2 pr-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium w-8">#</th>
+                    <th className="text-left py-2 pr-3 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium min-w-[140px]">Builder</th>
                     <SortHeader field="score" label="Score" className="text-right" />
                     <SortHeader field="price" label="Price" className="text-right" />
                     <SortHeader field="change" label="24h" className="text-right hidden sm:table-cell" />
                     <SortHeader field="locked" label="Locked" className="text-right hidden sm:table-cell" />
                     <SortHeader field="volume" label="7d Vol" className="text-right hidden md:table-cell" />
                     <SortHeader field="backers" label="Backers" className="text-right hidden lg:table-cell" />
-                    <th className="py-2 px-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/30 font-medium hidden lg:table-cell">7d</th>
-                    <th className="py-2 pl-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/30 font-medium w-32"></th>
+                    <th className="py-2 px-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium hidden lg:table-cell">7d</th>
+                    <th className="py-2 pl-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium w-32"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1738,7 +1739,20 @@ export default function TalentMarketPage() {
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <p className="text-sm font-medium truncate">{entry.builder.displayName}</p>
-                                {entry.builder.domainTag && (
+                                {entry.builder.archetype && (
+                                  <span
+                                    className="hidden sm:inline-flex items-center gap-1 text-[9px] font-mono font-medium px-1.5 py-0.5 rounded-sm border shrink-0"
+                                    style={{ color: ARCHETYPE_COLORS[entry.builder.archetype] ?? "#94a3b8", borderColor: `${ARCHETYPE_COLORS[entry.builder.archetype] ?? "#94a3b8"}30` }}
+                                    data-testid={`badge-archetype-${entry.builder.id}`}
+                                  >
+                                    <span
+                                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                                      style={{ backgroundColor: ARCHETYPE_COLORS[entry.builder.archetype] ?? "#94a3b8" }}
+                                    />
+                                    {entry.builder.archetype}
+                                  </span>
+                                )}
+                                {entry.builder.domainTag && !entry.builder.archetype && (
                                   <span
                                     className="hidden sm:inline-flex items-center gap-1 text-[9px] font-mono font-medium px-1.5 py-0.5 rounded-sm border border-foreground/8 shrink-0"
                                     style={{ color: ARCHETYPE_COLORS[entry.builder.domainTag] ?? "#94a3b8" }}
@@ -1754,7 +1768,7 @@ export default function TalentMarketPage() {
                               </div>
                               <div className="flex items-center gap-1.5">
                                 {entry.builder.twitterHandle && (
-                                  <span className="text-[10px] text-muted-foreground/40">@{entry.builder.twitterHandle}</span>
+                                  <span className="text-[10px] text-muted-foreground/50">@{entry.builder.twitterHandle}</span>
                                 )}
                                 {entry.talentScore > 0 && (
                                   <span className="text-[9px] px-1 py-0.5 bg-blue-500/10 rounded text-blue-400 font-medium" data-testid={`badge-talent-${entry.builder.id}`}>

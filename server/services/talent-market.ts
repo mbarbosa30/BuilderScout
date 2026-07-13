@@ -701,7 +701,7 @@ export async function getBuilderMarketData(builderId: number): Promise<{
 
 export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Array<{
   stats: BuilderMarketStats;
-  builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null; domainTag: string | null };
+  builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null; domainTag: string | null; archetype: string | null };
   priceChange24h: number;
   sparkline7d: number[];
   scoreHistory7d: number[];
@@ -721,6 +721,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
       mainRole: builders.mainRole,
       builderCode: builders.builderCode,
       credentials: builders.credentials,
+      archetype: builders.archetype,
     })
     .from(builderMarketStats)
     .innerJoin(builders, and(
@@ -838,6 +839,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
         mainRole: row.mainRole,
         builderCode: row.builderCode,
         domainTag,
+        archetype: row.archetype ?? null,
       },
       priceChange24h,
       sparkline7d: sparkline,

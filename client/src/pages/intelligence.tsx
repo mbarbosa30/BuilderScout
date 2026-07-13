@@ -278,37 +278,6 @@ export default function IntelligencePage() {
 
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-16">
 
-          {/* ── Model Stack ────────────────────────────────── */}
-          <section data-testid="section-model-stack">
-            <SectionHeader
-              label="Scoring Architecture"
-              title="The 4-Layer Scoring Model"
-              sub="Each layer feeds the next. Raw credentials flow up through quality, trajectory, and conviction."
-            />
-            <div className="space-y-2">
-              {MODEL_STACK.map((layer, i) => (
-                <div key={i} className={`${CHART_BG} p-4 flex flex-col sm:flex-row sm:items-start gap-4`} data-testid={`card-layer-${i + 1}`}>
-                  <div className="shrink-0 sm:w-48">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 border rounded-sm" style={{ borderColor: `${layer.color}40`, color: layer.color, backgroundColor: `${layer.color}10` }}>{layer.layer}</span>
-                    </div>
-                    <p className="font-mono text-xs font-semibold leading-tight mt-1">{layer.label}</p>
-                    <p className="text-[10px] font-mono text-muted-foreground mt-0.5">Score: {layer.score}</p>
-                  </div>
-                  <div className="flex-1 space-y-2">
-                    <p className="text-xs text-muted-foreground leading-relaxed">{layer.desc}</p>
-                    <WeightBar segments={layer.segments} />
-                  </div>
-                  {i < MODEL_STACK.length - 1 && (
-                    <div className="sm:hidden flex justify-center text-muted-foreground/40">
-                      <ChevronRight className="h-4 w-4 rotate-90" />
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-
           {/* ── Population Overview ─────────────────────────── */}
           <section data-testid="section-population">
             <SectionHeader
@@ -405,6 +374,37 @@ export default function IntelligencePage() {
               </div>
             </section>
           )}
+
+          {/* ── Model Stack ────────────────────────────────── */}
+          <section data-testid="section-model-stack">
+            <SectionHeader
+              label="Scoring Architecture"
+              title="The 4-Layer Scoring Model"
+              sub="Each layer feeds the next. Raw credentials flow up through quality, trajectory, and conviction."
+            />
+            <div className="space-y-2">
+              {MODEL_STACK.map((layer, i) => (
+                <div key={i} className={`${CHART_BG} p-4 flex flex-col sm:flex-row sm:items-start gap-4`} data-testid={`card-layer-${i + 1}`}>
+                  <div className="shrink-0 sm:w-48">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 border rounded-sm" style={{ borderColor: `${layer.color}40`, color: layer.color, backgroundColor: `${layer.color}10` }}>{layer.layer}</span>
+                    </div>
+                    <p className="font-mono text-xs font-semibold leading-tight mt-1">{layer.label}</p>
+                    <p className="text-[10px] font-mono text-muted-foreground mt-0.5">Score: {layer.score}</p>
+                  </div>
+                  <div className="flex-1 space-y-2">
+                    <p className="text-xs text-muted-foreground leading-relaxed">{layer.desc}</p>
+                    <WeightBar segments={layer.segments} />
+                  </div>
+                  {i < MODEL_STACK.length - 1 && (
+                    <div className="sm:hidden flex justify-center text-muted-foreground/40">
+                      <ChevronRight className="h-4 w-4 rotate-90" />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
 
           {/* ── BQI × Radar Scatter ─────────────────────────── */}
           {scatterData && scatterData.scatter.length > 0 && (

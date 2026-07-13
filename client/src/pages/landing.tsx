@@ -307,6 +307,16 @@ export default function Landing() {
     refetchInterval: 120000,
   });
 
+  const { data: archetypeData } = useQuery<{ archetypeDistribution: Array<{ name: string; count: number; percent: number; color: string }> }>({
+    queryKey: ["/api/public/analytics-intelligence", "archetypes-landing"],
+    queryFn: async () => {
+      const res = await fetch("/api/public/analytics-intelligence");
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+
   const { data: topBuilders = [], isError: topBuildersError } = useQuery<LeaderboardEntry[]>({
     queryKey: ["/api/market/leaderboard", "landing"],
     queryFn: async () => {
@@ -654,25 +664,33 @@ export default function Landing() {
 
               {/* Archetype pills */}
               <div className="flex flex-col justify-center" data-testid="section-archetypes">
-                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-3">Builder Archetypes</p>
-                <p className="text-sm text-muted-foreground mb-5">Every builder is classified into an archetype based on their signal profile.</p>
+                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-1">Builder Archetypes</p>
+                <p className="text-xs text-muted-foreground/60 mb-4">Every builder is classified based on their signal profile.</p>
                 <div className="space-y-2">
                   {[
-                    { name: "Code-First", desc: "Deep technical output, active GitHub, crypto repo commits" },
                     { name: "Onchain Native", desc: "Contracts deployed, Base ecosystem activity, on-chain volume" },
                     { name: "Social Builder", desc: "High engagement rate, growing Twitter velocity, Farcaster presence" },
-                    { name: "Full Stack", desc: "Balanced across all dimensions — code, onchain, and social" },
-                    { name: "Consistent Shipper", desc: "Strong 30-day contribution velocity, steady cadence" },
                     { name: "Emerging", desc: "Early-stage — signals accumulating, high upside potential" },
-                  ].map(a => (
-                    <div key={a.name} className="flex items-start gap-3" data-testid={`pill-archetype-${a.name.toLowerCase().replace(/\s+/g, "-")}`}>
-                      <span className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5" style={{ backgroundColor: ARCHETYPE_COLORS[a.name] ?? "#94a3b8" }} />
-                      <div className="min-w-0">
-                        <span className="font-mono text-[11px] font-semibold text-foreground/90">{a.name}</span>
-                        <p className="text-[11px] text-muted-foreground/70 leading-snug">{a.desc}</p>
+                    { name: "Code-First", desc: "Deep technical output, active GitHub, crypto repo commits" },
+                    { name: "Full Stack", desc: "Balanced across all dimensions — code, onchain, and social" },
+                    { name: "Open Source Maintainer", desc: "Sustained open source output, high repo stars and forks" },
+                  ].map(a => {
+                    const liveCount = archetypeData?.archetypeDistribution?.find(d => d.name === a.name)?.count;
+                    return (
+                      <div key={a.name} className="flex items-start gap-3" data-testid={`pill-archetype-${a.name.toLowerCase().replace(/\s+/g, "-")}`}>
+                        <span className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5" style={{ backgroundColor: ARCHETYPE_COLORS[a.name] ?? "#94a3b8" }} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline gap-2">
+                            <span className="font-mono text-[11px] font-semibold text-foreground/90">{a.name}</span>
+                            {liveCount != null && (
+                              <span className="font-mono text-[10px] text-muted-foreground/50">{liveCount} builders</span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground/70 leading-snug">{a.desc}</p>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>
