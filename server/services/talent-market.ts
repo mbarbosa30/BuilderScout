@@ -1817,6 +1817,18 @@ export async function verifyPendingDeposits(): Promise<{
   return { checked: pendingRows.length, credited, failed, stillPending };
 }
 
+// Module-level nonce cache for the pool wallet.
+// All three callers (scout-rewards, fee-distribution, withdrawal-worker) share
+// one process, so a shared counter prevents nonce races when they overlap.
+// The counter is initialised lazily from the chain ("pending" block to account
+// for in-flight txs), then incremented locally for each send.
+// Any failure invalidates the cache so the next call re-fetches from the chain.
+let _poolWalletNonce: number | null = null;
+
+export function invalidatePoolNonce(): void {
+  _poolWalletNonce = null;
+}
+
 export async function sendScoutTokens(toAddress: string, amount: number): Promise<string> {
   const privateKey = process.env.POOL_WALLET_PRIVATE_KEY;
   if (!privateKey) throw new Error("POOL_WALLET_PRIVATE_KEY not configured");
@@ -1835,6 +1847,11 @@ export async function sendScoutTokens(toAddress: string, amount: number): Promis
   const client = createWalletClient({ account, chain: base, transport });
   const pub = createPublicClient({ chain: base, transport });
 
+  if (_poolWalletNonce === null) {
+    _poolWalletNonce = await pub.getTransactionCount({ address: account.address, blockTag: "pending" });
+  }
+  const nonce = _poolWalletNonce++;
+
   const transferData = encodeFunctionData({
     abi: [{
       name: "transfer",
@@ -1849,10 +1866,17 @@ export async function sendScoutTokens(toAddress: string, amount: number): Promis
     args: [toAddress as `0x${string}`, parseUnits(String(amount), 18)],
   });
 
-  const txHash = await client.sendTransaction({
-    to: SCOUT_TOKEN_ADDRESS as `0x${string}`,
-    data: transferData,
-  });
+  let txHash: `0x${string}`;
+  try {
+    txHash = await client.sendTransaction({
+      to: SCOUT_TOKEN_ADDRESS as `0x${string}`,
+      data: transferData,
+      nonce,
+    });
+  } catch (err) {
+    invalidatePoolNonce();
+    throw err;
+  }
 
   // Wait for receipt and verify onchain success (status === "success" / 0x1).
   // A reverted tx (status 0x0) must be treated as a failed send so callers

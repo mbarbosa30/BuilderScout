@@ -366,6 +366,19 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/admin/scout-rewards/entries/:id/reset-broadcasting", isAuthenticated, isAdmin, async (req, res) => {
+    const entryId = parseInt(req.params.id, 10);
+    if (!Number.isFinite(entryId)) return res.status(400).json({ error: "Invalid entry id" });
+    try {
+      const { resetBroadcastingEntry } = await import("./services/scout-rewards");
+      const entry = await resetBroadcastingEntry(entryId);
+      res.json(entry);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
   app.get("/api/admin/system-health", isAuthenticated, isAdmin, async (_req, res) => {
     try {
       const { getHealth } = await import("./services/system-health");

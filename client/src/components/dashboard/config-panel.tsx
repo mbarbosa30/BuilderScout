@@ -1124,6 +1124,20 @@ function RewardsSection() {
     },
   });
 
+  const resetBroadcastingMutation = useMutation({
+    mutationFn: async (entryId: number) => {
+      const res = await apiRequest("POST", `/api/admin/scout-rewards/entries/${entryId}/reset-broadcasting`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/scout-rewards/runs", expandedRunId, "entries"] });
+      toast({ title: "Entry reset", description: "Broadcasting entry set to failed — it will retry on next run." });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Reset failed", description: err.message, variant: "destructive" });
+    },
+  });
+
   const latest = runs[0];
   const fmt = (n: number | null) => n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 1 });
   const statusColor = (s: string) =>
@@ -1231,7 +1245,7 @@ function RewardsSection() {
                               <div className="col-span-1 text-right">{Math.round(e.bqiScore)}</div>
                               <div className="col-span-2 text-right text-emerald-500/80">{e.scoutAmount.toFixed(1)}</div>
                               <div className={`col-span-2 ${entryStatusColor(e.status)}`}>{e.status}</div>
-                              <div className="col-span-3">
+                              <div className="col-span-3 flex items-center gap-1">
                                 {e.txHash ? (
                                   <a
                                     href={`https://basescan.org/tx/${e.txHash}`}
@@ -1246,6 +1260,17 @@ function RewardsSection() {
                                   <span className="text-red-400/70 truncate" title={e.error}>err</span>
                                 ) : (
                                   <span className="text-muted-foreground/30">—</span>
+                                )}
+                                {e.status === "broadcasting" && (
+                                  <button
+                                    onClick={(ev) => { ev.stopPropagation(); resetBroadcastingMutation.mutate(e.id); }}
+                                    disabled={resetBroadcastingMutation.isPending}
+                                    className="ml-1 px-1.5 py-0.5 text-[9px] font-mono border border-amber-400/40 text-amber-400 hover:bg-amber-400/10 transition-colors disabled:opacity-40"
+                                    title="Verify on BaseScan first, then reset to allow retry"
+                                    data-testid={`button-reset-broadcasting-${e.id}`}
+                                  >
+                                    reset
+                                  </button>
                                 )}
                               </div>
                             </div>

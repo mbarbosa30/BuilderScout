@@ -70,6 +70,22 @@ export async function listRunEntries(runId: number): Promise<ScoutDailyRewardEnt
     .orderBy(desc(scoutDailyRewardEntries.scoutAmount));
 }
 
+export async function resetBroadcastingEntry(entryId: number): Promise<ScoutDailyRewardEntry> {
+  const [entry] = await db
+    .select()
+    .from(scoutDailyRewardEntries)
+    .where(eq(scoutDailyRewardEntries.id, entryId));
+  if (!entry) throw new Error(`Entry ${entryId} not found`);
+  if (entry.status !== "broadcasting")
+    throw new Error(`Entry ${entryId} is not in broadcasting state (current status: ${entry.status})`);
+  const [updated] = await db
+    .update(scoutDailyRewardEntries)
+    .set({ status: "failed", error: "Manually reset from broadcasting by admin" })
+    .where(eq(scoutDailyRewardEntries.id, entryId))
+    .returning();
+  return updated;
+}
+
 export async function listBuilderRewardHistory(builderId: number, limit = 30) {
   return db
     .select({
