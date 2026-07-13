@@ -317,6 +317,16 @@ export default function Landing() {
     staleTime: 10 * 60 * 1000,
   });
 
+  const { data: calibrationWeights } = useQuery<{ bqiWeights: Record<string, number>; runAt: string | null; isDefault: boolean }>({
+    queryKey: ["/api/public/calibration-weights"],
+    queryFn: async () => {
+      const res = await fetch("/api/public/calibration-weights");
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    staleTime: 60 * 60 * 1000,
+  });
+
   const { data: topBuilders = [], isError: topBuildersError } = useQuery<LeaderboardEntry[]>({
     queryKey: ["/api/market/leaderboard", "landing"],
     queryFn: async () => {
@@ -581,58 +591,74 @@ export default function Landing() {
             </div>
 
             {/* BQI dimension grid */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-px bg-foreground/5 border border-foreground/5 mb-10" data-testid="grid-bqi-dimensions">
-              {[
+            {(() => {
+              const w = calibrationWeights?.bqiWeights;
+              const dims = [
                 {
                   name: "Code Output",
-                  weight: "30%",
+                  calibKey: "code",
+                  weight: w?.code != null ? `${Math.round(w.code * 100)}%` : "30%",
+                  rawWeight: w?.code ?? 0.301,
                   icon: <Code2 className="h-4 w-4 text-blue-400" />,
                   color: "text-blue-400",
                   signals: ["GitHub commits", "Crypto repo work", "30d contribution velocity"],
                 },
                 {
                   name: "Ecosystem",
-                  weight: "28%",
+                  calibKey: "ecosystem",
+                  weight: w?.ecosystem != null ? `${Math.round(w.ecosystem * 100)}%` : "28%",
+                  rawWeight: w?.ecosystem ?? 0.281,
                   icon: <Globe className="h-4 w-4 text-teal-400" />,
                   color: "text-teal-400",
                   signals: ["Builder rewards", "Protocol integrations", "Ecosystem contributions"],
                 },
                 {
                   name: "Social Reach",
-                  weight: "19%",
+                  calibKey: "social",
+                  weight: w?.social != null ? `${Math.round(w.social * 100)}%` : "19%",
+                  rawWeight: w?.social ?? 0.190,
                   icon: <Share2 className="h-4 w-4 text-amber-400" />,
                   color: "text-amber-400",
                   signals: ["Twitter followers", "Like velocity", "Farcaster activity"],
                 },
                 {
                   name: "Onchain Activity",
-                  weight: "16%",
+                  calibKey: "onchain",
+                  weight: w?.onchain != null ? `${Math.round(w.onchain * 100)}%` : "16%",
+                  rawWeight: w?.onchain ?? 0.155,
                   icon: <Layers className="h-4 w-4 text-violet-400" />,
                   color: "text-violet-400",
                   signals: ["Contracts deployed", "Base deployments", "Contract transaction volume"],
                 },
                 {
                   name: "Verification",
-                  weight: "7%",
+                  calibKey: "verification",
+                  weight: w?.verification != null ? `${Math.round(w.verification * 100)}%` : "7%",
+                  rawWeight: w?.verification ?? 0.074,
                   icon: <ShieldCheck className="h-4 w-4 text-emerald-400" />,
                   color: "text-emerald-400",
                   signals: ["Coinbase verified", "World ID", "Talent Passport"],
                 },
-              ].map((dim) => (
-                <div key={dim.name} className="bg-background p-4 sm:p-5 flex flex-col gap-2.5" data-testid={`card-dimension-${dim.name.toLowerCase().replace(/\s+/g, "-")}`}>
-                  <div className="flex items-center justify-between">
-                    {dim.icon}
-                    <span className={`font-mono text-[10px] font-bold ${dim.color} border border-current/20 px-1.5 py-0.5 rounded`}>{dim.weight}</span>
-                  </div>
-                  <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground/90">{dim.name}</p>
-                  <ul className="space-y-1">
-                    {dim.signals.map(s => (
-                      <li key={s} className="text-[10px] text-muted-foreground/70 leading-snug">· {s}</li>
-                    ))}
-                  </ul>
+              ].sort((a, b) => b.rawWeight - a.rawWeight);
+              return (
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-px bg-foreground/5 border border-foreground/5 mb-10" data-testid="grid-bqi-dimensions">
+                  {dims.map((dim) => (
+                    <div key={dim.name} className="bg-background p-4 sm:p-5 flex flex-col gap-2.5" data-testid={`card-dimension-${dim.calibKey}`}>
+                      <div className="flex items-center justify-between">
+                        {dim.icon}
+                        <span className={`font-mono text-[10px] font-bold ${dim.color} border border-current/20 px-1.5 py-0.5 rounded`}>{dim.weight}</span>
+                      </div>
+                      <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-foreground/90">{dim.name}</p>
+                      <ul className="space-y-1">
+                        {dim.signals.map(s => (
+                          <li key={s} className="text-[10px] text-muted-foreground/70 leading-snug">· {s}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              );
+            })()}
 
             {/* Radar chart + Archetypes side by side */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">

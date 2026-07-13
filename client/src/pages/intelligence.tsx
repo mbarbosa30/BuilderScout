@@ -186,6 +186,23 @@ function MiniBar({ value, color, label }: { value: number; color: string; label:
   );
 }
 
+interface CalibrationWeights {
+  bqiWeights: Record<string, number>;
+  radarWeights: Record<string, number>;
+  runAt: string | null;
+  populationSize: number | null;
+  notes: string | null;
+  isDefault: boolean;
+}
+
+const DIM_META: Record<string, { label: string; color: string }> = {
+  code:         { label: "Code",         color: "#3b82f6" },
+  ecosystem:    { label: "Ecosystem",    color: "#14b8a6" },
+  social:       { label: "Social",       color: "#f59e0b" },
+  onchain:      { label: "Onchain",      color: "#8b5cf6" },
+  verification: { label: "Verify",       color: "#10b981" },
+};
+
 export default function IntelligencePage() {
   usePageMeta({
     title: "Builder Intelligence — BuilderScout",
@@ -195,6 +212,11 @@ export default function IntelligencePage() {
   const { data: intelligence } = useQuery<AnalyticsData>({
     queryKey: ["/api/public/analytics-intelligence"],
     staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: calibration } = useQuery<CalibrationWeights>({
+    queryKey: ["/api/public/calibration-weights"],
+    staleTime: 60 * 60 * 1000,
   });
 
   const { data: radarData } = useQuery<{ risingStars: RadarStar[] }>({
@@ -211,6 +233,26 @@ export default function IntelligencePage() {
     queryKey: ["/api/public/intelligence-models"],
     staleTime: 15 * 60 * 1000,
   });
+
+  // Build live BQI weight segments sorted by weight desc from calibration API
+  const liveBqiSegments = useMemo(() => {
+    const weights = calibration?.bqiWeights ?? MODEL_STACK[0].segments.reduce((acc, s) => ({ ...acc, [s.label.toLowerCase()]: s.weight }), {} as Record<string, number>);
+    return Object.entries(weights)
+      .sort(([, a], [, b]) => b - a)
+      .map(([key, weight]) => {
+        const meta = DIM_META[key] ?? { label: key, color: "#94a3b8" };
+        return { label: meta.label, weight, color: meta.color };
+      });
+  }, [calibration]);
+
+  const calibrationAge = useMemo(() => {
+    if (!calibration?.runAt) return null;
+    const ms = Date.now() - new Date(calibration.runAt).getTime();
+    const days = Math.floor(ms / 86400000);
+    if (days === 0) return "today";
+    if (days === 1) return "1 day ago";
+    return `${days} days ago`;
+  }, [calibration]);
 
   const bqiHistogram = useMemo(() => {
     if (!intelligence?.scoreDistribution) return [];
@@ -387,13 +429,21 @@ export default function IntelligencePage() {
                   <div className="shrink-0 sm:w-48">
                     <div className="flex items-center gap-2 mb-0.5">
                       <span className="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 border rounded-sm" style={{ borderColor: `${layer.color}40`, color: layer.color, backgroundColor: `${layer.color}10` }}>{layer.layer}</span>
+                      {i === 0 && calibrationAge && (
+                        <span className="text-[9px] font-mono text-muted-foreground/60 border border-foreground/10 px-1.5 py-0.5 rounded-sm">
+                          calibrated {calibrationAge}
+                        </span>
+                      )}
                     </div>
                     <p className="font-mono text-xs font-semibold leading-tight mt-1">{layer.label}</p>
                     <p className="text-[10px] font-mono text-muted-foreground mt-0.5">Score: {layer.score}</p>
+                    {i === 0 && calibration?.populationSize && (
+                      <p className="text-[9px] font-mono text-muted-foreground/50 mt-0.5">n={calibration.populationSize} builders</p>
+                    )}
                   </div>
                   <div className="flex-1 space-y-2">
                     <p className="text-xs text-muted-foreground leading-relaxed">{layer.desc}</p>
-                    <WeightBar segments={layer.segments} />
+                    <WeightBar segments={i === 0 ? liveBqiSegments : layer.segments} />
                   </div>
                   {i < MODEL_STACK.length - 1 && (
                     <div className="sm:hidden flex justify-center text-muted-foreground/40">

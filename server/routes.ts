@@ -3133,6 +3133,56 @@ export async function registerRoutes(
     }
   });
 
+  // ── Public calibration weights ────────────────────────────────────────────
+  // Returns the latest calibrated BQI/Radar weights so the frontend can always
+  // display the true current weights without manual updates after calibration.
+  let calibrationWeightsCache: { data: unknown; ts: number } | null = null;
+  const CALIB_WEIGHTS_CACHE_TTL = 60 * 60 * 1000; // 1 hour
+
+  const DEFAULT_BQI_WEIGHTS = { code: 0.301, ecosystem: 0.281, social: 0.190, onchain: 0.155, verification: 0.074 };
+  const DEFAULT_RADAR_WEIGHTS = { currentStrength: 0.30, trajectoryMomentum: 0.30, earlySignalScore: 0.25, consistencyScore: 0.15 };
+
+  // Normalize a weight map from the DB (stored as 0-100 percentages) to fractions (0-1).
+  // Falls back to the provided defaults if the map is missing or all-zero.
+  function normalizeWeightMap(raw: unknown, defaults: Record<string, number>): Record<string, number> {
+    if (!raw || typeof raw !== "object") return defaults;
+    const map = raw as Record<string, number>;
+    const sum = Object.values(map).reduce((a, v) => a + (typeof v === "number" ? v : 0), 0);
+    if (sum === 0) return defaults;
+    // If sum > 2 the values are percentages (0-100), divide by sum to normalise to fractions.
+    const divisor = sum > 2 ? sum : 1;
+    const result: Record<string, number> = {};
+    for (const [k, v] of Object.entries(map)) {
+      result[k] = typeof v === "number" ? Math.round((v / divisor) * 1000) / 1000 : 0;
+    }
+    return result;
+  }
+
+  app.get("/api/public/calibration-weights", async (_req, res) => {
+    try {
+      if (calibrationWeightsCache && Date.now() - calibrationWeightsCache.ts < CALIB_WEIGHTS_CACHE_TTL) {
+        return res.json(calibrationWeightsCache.data);
+      }
+      const latest = await storage.getLatestCalibration();
+      const data = {
+        bqiWeights: normalizeWeightMap(latest?.bqiWeights, DEFAULT_BQI_WEIGHTS),
+        radarWeights: normalizeWeightMap(latest?.radarWeights, DEFAULT_RADAR_WEIGHTS),
+        runAt: latest?.runAt ?? null,
+        populationSize: latest?.populationSize ?? null,
+        notes: latest?.notes ?? null,
+        isDefault: !latest,
+      };
+      calibrationWeightsCache = { data, ts: Date.now() };
+      res.json(data);
+    } catch (err) {
+      res.json({
+        bqiWeights: DEFAULT_BQI_WEIGHTS,
+        radarWeights: DEFAULT_RADAR_WEIGHTS,
+        runAt: null, populationSize: null, notes: null, isDefault: true,
+      });
+    }
+  });
+
   let radarCache: { data: TalentRadarAssessment[]; ts: number } | null = null;
   const RADAR_CACHE_TTL = 5 * 60 * 1000;
 
