@@ -9,6 +9,7 @@ import { startBuilderSnapshotService, seedComputedScoresIfNeeded, runBootstrapCy
 import { refreshAllNormalizedScores, startMarketSnapshotService, startDepositVerifier } from "./services/talent-market";
 import { startRevenuePolling } from "./services/inference-tracker";
 import { startFeeDistributionScheduler } from "./services/fee-distribution";
+import { startScoutRewardsScheduler } from "./services/scout-rewards";
 import { startWithdrawalWorker } from "./services/withdrawal-worker";
 import { validateOnchainConfigOrThrow } from "./config/onchain";
 import { installProcessGuards, markDisabled } from "./services/system-health";
@@ -219,6 +220,7 @@ if (process.env.NODE_ENV === "production") {
       startMarketSnapshotService();
       startRevenuePolling();
       startFeeDistributionScheduler();
+      startScoutRewardsScheduler();
       startWithdrawalWorker();
       startDepositVerifier();
       refreshAllNormalizedScores().then(count => {

@@ -681,3 +681,43 @@ export const modelCalibration = pgTable("model_calibration", {
 export const insertModelCalibrationSchema = createInsertSchema(modelCalibration).omit({ id: true, runAt: true });
 export type InsertModelCalibration = z.infer<typeof insertModelCalibrationSchema>;
 export type ModelCalibration = typeof modelCalibration.$inferSelect;
+
+export const scoutDailyRewards = pgTable("scout_daily_rewards", {
+  id: serial("id").primaryKey(),
+  runDate: text("run_date").notNull(),
+  status: text("status").notNull().default("pending"),
+  totalBuilders: integer("total_builders"),
+  totalScoutAllocated: real("total_scout_allocated"),
+  totalScoutSent: real("total_scout_sent"),
+  cappedAt: real("capped_at"),
+  error: text("error"),
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+}, (table) => [
+  uniqueIndex("idx_scout_daily_rewards_date").on(table.runDate),
+  index("idx_scout_daily_rewards_started").on(table.startedAt),
+]);
+
+export const insertScoutDailyRewardSchema = createInsertSchema(scoutDailyRewards).omit({ id: true, startedAt: true, completedAt: true });
+export type InsertScoutDailyReward = z.infer<typeof insertScoutDailyRewardSchema>;
+export type ScoutDailyReward = typeof scoutDailyRewards.$inferSelect;
+
+export const scoutDailyRewardEntries = pgTable("scout_daily_reward_entries", {
+  id: serial("id").primaryKey(),
+  rewardId: integer("reward_id").notNull().references(() => scoutDailyRewards.id, { onDelete: "cascade" }),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
+  walletAddress: text("wallet_address").notNull(),
+  bqiScore: integer("bqi_score").notNull(),
+  scoutAmount: real("scout_amount").notNull(),
+  txHash: text("tx_hash"),
+  status: text("status").notNull().default("pending"),
+  error: text("error"),
+  processedAt: timestamp("processed_at"),
+}, (table) => [
+  index("idx_scout_daily_reward_entries_reward").on(table.rewardId),
+  index("idx_scout_daily_reward_entries_builder").on(table.builderId),
+]);
+
+export const insertScoutDailyRewardEntrySchema = createInsertSchema(scoutDailyRewardEntries).omit({ id: true, processedAt: true });
+export type InsertScoutDailyRewardEntry = z.infer<typeof insertScoutDailyRewardEntrySchema>;
+export type ScoutDailyRewardEntry = typeof scoutDailyRewardEntries.$inferSelect;

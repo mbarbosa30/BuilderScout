@@ -1,0 +1,301 @@
+import { db } from "../db";
+import { scoutDailyRewards, scoutDailyRewardEntries, builders, type ScoutDailyReward } from "@shared/schema";
+import { eq, and, isNotNull, gt, desc } from "drizzle-orm";
+import { log } from "../index";
+import { sendScoutTokens } from "./talent-market";
+import { recordSuccess, recordFailure, markDisabled, scheduleDriver } from "./system-health";
+
+const REWARDS_DRIVER = "scout-rewards";
+
+const SCOUT_REWARDS_HOUR_UTC = (() => {
+  const v = parseInt(process.env.SCOUT_REWARDS_HOUR_UTC || "10", 10);
+  return Number.isFinite(v) ? v : 10;
+})();
+
+const SCOUT_REWARDS_DAILY_CAP = (() => {
+  const v = parseFloat(process.env.SCOUT_REWARDS_DAILY_CAP || "10000");
+  return Number.isFinite(v) && v > 0 ? v : 10000;
+})();
+
+const SCOUT_REWARDS_DUST_THRESHOLD = (() => {
+  const v = parseInt(process.env.SCOUT_REWARDS_DUST_THRESHOLD || "10", 10);
+  return Number.isFinite(v) && v >= 0 ? v : 10;
+})();
+
+let inFlight = false;
+let schedulerStarted = false;
+
+function todayUtcDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+type RunPatch = Partial<Omit<ScoutDailyReward, "id" | "startedAt">>;
+
+async function patch(id: number, data: RunPatch): Promise<ScoutDailyReward> {
+  const [updated] = await db
+    .update(scoutDailyRewards)
+    .set(data)
+    .where(eq(scoutDailyRewards.id, id))
+    .returning();
+  return updated;
+}
+
+export async function getOrCreateTodayRewardRun(): Promise<ScoutDailyReward> {
+  const date = todayUtcDate();
+  const [existing] = await db
+    .select()
+    .from(scoutDailyRewards)
+    .where(eq(scoutDailyRewards.runDate, date));
+  if (existing) return existing;
+  const [created] = await db
+    .insert(scoutDailyRewards)
+    .values({ runDate: date, status: "pending" })
+    .returning();
+  return created;
+}
+
+export async function listScoutRewardRuns(limit = 30): Promise<ScoutDailyReward[]> {
+  return db
+    .select()
+    .from(scoutDailyRewards)
+    .orderBy(desc(scoutDailyRewards.startedAt))
+    .limit(limit);
+}
+
+export async function listBuilderRewardHistory(builderId: number, limit = 30) {
+  return db
+    .select({
+      id: scoutDailyRewardEntries.id,
+      runDate: scoutDailyRewards.runDate,
+      bqiScore: scoutDailyRewardEntries.bqiScore,
+      scoutAmount: scoutDailyRewardEntries.scoutAmount,
+      txHash: scoutDailyRewardEntries.txHash,
+      status: scoutDailyRewardEntries.status,
+      error: scoutDailyRewardEntries.error,
+      processedAt: scoutDailyRewardEntries.processedAt,
+    })
+    .from(scoutDailyRewardEntries)
+    .innerJoin(scoutDailyRewards, eq(scoutDailyRewardEntries.rewardId, scoutDailyRewards.id))
+    .where(eq(scoutDailyRewardEntries.builderId, builderId))
+    .orderBy(desc(scoutDailyRewards.runDate))
+    .limit(limit);
+}
+
+interface EligibleBuilder {
+  id: number;
+  displayName: string;
+  mainWallet: string;
+  bqiScore: number;
+}
+
+async function fetchEligibleBuilders(): Promise<EligibleBuilder[]> {
+  const rows = await db
+    .select({
+      id: builders.id,
+      displayName: builders.displayName,
+      mainWallet: builders.mainWallet,
+      bqiScore: builders.bqiScore,
+    })
+    .from(builders)
+    .where(
+      and(
+        eq(builders.walletVerified, true),
+        isNotNull(builders.mainWallet),
+        isNotNull(builders.bqiScore),
+        gt(builders.bqiScore, SCOUT_REWARDS_DUST_THRESHOLD),
+      ),
+    );
+
+  return rows
+    .filter((r): r is EligibleBuilder =>
+      r.mainWallet !== null &&
+      r.bqiScore !== null &&
+      r.bqiScore > SCOUT_REWARDS_DUST_THRESHOLD,
+    );
+}
+
+export async function runScoutRewards(opts: { manual?: boolean } = {}): Promise<ScoutDailyReward> {
+  if (!process.env.POOL_WALLET_PRIVATE_KEY) {
+    throw new Error("POOL_WALLET_PRIVATE_KEY is not configured");
+  }
+  if (!process.env.ALCHEMY_API_KEY) {
+    throw new Error("ALCHEMY_API_KEY is not configured");
+  }
+  if (inFlight) {
+    throw new Error("A scout rewards run is already in progress");
+  }
+
+  inFlight = true;
+  const runStartedMs = Date.now();
+
+  try {
+    let run = await getOrCreateTodayRewardRun();
+
+    if (run.status === "completed") {
+      log(`scout-rewards: already completed for ${run.runDate}`, "rewards");
+      recordSuccess(REWARDS_DRIVER, Date.now() - runStartedMs);
+      return run;
+    }
+
+    // Resume a failed run — clear error and re-run
+    if (run.status === "failed") {
+      log(`scout-rewards: resuming failed run for ${run.runDate}`, "rewards");
+      run = await patch(run.id, { status: "pending", error: null });
+    }
+
+    run = await patch(run.id, { status: "running" });
+
+    // Fetch eligible builders
+    const eligible = await fetchEligibleBuilders();
+    log(`scout-rewards: found ${eligible.length} eligible builders (manual=${!!opts.manual})`, "rewards");
+
+    if (eligible.length === 0) {
+      const done = await patch(run.id, {
+        status: "completed",
+        totalBuilders: 0,
+        totalScoutAllocated: 0,
+        totalScoutSent: 0,
+        completedAt: new Date(),
+      });
+      recordSuccess(REWARDS_DRIVER, Date.now() - runStartedMs);
+      return done;
+    }
+
+    // Compute amounts — proportional to bqiScore, scaled by cap
+    const totalAllocated = eligible.reduce((s, b) => s + b.bqiScore, 0);
+    const cappedAt = totalAllocated > SCOUT_REWARDS_DAILY_CAP ? SCOUT_REWARDS_DAILY_CAP : null;
+    const scaleFactor = totalAllocated > SCOUT_REWARDS_DAILY_CAP
+      ? SCOUT_REWARDS_DAILY_CAP / totalAllocated
+      : 1;
+
+    run = await patch(run.id, {
+      totalBuilders: eligible.length,
+      totalScoutAllocated: totalAllocated,
+      cappedAt: cappedAt ?? undefined,
+    });
+
+    // Load already-processed entries for this run (resume safety)
+    const existingEntries = await db
+      .select()
+      .from(scoutDailyRewardEntries)
+      .where(eq(scoutDailyRewardEntries.rewardId, run.id));
+    const processedBuilderIds = new Set(existingEntries.map(e => e.builderId));
+
+    let totalSent = existingEntries
+      .filter(e => e.status === "sent")
+      .reduce((s, e) => s + e.scoutAmount, 0);
+
+    for (const builder of eligible) {
+      if (processedBuilderIds.has(builder.id)) continue;
+
+      const amount = Math.round(builder.bqiScore * scaleFactor * 1000) / 1000;
+      if (amount <= 0) continue;
+
+      // Insert pending entry
+      const [entry] = await db
+        .insert(scoutDailyRewardEntries)
+        .values({
+          rewardId: run.id,
+          builderId: builder.id,
+          walletAddress: builder.mainWallet,
+          bqiScore: builder.bqiScore,
+          scoutAmount: amount,
+          status: "pending",
+        })
+        .returning();
+
+      try {
+        log(`scout-rewards: sending ${amount} SCOUT → ${builder.mainWallet} (${builder.displayName})`, "rewards");
+        const txHash = await sendScoutTokens(builder.mainWallet, amount);
+        await db
+          .update(scoutDailyRewardEntries)
+          .set({ status: "sent", txHash, processedAt: new Date() })
+          .where(eq(scoutDailyRewardEntries.id, entry.id));
+        totalSent += amount;
+        log(`scout-rewards: sent ${amount} SCOUT to ${builder.displayName} — ${txHash}`, "rewards");
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : String(err);
+        log(`scout-rewards: failed sending to ${builder.displayName}: ${errMsg}`, "rewards");
+        await db
+          .update(scoutDailyRewardEntries)
+          .set({ status: "failed", error: errMsg.slice(0, 500), processedAt: new Date() })
+          .where(eq(scoutDailyRewardEntries.id, entry.id));
+      }
+    }
+
+    const done = await patch(run.id, {
+      status: "completed",
+      totalScoutSent: Math.round(totalSent * 1000) / 1000,
+      completedAt: new Date(),
+    });
+
+    log(`scout-rewards: completed for ${run.runDate} — sent ${totalSent.toFixed(3)} SCOUT to ${eligible.length} builders`, "rewards");
+    recordSuccess(REWARDS_DRIVER, Date.now() - runStartedMs);
+    return done;
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    log(`scout-rewards: run failed — ${errMsg}`, "rewards");
+    try {
+      const run = await getOrCreateTodayRewardRun();
+      await patch(run.id, { status: "failed", error: errMsg.slice(0, 1000) });
+    } catch {
+      // best-effort
+    }
+    recordFailure(REWARDS_DRIVER, err instanceof Error ? err : new Error(errMsg));
+    throw err;
+  } finally {
+    inFlight = false;
+  }
+}
+
+export function startScoutRewardsScheduler(): void {
+  if (schedulerStarted) return;
+
+  if (!process.env.POOL_WALLET_PRIVATE_KEY) {
+    log("scout-rewards scheduler skipped (POOL_WALLET_PRIVATE_KEY missing)", "rewards");
+    markDisabled(REWARDS_DRIVER, "POOL_WALLET_PRIVATE_KEY missing");
+    return;
+  }
+  if (!process.env.ALCHEMY_API_KEY) {
+    log("scout-rewards scheduler skipped (ALCHEMY_API_KEY missing)", "rewards");
+    markDisabled(REWARDS_DRIVER, "ALCHEMY_API_KEY missing");
+    return;
+  }
+
+  schedulerStarted = true;
+  log(`scout-rewards scheduler armed for ${SCOUT_REWARDS_HOUR_UTC}:00 UTC daily (cap=${SCOUT_REWARDS_DAILY_CAP} SCOUT, dust>${SCOUT_REWARDS_DUST_THRESHOLD})`, "rewards");
+
+  let jitterDate: string | null = null;
+  let jitterMinutes = 0;
+
+  const tick = async (): Promise<void> => {
+    const now = new Date();
+    const utcHour = now.getUTCHours();
+    const utcMin = now.getUTCMinutes();
+    const date = todayUtcDate();
+    if (jitterDate !== date) {
+      jitterDate = date;
+      jitterMinutes = Math.floor(Math.random() * 11) - 5;
+    }
+    const targetMinutes = SCOUT_REWARDS_HOUR_UTC * 60 + jitterMinutes;
+    if (utcHour * 60 + utcMin < targetMinutes) return;
+
+    const [existing] = await db
+      .select()
+      .from(scoutDailyRewards)
+      .where(eq(scoutDailyRewards.runDate, date));
+    if (existing && (existing.status === "completed" || existing.status === "running")) return;
+    if (inFlight) return;
+
+    log(`scout-rewards: triggering scheduled run for ${date}`, "rewards");
+    runScoutRewards({ manual: false }).catch(err => {
+      log(`scout-rewards: scheduled run error — ${err instanceof Error ? err.message : String(err)}`, "rewards");
+    });
+  };
+
+  scheduleDriver(`${REWARDS_DRIVER}-scheduler`, tick, {
+    intervalMs: 10 * 60 * 1000,
+    initialDelayMs: 45_000,
+    logSource: "rewards",
+  });
+}

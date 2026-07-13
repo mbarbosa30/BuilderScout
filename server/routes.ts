@@ -309,6 +309,38 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/admin/scout-rewards/run", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const { runScoutRewards } = await import("./services/scout-rewards");
+      const run = await runScoutRewards({ manual: true });
+      res.json(run);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const isConfigErr =
+        msg.includes("POOL_WALLET_PRIVATE_KEY") ||
+        msg.includes("ALCHEMY_API_KEY") ||
+        msg.includes("already in progress");
+      res.status(isConfigErr ? 409 : 500).json({ error: msg });
+    }
+  });
+
+  const scoutRewardRunsQuerySchema = z.object({
+    limit: z.coerce.number().int().min(1).max(100).default(30),
+  });
+
+  app.get("/api/admin/scout-rewards/runs", isAuthenticated, isAdmin, async (req, res) => {
+    const parsed = scoutRewardRunsQuerySchema.safeParse(req.query);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+    try {
+      const { listScoutRewardRuns } = await import("./services/scout-rewards");
+      const runs = await listScoutRewardRuns(parsed.data.limit);
+      res.json(runs);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
   app.get("/api/admin/system-health", isAuthenticated, isAdmin, async (_req, res) => {
     try {
       const { getHealth } = await import("./services/system-health");
