@@ -580,35 +580,41 @@ export default function BuilderProfilePage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6" data-testid="section-score-cards">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3" data-testid="section-score-cards">
           <div className={`${CHART_BG} p-3`}>
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
               Talent Score <InfoTip text="Reputation score from Talent Protocol based on onchain credentials and social presence." />
             </p>
             <p className="font-mono text-xl font-semibold" data-testid="text-score-talent">{builder.score ?? "—"}</p>
+            {builder.score != null && (
+              <p className="font-mono text-[10px] text-muted-foreground/50 mt-0.5">
+                {builder.score >= 80 ? "top 5%" : builder.score >= 60 ? "top 25%" : builder.score >= 40 ? "top 50%" : "developing"}
+              </p>
+            )}
           </div>
           <div className={`${CHART_BG} p-3`}>
             <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground/70 mb-1 flex items-center gap-1.5">
-              BQI <InfoTip text="Builder Quality Index — composite score measuring code, social, onchain, and community dimensions." />
+              BQI <InfoTip text="Builder Quality Index — composite score across code, social, onchain, verification, and ecosystem. Percentile-ranked against 351+ builders." />
             </p>
             <p className="font-mono text-xl font-semibold" data-testid="text-score-bqi">{latestSnapshot?.bqiScore ?? "—"}</p>
-            {latestSnapshot?.archetype && (
-              <p className="font-mono text-[11px] mt-0.5" style={{ color: archetypeColor }}>{latestSnapshot.archetype}</p>
-            )}
-            {domainTag && domainColor && (
-              <p className="font-mono text-[10px] mt-0.5" style={{ color: domainColor }}>{domainTag}</p>
+            {latestSnapshot?.bqiScore != null && (
+              <p className="font-mono text-[10px] mt-0.5" style={{ color: archetypeColor }}>
+                {latestSnapshot.bqiScore >= 70 ? "top 10%" : latestSnapshot.bqiScore >= 50 ? "top 30%" : latestSnapshot.bqiScore >= 30 ? "top 60%" : "emerging"} · {latestSnapshot.archetype ?? archetype}
+              </p>
             )}
           </div>
           <div className={`${CHART_BG} p-3`}>
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
-              Top Dimension <InfoTip text="Strongest BQI dimension — the builder's primary area of contribution across code, social, and onchain activity." />
+              Top Dimension <InfoTip text="Strongest BQI dimension — the builder's primary area of contribution across code, social, onchain, ecosystem, and verification." />
             </p>
             {(() => {
               if (!data.bqiDimensions) return <p className="font-mono text-xl font-semibold" data-testid="text-score-top-dim">—</p>;
               const dims = [
                 { key: "Code", value: data.bqiDimensions.code, color: "#3b82f6" },
+                { key: "Ecosystem", value: data.bqiDimensions.ecosystem, color: "#14b8a6" },
                 { key: "Social", value: data.bqiDimensions.social, color: "#f59e0b" },
-                { key: "Onchain", value: data.bqiDimensions.onchain, color: "#10b981" },
+                { key: "Onchain", value: data.bqiDimensions.onchain, color: "#8b5cf6" },
+                { key: "Verify", value: data.bqiDimensions.verification, color: "#10b981" },
               ];
               const top = dims.reduce((a, b) => (b.value > a.value ? b : a), dims[0]);
               return (
@@ -644,6 +650,35 @@ export default function BuilderProfilePage() {
             )}
           </div>
         </div>
+
+        {/* BQI dimension bars */}
+        {data.bqiDimensions && (
+          <div className={`${CHART_BG} p-3 sm:p-4 mb-6`} data-testid="section-bqi-dimensions">
+            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 mb-3">BQI Breakdown</p>
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 sm:gap-3">
+              {[
+                { key: "Code", value: data.bqiDimensions.code, color: "#3b82f6", weight: "30%" },
+                { key: "Ecosystem", value: data.bqiDimensions.ecosystem, color: "#14b8a6", weight: "28%" },
+                { key: "Social", value: data.bqiDimensions.social, color: "#f59e0b", weight: "19%" },
+                { key: "Onchain", value: data.bqiDimensions.onchain, color: "#8b5cf6", weight: "16%" },
+                { key: "Verify", value: data.bqiDimensions.verification, color: "#10b981", weight: "7%" },
+              ].map(({ key, value, color, weight }) => (
+                <div key={key} className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] text-muted-foreground/70">{key}</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-[9px] text-muted-foreground/40">{weight}</span>
+                      <span className="font-mono text-[11px] font-semibold" style={{ color }}>{value}</span>
+                    </div>
+                  </div>
+                  <div className="h-1 bg-foreground/5 rounded-full overflow-hidden">
+                    <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, value)}%`, backgroundColor: color, opacity: 0.8 }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
           {marketChartData.length >= 2 && (

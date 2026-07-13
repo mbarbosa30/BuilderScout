@@ -386,7 +386,7 @@ export default function Landing() {
                 <span className="font-medium italic text-foreground/65">with Conviction.</span>
               </h1>
               <p className="text-sm sm:text-lg text-muted-foreground max-w-2xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
-                Lock $SCOUT on builders you believe in. When they improve, your share of the pool grows when your builder outperforms.
+                The first DeFi primitive to back builders with data. Lock $SCOUT on builders you believe in — when they improve, your position grows. Powered by a 4-layer intelligence engine scoring 351+ builders daily across code, onchain, and social signals.
               </p>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-4 mb-10 sm:mb-14">
                 <button onClick={() => scrollTo("auth")} className="px-5 py-2.5 border border-emerald-500/50 text-emerald-400 hover:bg-emerald-500/8 transition-colors font-mono text-sm uppercase tracking-[0.1em] w-full sm:w-auto" data-testid="button-hero-cta">
@@ -414,7 +414,7 @@ export default function Landing() {
                 </div>
                 <span className="text-foreground/15 hidden sm:inline self-center">|</span>
                 <div className="sm:px-8" data-testid="stat-active-builders">
-                  <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground/80 mb-1">Active Builders</p>
+                  <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground/80 mb-1">In Market</p>
                   <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalBuilders ?? "—"}</span>
                 </div>
                 <span className="text-foreground/15 hidden sm:inline self-center">|</span>
@@ -591,32 +591,32 @@ export default function Landing() {
                   signals: ["GitHub commits", "Crypto repo work", "30d contribution velocity"],
                 },
                 {
+                  name: "Ecosystem",
+                  weight: "28%",
+                  icon: <Globe className="h-4 w-4 text-teal-400" />,
+                  color: "text-teal-400",
+                  signals: ["Builder rewards", "Protocol integrations", "Ecosystem contributions"],
+                },
+                {
                   name: "Social Reach",
-                  weight: "25%",
+                  weight: "19%",
                   icon: <Share2 className="h-4 w-4 text-amber-400" />,
                   color: "text-amber-400",
                   signals: ["Twitter followers", "Like velocity", "Farcaster activity"],
                 },
                 {
                   name: "Onchain Activity",
-                  weight: "30%",
+                  weight: "16%",
                   icon: <Layers className="h-4 w-4 text-violet-400" />,
                   color: "text-violet-400",
                   signals: ["Contracts deployed", "Base deployments", "Contract transaction volume"],
                 },
                 {
                   name: "Verification",
-                  weight: "5%",
+                  weight: "7%",
                   icon: <ShieldCheck className="h-4 w-4 text-emerald-400" />,
                   color: "text-emerald-400",
                   signals: ["Coinbase verified", "World ID", "Talent Passport"],
-                },
-                {
-                  name: "Ecosystem",
-                  weight: "10%",
-                  icon: <Globe className="h-4 w-4 text-teal-400" />,
-                  color: "text-teal-400",
-                  signals: ["Builder rewards", "Protocol integrations", "Ecosystem contributions"],
                 },
               ].map((dim) => (
                 <div key={dim.name} className="bg-background p-4 sm:p-5 flex flex-col gap-2.5" data-testid={`card-dimension-${dim.name.toLowerCase().replace(/\s+/g, "-")}`}>

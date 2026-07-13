@@ -68,14 +68,14 @@ function WeightBar({ segments }: { segments: { label: string; weight: number; co
 const MODEL_STACK = [
   {
     layer: "Layer 1", label: "BQI — Builder Quality Index", score: "0–100",
-    desc: "Snapshot of a builder's current strength across 5 dimensions, percentile-ranked against the full population.",
+    desc: "Snapshot of a builder's current strength across 5 dimensions, percentile-ranked against the full population. Weights are auto-calibrated weekly via Pearson correlation against builder outcomes.",
     color: "#3b82f6",
     segments: [
-      { label: "Code", weight: 0.30, color: "#3b82f6" },
-      { label: "Social", weight: 0.25, color: "#f59e0b" },
-      { label: "Onchain", weight: 0.30, color: "#8b5cf6" },
-      { label: "Verify", weight: 0.05, color: "#10b981" },
-      { label: "Ecosystem", weight: 0.10, color: "#14b8a6" },
+      { label: "Code", weight: 0.301, color: "#3b82f6" },
+      { label: "Ecosystem", weight: 0.281, color: "#14b8a6" },
+      { label: "Social", weight: 0.190, color: "#f59e0b" },
+      { label: "Onchain", weight: 0.155, color: "#8b5cf6" },
+      { label: "Verify", weight: 0.074, color: "#10b981" },
     ],
   },
   {
@@ -261,11 +261,10 @@ export default function IntelligencePage() {
               <p className={`${MONO} text-primary`}>Builder Intelligence</p>
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] mb-3">
-              Multi-Layer ML Scoring
+              Find Builders Before the Market Does
             </h1>
             <p className="text-muted-foreground text-sm max-w-xl mb-8">
-              A 4-layer model tracking builder quality, trajectory, and potential in real time.
-              Current quality meets trajectory signal — find builders before the market does.
+              A 4-layer intelligence engine scoring {intelligence?.totalBuilders?.toLocaleString() ?? "351+"} builders daily across code, onchain, social, and ecosystem signals. Weights auto-calibrate weekly against real builder outcomes — so the model keeps learning as the ecosystem evolves.
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <StatCard label="Builders Tracked" value={intelligence?.totalBuilders?.toLocaleString() ?? "—"} icon={<Users className="h-4 w-4" />} />
