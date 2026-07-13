@@ -231,6 +231,8 @@ export const builders = pgTable("builders", {
   archetype: text("archetype"),
   computedRadarScore: integer("computed_radar_score"),
   scoredAt: timestamp("scored_at"),
+  emailNotificationsEnabled: boolean("email_notifications_enabled").notNull().default(true),
+  emailUnsubToken: text("email_unsub_token"),
   discoveredAt: timestamp("discovered_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => [
@@ -721,3 +723,18 @@ export const scoutDailyRewardEntries = pgTable("scout_daily_reward_entries", {
 export const insertScoutDailyRewardEntrySchema = createInsertSchema(scoutDailyRewardEntries).omit({ id: true, processedAt: true });
 export type InsertScoutDailyRewardEntry = z.infer<typeof insertScoutDailyRewardEntrySchema>;
 export type ScoutDailyRewardEntry = typeof scoutDailyRewardEntries.$inferSelect;
+
+export const builderEmailLog = pgTable("builder_email_log", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
+  type: text("type").notNull(),
+  subject: text("subject").notNull(),
+  previewText: text("preview_text"),
+  sentAt: timestamp("sent_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_builder_email_log_builder_sent").on(table.builderId, table.sentAt),
+]);
+
+export const insertBuilderEmailLogSchema = createInsertSchema(builderEmailLog).omit({ id: true, sentAt: true });
+export type InsertBuilderEmailLog = z.infer<typeof insertBuilderEmailLogSchema>;
+export type BuilderEmailLog = typeof builderEmailLog.$inferSelect;

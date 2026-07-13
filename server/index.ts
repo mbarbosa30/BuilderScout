@@ -221,6 +221,9 @@ if (process.env.NODE_ENV === "production") {
       startRevenuePolling();
       startFeeDistributionScheduler();
       startScoutRewardsScheduler();
+      import("./services/builder-notifications").then(m => m.startNotificationsScheduler()).catch(err => {
+        log(`Failed to start notifications scheduler: ${err instanceof Error ? err.message : String(err)}`, "boot");
+      });
       startWithdrawalWorker();
       startDepositVerifier();
       refreshAllNormalizedScores().then(count => {

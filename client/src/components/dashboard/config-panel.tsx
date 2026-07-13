@@ -121,6 +121,7 @@ export function ConfigPanel({ configData, updateConfig, isAdmin }: ConfigPanelPr
   ];
   if (isAdmin) configSections.push({ id: "fees", label: "Fees" });
   if (isAdmin) configSections.push({ id: "rewards", label: "Rewards" });
+  if (isAdmin) configSections.push({ id: "notifications", label: "Notifications" });
   if (isAdmin) configSections.push({ id: "x-refresh", label: "X Refresh" });
   if (isAdmin) configSections.push({ id: "traction-refresh", label: "Traction Refresh" });
   if (isAdmin) configSections.push({ id: "bootstrap", label: "Bootstrap" });
@@ -391,6 +392,8 @@ export function ConfigPanel({ configData, updateConfig, isAdmin }: ConfigPanelPr
         {isAdmin && <FeeDistributionSection />}
 
         {isAdmin && <RewardsSection />}
+
+        {isAdmin && <NotificationsSection />}
 
         {isAdmin && <XRefreshSection />}
 
@@ -1832,6 +1835,114 @@ function SeedMarketSection() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function NotificationsSection() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: stats, isLoading: statsLoading } = useQuery<Record<string, number>>({
+    queryKey: ["/api/admin/notifications/stats"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/admin/notifications/stats");
+      return res.json();
+    },
+  });
+
+  const { data: log, isLoading: logLoading } = useQuery<Array<{ id: number; displayName: string; type: string; subject: string; sentAt: string }>>({
+    queryKey: ["/api/admin/notifications/log"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", "/api/admin/notifications/log?limit=30");
+      return res.json();
+    },
+  });
+
+  const digestRun = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/admin/notifications/digest-run");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({ title: `Digest sent: ${data.sent} emails, ${data.skipped} skipped` });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/notifications/log"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/notifications/stats"] });
+    },
+    onError: (err: Error) => toast({ title: "Digest failed", description: err.message, variant: "destructive" }),
+  });
+
+  const typeLabel: Record<string, string> = {
+    realtime_lock: "Lock",
+    realtime_score: "Score",
+    realtime_fee: "Fee",
+    digest: "Digest",
+  };
+
+  return (
+    <div id="config-notifications" className="border-t border-foreground/10 py-6 scroll-mt-20">
+      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Email Notifications</p>
+      {statsLoading ? (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading...</div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+          {[
+            { label: "Total Builders", value: stats?.total_builders ?? 0 },
+            { label: "Email Verified", value: stats?.email_verified ?? 0 },
+            { label: "Notif. Enabled", value: stats?.notifications_enabled ?? 0 },
+            { label: "Active (both)", value: stats?.active ?? 0 },
+          ].map((s) => (
+            <div key={s.label} className="border border-foreground/10 p-3">
+              <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground mb-1">{s.label}</p>
+              <p className="font-mono text-xl font-bold">{s.value}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="flex items-center gap-3 mb-5">
+        <div className="border border-foreground/10 p-3 flex-1">
+          <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground mb-1">Last 7 days</p>
+          <p className="font-mono text-xl font-bold">{stats?.last_7d ?? 0} sent</p>
+          <p className="font-mono text-[10px] text-muted-foreground mt-0.5">{stats?.lock_alerts ?? 0} lock · {stats?.score_alerts ?? 0} score · {stats?.digests ?? 0} digest</p>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => digestRun.mutate()}
+          disabled={digestRun.isPending}
+          className="font-mono text-[10px] uppercase tracking-[0.1em] h-9 shrink-0"
+          data-testid="button-run-digest"
+        >
+          {digestRun.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : null}
+          Run Digest Now
+        </Button>
+      </div>
+
+      <div className="border border-foreground/10">
+        <div className="flex items-center justify-between px-3 py-2 border-b border-foreground/10 bg-foreground/[0.02]">
+          <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Recent Emails (last 30)</p>
+          <Button variant="ghost" size="sm" className="h-6 text-[9px] font-mono" onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/admin/notifications/log"] })} data-testid="button-refresh-log">
+            Refresh
+          </Button>
+        </div>
+        {logLoading ? (
+          <div className="p-4 text-center text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin inline mr-2" />Loading...</div>
+        ) : (log ?? []).length === 0 ? (
+          <p className="p-4 text-center text-sm text-muted-foreground">No emails sent yet.</p>
+        ) : (
+          <div className="divide-y divide-foreground/5">
+            {(log ?? []).map((row) => (
+              <div key={row.id} className="flex items-center gap-3 px-3 py-2" data-testid={`row-email-log-${row.id}`}>
+                <span className={`font-mono text-[9px] px-1.5 py-0.5 shrink-0 ${row.type === "digest" ? "bg-blue-500/10 text-blue-400" : row.type === "realtime_lock" ? "bg-emerald-500/10 text-emerald-400" : "bg-yellow-500/10 text-yellow-400"}`}>{typeLabel[row.type] ?? row.type}</span>
+                <span className="text-xs font-medium truncate min-w-0">{row.displayName}</span>
+                <span className="text-[11px] text-muted-foreground truncate flex-1 min-w-0">{row.subject}</span>
+                <span className="font-mono text-[10px] text-muted-foreground shrink-0">{new Date(row.sentAt).toLocaleDateString()}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

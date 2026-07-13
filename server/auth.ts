@@ -51,6 +51,7 @@ const updateSettingsSchema = z.object({
   feedNotifications: z.boolean().optional(),
   displayScore: z.boolean().optional(),
   bankrConfirmed: z.boolean().optional(),
+  emailNotificationsEnabled: z.boolean().optional(),
 });
 import { verifyMessage, createPublicClient, http } from "viem";
 import { base } from "viem/chains";
@@ -1902,7 +1903,7 @@ Keep responses under 300 words. Focus on actionable next steps.`;
       if (!builder) return res.status(404).json({ message: "Builder not found" });
 
       const defaults = { profileVisibility: "public", feedNotifications: true, displayScore: true, bankrConfirmed: false };
-      const settings = { ...defaults, ...(builder.settings as Record<string, any> || {}) };
+      const settings = { ...defaults, ...(builder.settings as Record<string, any> || {}), emailNotificationsEnabled: builder.emailNotificationsEnabled ?? true };
       res.json(settings);
     } catch (error) {
       console.error("Get settings error:", error);
@@ -1924,8 +1925,13 @@ Keep responses under 300 words. Focus on actionable next steps.`;
         return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
       }
 
-      const updated = await storage.patchBuilderSettings(user.builderId, parsed.data);
-      res.json(updated?.settings ?? {});
+      const { emailNotificationsEnabled, ...settingsPatch } = parsed.data;
+      if (emailNotificationsEnabled !== undefined) {
+        await db.update(builders).set({ emailNotificationsEnabled }).where(eq(builders.id, user.builderId));
+      }
+      const updated = await storage.patchBuilderSettings(user.builderId, settingsPatch);
+      const returnSettings = { ...((updated?.settings as Record<string, any>) ?? {}), emailNotificationsEnabled: emailNotificationsEnabled ?? builder.emailNotificationsEnabled ?? true };
+      res.json(returnSettings);
     } catch (error) {
       console.error("Update settings error:", error);
       res.status(500).json({ message: "Failed to update settings" });

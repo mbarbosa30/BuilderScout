@@ -1,7 +1,7 @@
 import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema, builders as buildersTable, marketTransactions, scoutTransactions } from "@shared/schema";
+import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema, builders as buildersTable, builderEmailLog as builderEmailLogTable, marketTransactions, scoutTransactions } from "@shared/schema";
 import { users } from "@shared/models/auth";
 import { z } from "zod";
 import { db } from "./db";
@@ -3816,6 +3816,9 @@ export async function registerRoutes(
       console.log(`[lock-route] userId=${userId}, builderId=${parsed.data.builderId}, amount=${parsed.data.amount}`);
       const result = await talentMarket.lockScout(userId, parsed.data.builderId, parsed.data.amount);
       res.json(result);
+      import("./services/builder-notifications").then(m =>
+        m.sendLockAlert(parsed.data.builderId, parsed.data.amount)
+      ).catch(() => {});
     } catch (err: unknown) {
       res.status(400).json({ error: (err instanceof Error ? err.message : "Failed to lock SCOUT") });
     }
@@ -4630,6 +4633,95 @@ export async function registerRoutes(
     }
   });
 
+  // --- Builder Email Notifications ---
+
+  app.get("/api/builder/notifications/unsubscribe", async (req, res) => {
+    const token = (req.query.token as string) ?? "";
+    if (!token) return res.status(400).send("Missing token");
+    try {
+      const [builder] = await db
+        .select({ id: buildersTable.id, displayName: buildersTable.displayName })
+        .from(buildersTable)
+        .where(eq(buildersTable.emailUnsubToken, token));
+      if (!builder) return res.status(404).send("Invalid unsubscribe link");
+      await db.update(buildersTable).set({ emailNotificationsEnabled: false }).where(eq(buildersTable.id, builder.id));
+      res.setHeader("Content-Type", "text/html");
+      res.send(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Unsubscribed</title></head>
+<body style="font-family:Arial,sans-serif;padding:40px;max-width:480px;margin:0 auto;text-align:center;">
+<h2 style="color:#111;margin-bottom:8px;">Unsubscribed</h2>
+<p style="color:#555;font-size:14px;">You've been unsubscribed from BuilderScout email notifications. You can re-enable them anytime from your portal settings.</p>
+<a href="${process.env.APP_URL ?? "https://builderscout.ai"}/portal" style="display:inline-block;margin-top:24px;padding:10px 20px;background:#111;color:#fff;text-decoration:none;font-size:13px;">Open Portal</a>
+</body></html>`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).send(msg);
+    }
+  });
+
+  app.get("/api/admin/notifications/log", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
+      const rows = await db
+        .select({
+          id: builderEmailLogTable.id,
+          builderId: builderEmailLogTable.builderId,
+          displayName: buildersTable.displayName,
+          type: builderEmailLogTable.type,
+          subject: builderEmailLogTable.subject,
+          previewText: builderEmailLogTable.previewText,
+          sentAt: builderEmailLogTable.sentAt,
+        })
+        .from(builderEmailLogTable)
+        .innerJoin(buildersTable, eq(buildersTable.id, builderEmailLogTable.builderId))
+        .orderBy(desc(builderEmailLogTable.sentAt))
+        .limit(limit);
+      res.json(rows);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  app.get("/api/admin/notifications/stats", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const [totals] = await db.execute(sql`
+        SELECT
+          count(distinct b.id)::int AS total_builders,
+          count(distinct b.id) filter (where b.email_notifications_enabled = true)::int AS notifications_enabled,
+          count(distinct b.id) filter (where u.email_verified = true)::int AS email_verified,
+          count(distinct b.id) filter (where b.email_notifications_enabled = true and u.email_verified = true)::int AS active
+        FROM builders b
+        LEFT JOIN users u ON u.builder_id = b.id
+      `).then((r: any) => (r.rows ?? r) as any[]);
+
+      const [logCounts] = await db.execute(sql`
+        SELECT
+          count(*)::int AS total_sent,
+          count(*) filter (where type = 'realtime_lock')::int AS lock_alerts,
+          count(*) filter (where type = 'realtime_score')::int AS score_alerts,
+          count(*) filter (where type = 'digest')::int AS digests,
+          count(*) filter (where sent_at > now() - interval '7 days')::int AS last_7d
+        FROM builder_email_log
+      `).then((r: any) => (r.rows ?? r) as any[]);
+
+      res.json({ ...totals, ...logCounts });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  app.post("/api/admin/notifications/digest-run", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const { runDigestJob } = await import("./services/builder-notifications");
+      const result = await runDigestJob();
+      res.json(result);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
   return httpServer;
 }
 
@@ -4748,3 +4840,4 @@ async function generateGrokResponse(userText: string): Promise<string> {
 
   return completion.choices[0]?.message?.content || "I couldn't generate a response. Please try again.";
 }
+

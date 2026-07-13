@@ -126,6 +126,13 @@ export async function captureBuilderSnapshot(builder: Builder, allBuilders?: Bui
   };
 
   await storage.createBuilderSnapshot(snapshot);
+
+  if (lastSnapshot && lastSnapshot.bqiScore != null && bqiData.bqi - lastSnapshot.bqiScore >= 5) {
+    import("./builder-notifications").then(m =>
+      m.sendScoreAlert(builder.id, lastSnapshot.bqiScore!, bqiData.bqi)
+    ).catch(() => {});
+  }
+
   return true;
 }
 
