@@ -565,17 +565,17 @@ export default function BuilderProfilePage() {
                     <span className="font-mono text-[10px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500 mt-1 inline-block">High Potential</span>
                   )}
                 </div>
+              ) : builder.rankPosition != null ? (
+                <div data-testid="text-talent-rank">
+                  <p className="font-mono text-3xl font-bold text-emerald-500">#{builder.rankPosition.toLocaleString()}</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/65 uppercase">Builder Rank</p>
+                </div>
               ) : builder.score != null ? (
                 <div data-testid="text-talent-score">
                   <p className="font-mono text-3xl font-bold text-emerald-500">{builder.score}</p>
                   <p className="font-mono text-[10px] text-muted-foreground/65 uppercase">Talent Score</p>
                 </div>
               ) : null}
-              {builder.rankPosition != null && (
-                <p className="font-mono text-xs text-muted-foreground/65 mt-1" data-testid="text-rank">
-                  Rank #{builder.rankPosition}
-                </p>
-              )}
             </div>
           </div>
         </div>
@@ -583,12 +583,14 @@ export default function BuilderProfilePage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3" data-testid="section-score-cards">
           <div className={`${CHART_BG} p-3`}>
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
-              Talent Score <InfoTip text="Reputation score from Talent Protocol based on onchain credentials and social presence." />
+              Builder Rank <InfoTip text="Rank position on Talent Protocol — a global reputation ranking across onchain credentials, GitHub activity, and social presence." />
             </p>
-            <p className="font-mono text-xl font-semibold" data-testid="text-score-talent">{builder.score ?? "—"}</p>
-            {builder.score != null && (
+            <p className="font-mono text-xl font-semibold" data-testid="text-score-talent">
+              {builder.rankPosition != null ? `#${builder.rankPosition.toLocaleString()}` : builder.score ?? "—"}
+            </p>
+            {builder.rankPosition != null && (
               <p className="font-mono text-[10px] text-muted-foreground/50 mt-0.5">
-                {builder.score >= 80 ? "top 5%" : builder.score >= 60 ? "top 25%" : builder.score >= 40 ? "top 50%" : "developing"}
+                {builder.rankPosition <= 100 ? "top 100" : builder.rankPosition <= 1000 ? "top 1K" : builder.rankPosition <= 5000 ? "top 5K" : "ranked"}
               </p>
             )}
           </div>

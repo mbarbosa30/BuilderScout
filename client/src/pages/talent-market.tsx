@@ -56,6 +56,7 @@ interface LeaderboardEntry {
     builderCode: string | null;
     domainTag: string | null;
     archetype: string | null;
+    rankPosition: number | null;
   };
   priceChange24h: number;
   sparkline7d: number[];
@@ -1770,9 +1771,9 @@ export default function TalentMarketPage() {
                                 {entry.builder.twitterHandle && (
                                   <span className="text-[10px] text-muted-foreground/50">@{entry.builder.twitterHandle}</span>
                                 )}
-                                {entry.talentScore > 0 && (
+                                {entry.builder.rankPosition != null && (
                                   <span className="text-[9px] px-1 py-0.5 bg-blue-500/10 rounded text-blue-400 font-medium" data-testid={`badge-talent-${entry.builder.id}`}>
-                                    TP {entry.talentScore}
+                                    #{entry.builder.rankPosition.toLocaleString()}
                                   </span>
                                 )}
                               </div>

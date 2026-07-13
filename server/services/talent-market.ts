@@ -284,7 +284,13 @@ async function computeBuilderIntelligenceScores(
   }
 
   for (const builder of marketBuilderRows) {
-    const talentScore = (builder.score ?? 0) / 100;
+    // Talent Protocol is deprecating their score (points) in favour of rank position.
+    // Convert rank → 0-1 signal: rank 1 = 1.0, rank 10 = 0.75, rank 100 = 0.5, rank 1000 = 0.25.
+    // Falls back to normalised score only when rank is unavailable (legacy data).
+    const rank = builder.rankPosition;
+    const talentSignal = rank != null && rank > 0
+      ? Math.max(0, (100 - Math.log10(rank) * 25)) / 100
+      : (builder.score ?? 0) / 100;
 
     const bqiResult = await computeBqiCalibrated(builder, pop, allBuilderRows);
     const bqiScore = bqiResult.bqi / 100;
@@ -330,7 +336,7 @@ async function computeBuilderIntelligenceScores(
     }
 
     const bis = Math.min(100, Math.max(0, Math.round(
-      (BIS_TALENT_WEIGHT * talentScore +
+      (BIS_TALENT_WEIGHT * talentSignal +
        BIS_BQI_WEIGHT * bqiScore +
        BIS_SNAPSHOT_BQI_WEIGHT * snapshotBqiScore +
        BIS_RADAR_WEIGHT * radarScore +
@@ -701,7 +707,7 @@ export async function getBuilderMarketData(builderId: number): Promise<{
 
 export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Array<{
   stats: BuilderMarketStats;
-  builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null; domainTag: string | null; archetype: string | null };
+  builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null; domainTag: string | null; archetype: string | null; rankPosition: number | null };
   priceChange24h: number;
   sparkline7d: number[];
   scoreHistory7d: number[];
@@ -722,6 +728,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
       builderCode: builders.builderCode,
       credentials: builders.credentials,
       archetype: builders.archetype,
+      rankPosition: builders.rankPosition,
     })
     .from(builderMarketStats)
     .innerJoin(builders, and(
@@ -840,6 +847,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
         builderCode: row.builderCode,
         domainTag,
         archetype: row.archetype ?? null,
+        rankPosition: row.rankPosition ?? null,
       },
       priceChange24h,
       sparkline7d: sparkline,

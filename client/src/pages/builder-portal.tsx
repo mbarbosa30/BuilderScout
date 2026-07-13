@@ -3064,17 +3064,20 @@ export default function BuilderPortal() {
                       <div className="border border-foreground/5 bg-background/50 p-3" data-testid="score-card-talent">
                         <div className="flex items-center gap-2 mb-1">
                           <Star className="h-3.5 w-3.5 text-emerald-500/70" />
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">Talent <InfoTip text="Reputation score from Talent Protocol based on onchain credentials and social presence." /></p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">Builder Rank <InfoTip text="Global rank on Talent Protocol — based on onchain credentials, GitHub activity, and social presence. Lower rank = better." /></p>
                         </div>
                         <div className="flex items-center gap-2">
-                          <p className="font-mono text-lg font-semibold" data-testid="text-talent-score">{profile.score ?? "—"}</p>
-                          {previousSnapshot && profile.score != null && previousSnapshot.score != null && (
-                            <span className={`font-mono text-[10px] font-bold ${profile.score - previousSnapshot.score > 0 ? "text-green-500" : profile.score - previousSnapshot.score < 0 ? "text-red-500" : "text-muted-foreground"}`} data-testid="delta-talent">
-                              {profile.score - previousSnapshot.score > 0 ? "+" : ""}{profile.score - previousSnapshot.score} {profile.score - previousSnapshot.score > 0 ? "↑" : profile.score - previousSnapshot.score < 0 ? "↓" : ""}
+                          <p className="font-mono text-lg font-semibold" data-testid="text-talent-score">
+                            {profile.rankPosition != null ? `#${profile.rankPosition.toLocaleString()}` : profile.score ?? "—"}
+                          </p>
+                          {previousSnapshot && profile.rankPosition != null && previousSnapshot.rankPosition != null && (
+                            <span className={`font-mono text-[10px] font-bold ${previousSnapshot.rankPosition - profile.rankPosition > 0 ? "text-green-500" : previousSnapshot.rankPosition - profile.rankPosition < 0 ? "text-red-500" : "text-muted-foreground"}`} data-testid="delta-talent">
+                              {previousSnapshot.rankPosition - profile.rankPosition > 0 ? "↑" : previousSnapshot.rankPosition - profile.rankPosition < 0 ? "↓" : ""}
+                              {Math.abs(previousSnapshot.rankPosition - profile.rankPosition) > 0 ? ` ${Math.abs(previousSnapshot.rankPosition - profile.rankPosition)}` : ""}
                             </span>
                           )}
                         </div>
-                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">15% weight</p>
+                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">15% of BIS</p>
                       </div>
                       <div className="border border-foreground/5 bg-background/50 p-3" data-testid="score-card-predictive">
                         <div className="flex items-center gap-2 mb-1">

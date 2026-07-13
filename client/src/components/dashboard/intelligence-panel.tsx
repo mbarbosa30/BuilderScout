@@ -1456,17 +1456,18 @@ export function BuilderCodeManageDialog({ builder, open, onOpenChange }: { build
 
           <BuilderTokenManagement builderId={builder.id} builderName={builder.displayName || builder.name || `Builder #${builder.id}`} />
 
-          {builder.score !== null && builder.score !== undefined && (
+          {(builder.rankPosition != null || builder.score != null) && (
             <div className="border-t border-foreground/10 pt-3">
               <div className="flex items-center gap-4">
-                <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Talent Score</p>
-                  <p className="font-mono text-xl font-bold">{builder.score}</p>
-                </div>
-                {builder.rankPosition && (
+                {builder.rankPosition != null ? (
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Rank</p>
-                    <p className="font-mono text-xl font-bold">#{builder.rankPosition}</p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Builder Rank</p>
+                    <p className="font-mono text-xl font-bold">#{builder.rankPosition.toLocaleString()}</p>
+                  </div>
+                ) : (
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Talent Score</p>
+                    <p className="font-mono text-xl font-bold">{builder.score}</p>
                   </div>
                 )}
                 {builder.humanCheckmark && (
