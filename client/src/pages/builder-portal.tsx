@@ -567,6 +567,8 @@ function MiniSparkline({ data, color }: { data: number[]; color: string }) {
 }
 
 function DailyRewardsSection() {
+  const [showAll, setShowAll] = useState(false);
+
   type RewardEntry = {
     id: number;
     runDate: string;
@@ -587,7 +589,10 @@ function DailyRewardsSection() {
   if (isLoading) return null;
   if (history.length === 0) return null;
 
+  const lastPayout = history.find(h => h.status === "sent") ?? null;
   const totalSent = history.filter(h => h.status === "sent").reduce((s, h) => s + h.scoutAmount, 0);
+  const visible = showAll ? history : history.slice(0, 5);
+
   const statusColor = (s: string) =>
     s === "sent" ? "text-emerald-500"
     : s === "failed" ? "text-red-400"
@@ -595,25 +600,46 @@ function DailyRewardsSection() {
 
   return (
     <section className="border border-foreground/5 p-4 sm:p-6" data-testid="section-daily-rewards">
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-between mb-4">
         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
           <Award className="h-4 w-4" /> Daily Rewards
         </h2>
         <span className="font-mono text-[10px] text-emerald-500/80" data-testid="text-rewards-total">
-          {Math.round(totalSent).toLocaleString()} SCOUT earned
+          {Math.round(totalSent).toLocaleString()} SCOUT earned total
         </span>
       </div>
+
+      {lastPayout && (
+        <div className="flex items-center justify-between mb-4 px-3 py-2.5 bg-emerald-500/5 border border-emerald-500/10" data-testid="last-payout-stat">
+          <div>
+            <p className="font-mono text-[10px] text-muted-foreground uppercase tracking-[0.1em]">Last payout</p>
+            <p className="font-mono text-base font-semibold text-emerald-400 mt-0.5">+{lastPayout.scoutAmount.toFixed(1)} SCOUT</p>
+            <p className="font-mono text-[10px] text-muted-foreground mt-0.5">{lastPayout.runDate} · BQI {Math.round(lastPayout.bqiScore)}</p>
+          </div>
+          {lastPayout.txHash && (
+            <a
+              href={`https://basescan.org/tx/${lastPayout.txHash}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground/50 hover:text-primary transition-colors"
+              data-testid="link-last-payout-tx"
+            >
+              View on BaseScan <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
+        </div>
+      )}
+
       <div className="space-y-1.5">
-        {history.slice(0, 7).map(entry => (
-          <div key={entry.id} className="flex items-center justify-between gap-3 text-xs" data-testid={`row-reward-${entry.id}`}>
+        {visible.map(entry => (
+          <div key={entry.id} className="flex items-center justify-between gap-3" data-testid={`row-reward-${entry.id}`}>
             <div className="flex items-center gap-2 min-w-0">
               <span className="font-mono text-[10px] text-muted-foreground shrink-0">{entry.runDate}</span>
-              <span className="font-mono text-[10px] text-muted-foreground/50 shrink-0">BQI {entry.bqiScore}</span>
+              <span className="font-mono text-[10px] text-muted-foreground/50 shrink-0">BQI {Math.round(entry.bqiScore)}</span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <span className={`font-mono text-[11px] font-medium ${statusColor(entry.status)}`}>
-                {entry.status === "sent" ? `+${entry.scoutAmount.toFixed(1)}` : entry.status}
-                {entry.status === "sent" && <span className="text-muted-foreground ml-1">SCOUT</span>}
+                {entry.status === "sent" ? `+${entry.scoutAmount.toFixed(1)} SCOUT` : entry.status}
               </span>
               {entry.txHash && (
                 <a
@@ -629,10 +655,17 @@ function DailyRewardsSection() {
             </div>
           </div>
         ))}
-        {history.length > 7 && (
-          <p className="font-mono text-[10px] text-muted-foreground/40 pt-1">+{history.length - 7} more entries</p>
-        )}
       </div>
+
+      {history.length > 5 && (
+        <button
+          onClick={() => setShowAll(v => !v)}
+          className="mt-3 font-mono text-[10px] text-muted-foreground/50 hover:text-muted-foreground transition-colors"
+          data-testid="button-rewards-show-all"
+        >
+          {showAll ? "Show less" : `Show all ${history.length} entries`}
+        </button>
+      )}
     </section>
   );
 }

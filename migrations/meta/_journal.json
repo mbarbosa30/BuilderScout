@@ -78,6 +78,13 @@
       "when": 1752364800000,
       "tag": "0010_computed_scores",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1752451200000,
+      "tag": "0011_scout_daily_rewards",
+      "breakpoints": true
     }
   ]
 }
