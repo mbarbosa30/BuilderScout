@@ -3388,36 +3388,37 @@ export async function registerRoutes(
         archetype: r.archetype || "Emerging",
       }));
 
-      // Prediction Recall: rolling 90-day recall — among builders flagged high-potential
-      // at each calibration run, what % improved their score by ≥5 pts within the next 90 days?
-      // Requires snapshot data ≥90 days after each calibration run to be meaningful.
+      // Prediction Recall: time-normalized rolling recall with confidence scoring.
+      // Among builders flagged high-potential at each calibration run, what % improved
+      // their BQI score by ≥5 pts in the observation window so far (up to 90 days)?
+      // Confidence = f(timeElapsed, dataCoverage) — reported continuously, not binary.
+      const RECALL_WINDOW_DAYS = 90;
       const recallCycles: Array<{
         runAt: string;
         cohortSize: number;
         withFollowup: number;
         improved: number;
         recallPct: number | null;
+        daysElapsed: number;
+        timeElapsedPct: number;  // 0-100: how far through the 90-day window
+        coverageScore: number;   // 0-100: % of cohort with follow-up data
+        confidencePct: number;   // 0-100: composite of time × coverage
+        isComplete: boolean;     // true once full 90-day window has elapsed
       }> = [];
 
       for (const run of [...calibrationHistory].slice(0, 4)) {
         const runAt = run.runAt;
-        const followupAt = new Date(runAt.getTime() + 90 * 24 * 60 * 60 * 1000);
         const now = new Date();
-        // Skip if 90-day window hasn't elapsed yet — can't compute meaningful recall
-        if (followupAt > now) {
-          recallCycles.push({
-            runAt: runAt.toISOString(),
-            cohortSize: 0,
-            withFollowup: 0,
-            improved: 0,
-            recallPct: null, // Too early — 90-day window not elapsed
-          });
-          continue;
-        }
+        const windowEndAt = new Date(runAt.getTime() + RECALL_WINDOW_DAYS * 86400000);
+        const observationEndAt = now < windowEndAt ? now : windowEndAt;
+        const daysElapsed = Math.round((now.getTime() - runAt.getTime()) / 86400000);
+        const timeElapsedPct = Math.min(100, Math.round((daysElapsed / RECALL_WINDOW_DAYS) * 100));
+        const isComplete = now >= windowEndAt;
 
-        // Cohort: builders whose CURRENT computed_radar_score >= threshold (proxy for
-        // historical high-potential flag, as snapshots don't store computed_radar_score)
-        // AND who have a bqi_score snapshot within ±7 days of the calibration run.
+        // Cohort: builders with current radar score >= threshold AND a baseline
+        // snapshot within ±7 days of the calibration run date.
+        // Follow-up: their BEST snapshot between calibration date and observationEnd —
+        // time-normalized so partial windows still produce a meaningful recall.
         const recallRows = await db.execute(sql`
           WITH cohort AS (
             SELECT DISTINCT ON (bs.builder_id)
@@ -3436,9 +3437,10 @@ export async function registerRoutes(
               bs.bqi_score AS followup_score
             FROM builder_snapshots bs
             JOIN cohort c ON c.builder_id = bs.builder_id
-            WHERE bs.snapshot_at BETWEEN ${new Date(followupAt.getTime() - 7 * 86400000)} AND ${new Date(followupAt.getTime() + 7 * 86400000)}
+            WHERE bs.snapshot_at > ${runAt}
+              AND bs.snapshot_at <= ${observationEndAt}
               AND bs.bqi_score IS NOT NULL
-            ORDER BY bs.builder_id, ABS(EXTRACT(EPOCH FROM (bs.snapshot_at - ${followupAt})))
+            ORDER BY bs.builder_id, bs.snapshot_at DESC
           )
           SELECT
             COUNT(DISTINCT c.builder_id)::int AS cohort_size,
@@ -3455,16 +3457,26 @@ export async function registerRoutes(
         const improved = Number(rRow?.improved) || 0;
         const recallPct = withFollowup > 0 ? Math.round((improved / withFollowup) * 100) : null;
 
+        // Confidence: composite of time-in-window and data coverage.
+        // Both must be high for confidence to be high.
+        const coverageScore = cohortSize > 0 ? Math.round((withFollowup / cohortSize) * 100) : 0;
+        const confidencePct = Math.round((timeElapsedPct / 100) * (coverageScore / 100) * 100);
+
         recallCycles.push({
           runAt: runAt.toISOString(),
           cohortSize,
           withFollowup,
           improved,
           recallPct,
+          daysElapsed,
+          timeElapsedPct,
+          coverageScore,
+          confidencePct,
+          isComplete,
         });
       }
 
-      // Latest non-null recall value for the headline stat
+      // Latest cycle with any followup data for the headline stat
       const latestWithData = recallCycles.find(c => c.recallPct !== null);
       const hasEnoughData = recallCycles.some(c => c.recallPct !== null);
 

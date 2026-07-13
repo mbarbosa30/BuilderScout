@@ -687,7 +687,7 @@ export default function IntelligencePage() {
 
             {/* Prediction Recall + Calibration History */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-              {/* Prediction Recall Stat Card */}
+              {/* Prediction Recall Stat Card — time-normalized with confidence */}
               <div className={`${CHART_BG} p-4 flex flex-col`} data-testid="chart-prediction-recall">
                 <p className={`${MONO} text-muted-foreground mb-1`}>Prediction Recall</p>
                 {modelData?.predictionRecall?.lastUpdatedAt && (
@@ -699,76 +699,107 @@ export default function IntelligencePage() {
                   <div className="flex-1 flex items-center justify-center">
                     <p className="text-xs font-mono text-muted-foreground">Loading…</p>
                   </div>
-                ) : !modelData.predictionRecall.hasEnoughData ? (
-                  (() => {
-                    const cycles = modelData.predictionRecall.cycles;
-                    const oldestRun = cycles.length > 0 ? cycles[cycles.length - 1] : null;
-                    const oldestRunAt = oldestRun ? new Date(oldestRun.runAt) : null;
-                    const followupDate = oldestRunAt ? new Date(oldestRunAt.getTime() + 90 * 86400000) : null;
-                    const elapsedMs = oldestRunAt ? Math.max(0, Date.now() - oldestRunAt.getTime()) : 0;
-                    const pct = Math.min(100, Math.round((elapsedMs / (90 * 86400000)) * 100));
-                    const daysRemaining = followupDate ? Math.max(0, Math.ceil((followupDate.getTime() - Date.now()) / 86400000)) : 90;
-                    return (
-                      <div className="flex-1 flex flex-col justify-center gap-3">
+                ) : (() => {
+                  const pr = modelData.predictionRecall;
+                  const latest = pr.cycles[0];
+                  const noCohort = pr.cycles.every((c: any) => c.cohortSize === 0);
+
+                  const confPct: number = latest?.confidencePct ?? 0;
+                  const confLabel = confPct >= 85 ? "Complete" : confPct >= 60 ? "High" : confPct >= 30 ? "Medium" : confPct >= 10 ? "Low" : "Minimal";
+                  const confColor = confPct >= 85 ? "text-emerald-400" : confPct >= 60 ? "text-blue-400" : confPct >= 30 ? "text-yellow-400" : "text-amber-500";
+                  const confBarColor = confPct >= 85 ? "#10b981" : confPct >= 60 ? "#3b82f6" : confPct >= 30 ? "#eab308" : "#f59e0b";
+
+                  if (noCohort) return (
+                    <div className="flex-1 flex flex-col justify-center gap-2">
+                      <p className="text-[10px] font-mono text-muted-foreground leading-relaxed">
+                        No qualifying cohort yet — no builders with radar score ≥ {pr.threshold} have baseline snapshots near the calibration date.
+                      </p>
+                      <p className="text-[9px] font-mono text-muted-foreground">Run Bootstrap to capture snapshots for current high-potential builders.</p>
+                    </div>
+                  );
+
+                  return (
+                    <div className="flex flex-col gap-3 flex-1">
+                      {/* Headline recall + confidence badge */}
+                      <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-[9px] font-mono text-muted-foreground">Accumulating data</span>
-                            <span className="text-[9px] font-mono text-muted-foreground">{pct}%</span>
-                          </div>
-                          <div className="h-1 rounded-full bg-white/5 overflow-hidden">
-                            <div className="h-full rounded-full bg-blue-500/60 transition-all" style={{ width: `${pct}%` }} />
-                          </div>
-                          <p className="text-[9px] font-mono text-muted-foreground mt-1.5">
-                            {daysRemaining > 0 ? `${daysRemaining} days until first read` : "Ready to compute"}{followupDate ? ` — ${followupDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : ""}
+                          <p className="text-4xl font-mono font-bold tabular-nums leading-none" data-testid="text-recall-pct">
+                            {pr.currentRecallPct !== null ? `${pr.currentRecallPct}%` : "—"}
+                          </p>
+                          <p className="text-[10px] font-mono text-muted-foreground mt-1">
+                            {pr.currentImproved} of {pr.currentCohortSize} improved ≥5 pts
                           </p>
                         </div>
-                        <p className="text-[9px] font-mono text-muted-foreground leading-relaxed">
-                          Tracks builders flagged high-potential (radar ≥ {modelData.predictionRecall.threshold}) at each calibration and checks if they improved BQI by ≥5 pts within 90 days. Requires longitudinal data to be meaningful.
-                        </p>
-                        <p className="text-[9px] font-mono text-muted-foreground">
-                          {cycles.length} calibration cycle{cycles.length !== 1 ? "s" : ""} tracked.
+                        <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border mt-0.5 shrink-0 ${confColor} border-current/30`}>
+                          {confLabel}
+                        </span>
+                      </div>
+
+                      {/* Confidence breakdown */}
+                      <div className="space-y-1.5">
+                        <div>
+                          <div className="flex items-center justify-between mb-0.5">
+                            <span className="text-[8px] font-mono text-muted-foreground">Confidence</span>
+                            <span className="text-[8px] font-mono text-muted-foreground">{confPct}%</span>
+                          </div>
+                          <div className="h-1 rounded-full bg-white/5 overflow-hidden">
+                            <div className="h-full rounded-full transition-all" style={{ width: `${confPct}%`, backgroundColor: confBarColor }} />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1">
+                          <div>
+                            <div className="flex items-center justify-between mb-0.5">
+                              <span className="text-[8px] font-mono text-muted-foreground">Time</span>
+                              <span className="text-[8px] font-mono text-muted-foreground">{latest?.timeElapsedPct ?? 0}%</span>
+                            </div>
+                            <div className="h-0.5 rounded-full bg-white/5 overflow-hidden">
+                              <div className="h-full rounded-full bg-blue-500/50 transition-all" style={{ width: `${latest?.timeElapsedPct ?? 0}%` }} />
+                            </div>
+                          </div>
+                          <div>
+                            <div className="flex items-center justify-between mb-0.5">
+                              <span className="text-[8px] font-mono text-muted-foreground">Coverage</span>
+                              <span className="text-[8px] font-mono text-muted-foreground">{latest?.coverageScore ?? 0}%</span>
+                            </div>
+                            <div className="h-0.5 rounded-full bg-white/5 overflow-hidden">
+                              <div className="h-full rounded-full bg-purple-500/50 transition-all" style={{ width: `${latest?.coverageScore ?? 0}%` }} />
+                            </div>
+                          </div>
+                        </div>
+                        <p className="text-[8px] font-mono text-muted-foreground">
+                          {latest?.daysElapsed ?? 0}d elapsed · {latest?.isComplete ? "window complete" : `${90 - (latest?.daysElapsed ?? 0)}d remaining`} · {latest?.withFollowup ?? 0}/{latest?.cohortSize ?? 0} builders with data
                         </p>
                       </div>
-                    );
-                  })()
-                ) : (
-                  <div className="flex flex-col gap-3 flex-1">
-                    <div>
-                      <p className="text-4xl font-mono font-bold tabular-nums leading-none" data-testid="text-recall-pct">
-                        {modelData.predictionRecall.currentRecallPct}%
-                      </p>
-                      <p className="text-[10px] font-mono text-muted-foreground mt-1">
-                        {modelData.predictionRecall.currentImproved} of {modelData.predictionRecall.currentCohortSize} high-potential
-                        builders improved ≥5 pts within 90 days
-                      </p>
-                      <p className="text-[9px] font-mono text-muted-foreground mt-0.5">
-                        Threshold: radar score ≥ {modelData.predictionRecall.threshold}
-                      </p>
-                    </div>
-                    {/* Sparkline — only non-null values */}
-                    {(() => {
-                      const sparkData = modelData.predictionRecall.cycles
-                        .filter(c => c.recallPct !== null)
-                        .map((c, i) => ({ cycle: `C${i + 1}`, recall: c.recallPct as number }));
-                      if (sparkData.length < 2) return null;
-                      return (
-                        <div className="h-16 mt-auto">
-                          <ResponsiveContainer width="100%" height="100%">
-                            <LineChart data={sparkData} margin={{ top: 4, right: 4, bottom: 4, left: -20 }}>
-                              <YAxis domain={[0, 100]} hide />
-                              <Tooltip
-                                contentStyle={{ fontSize: 10, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }}
-                                formatter={(v: number) => [`${v}%`, "Recall"]}
-                              />
+
+                      {/* Sparkline — cycles with cohort data */}
+                      {(() => {
+                        const sparkData = pr.cycles
+                          .filter((c: any) => c.cohortSize > 0)
+                          .map((c: any, i: number) => ({ cycle: `C${i + 1}`, recall: c.recallPct ?? 0, confidence: c.confidencePct }));
+                        if (sparkData.length < 2) return (
+                          <p className="text-[8px] font-mono text-muted-foreground mt-auto">
+                            {pr.cycles.length} calibration cycle{pr.cycles.length !== 1 ? "s" : ""} · more cycles needed for trend
+                          </p>
+                        );
+                        return (
+                          <div className="h-14 mt-auto">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <LineChart data={sparkData} margin={{ top: 4, right: 4, bottom: 4, left: -20 }}>
+                                <YAxis domain={[0, 100]} hide />
+                                <Tooltip
+                                  contentStyle={{ fontSize: 10, fontFamily: "monospace", backgroundColor: "#0f1117", border: "1px solid rgba(148,163,184,0.15)", color: "#e2e8f0" }}
+                                  labelStyle={{ color: "#e2e8f0" }} itemStyle={{ color: "#94a3b8" }}
+                                  formatter={(v: number, name: string) => [`${v}%`, name === "recall" ? "Recall" : "Confidence"]}
+                                />
                               <Line type="monotone" dataKey="recall" stroke="#10b981" strokeWidth={2} dot={{ r: 3, fill: "#10b981" }} />
                             </LineChart>
                           </ResponsiveContainer>
-                          <p className="text-[8px] font-mono text-muted-foreground text-center">recall over {sparkData.length} calibration cycle{sparkData.length !== 1 ? "s" : ""}</p>
-                        </div>
-                      );
-                    })()}
-                  </div>
-                )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Calibration History — spans 2 cols */}
