@@ -183,33 +183,44 @@ export async function runScoutRewards(opts: { manual?: boolean } = {}): Promise<
     });
 
     // Load already-processed entries for this run (resume safety).
-    // "sent" entries are final — always skip.
-    // "broadcasting" entries were mid-flight before a crash; the tx may or may not
-    //   have landed. We RETRY them (same as failed) and log a warning so admins
-    //   can verify on BaseScan if a double-send occurred.
-    // "failed"/"pending" entries are safe to retry.
+    //
+    // Status lifecycle within a single run:
+    //   pending → broadcasting (written to DB before onchain tx)
+    //           → sent (txHash stored after confirmed) | failed (error stored)
+    //
+    // On resume after a crash:
+    //   • "sent"         — final, always skip (never re-send).
+    //   • "broadcasting" — tx may or may not have landed; do NOT retry without
+    //                      onchain reconciliation (prevents double-sends). Keep
+    //                      skipped; mark run "failed" so admin can verify on
+    //                      BaseScan, then manually reset entry to "failed" to retry.
+    //   • "failed"/"pending" — safe to retry.
     const existingEntries = await db
       .select()
       .from(scoutDailyRewardEntries)
       .where(eq(scoutDailyRewardEntries.rewardId, run.id));
 
-    // Only truly-sent entries are permanently skipped
+    // Skip both confirmed-sent and stuck-broadcasting (crash-recovery safety)
     const skipBuilderIds = new Set(
       existingEntries
-        .filter(e => e.status === "sent")
+        .filter(e => e.status === "sent" || e.status === "broadcasting")
         .map(e => e.builderId),
     );
-    // Everything else (pending, failed, broadcasting) is eligible for retry
+    // Only retry failed/pending entries
     const retryEntryMap = new Map(
       existingEntries
-        .filter(e => e.status !== "sent")
+        .filter(e => e.status === "failed" || e.status === "pending")
         .map(e => [e.builderId, e.id]),
     );
 
-    // Warn about broadcasting entries that may indicate a prior crash mid-send
-    const broadcastingEntries = existingEntries.filter(e => e.status === "broadcasting");
-    if (broadcastingEntries.length > 0) {
-      log(`scout-rewards: WARNING — ${broadcastingEntries.length} entries were "broadcasting" before resume (possible prior crash). Retrying; verify on BaseScan for potential duplicate sends.`, "rewards");
+    const stuckBroadcasting = existingEntries.filter(e => e.status === "broadcasting");
+    if (stuckBroadcasting.length > 0) {
+      log(
+        `scout-rewards: WARNING — ${stuckBroadcasting.length} entries stuck in "broadcasting" (probable prior crash). ` +
+        `Skipping to prevent double-send. Verify tx on BaseScan for wallets: ` +
+        stuckBroadcasting.map(e => e.walletAddress).join(", "),
+        "rewards",
+      );
     }
 
     let totalSent = existingEntries
@@ -217,7 +228,7 @@ export async function runScoutRewards(opts: { manual?: boolean } = {}): Promise<
       .reduce((s, e) => s + e.scoutAmount, 0);
 
     for (const builder of eligible) {
-      // Skip builders already paid or whose tx was broadcast before a crash
+      // Skip builders whose payment is confirmed or whose tx is unreconciled
       if (skipBuilderIds.has(builder.id)) continue;
 
       const amount = Math.round(builder.bqiScore * scaleFactor * 1000) / 1000;
@@ -259,8 +270,10 @@ export async function runScoutRewards(opts: { manual?: boolean } = {}): Promise<
       try {
         log(`scout-rewards: sending ${amount} SCOUT → ${builder.mainWallet} (${builder.displayName})`, "rewards");
 
-        // Mark "broadcasting" BEFORE the onchain call so a crash after tx submission
-        // but before DB update does not cause a double-send on resume.
+        // Write "broadcasting" to DB BEFORE the onchain call.
+        // If the process crashes after the tx lands but before the DB update below,
+        // this row will be left as "broadcasting" and will NOT be retried on resume,
+        // preventing a double-send. Admin must verify BaseScan and reset to "failed".
         await db
           .update(scoutDailyRewardEntries)
           .set({ status: "broadcasting" })
@@ -284,20 +297,25 @@ export async function runScoutRewards(opts: { manual?: boolean } = {}): Promise<
       }
     }
 
-    // Determine final run status: only "completed" when every entry is "sent".
-    // Any "failed", "broadcasting", or "pending" entry means the run is incomplete.
+    // Run is "completed" only when every entry is "sent".
+    // "failed", "broadcasting", or "pending" entries all block completion.
+    // A stuck "broadcasting" entry keeps the run in "failed" state so it is
+    // visible to admins and can be resolved before the next day's run.
     const finalEntries = await db
       .select()
       .from(scoutDailyRewardEntries)
       .where(eq(scoutDailyRewardEntries.rewardId, run.id));
+    const sentCount = finalEntries.filter(e => e.status === "sent").length;
     const incompleteEntries = finalEntries.filter(
-      e => e.status === "failed" || e.status === "broadcasting" || e.status === "pending",
+      e => e.status !== "sent",
     );
-    const finalStatus = incompleteEntries.length > 0 ? "failed" : "completed";
+    const finalStatus = incompleteEntries.length === 0 ? "completed" : "failed";
     const finalError = incompleteEntries.length > 0
-      ? `${incompleteEntries.length} of ${finalEntries.length} entries incomplete (${
-          incompleteEntries.map(e => e.status).join(", ")
-        }) — re-run to retry`
+      ? `${incompleteEntries.length} of ${finalEntries.length} entries not sent ` +
+        `[${[...new Set(incompleteEntries.map(e => e.status))].join(", ")}] — ` +
+        (stuckBroadcasting.length > 0
+          ? "broadcasting entries require admin BaseScan verification before retry"
+          : "re-run to retry failed entries")
       : null;
 
     const done = await patch(run.id, {
@@ -307,7 +325,11 @@ export async function runScoutRewards(opts: { manual?: boolean } = {}): Promise<
       error: finalError ?? undefined,
     });
 
-    log(`scout-rewards: ${finalStatus} for ${run.runDate} — sent ${totalSent.toFixed(3)} SCOUT to ${eligible.length - failedCount}/${eligible.length} builders`, "rewards");
+    log(
+      `scout-rewards: ${finalStatus} for ${run.runDate} — sent ${totalSent.toFixed(3)} SCOUT to ` +
+      `${sentCount}/${finalEntries.length} builders`,
+      "rewards",
+    );
 
     if (finalStatus === "completed") {
       recordSuccess(REWARDS_DRIVER, Date.now() - runStartedMs);
