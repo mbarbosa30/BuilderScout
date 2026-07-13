@@ -3158,19 +3158,45 @@ export async function registerRoutes(
     return result;
   }
 
+  // Parse the maximum absolute BQI correlation from the calibration notes string.
+  // Notes format: "... | BQI correlations — code:0.000, social:0.031, onchain:0.000, ... | ..."
+  function parseMaxBqiCorrelation(notes: string | null | undefined): number {
+    if (!notes) return 0;
+    const section = notes.match(/BQI correlations[^|]*/)?.[0] ?? "";
+    const vals = [...section.matchAll(/([\w]+):([-\d.]+)/g)]
+      .map(m => Math.abs(parseFloat(m[2])))
+      .filter(v => !isNaN(v));
+    return vals.length > 0 ? Math.max(...vals) : 0;
+  }
+
+  // Minimum signal threshold: if the best BQI correlation is below this value the
+  // calibration run had no real predictive signal (flat proxy vector) and we should
+  // display the designed defaults rather than noise-amplified weights.
+  const MIN_CALIBRATION_SIGNAL = 0.05;
+
   app.get("/api/public/calibration-weights", async (_req, res) => {
     try {
       if (calibrationWeightsCache && Date.now() - calibrationWeightsCache.ts < CALIB_WEIGHTS_CACHE_TTL) {
         return res.json(calibrationWeightsCache.data);
       }
       const latest = await storage.getLatestCalibration();
+      const maxCorr = parseMaxBqiCorrelation(latest?.notes);
+      const hasSignal = maxCorr >= MIN_CALIBRATION_SIGNAL;
       const data = {
-        bqiWeights: normalizeWeightMap(latest?.bqiWeights, DEFAULT_BQI_WEIGHTS),
-        radarWeights: normalizeWeightMap(latest?.radarWeights, DEFAULT_RADAR_WEIGHTS),
+        // Only use calibrated weights when there is real predictive signal.
+        // When maxCorr < 0.05 the target proxy was too flat (not enough snapshots)
+        // and the normalisation step amplifies noise into spurious weight shifts.
+        bqiWeights: hasSignal
+          ? normalizeWeightMap(latest?.bqiWeights, DEFAULT_BQI_WEIGHTS)
+          : DEFAULT_BQI_WEIGHTS,
+        radarWeights: hasSignal
+          ? normalizeWeightMap(latest?.radarWeights, DEFAULT_RADAR_WEIGHTS)
+          : DEFAULT_RADAR_WEIGHTS,
         runAt: latest?.runAt ?? null,
         populationSize: latest?.populationSize ?? null,
         notes: latest?.notes ?? null,
-        isDefault: !latest,
+        isDefault: !latest || !hasSignal,
+        signalQuality: maxCorr,  // expose so the UI can show confidence level
       };
       calibrationWeightsCache = { data, ts: Date.now() };
       res.json(data);
@@ -3178,7 +3204,7 @@ export async function registerRoutes(
       res.json({
         bqiWeights: DEFAULT_BQI_WEIGHTS,
         radarWeights: DEFAULT_RADAR_WEIGHTS,
-        runAt: null, populationSize: null, notes: null, isDefault: true,
+        runAt: null, populationSize: null, notes: null, isDefault: true, signalQuality: 0,
       });
     }
   });

@@ -193,6 +193,7 @@ interface CalibrationWeights {
   populationSize: number | null;
   notes: string | null;
   isDefault: boolean;
+  signalQuality: number;
 }
 
 const DIM_META: Record<string, { label: string; color: string }> = {
@@ -429,9 +430,9 @@ export default function IntelligencePage() {
                   <div className="shrink-0 sm:w-48">
                     <div className="flex items-center gap-2 mb-0.5">
                       <span className="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 border rounded-sm" style={{ borderColor: `${layer.color}40`, color: layer.color, backgroundColor: `${layer.color}10` }}>{layer.layer}</span>
-                      {i === 0 && calibrationAge && (
-                        <span className="text-[9px] font-mono text-muted-foreground/60 border border-foreground/10 px-1.5 py-0.5 rounded-sm">
-                          calibrated {calibrationAge}
+                      {i === 0 && calibration && (
+                        <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded-sm border ${calibration.isDefault ? "text-amber-400/70 border-amber-400/20" : "text-muted-foreground/60 border-foreground/10"}`}>
+                          {calibration.isDefault ? "design defaults" : `calibrated ${calibrationAge}`}
                         </span>
                       )}
                     </div>
