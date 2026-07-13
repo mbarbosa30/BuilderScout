@@ -183,30 +183,33 @@ export async function runScoutRewards(opts: { manual?: boolean } = {}): Promise<
     });
 
     // Load already-processed entries for this run (resume safety).
-    // "sent" entries are final — skip them.
-    // "broadcasting" entries were already submitted to the chain before a potential
-    //   crash; skipping them prevents double-sends. They need manual admin review.
+    // "sent" entries are final — always skip.
+    // "broadcasting" entries were mid-flight before a crash; the tx may or may not
+    //   have landed. We RETRY them (same as failed) and log a warning so admins
+    //   can verify on BaseScan if a double-send occurred.
     // "failed"/"pending" entries are safe to retry.
     const existingEntries = await db
       .select()
       .from(scoutDailyRewardEntries)
       .where(eq(scoutDailyRewardEntries.rewardId, run.id));
 
+    // Only truly-sent entries are permanently skipped
     const skipBuilderIds = new Set(
       existingEntries
-        .filter(e => e.status === "sent" || e.status === "broadcasting")
+        .filter(e => e.status === "sent")
         .map(e => e.builderId),
     );
+    // Everything else (pending, failed, broadcasting) is eligible for retry
     const retryEntryMap = new Map(
       existingEntries
-        .filter(e => e.status !== "sent" && e.status !== "broadcasting")
+        .filter(e => e.status !== "sent")
         .map(e => [e.builderId, e.id]),
     );
 
-    // Warn about any stuck "broadcasting" entries from a previous crash
+    // Warn about broadcasting entries that may indicate a prior crash mid-send
     const broadcastingEntries = existingEntries.filter(e => e.status === "broadcasting");
     if (broadcastingEntries.length > 0) {
-      log(`scout-rewards: WARNING — ${broadcastingEntries.length} entries in "broadcasting" state from a prior crash; skipping to prevent double-send. Manual review required.`, "rewards");
+      log(`scout-rewards: WARNING — ${broadcastingEntries.length} entries were "broadcasting" before resume (possible prior crash). Retrying; verify on BaseScan for potential duplicate sends.`, "rewards");
     }
 
     let totalSent = existingEntries
@@ -281,15 +284,20 @@ export async function runScoutRewards(opts: { manual?: boolean } = {}): Promise<
       }
     }
 
-    // Determine final run status: completed only if all entries sent successfully
+    // Determine final run status: only "completed" when every entry is "sent".
+    // Any "failed", "broadcasting", or "pending" entry means the run is incomplete.
     const finalEntries = await db
       .select()
       .from(scoutDailyRewardEntries)
       .where(eq(scoutDailyRewardEntries.rewardId, run.id));
-    const failedCount = finalEntries.filter(e => e.status === "failed").length;
-    const finalStatus = failedCount > 0 ? "failed" : "completed";
-    const finalError = failedCount > 0
-      ? `${failedCount} of ${finalEntries.length} entries failed — re-run to retry`
+    const incompleteEntries = finalEntries.filter(
+      e => e.status === "failed" || e.status === "broadcasting" || e.status === "pending",
+    );
+    const finalStatus = incompleteEntries.length > 0 ? "failed" : "completed";
+    const finalError = incompleteEntries.length > 0
+      ? `${incompleteEntries.length} of ${finalEntries.length} entries incomplete (${
+          incompleteEntries.map(e => e.status).join(", ")
+        }) — re-run to retry`
       : null;
 
     const done = await patch(run.id, {
