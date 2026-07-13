@@ -1067,6 +1067,7 @@ function FeeDistributionSection() {
 function RewardsSection() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [expandedRunId, setExpandedRunId] = useState<number | null>(null);
 
   type RewardRun = {
     id: number;
@@ -1081,10 +1082,29 @@ function RewardsSection() {
     completedAt: string | null;
   };
 
+  type RewardEntry = {
+    id: number;
+    rewardId: number;
+    builderId: number;
+    walletAddress: string;
+    bqiScore: number;
+    scoutAmount: number;
+    txHash: string | null;
+    status: string;
+    error: string | null;
+    processedAt: string | null;
+  };
+
   const { data: runs = [], isLoading } = useQuery<RewardRun[]>({
     queryKey: ["/api/admin/scout-rewards/runs"],
     queryFn: () => apiRequest("GET", "/api/admin/scout-rewards/runs?limit=30").then(r => r.json()),
     refetchInterval: 15000,
+  });
+
+  const { data: expandedEntries = [] } = useQuery<RewardEntry[]>({
+    queryKey: ["/api/admin/scout-rewards/runs", expandedRunId, "entries"],
+    queryFn: () => apiRequest("GET", `/api/admin/scout-rewards/runs/${expandedRunId}/entries`).then(r => r.json()),
+    enabled: expandedRunId != null,
   });
 
   const runMutation = useMutation({
@@ -1108,13 +1128,17 @@ function RewardsSection() {
     : s === "failed" ? "bg-red-400"
     : s === "running" ? "bg-amber-400"
     : "bg-muted-foreground/30";
+  const entryStatusColor = (s: string) =>
+    s === "sent" ? "text-emerald-500"
+    : s === "failed" ? "text-red-400"
+    : "text-muted-foreground";
 
   return (
     <div id="config-rewards" className="border-t border-foreground/10 py-6 scroll-mt-20">
       <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-4">Daily SCOUT Rewards — Score-Based Builder Distribution</p>
       <div className="space-y-4">
         <p className="text-xs text-muted-foreground leading-relaxed">
-          Each day at {10}:00 UTC, builders with a verified wallet and BQI score above the dust threshold receive SCOUT proportional to their score. Total emissions are capped at {(10000).toLocaleString()} SCOUT/day. Use "Run now" to trigger manually.
+          Each day at {10}:00 UTC, builders with a verified wallet and BQI score above the dust threshold receive SCOUT proportional to their score. Total emissions are capped at {(10000).toLocaleString()} SCOUT/day. Use "Run now" to trigger manually. Click a row to see per-builder entry detail.
         </p>
         <p className="text-[11px] text-muted-foreground">
           Schedule & cap: <span className="font-mono">SCOUT_REWARDS_HOUR_UTC</span> (default 10), <span className="font-mono">SCOUT_REWARDS_DAILY_CAP</span> (default 10,000), <span className="font-mono">SCOUT_REWARDS_DUST_THRESHOLD</span> (default 10).
@@ -1160,20 +1184,72 @@ function RewardsSection() {
             runs.map(r => {
               const durationMs = r.completedAt ? new Date(r.completedAt).getTime() - new Date(r.startedAt).getTime() : null;
               const durationStr = durationMs == null ? "—" : durationMs < 60000 ? `${Math.round(durationMs / 1000)}s` : `${Math.round(durationMs / 60000)}m`;
+              const isExpanded = expandedRunId === r.id;
               return (
-                <div key={r.id} className="grid grid-cols-12 gap-2 px-3 py-2 border-b border-foreground/5 last:border-b-0 text-xs items-center" data-testid={`row-rewards-run-${r.id}`}>
-                  <div className="col-span-2 font-mono text-[11px]">{r.runDate}</div>
-                  <div className="col-span-2 flex items-center gap-2">
-                    <div className={`h-1.5 w-1.5 ${statusColor(r.status)}`} />
-                    <span className="font-mono text-[10px]">{r.status}</span>
-                  </div>
-                  <div className="col-span-1 text-right font-mono text-[11px]">{r.totalBuilders ?? "—"}</div>
-                  <div className="col-span-2 text-right font-mono text-[11px]">{fmt(r.totalScoutAllocated)}</div>
-                  <div className="col-span-2 text-right font-mono text-[11px] text-emerald-500/80">{fmt(r.totalScoutSent)}</div>
-                  <div className="col-span-2 text-right font-mono text-[11px] text-amber-400/80">{r.cappedAt != null ? fmt(r.cappedAt) : "none"}</div>
-                  <div className="col-span-1 font-mono text-[11px] text-muted-foreground">{durationStr}</div>
-                  {r.error && (
-                    <div className="col-span-12 text-[10px] text-red-400/80 font-mono pl-1 pt-1">⚠ {r.error}</div>
+                <div key={r.id} className="border-b border-foreground/5 last:border-b-0">
+                  <button
+                    className="grid grid-cols-12 gap-2 px-3 py-2 text-xs items-center w-full text-left hover:bg-foreground/3 transition-colors"
+                    onClick={() => setExpandedRunId(isExpanded ? null : r.id)}
+                    data-testid={`row-rewards-run-${r.id}`}
+                  >
+                    <div className="col-span-2 font-mono text-[11px]">{r.runDate}</div>
+                    <div className="col-span-2 flex items-center gap-2">
+                      <div className={`h-1.5 w-1.5 ${statusColor(r.status)}`} />
+                      <span className="font-mono text-[10px]">{r.status}</span>
+                    </div>
+                    <div className="col-span-1 text-right font-mono text-[11px]">{r.totalBuilders ?? "—"}</div>
+                    <div className="col-span-2 text-right font-mono text-[11px]">{fmt(r.totalScoutAllocated)}</div>
+                    <div className="col-span-2 text-right font-mono text-[11px] text-emerald-500/80">{fmt(r.totalScoutSent)}</div>
+                    <div className="col-span-2 text-right font-mono text-[11px] text-amber-400/80">{r.cappedAt != null ? fmt(r.cappedAt) : "none"}</div>
+                    <div className="col-span-1 font-mono text-[11px] text-muted-foreground">{durationStr}</div>
+                    {r.error && (
+                      <div className="col-span-12 text-[10px] text-red-400/80 font-mono pl-1 pt-0.5 text-left">⚠ {r.error}</div>
+                    )}
+                  </button>
+
+                  {isExpanded && (
+                    <div className="bg-muted/20 border-t border-foreground/5 px-3 py-2" data-testid={`entries-run-${r.id}`}>
+                      {expandedEntries.length === 0 ? (
+                        <p className="text-[10px] text-muted-foreground font-mono">No entries for this run.</p>
+                      ) : (
+                        <div className="space-y-1">
+                          <div className="grid grid-cols-12 gap-2 font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 pb-1">
+                            <div className="col-span-4">Wallet</div>
+                            <div className="col-span-1 text-right">BQI</div>
+                            <div className="col-span-2 text-right">SCOUT</div>
+                            <div className="col-span-2">Status</div>
+                            <div className="col-span-3">Tx</div>
+                          </div>
+                          {expandedEntries.map(e => (
+                            <div key={e.id} className="grid grid-cols-12 gap-2 font-mono text-[10px] items-center" data-testid={`entry-row-${e.id}`}>
+                              <div className="col-span-4 text-muted-foreground truncate" title={e.walletAddress}>
+                                {e.walletAddress.slice(0, 6)}…{e.walletAddress.slice(-4)}
+                              </div>
+                              <div className="col-span-1 text-right">{Math.round(e.bqiScore)}</div>
+                              <div className="col-span-2 text-right text-emerald-500/80">{e.scoutAmount.toFixed(1)}</div>
+                              <div className={`col-span-2 ${entryStatusColor(e.status)}`}>{e.status}</div>
+                              <div className="col-span-3">
+                                {e.txHash ? (
+                                  <a
+                                    href={`https://basescan.org/tx/${e.txHash}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-primary/60 hover:text-primary transition-colors flex items-center gap-1"
+                                    data-testid={`link-entry-tx-${e.id}`}
+                                  >
+                                    {e.txHash.slice(0, 8)}… <ExternalLink className="h-2.5 w-2.5" />
+                                  </a>
+                                ) : e.error ? (
+                                  <span className="text-red-400/70 truncate" title={e.error}>err</span>
+                                ) : (
+                                  <span className="text-muted-foreground/30">—</span>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               );

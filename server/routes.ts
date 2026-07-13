@@ -7,7 +7,7 @@ import { z } from "zod";
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
 import OpenAI from "openai";
-import { isAuthenticated, isAdmin } from "./auth";
+import { isAuthenticated, isAdmin, isBuilder } from "./auth";
 import rateLimit from "express-rate-limit";
 import * as twitter from "./services/twitter";
 import * as talent from "./services/talent";
@@ -341,6 +341,19 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/admin/scout-rewards/runs/:id/entries", isAuthenticated, isAdmin, async (req, res) => {
+    const runId = parseInt(req.params.id, 10);
+    if (!Number.isFinite(runId)) return res.status(400).json({ error: "Invalid run id" });
+    try {
+      const { listRunEntries } = await import("./services/scout-rewards");
+      const entries = await listRunEntries(runId);
+      res.json(entries);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: msg });
+    }
+  });
+
   app.get("/api/admin/system-health", isAuthenticated, isAdmin, async (_req, res) => {
     try {
       const { getHealth } = await import("./services/system-health");
@@ -569,7 +582,7 @@ export async function registerRoutes(
     });
   });
 
-  app.get("/api/builder/rewards/history", isAuthenticated, async (req, res) => {
+  app.get("/api/builder/rewards/history", isAuthenticated, isBuilder, async (req, res) => {
     try {
       const userId = req.session.userId!;
       const [user] = await db.select().from(users).where(eq(users.id, userId));

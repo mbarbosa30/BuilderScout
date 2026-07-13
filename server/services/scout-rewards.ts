@@ -1,5 +1,5 @@
 import { db } from "../db";
-import { scoutDailyRewards, scoutDailyRewardEntries, builders, type ScoutDailyReward } from "@shared/schema";
+import { scoutDailyRewards, scoutDailyRewardEntries, builders, type ScoutDailyReward, type ScoutDailyRewardEntry } from "@shared/schema";
 import { eq, and, isNotNull, gt, desc } from "drizzle-orm";
 import { log } from "../index";
 import { sendScoutTokens } from "./talent-market";
@@ -60,6 +60,14 @@ export async function listScoutRewardRuns(limit = 30): Promise<ScoutDailyReward[
     .from(scoutDailyRewards)
     .orderBy(desc(scoutDailyRewards.startedAt))
     .limit(limit);
+}
+
+export async function listRunEntries(runId: number): Promise<ScoutDailyRewardEntry[]> {
+  return db
+    .select()
+    .from(scoutDailyRewardEntries)
+    .where(eq(scoutDailyRewardEntries.rewardId, runId))
+    .orderBy(desc(scoutDailyRewardEntries.scoutAmount));
 }
 
 export async function listBuilderRewardHistory(builderId: number, limit = 30) {
@@ -137,7 +145,7 @@ export async function runScoutRewards(opts: { manual?: boolean } = {}): Promise<
       return run;
     }
 
-    // Resume a failed run — clear error and re-run
+    // Resume a failed run — clear error and re-run (partial failures will be retried below)
     if (run.status === "failed") {
       log(`scout-rewards: resuming failed run for ${run.runDate}`, "rewards");
       run = await patch(run.id, { status: "pending", error: null });
@@ -175,34 +183,64 @@ export async function runScoutRewards(opts: { manual?: boolean } = {}): Promise<
     });
 
     // Load already-processed entries for this run (resume safety)
+    // Only skip builders whose entry is already "sent" — retry failed/pending ones
     const existingEntries = await db
       .select()
       .from(scoutDailyRewardEntries)
       .where(eq(scoutDailyRewardEntries.rewardId, run.id));
-    const processedBuilderIds = new Set(existingEntries.map(e => e.builderId));
+
+    const sentBuilderIds = new Set(
+      existingEntries.filter(e => e.status === "sent").map(e => e.builderId),
+    );
+    const retryEntryMap = new Map(
+      existingEntries
+        .filter(e => e.status !== "sent")
+        .map(e => [e.builderId, e.id]),
+    );
 
     let totalSent = existingEntries
       .filter(e => e.status === "sent")
       .reduce((s, e) => s + e.scoutAmount, 0);
 
     for (const builder of eligible) {
-      if (processedBuilderIds.has(builder.id)) continue;
+      // Skip builders already successfully paid
+      if (sentBuilderIds.has(builder.id)) continue;
 
       const amount = Math.round(builder.bqiScore * scaleFactor * 1000) / 1000;
       if (amount <= 0) continue;
 
-      // Insert pending entry
-      const [entry] = await db
-        .insert(scoutDailyRewardEntries)
-        .values({
-          rewardId: run.id,
-          builderId: builder.id,
-          walletAddress: builder.mainWallet,
-          bqiScore: builder.bqiScore,
-          scoutAmount: amount,
-          status: "pending",
-        })
-        .returning();
+      // Reuse existing failed/pending entry if present, else insert new
+      const existingEntryId = retryEntryMap.get(builder.id);
+      let entryId: number;
+
+      if (existingEntryId != null) {
+        await db
+          .update(scoutDailyRewardEntries)
+          .set({
+            status: "pending",
+            error: null,
+            txHash: null,
+            processedAt: null,
+            bqiScore: builder.bqiScore,
+            scoutAmount: amount,
+            walletAddress: builder.mainWallet,
+          })
+          .where(eq(scoutDailyRewardEntries.id, existingEntryId));
+        entryId = existingEntryId;
+      } else {
+        const [entry] = await db
+          .insert(scoutDailyRewardEntries)
+          .values({
+            rewardId: run.id,
+            builderId: builder.id,
+            walletAddress: builder.mainWallet,
+            bqiScore: builder.bqiScore,
+            scoutAmount: amount,
+            status: "pending",
+          })
+          .returning();
+        entryId = entry.id;
+      }
 
       try {
         log(`scout-rewards: sending ${amount} SCOUT → ${builder.mainWallet} (${builder.displayName})`, "rewards");
@@ -210,7 +248,7 @@ export async function runScoutRewards(opts: { manual?: boolean } = {}): Promise<
         await db
           .update(scoutDailyRewardEntries)
           .set({ status: "sent", txHash, processedAt: new Date() })
-          .where(eq(scoutDailyRewardEntries.id, entry.id));
+          .where(eq(scoutDailyRewardEntries.id, entryId));
         totalSent += amount;
         log(`scout-rewards: sent ${amount} SCOUT to ${builder.displayName} — ${txHash}`, "rewards");
       } catch (err) {
@@ -219,18 +257,35 @@ export async function runScoutRewards(opts: { manual?: boolean } = {}): Promise<
         await db
           .update(scoutDailyRewardEntries)
           .set({ status: "failed", error: errMsg.slice(0, 500), processedAt: new Date() })
-          .where(eq(scoutDailyRewardEntries.id, entry.id));
+          .where(eq(scoutDailyRewardEntries.id, entryId));
       }
     }
 
+    // Determine final run status: completed only if all entries sent successfully
+    const finalEntries = await db
+      .select()
+      .from(scoutDailyRewardEntries)
+      .where(eq(scoutDailyRewardEntries.rewardId, run.id));
+    const failedCount = finalEntries.filter(e => e.status === "failed").length;
+    const finalStatus = failedCount > 0 ? "failed" : "completed";
+    const finalError = failedCount > 0
+      ? `${failedCount} of ${finalEntries.length} entries failed — re-run to retry`
+      : null;
+
     const done = await patch(run.id, {
-      status: "completed",
+      status: finalStatus,
       totalScoutSent: Math.round(totalSent * 1000) / 1000,
       completedAt: new Date(),
+      error: finalError ?? undefined,
     });
 
-    log(`scout-rewards: completed for ${run.runDate} — sent ${totalSent.toFixed(3)} SCOUT to ${eligible.length} builders`, "rewards");
-    recordSuccess(REWARDS_DRIVER, Date.now() - runStartedMs);
+    log(`scout-rewards: ${finalStatus} for ${run.runDate} — sent ${totalSent.toFixed(3)} SCOUT to ${eligible.length - failedCount}/${eligible.length} builders`, "rewards");
+
+    if (finalStatus === "completed") {
+      recordSuccess(REWARDS_DRIVER, Date.now() - runStartedMs);
+    } else {
+      recordFailure(REWARDS_DRIVER, new Error(finalError!));
+    }
     return done;
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
