@@ -110,68 +110,102 @@ function normalizeWeightsTo100(raw: Record<string, number>): Record<string, numb
   return normalized;
 }
 
+/**
+ * Richer outcome proxy — works well even with 0-1 snapshots.
+ *
+ * Old proxy was 80% snapshot-trajectory + 20% domain.  With only ~1.5 snapshots/builder
+ * the trajectory component is 0 for most builders, making the whole vector flat and
+ * correlations ~0 everywhere.
+ *
+ * New proxy blends FIVE components so the vector has real variance from day one:
+ *   35% multi-platform presence  — which credential platforms are non-zero
+ *   20% cross-platform depth     — meaningful values on 2+ platform types
+ *   20% recent activity          — is the builder currently active?
+ *   15% snapshot trajectory      — bonus when snapshot history exists
+ *   10% domain expertise         — existing githubDomainScore
+ */
 function computeSustainedActivityProxy(
   builder: Builder,
   builderSnapshots: BuilderSnapshot[],
   pop: PopulationArrays
 ): number {
+  const g = (f: string) => getCredNumZero(builder, f);
+  const creds = builder.credentials as Record<string, unknown> | null;
+
+  // ── Component 1: Multi-platform signal presence (0-1) ──────────────────────
+  // Each boolean answers "is this platform genuinely connected?"
+  const platformSignals = [
+    g("githubTotalContributions") > 0,
+    g("github30dContributions") > 0 || g("github7dContributions") > 0,
+    g("githubCryptoRepoCommits") > 0 || g("githubBaseEcoCommits") > 0,
+    g("farcasterFollowers") > 10 || g("farcasterCasts") > 0,
+    g("twitterFollowers") > 50,
+    g("onchainMainnetContractsDeployed") > 0 || g("baseMainnetContractsDeployed") > 0,
+    g("onchainTotalContractTx") > 0 || g("baseTotalContractTx") > 0,
+    g("talentBuilderRewardsUsd") > 0,
+  ];
+  const presenceScore = platformSignals.filter(Boolean).length / platformSignals.length;
+
+  // ── Component 2: Cross-platform depth (0-1) ────────────────────────────────
+  // Not just present — has meaningful volume on multiple platform types.
+  const hasCodeDepth   = g("githubTotalContributions") >= 10 || g("githubCryptoRepoCommits") >= 5;
+  const hasSocialDepth = g("farcasterFollowers") >= 50 || g("twitterFollowers") >= 200;
+  const hasOnchainDepth = g("onchainMainnetContractsDeployed") >= 1 || g("baseTotalContractTx") >= 5;
+  const hasEcoDepth    = g("talentBuilderRewardsUsd") > 0 || g("githubBaseEcoCommits") >= 3 ||
+                         (creds?.talentBonusCredentials as number ?? 0) >= 2;
+  const depthCount = [hasCodeDepth, hasSocialDepth, hasOnchainDepth, hasEcoDepth].filter(Boolean).length;
+  const depthScore = Math.min(1, depthCount / 2);
+
+  // ── Component 3: Recent activity (0-1) ─────────────────────────────────────
+  // Builder is currently active, not just historically present.
+  const recentSignals: boolean[] = [
+    g("github30dContributions") > 0,
+    g("github7dContributions") > 0,
+    builder.walletVerified === true,  // claimed portal = self-selected as active
+  ];
+  const lastTweetAt = creds?.twitterLastTweetAt as string | undefined;
+  if (lastTweetAt) {
+    const daysSince = (Date.now() - new Date(lastTweetAt).getTime()) / 86400000;
+    recentSignals.push(daysSince < 30);
+    recentSignals.push(daysSince < 7);
+  }
+  // Talent Protocol project signals (populated by talent.ts piggybacked fetch)
+  const talentProjectCount = (creds?.talentProjectCount as number | null) ?? 0;
+  const talentRecentProjectDays = (creds?.talentRecentProjectDays as number | null) ?? null;
+  if (talentProjectCount > 0) recentSignals.push(true);
+  if (talentRecentProjectDays !== null && talentRecentProjectDays < 90) recentSignals.push(true);
+  const recentScore = recentSignals.filter(Boolean).length / Math.max(recentSignals.length, 1);
+
+  // ── Component 4: Snapshot trajectory (bonus when available) ───────────────
+  // The original proxy — kept as a 15% component, no longer dominant.
   const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
-  const recentSnaps = builderSnapshots.filter(
-    s => new Date(s.snapshotAt).getTime() >= cutoff
-  );
-  const snapCount = recentSnaps.length;
-
-  const snapshotMetricFields = [
-    "githubTotalContributions",
-    "githubStars",
-    "githubRepositories",
-    "githubCryptoRepoCommits",
-    "farcasterFollowers",
-    "onchainMainnetContractsDeployed",
-    "onchainTotalContractTx",
-  ] as const;
-
-  const snapshotFieldMap: Record<string, keyof BuilderSnapshot> = {
-    githubTotalContributions: "githubContributions",
-    githubStars: "githubStars",
-    githubRepositories: "githubRepos",
-    githubCryptoRepoCommits: "githubCryptoCommits",
-    farcasterFollowers: "farcasterFollowers",
-    onchainMainnetContractsDeployed: "onchainContractsDeployed",
-    onchainTotalContractTx: "onchainContractTx",
-  };
-
-  let growthScore = 0;
+  const recentSnaps = builderSnapshots.filter(s => new Date(s.snapshotAt).getTime() >= cutoff);
+  let snapshotBonus = 0;
   if (recentSnaps.length >= 2) {
-    const sorted = [...recentSnaps].sort(
-      (a, b) => new Date(a.snapshotAt).getTime() - new Date(b.snapshotAt).getTime()
-    );
+    const sorted = [...recentSnaps].sort((a, b) => new Date(a.snapshotAt).getTime() - new Date(b.snapshotAt).getTime());
     const first = sorted[0];
-    const last = sorted[sorted.length - 1];
-    let growthCount = 0;
-    for (const field of snapshotMetricFields) {
-      const col = snapshotFieldMap[field];
-      if (!col) continue;
-      const v0 = (first[col] as number | null) ?? 0;
-      const v1 = (last[col] as number | null) ?? 0;
-      if (v1 > v0) growthCount++;
-    }
-    // github30dContributions has no snapshot column — use current credential value as a
-    // growth signal: any non-zero 30-day activity counts as positive growth evidence.
-    const gh30d = getCredNumZero(builder, "github30dContributions");
-    if (gh30d > 0) growthCount++;
-    growthScore = growthCount / (snapshotMetricFields.length + 1);
+    const last  = sorted[sorted.length - 1];
+    const snapCols: Array<keyof BuilderSnapshot> = [
+      "githubContributions", "githubStars", "githubRepos", "githubCryptoCommits",
+      "farcasterFollowers", "onchainContractsDeployed", "onchainContractTx",
+    ];
+    let growthCount = snapCols.filter(col => ((last[col] as number | null) ?? 0) > ((first[col] as number | null) ?? 0)).length;
+    if (g("github30dContributions") > 0) growthCount++;
+    const growthRatio = growthCount / (snapCols.length + 1);
+    const snapWeight = Math.min(1, recentSnaps.length / 8);
+    snapshotBonus = snapWeight * growthRatio;
   }
 
-  const normalizedSnapCount = Math.min(1, snapCount / 10);
-  // Snapshot growth proxy: requires BOTH sustained volume AND positive growth to score high.
-  const snapshotProxy = normalizedSnapCount * growthScore;
+  // ── Component 5: Domain expertise ─────────────────────────────────────────
+  const domainSignal = Math.min(1, g("githubDomainScore") / 100);
 
-  // Domain expertise signal: credential-based, available even without snapshot history.
-  // Blended at 20% weight so builders with strong domain focus get credit even before snapshots accumulate.
-  const domainSignal = Math.min(1, getCredNumZero(builder, "githubDomainScore") / 100);
-
-  return 0.8 * snapshotProxy + 0.2 * domainSignal;
+  return (
+    0.35 * presenceScore +
+    0.20 * depthScore +
+    0.20 * recentScore +
+    0.15 * snapshotBonus +
+    0.10 * domainSignal
+  );
 }
 
 function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Record<string, number> {
@@ -244,12 +278,24 @@ function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Rec
   ];
   const nonZeroCount = SIGNAL_COVERAGE_FIELDS.filter(f => g(f) > 0).length;
   const signalCoverageScore = nonZeroCount / SIGNAL_COVERAGE_FIELDS.length;
-  const ecosystemScore = (
-    ensOwned * 0.25 +
-    linkedinOk * 0.15 +
-    rewardsRank * 0.35 +
-    signalCoverageScore * 0.25
-  );
+
+  // Talent project richness — piggybacked from existing data_points fetch in talent.ts.
+  // talentProjectCount = count of non-standard credential slugs (projects, hackathons, work exp).
+  // talentRecentProjectDays = days since most recent bonus credential was recalculated.
+  const talentProjectCount = (creds?.talentProjectCount as number | null) ?? 0;
+  const talentRecentProjectDays = (creds?.talentRecentProjectDays as number | null) ?? null;
+  const projectRichnessScore = Math.min(1, talentProjectCount / 5);
+  const recentProjectBonus = (talentRecentProjectDays !== null && talentRecentProjectDays < 90) ? 0.15 : 0;
+
+  const ecosystemScore = Math.min(1, (
+    ensOwned * 0.18 +
+    linkedinOk * 0.09 +
+    rewardsRank * 0.24 +
+    signalCoverageScore * 0.20 +
+    projectRichnessScore * 0.10 +
+    recentProjectBonus * 0.10 +
+    (builder.walletVerified ? 0.09 : 0)
+  ));
 
   return { code: codeScore, social: socialScore, onchain: onchainScore, verification: verifyScore, ecosystem: ecosystemScore };
 }

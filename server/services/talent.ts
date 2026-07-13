@@ -105,6 +105,10 @@ export interface BuilderCredentials {
   onchainTotalTransactions: number | null;
   builderScore: number | null;
   builderScoreRank: number | null;
+  // Bonus / project signals extracted from the same data_points response
+  talentBonusCredentials?: number | null;
+  talentProjectCount?: number | null;
+  talentRecentProjectDays?: number | null;
 }
 
 const CREDENTIAL_SLUGS_TO_FETCH = [
@@ -521,6 +525,31 @@ export async function getBuilderCredentials(talentId: string): Promise<BuilderCr
     return 1;
   }
 
+  // ── Project / bonus credential extraction ──────────────────────────────────
+  // Piggybacked on the existing getAllDataPoints call — zero extra API requests.
+  // Any slug NOT in our standard numeric fetch list is likely a project, hackathon,
+  // work-experience, or other qualitative credential on the builder's Talent passport.
+  const knownSlugs = new Set([...CREDENTIAL_SLUGS_TO_FETCH, ...HUMAN_VERIFICATION_SLUGS]);
+  const bonusSlugs = [...credMap.keys()].filter(s => !knownSlugs.has(s));
+  const talentBonusCredentials = bonusSlugs.length;
+
+  // Most recent recalculated_at across all bonus credential data points.
+  // A recently recalculated project credential ≈ builder actively maintaining their profile.
+  let latestBonusDate: string | null = null;
+  for (const slug of bonusSlugs) {
+    for (const dp of allDataPoints) {
+      if (dp.credentialSlug === slug && dp.recalculatedAt) {
+        if (!latestBonusDate || dp.recalculatedAt > latestBonusDate) {
+          latestBonusDate = dp.recalculatedAt;
+        }
+      }
+    }
+  }
+  const talentProjectCount = talentBonusCredentials;  // alias — bonus slugs ≈ projects/extras
+  const talentRecentProjectDays = latestBonusDate
+    ? Math.floor((Date.now() - new Date(latestBonusDate).getTime()) / 86400000)
+    : null;
+
   const result: BuilderCredentials = {
     fetchedAt: new Date().toISOString(),
     githubTotalContributions: parseNum("github_total_contributions"),
@@ -548,6 +577,10 @@ export async function getBuilderCredentials(talentId: string): Promise<BuilderCr
     onchainTotalTransactions: sumAcrossAccounts("onchain_total_transactions"),
     builderScore: scoreResult?.points ?? null,
     builderScoreRank: scoreResult?.rankPosition ?? null,
+    // Bonus / project signals — piggybacked from the same data_points response
+    talentBonusCredentials,
+    talentProjectCount,
+    talentRecentProjectDays,
   };
 
   console.log(`[Talent] Credentials for ${talentId}: ghContribs=${result.githubTotalContributions}, ghStars=${result.githubStars}, fcFollowers=${result.farcasterFollowers}, onchainTx=${result.onchainTotalContractTx}, contracts=${result.onchainMainnetContractsDeployed}, rewards=$${result.talentBuilderRewardsUsd}, score=${result.builderScore}`);
