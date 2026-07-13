@@ -1945,7 +1945,6 @@ export async function getCampaignConfig() {
 export async function checkCampaignEligibility(userId: string, walletAddress: string | null): Promise<{
   eligible: boolean;
   reason: string;
-  talentProfile?: { id: string; score: number | null; displayName: string };
 }> {
   if (!walletAddress) {
     return { eligible: false, reason: "no_wallet" };
@@ -1974,23 +1973,20 @@ export async function checkCampaignEligibility(userId: string, walletAddress: st
     return { eligible: false, reason: "campaign_ended" };
   }
 
-  const { getProfile, getScore } = await import("./talent");
-  const profile = await getProfile(walletAddress, "wallet");
-  if (!profile) {
-    return { eligible: false, reason: "no_talent_profile" };
+  const [builder] = await db
+    .select({ bqiScore: builders.bqiScore, computedRadarScore: builders.computedRadarScore })
+    .from(builders)
+    .where(eq(builders.mainWallet, walletAddress.toLowerCase()));
+
+  const hasScore = builder != null && (
+    (builder.bqiScore != null && builder.bqiScore > 0) ||
+    (builder.computedRadarScore != null && builder.computedRadarScore > 0)
+  );
+  if (!hasScore) {
+    return { eligible: false, reason: "no_ml_score" };
   }
 
-  const score = await getScore(walletAddress, "wallet");
-
-  return {
-    eligible: true,
-    reason: "eligible",
-    talentProfile: {
-      id: profile.id || walletAddress,
-      score: score?.points ?? profile.score ?? null,
-      displayName: profile.name || profile.displayName || "Builder",
-    },
-  };
+  return { eligible: true, reason: "eligible" };
 }
 
 export async function claimCampaignScout(
@@ -2005,14 +2001,19 @@ export async function claimCampaignScout(
       already_claimed: "You have already activated your SCOUT backing budget",
       wallet_already_claimed: "This wallet has already been used to activate a backing budget",
       campaign_ended: "Campaign has ended or allocation is fully distributed",
-      no_talent_profile: "No Talent Protocol profile found for this wallet. Create one at passport.talentprotocol.com to qualify.",
+      no_ml_score: "Your builder score hasn't been computed yet — check back after the next daily scoring run.",
     };
     throw new Error(messages[eligibility.reason] || "Not eligible");
   }
 
-  const talentId = eligibility.talentProfile!.id;
-  const talentScore = eligibility.talentProfile!.score;
   const normalizedWallet = walletAddress.toLowerCase();
+
+  const [builderRow] = await db
+    .select({ talentId: builders.talentId, score: builders.bqiScore })
+    .from(builders)
+    .where(eq(builders.mainWallet, normalizedWallet));
+  const talentId = builderRow?.talentId ?? normalizedWallet;
+  const talentScore: number | null = builderRow?.score ?? null;
 
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   const client = await pool.connect();

@@ -1497,21 +1497,10 @@ export default function TalentMarketPage() {
             </button>
           </div>
         )}
-        {isAuthenticated && user?.emailVerified && (balance?.campaignBalance ?? 0) === 0 && campaignEligibility?.reason === "no_talent_profile" && (
-          <div className="mb-4 border border-foreground/10 bg-foreground/[0.02] p-3 flex items-center justify-between gap-3" data-testid="banner-campaign-no-passport">
-            <div className="flex items-center gap-2 min-w-0">
-              <Gift className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
-              <span className="font-mono text-xs text-muted-foreground/60">Create a Talent Protocol passport to claim 100K SCOUT backing budget</span>
-            </div>
-            <a
-              href="https://passport.talentprotocol.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="shrink-0 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 hover:text-muted-foreground transition-colors"
-              data-testid="link-campaign-passport"
-            >
-              Get Passport →
-            </a>
+        {isAuthenticated && user?.emailVerified && (balance?.campaignBalance ?? 0) === 0 && campaignEligibility?.reason === "no_ml_score" && (
+          <div className="mb-4 border border-foreground/10 bg-foreground/[0.02] p-3 flex items-center gap-2" data-testid="banner-campaign-no-score">
+            <Gift className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
+            <span className="font-mono text-xs text-muted-foreground/60">Your builder score hasn't been computed yet — check back after the next daily scoring run</span>
           </div>
         )}
         {isAuthenticated && user?.emailVerified && (balance?.campaignBalance ?? 0) === 0 && campaignEligibility?.reason === "wallet_already_claimed" && (

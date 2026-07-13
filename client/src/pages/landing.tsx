@@ -170,10 +170,8 @@ export function CampaignStrip() {
             <a href="/portal" className="hover:text-muted-foreground/70 transition-colors">
               Free 100K $SCOUT — <span className="underline">Verify email to claim</span>
             </a>
-          ) : isAuthenticated && eligibility?.reason === "no_talent_profile" ? (
-            <a href="https://passport.talentprotocol.com" target="_blank" rel="noopener noreferrer" className="hover:text-muted-foreground/70 transition-colors">
-              Free 100K $SCOUT — <span className="underline">Get Talent Passport</span>
-            </a>
+          ) : isAuthenticated && eligibility?.reason === "no_ml_score" ? (
+            <span>Free 100K $SCOUT — score not yet computed</span>
           ) : isAuthenticated && (eligibility?.reason === "wallet_already_claimed") ? (
             <span>100K SCOUT — wallet already used for another account</span>
           ) : isAuthenticated && (eligibility?.reason === "campaign_ended") ? (
@@ -232,16 +230,10 @@ export function CampaignStrip() {
             >
               Verify Email <ArrowRight className="h-3 w-3" />
             </a>
-          ) : isAuthenticated && eligibility?.reason === "no_talent_profile" ? (
-            <a
-              href="https://passport.talentprotocol.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 shrink-0 font-mono text-xs font-medium text-emerald-500 hover:text-emerald-400 transition-colors uppercase tracking-[0.1em] cursor-pointer"
-              data-testid="button-campaign-cta"
-            >
-              Get Passport <ArrowRight className="h-3 w-3" />
-            </a>
+          ) : isAuthenticated && eligibility?.reason === "no_ml_score" ? (
+            <span className="inline-flex items-center shrink-0 font-mono text-xs text-muted-foreground/40 uppercase tracking-[0.1em]" data-testid="button-campaign-cta">
+              Score pending
+            </span>
           ) : isAuthenticated && eligibility?.reason === "wallet_already_claimed" ? (
             <span className="inline-flex items-center shrink-0 font-mono text-xs text-muted-foreground/40 uppercase tracking-[0.1em]" data-testid="button-campaign-cta">
               Wallet already used
