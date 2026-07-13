@@ -576,6 +576,111 @@ export function BuilderTractionDialog({ builderId, builderName, githubHandle, op
   );
 }
 
+export function WalletBackfillSection() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: coverage, isLoading: loadingCoverage } = useQuery<{ total: number; withWallet: number; missing: number }>({
+    queryKey: ["/api/admin/wallet-backfill/coverage"],
+    refetchInterval: 30000,
+  });
+
+  const { data: status } = useQuery<{ running: boolean; startedAt: string | null; completedAt: string | null; result: Record<string, unknown> | null; error: string | null }>({
+    queryKey: ["/api/admin/wallet-backfill/status"],
+    refetchInterval: (q) => (q.state.data?.running ? 3000 : false),
+  });
+
+  const backfillMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/admin/wallet-backfill", {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error || "Backfill failed");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Wallet Backfill Started", description: "Fetching wallets from Talent Protocol for builders without one..." });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/wallet-backfill/status"] });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Backfill Failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const isRunning = status?.running || backfillMutation.isPending;
+  const pct = coverage && coverage.total > 0 ? Math.round((coverage.withWallet / coverage.total) * 100) : null;
+
+  return (
+    <div className="border-t border-foreground/10 py-4 space-y-3" data-testid="section-wallet-backfill">
+      <div className="flex items-center justify-between">
+        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Wallet Coverage</p>
+        <Button
+          onClick={() => backfillMutation.mutate()}
+          disabled={isRunning || loadingCoverage}
+          variant="outline"
+          size="sm"
+          className="h-7 px-3 text-[10px] font-mono uppercase tracking-[0.1em]"
+          data-testid="button-wallet-backfill"
+        >
+          {isRunning ? (
+            <>
+              <Loader2 className="h-3 w-3 animate-spin mr-1.5" />
+              Running...
+            </>
+          ) : (
+            <>
+              <Database className="h-3 w-3 mr-1.5" />
+              Backfill Wallets
+            </>
+          )}
+        </Button>
+      </div>
+
+      {coverage && (
+        <div className="space-y-2">
+          <div className="flex items-baseline gap-6">
+            <div>
+              <p className="font-mono text-lg font-bold text-emerald-400" data-testid="text-wallet-with">{coverage.withWallet}</p>
+              <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">With Wallet</p>
+            </div>
+            <span className="text-muted-foreground/30 font-mono">|</span>
+            <div>
+              <p className="font-mono text-lg font-bold text-orange-400" data-testid="text-wallet-missing">{coverage.missing}</p>
+              <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Missing</p>
+            </div>
+            <span className="text-muted-foreground/30 font-mono">|</span>
+            <div>
+              <p className="font-mono text-lg font-bold" data-testid="text-wallet-total">{coverage.total}</p>
+              <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">TP Builders</p>
+            </div>
+          </div>
+          {pct !== null && (
+            <div className="flex items-center gap-2">
+              <Progress value={pct} className="h-1.5 flex-1" />
+              <span className="font-mono text-[10px] text-muted-foreground shrink-0">{pct}%</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {status?.result && !status.running && (
+        <p className="text-[10px] text-muted-foreground font-mono" data-testid="text-backfill-result">
+          Last run: {String(status.result.found ?? 0)} wallets found of {String(status.result.total ?? 0)} checked
+          {status.completedAt ? ` · ${new Date(status.completedAt).toLocaleTimeString()}` : ""}
+        </p>
+      )}
+
+      {status?.error && !status.running && (
+        <p className="text-[10px] text-destructive font-mono" data-testid="text-backfill-error">Error: {status.error}</p>
+      )}
+    </div>
+  );
+}
+
 export function DiscoverBuildersPanel() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -733,6 +838,8 @@ export function DiscoverBuildersPanel() {
       )}
 
       <BuilderCodeRegistrySection />
+
+      <WalletBackfillSection />
 
       <div className="border-t border-foreground/10 py-4 space-y-3">
         <div className="flex flex-wrap items-center gap-3">

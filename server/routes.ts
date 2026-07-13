@@ -492,6 +492,49 @@ export async function registerRoutes(
     });
   });
 
+  let walletBackfillState: { running: boolean; startedAt: string | null; completedAt: string | null; result: Record<string, unknown> | null; error: string | null } =
+    { running: false, startedAt: null, completedAt: null, result: null, error: null };
+
+  app.get("/api/admin/wallet-backfill/status", isAuthenticated, isAdmin, (_req, res) => {
+    res.json(walletBackfillState);
+  });
+
+  app.get("/api/admin/wallet-backfill/coverage", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const { isNull: drizzleIsNull, notLike: drizzleNotLike, and: drizzleAnd, sql: drizzleSql } = await import("drizzle-orm");
+      const { db: drizzleDb } = await import("./db");
+      const { builders: buildersTable } = await import("@shared/schema");
+      const realBuilderFilter = drizzleAnd(
+        drizzleNotLike(buildersTable.talentId, "wallet_%"),
+        drizzleNotLike(buildersTable.talentId, "manual_%"),
+      );
+      const [totalRow] = await drizzleDb.select({ count: drizzleSql<number>`count(*)::int` }).from(buildersTable).where(realBuilderFilter);
+      const [missingRow] = await drizzleDb.select({ count: drizzleSql<number>`count(*)::int` }).from(buildersTable)
+        .where(drizzleAnd(drizzleIsNull(buildersTable.mainWallet), drizzleNotLike(buildersTable.talentId, "wallet_%"), drizzleNotLike(buildersTable.talentId, "manual_%")));
+      const total = Number(totalRow?.count ?? 0);
+      const missing = Number(missingRow?.count ?? 0);
+      res.json({ total, withWallet: total - missing, missing });
+    } catch (err: unknown) {
+      res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.post("/api/admin/wallet-backfill", isAuthenticated, isAdmin, (_req, res) => {
+    if (walletBackfillState.running) {
+      return res.status(409).json({ error: "Wallet backfill already running" });
+    }
+    walletBackfillState = { running: true, startedAt: new Date().toISOString(), completedAt: null, result: null, error: null };
+    res.status(202).json({ message: "Wallet backfill started" });
+
+    import("./services/talent").then(({ backfillBuilderWallets }) => {
+      return backfillBuilderWallets();
+    }).then((result) => {
+      walletBackfillState = { running: false, startedAt: walletBackfillState.startedAt, completedAt: new Date().toISOString(), result: result as unknown as Record<string, unknown>, error: null };
+    }).catch((err) => {
+      walletBackfillState = { running: false, startedAt: walletBackfillState.startedAt, completedAt: new Date().toISOString(), result: null, error: err instanceof Error ? err.message : String(err) };
+    });
+  });
+
   app.put("/api/config", isAuthenticated, isAdmin, async (req, res) => {
     const parsed = configUpdateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });

@@ -2,7 +2,7 @@ import { storage } from "../storage";
 import type { InsertBuilder } from "@shared/schema";
 import { builders } from "@shared/schema";
 import { db } from "../db";
-import { eq } from "drizzle-orm";
+import { eq, and, isNull, notLike } from "drizzle-orm";
 import { getUserByUsername } from "./twitter";
 
 const TALENT_API_BASE = "https://api.talentprotocol.com";
@@ -796,6 +796,32 @@ export async function discoverTopBuilders(
       3
     );
     console.log(`[Talent] Credentials + verification fetch complete`);
+
+    // Wallet enrichment: fetch individual profiles for builders that came back without a wallet
+    const discoverNoWallet = result.filter(p => !p.mainWallet);
+    if (discoverNoWallet.length > 0) {
+      console.log(`[Talent] Wallet enrichment: fetching wallets for ${discoverNoWallet.length} builders...`);
+      let walletFound = 0;
+      await batchWithConcurrency(
+        discoverNoWallet,
+        async (profile) => {
+          try {
+            const fresh = await getProfile(profile.id);
+            if (fresh?.mainWallet) {
+              const builder = await storage.getBuilderByTalentId(profile.id);
+              if (builder) {
+                await db.update(builders)
+                  .set({ mainWallet: fresh.mainWallet, updatedAt: new Date() })
+                  .where(eq(builders.id, builder.id));
+                walletFound++;
+              }
+            }
+          } catch { /* skip individual lookup failures */ }
+        },
+        5
+      );
+      console.log(`[Talent] Wallet enrichment complete: ${walletFound} wallets found`);
+    }
   } catch (err: any) {
     console.error(`[Talent] Failed to persist builders: ${err.message}`);
   }
@@ -940,6 +966,32 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
     3
   );
 
+  // Wallet enrichment: fetch individual profiles for synced builders that came back without a wallet
+  const syncNoWallet = enriched.filter(p => !p.mainWallet);
+  if (syncNoWallet.length > 0) {
+    console.log(`[Talent] Sync wallet enrichment: fetching wallets for ${syncNoWallet.length} builders...`);
+    let syncWalletFound = 0;
+    await batchWithConcurrency(
+      syncNoWallet,
+      async (profile) => {
+        try {
+          const fresh = await getProfile(profile.id);
+          if (fresh?.mainWallet) {
+            const builder = await storage.getBuilderByTalentId(profile.id);
+            if (builder) {
+              await db.update(builders)
+                .set({ mainWallet: fresh.mainWallet, updatedAt: new Date() })
+                .where(eq(builders.id, builder.id));
+              syncWalletFound++;
+            }
+          }
+        } catch { /* skip individual lookup failures */ }
+      },
+      5
+    );
+    console.log(`[Talent] Sync wallet enrichment complete: ${syncWalletFound} wallets found`);
+  }
+
   console.log(`[Talent] Sync complete: fetched ${enriched.length}, created ${stats.created}, updated ${stats.updated}, total now ${newStats.total}`);
 
   return {
@@ -948,6 +1000,53 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
     updated: stats.updated,
     total: newStats.total,
   };
+}
+
+export async function backfillBuilderWallets(
+  onProgress?: (done: number, total: number) => void
+): Promise<{ total: number; found: number; updated: number }> {
+  if (!isConfigured()) throw new Error("TALENT_API_KEY not configured");
+
+  const rows = await db
+    .select({ id: builders.id, talentId: builders.talentId })
+    .from(builders)
+    .where(
+      and(
+        isNull(builders.mainWallet),
+        notLike(builders.talentId, "wallet_%"),
+        notLike(builders.talentId, "manual_%"),
+      )
+    );
+
+  const total = rows.length;
+  let found = 0;
+  let updated = 0;
+
+  console.log(`[Talent] Wallet backfill: ${total} builders need wallet lookup`);
+
+  await batchWithConcurrency(
+    rows,
+    async (row, index) => {
+      try {
+        const profile = await getProfile(row.talentId);
+        if (profile?.mainWallet) {
+          await db.update(builders)
+            .set({ mainWallet: profile.mainWallet, updatedAt: new Date() })
+            .where(eq(builders.id, row.id));
+          found++;
+          updated++;
+        }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.log(`[Talent] Wallet backfill: lookup failed for ${row.talentId}: ${msg}`);
+      }
+      if (onProgress) onProgress(index + 1, total);
+    },
+    5
+  );
+
+  console.log(`[Talent] Wallet backfill complete: ${total} checked, ${found} wallets found, ${updated} updated`);
+  return { total, found, updated };
 }
 
 export async function getCredentialsMeta(): Promise<CredentialMeta[]> {
