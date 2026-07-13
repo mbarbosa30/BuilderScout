@@ -3238,8 +3238,8 @@ export async function registerRoutes(
       for (const b of withoutScores) topCandidateIds.add(b.id);
       const candidates = allBuilders.filter(b => topCandidateIds.has(b.id));
 
-      const allSnapshots = await storage.getAllBuilderSnapshots(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000));
-      const assessments = await computeRadarBatchCalibrated(candidates, allSnapshots, { highPotentialThreshold });
+      const allSnapshots = await storage.getAllBuilderSnapshots();
+      const assessments = await computeRadarBatchCalibrated(candidates, allSnapshots, { highPotentialThreshold, universe: allBuilders });
       radarCache = { data: assessments, ts: Date.now() };
 
       const risingStars = assessments
@@ -3280,7 +3280,7 @@ export async function registerRoutes(
         for (const [id, r] of liveBqi) {
           liveBqiMap.set(id, { bqi: r.bqi, archetype: r.archetype });
         }
-        const snapshots = await storage.getAllBuilderSnapshots(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000));
+        const snapshots = await storage.getAllBuilderSnapshots();
         const liveRadar = await computeRadarBatchCalibrated(nullBuilders, snapshots, { highPotentialThreshold });
         for (const a of liveRadar) {
           liveRadarMap.set(a.builderId, a.radarScore);

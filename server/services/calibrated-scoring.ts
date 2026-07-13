@@ -53,7 +53,7 @@ export async function computeRadarCalibrated(
 export async function computeRadarBatchCalibrated(
   allBuilders: Builder[],
   allSnapshots: BuilderSnapshot[],
-  config?: { highPotentialThreshold?: number }
+  config?: { highPotentialThreshold?: number; universe?: Builder[] }
 ): Promise<TalentRadarAssessment[]> {
   const { radarWeights } = await loadWeights();
   return computeTalentRadarBatch(allBuilders, allSnapshots, { ...config, radarWeights });

@@ -5,3 +5,4 @@
 - [Calibration proxy fix](calibration-proxy.md) — flat proxy (snapshot-trajectory) caused all correlations ~0; fixed with 5-component presence score; signal quality went 0.031 → 0.705 after re-run.
 - [Domain archetype scoring](domain-archetype-scoring.md) — per-repo 0-3pts, threshold 40, score=min(100,pts*7); tag names are full strings ("AI Builder" not "AI"); githubDomainScore=max of 6 domain scores
 - [Shape archetype boosts](shape-archetype-boosts.md) — boosts apply to codeScore fraction; classify BEFORE rawBqi; Serial Launcher is domain tag only (not shape)
+- [Talent radar universe bug](talent-radar-universe.md) — computeTalentRadarBatch needs full population as universe for percentile ranks; passing only candidates gives wrong scores

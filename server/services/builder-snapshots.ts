@@ -806,7 +806,7 @@ export async function computeAndPersistAllScores(allBuilders?: Builder[]): Promi
   const pop = buildPopulationArrays(builders);
   const bqiMap = await computeBqiBatch(builders, pop);
 
-  const allSnapshots = await storage.getAllBuilderSnapshots(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000));
+  const allSnapshots = await storage.getAllBuilderSnapshots();
   const radarAssessments = await computeRadarBatchCalibrated(builders, allSnapshots);
   const radarMap = new Map(radarAssessments.map(a => [a.builderId, a.radarScore]));
 

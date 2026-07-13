@@ -422,7 +422,7 @@ export function computeTalentRadar(
 export function computeTalentRadarBatch(
   builders: Builder[],
   allSnapshots: BuilderSnapshot[],
-  config?: { highPotentialThreshold?: number; radarWeights?: RadarWeights }
+  config?: { highPotentialThreshold?: number; radarWeights?: RadarWeights; universe?: Builder[] }
 ): TalentRadarAssessment[] {
   const snapshotsByBuilder = new Map<number, BuilderSnapshot[]>();
   for (const snap of allSnapshots) {
@@ -431,8 +431,9 @@ export function computeTalentRadarBatch(
     snapshotsByBuilder.set(snap.builderId, existing);
   }
 
+  const universe = config?.universe ?? builders;
   return builders.map(builder => {
     const builderSnapshots = snapshotsByBuilder.get(builder.id) || [];
-    return computeTalentRadar(builder, builderSnapshots, builders, config);
+    return computeTalentRadar(builder, builderSnapshots, universe, config);
   });
 }
