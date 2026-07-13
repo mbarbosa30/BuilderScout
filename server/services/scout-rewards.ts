@@ -13,8 +13,8 @@ const SCOUT_REWARDS_HOUR_UTC = (() => {
 })();
 
 const SCOUT_REWARDS_DAILY_CAP = (() => {
-  const v = parseFloat(process.env.SCOUT_REWARDS_DAILY_CAP || "10000");
-  return Number.isFinite(v) && v > 0 ? v : 10000;
+  const v = parseFloat(process.env.SCOUT_REWARDS_DAILY_CAP || "1000000");
+  return Number.isFinite(v) && v > 0 ? v : 1000000;
 })();
 
 const SCOUT_REWARDS_DUST_THRESHOLD = (() => {
