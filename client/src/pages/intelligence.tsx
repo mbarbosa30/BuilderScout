@@ -334,10 +334,11 @@ export default function IntelligencePage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={bqiHistogram} margin={{ top: 5, right: 5, bottom: 5, left: -20 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} />
-                      <XAxis dataKey="range" tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} />
-                      <YAxis tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} />
+                      <XAxis dataKey="range" tick={{ fontSize: 9, fill: "#94a3b8" }} />
+                      <YAxis tick={{ fontSize: 9, fill: "#94a3b8" }} />
                       <Tooltip
-                        contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }}
+                        contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "#0f1117", border: "1px solid rgba(148,163,184,0.15)", color: "#e2e8f0" }}
+                        labelStyle={{ color: "#e2e8f0" }} itemStyle={{ color: "#94a3b8" }}
                         formatter={(v: number) => [v, "builders"]}
                       />
                       <Bar dataKey="count" radius={[2, 2, 0, 0]}>
@@ -361,15 +362,20 @@ export default function IntelligencePage() {
                           dataKey="count" nameKey="name"
                           cx="50%" cy="50%" innerRadius={40} outerRadius={75}
                           paddingAngle={2}
-                          label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                          labelLine fontSize={9}
+                          label={({ name, x, y, textAnchor, payload }: any) => (
+                            <text x={x} y={y} fill="#94a3b8" textAnchor={textAnchor} fontSize={9} fontFamily="monospace">
+                              {name} {Number(payload?.percent ?? 0).toFixed(0)}%
+                            </text>
+                          )}
+                          labelLine={{ stroke: "#94a3b8", strokeOpacity: 0.5 }}
                         >
                           {intelligence.archetypeDistribution.map((e, i) => (
                             <Cell key={i} fill={ARCHETYPE_COLORS[e.name] || e.color || "#94a3b8"} stroke="var(--background)" strokeWidth={2} />
                           ))}
                         </Pie>
                         <Tooltip
-                          contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }}
+                          contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "#0f1117", border: "1px solid rgba(148,163,184,0.15)", color: "#e2e8f0" }}
+                          labelStyle={{ color: "#e2e8f0" }} itemStyle={{ color: "#94a3b8" }}
                           formatter={(v: number, _, p: any) => [`${v} builders (${p.payload.percent.toFixed(1)}%)`, p.payload.name]}
                         />
                       </PieChart>
@@ -399,8 +405,8 @@ export default function IntelligencePage() {
                       { dim: "Ecosystem",...Object.fromEntries(intelligence.archetypeRadar.map(a => [a.archetype, a.ecosystem])) },
                     ]}>
                       <PolarGrid stroke="currentColor" opacity={0.1} />
-                      <PolarAngleAxis dataKey="dim" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
-                      <PolarRadiusAxis tick={{ fontSize: 8, fill: "var(--muted-foreground)" }} domain={[0, 100]} />
+                      <PolarAngleAxis dataKey="dim" tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                      <PolarRadiusAxis tick={{ fontSize: 8, fill: "#94a3b8" }} domain={[0, 100]} />
                       {intelligence.archetypeRadar.map(a => (
                         <Radar key={a.archetype} name={a.archetype} dataKey={a.archetype}
                           stroke={ARCHETYPE_COLORS[a.archetype] || a.color}
@@ -408,8 +414,8 @@ export default function IntelligencePage() {
                           fillOpacity={0.12}
                         />
                       ))}
-                      <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace" }} />
-                      <Tooltip contentStyle={{ fontSize: 10, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }} />
+                      <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace", color: "#94a3b8" }} />
+                      <Tooltip contentStyle={{ fontSize: 10, fontFamily: "monospace", backgroundColor: "#0f1117", border: "1px solid rgba(148,163,184,0.15)", color: "#e2e8f0" }} labelStyle={{ color: "#e2e8f0" }} itemStyle={{ color: "#94a3b8" }} />
                     </RadarChart>
                   </ResponsiveContainer>
                 </div>
@@ -482,12 +488,12 @@ export default function IntelligencePage() {
                     <ScatterChart margin={{ top: 10, right: 20, bottom: 30, left: 10 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} />
                       <XAxis type="number" dataKey="bqi" name="BQI" domain={[0, 100]} tickCount={6}
-                        tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-                        label={{ value: "BQI Score (current quality)", position: "insideBottom", offset: -18, fontSize: 10, fill: "var(--muted-foreground)" }}
+                        tick={{ fontSize: 10, fill: "#94a3b8" }}
+                        label={{ value: "BQI Score (current quality)", position: "insideBottom", offset: -18, fontSize: 10, fill: "#94a3b8" }}
                       />
                       <YAxis type="number" dataKey="radarScore" name="Radar Score" domain={[0, 100]}
-                        tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-                        label={{ value: "Radar (trajectory)", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: "var(--muted-foreground)" }}
+                        tick={{ fontSize: 10, fill: "#94a3b8" }}
+                        label={{ value: "Radar (trajectory)", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: "#94a3b8" }}
                         width={55}
                       />
                       <Tooltip
@@ -601,13 +607,14 @@ export default function IntelligencePage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={liftData} layout="vertical" margin={{ top: 5, right: 60, bottom: 5, left: 10 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} horizontal={false} />
-                      <XAxis type="number" tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} tickFormatter={(v) => `${v}x`} domain={[0, "dataMax + 0.5"]} />
-                      <YAxis type="category" dataKey="credential" tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} width={120} />
+                      <XAxis type="number" tick={{ fontSize: 10, fill: "#94a3b8" }} tickFormatter={(v) => `${v}x`} domain={[0, "dataMax + 0.5"]} />
+                      <YAxis type="category" dataKey="credential" tick={{ fontSize: 10, fill: "#94a3b8" }} width={120} />
                       <Tooltip
-                        contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }}
+                        contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "#0f1117", border: "1px solid rgba(148,163,184,0.15)", color: "#e2e8f0" }}
+                        labelStyle={{ color: "#e2e8f0" }} itemStyle={{ color: "#94a3b8" }}
                         formatter={(v: number) => [`${v}x lift`, "Likelihood multiplier"]}
                       />
-                      <Bar dataKey="lift" radius={[0, 2, 2, 0]} label={{ position: "right", fontSize: 10, fill: "var(--muted-foreground)", formatter: (v: number) => `${v}x` }}>
+                      <Bar dataKey="lift" radius={[0, 2, 2, 0]} label={{ position: "right", fontSize: 10, fill: "#94a3b8", formatter: (v: number) => `${v}x` }}>
                         {liftData.map((_, i) => (
                           <Cell key={i} fill={i < 3 ? "#10b981" : i < 6 ? "#3b82f6" : "#94a3b8"} />
                         ))}
@@ -693,21 +700,37 @@ export default function IntelligencePage() {
                     <p className="text-xs font-mono text-muted-foreground">Loading…</p>
                   </div>
                 ) : !modelData.predictionRecall.hasEnoughData ? (
-                  <div className="flex-1 flex flex-col justify-center gap-2">
-                    <p className="text-[10px] font-mono text-muted-foreground leading-relaxed">
-                      Needs 90+ days of post-calibration snapshots to compute recall.
-                    </p>
-                    <p className="text-[9px] font-mono text-muted-foreground">
-                      Tracks: high-potential builders (radar ≥ {modelData.predictionRecall.threshold}) who improved score by ≥5 pts within 90 days.
-                    </p>
-                    <p className="text-[9px] font-mono text-muted-foreground">
-                      {modelData.predictionRecall.cycles.length} calibration cycle{modelData.predictionRecall.cycles.length !== 1 ? "s" : ""} tracked — earliest follow-up due{" "}
-                      {modelData.predictionRecall.cycles[0]
-                        ? new Date(new Date(modelData.predictionRecall.cycles[0].runAt).getTime() + 90 * 86400000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-                        : "—"}
-                      .
-                    </p>
-                  </div>
+                  (() => {
+                    const cycles = modelData.predictionRecall.cycles;
+                    const oldestRun = cycles.length > 0 ? cycles[cycles.length - 1] : null;
+                    const oldestRunAt = oldestRun ? new Date(oldestRun.runAt) : null;
+                    const followupDate = oldestRunAt ? new Date(oldestRunAt.getTime() + 90 * 86400000) : null;
+                    const elapsedMs = oldestRunAt ? Math.max(0, Date.now() - oldestRunAt.getTime()) : 0;
+                    const pct = Math.min(100, Math.round((elapsedMs / (90 * 86400000)) * 100));
+                    const daysRemaining = followupDate ? Math.max(0, Math.ceil((followupDate.getTime() - Date.now()) / 86400000)) : 90;
+                    return (
+                      <div className="flex-1 flex flex-col justify-center gap-3">
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-[9px] font-mono text-muted-foreground">Accumulating data</span>
+                            <span className="text-[9px] font-mono text-muted-foreground">{pct}%</span>
+                          </div>
+                          <div className="h-1 rounded-full bg-white/5 overflow-hidden">
+                            <div className="h-full rounded-full bg-blue-500/60 transition-all" style={{ width: `${pct}%` }} />
+                          </div>
+                          <p className="text-[9px] font-mono text-muted-foreground mt-1.5">
+                            {daysRemaining > 0 ? `${daysRemaining} days until first read` : "Ready to compute"}{followupDate ? ` — ${followupDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : ""}
+                          </p>
+                        </div>
+                        <p className="text-[9px] font-mono text-muted-foreground leading-relaxed">
+                          Tracks builders flagged high-potential (radar ≥ {modelData.predictionRecall.threshold}) at each calibration and checks if they improved BQI by ≥5 pts within 90 days. Requires longitudinal data to be meaningful.
+                        </p>
+                        <p className="text-[9px] font-mono text-muted-foreground">
+                          {cycles.length} calibration cycle{cycles.length !== 1 ? "s" : ""} tracked.
+                        </p>
+                      </div>
+                    );
+                  })()
                 ) : (
                   <div className="flex flex-col gap-3 flex-1">
                     <div>
@@ -779,13 +802,14 @@ export default function IntelligencePage() {
                           margin={{ top: 5, right: 20, bottom: 5, left: -10 }}
                         >
                           <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} />
-                          <XAxis dataKey="date" tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} />
-                          <YAxis tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} tickFormatter={v => `${v}%`} />
+                          <XAxis dataKey="date" tick={{ fontSize: 9, fill: "#94a3b8" }} />
+                          <YAxis tick={{ fontSize: 9, fill: "#94a3b8" }} tickFormatter={v => `${v}%`} />
                           <Tooltip
-                            contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }}
+                            contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "#0f1117", border: "1px solid rgba(148,163,184,0.15)", color: "#e2e8f0" }}
+                            labelStyle={{ color: "#e2e8f0" }} itemStyle={{ color: "#94a3b8" }}
                             formatter={(v: number, name: string) => [`${v}%`, name]}
                           />
-                          <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace" }} />
+                          <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace", color: "#94a3b8" }} />
                           <Line type="monotone" dataKey="Code" stroke="#3b82f6" strokeWidth={1.5} dot={{ r: 2 }} />
                           <Line type="monotone" dataKey="Social" stroke="#f59e0b" strokeWidth={1.5} dot={{ r: 2 }} />
                           <Line type="monotone" dataKey="Onchain" stroke="#8b5cf6" strokeWidth={1.5} dot={{ r: 2 }} />
@@ -893,13 +917,14 @@ export default function IntelligencePage() {
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={modelData.dataCoverage.signals} layout="vertical" margin={{ top: 0, right: 40, bottom: 0, left: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} horizontal={false} />
-                        <XAxis type="number" tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} tickFormatter={v => `${v}%`} domain={[0, 100]} />
-                        <YAxis type="category" dataKey="label" tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} width={110} />
+                        <XAxis type="number" tick={{ fontSize: 9, fill: "#94a3b8" }} tickFormatter={v => `${v}%`} domain={[0, 100]} />
+                        <YAxis type="category" dataKey="label" tick={{ fontSize: 9, fill: "#94a3b8" }} width={110} />
                         <Tooltip
-                          contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "var(--background)", border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)" }}
+                          contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "#0f1117", border: "1px solid rgba(148,163,184,0.15)", color: "#e2e8f0" }}
+                          labelStyle={{ color: "#e2e8f0" }} itemStyle={{ color: "#94a3b8" }}
                           formatter={(v: number, _name: string, props: any) => [`${v}% (${props.payload.count} builders)`, "Coverage"]}
                         />
-                        <Bar dataKey="pct" radius={[0, 2, 2, 0]} label={{ position: "right", fontSize: 9, fill: "var(--muted-foreground)", formatter: (v: number) => `${v}%` }}>
+                        <Bar dataKey="pct" radius={[0, 2, 2, 0]} label={{ position: "right", fontSize: 9, fill: "#94a3b8", formatter: (v: number) => `${v}%` }}>
                           {modelData.dataCoverage.signals.map((s) => (
                             <Cell key={s.key} fill={s.pct >= 70 ? "#10b981" : s.pct >= 30 ? "#f59e0b" : "#ef4444"} />
                           ))}
@@ -944,12 +969,12 @@ export default function IntelligencePage() {
                       <ScatterChart margin={{ top: 10, right: 20, bottom: 30, left: 10 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} />
                         <XAxis type="number" dataKey="bis" name="BIS" domain={[0, 100]} tickCount={6}
-                          tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-                          label={{ value: "Builder Intelligence Score (BIS)", position: "insideBottom", offset: -18, fontSize: 10, fill: "var(--muted-foreground)" }}
+                          tick={{ fontSize: 10, fill: "#94a3b8" }}
+                          label={{ value: "Builder Intelligence Score (BIS)", position: "insideBottom", offset: -18, fontSize: 10, fill: "#94a3b8" }}
                         />
                         <YAxis type="number" dataKey="conviction" name="Conviction" domain={[0, 100]}
-                          tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-                          label={{ value: "Conviction %", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: "var(--muted-foreground)" }}
+                          tick={{ fontSize: 10, fill: "#94a3b8" }}
+                          label={{ value: "Conviction %", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: "#94a3b8" }}
                           width={60}
                         />
                         <ReferenceLine
