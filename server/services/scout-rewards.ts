@@ -366,6 +366,11 @@ export function startScoutRewardsScheduler(): void {
     markDisabled(REWARDS_DRIVER, "ALCHEMY_API_KEY missing");
     return;
   }
+  if (!process.env.SCOUT_REWARDS_AUTO) {
+    log("scout-rewards auto-scheduler disabled (SCOUT_REWARDS_AUTO not set) — use admin panel to trigger manually", "rewards");
+    markDisabled(REWARDS_DRIVER, "manual-only mode (SCOUT_REWARDS_AUTO not set)");
+    return;
+  }
 
   schedulerStarted = true;
   log(`scout-rewards scheduler armed for ${SCOUT_REWARDS_HOUR_UTC}:00 UTC daily (cap=${SCOUT_REWARDS_DAILY_CAP} SCOUT, dust>${SCOUT_REWARDS_DUST_THRESHOLD})`, "rewards");
