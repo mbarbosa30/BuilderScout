@@ -133,6 +133,13 @@ export async function captureBuilderSnapshot(builder: Builder, allBuilders?: Bui
     ).catch(() => {});
   }
 
+  // Milestone: first time a BQI score is assigned (Scored)
+  if ((!lastSnapshot || lastSnapshot.bqiScore == null) && bqiData.bqi > 0) {
+    import("./builder-notifications").then(m =>
+      m.sendMilestoneAlert(builder.id, `BQI Score assigned: ${bqiData.bqi} (${bqiData.archetype})`, bqiData.bqi)
+    ).catch(() => {});
+  }
+
   return true;
 }
 

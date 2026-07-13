@@ -122,6 +122,18 @@ export async function registerRoutes(
       reason: `Marked ${winner.name} (${winner.ticker}) by ${winner.author} as a reference winner.`,
     });
     res.status(201).json(winner);
+    // Milestone: builder token launched — look up builder by twitter handle
+    if (winner.author) {
+      import("./services/builder-notifications").then(async m => {
+        const [matchedBuilder] = await db
+          .select({ id: buildersTable.id })
+          .from(buildersTable)
+          .where(eq(buildersTable.twitterHandle, winner.author));
+        if (matchedBuilder) {
+          await m.sendMilestoneAlert(matchedBuilder.id, `Your token ${winner.ticker ?? winner.name} is now live on BuilderScout!`).catch(() => {});
+        }
+      }).catch(() => {});
+    }
   });
 
   const updateWinnerSchema = z.object({

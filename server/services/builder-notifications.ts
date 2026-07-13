@@ -1,5 +1,5 @@
 import { db } from "../db";
-import { builders, builderEmailLog, notifDigestRuns, builderMarketStats } from "@shared/schema";
+import { builders, builderEmailLog, notifDigestRuns, builderMarketStats, builderSnapshots, scoutDailyRewardEntries } from "@shared/schema";
 import { users } from "@shared/models/auth";
 import { eq, and, sql, desc, gte, lt } from "drizzle-orm";
 import { sendBuilderAlert, sendBuilderDigest } from "./email";
@@ -10,7 +10,7 @@ const log = (msg: string) => console.log(`[builder-notifications] ${msg}`);
 // --- Env-configurable thresholds ---
 const LOCK_THRESHOLD = parseFloat(process.env.NOTIF_LOCK_THRESHOLD ?? "500");
 const SCORE_DELTA = parseFloat(process.env.NOTIF_SCORE_DELTA ?? "5");
-const FEE_THRESHOLD = parseFloat(process.env.NOTIF_FEE_THRESHOLD ?? "100");
+const FEE_THRESHOLD = parseFloat(process.env.NOTIF_FEE_THRESHOLD ?? "50");
 const LOCK_COOLDOWN_HOURS = 48;
 const SCORE_COOLDOWN_HOURS = 72;
 const FEE_COOLDOWN_HOURS = 48;
@@ -75,7 +75,7 @@ async function checkDailyLimit(builderId: number): Promise<boolean> {
   return (row?.count ?? 0) === 0;
 }
 
-async function logEmail(builderId: number, userId: number | null, type: string, subject: string, previewText?: string): Promise<void> {
+async function logEmail(builderId: number, userId: string | null, type: string, subject: string, previewText?: string): Promise<void> {
   await db.insert(builderEmailLog).values({ builderId, userId, type, subject, previewText: previewText ?? null });
 }
 
@@ -174,33 +174,85 @@ async function pickDigestSignal(
   archetype: string,
   totalScoutLocked: number,
 ): Promise<DigestSignal> {
-  // Find most relevant thing since last email (or last 30d)
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-  // Check for recent lock activity
-  const [recentLock] = await db
+  // --- Candidate signals ---
+
+  // 1. Largest recent lock (from email log entries of type realtime_lock in last 30d)
+  const [largestLockLog] = await db
     .select({ subject: builderEmailLog.subject, sentAt: builderEmailLog.sentAt })
     .from(builderEmailLog)
     .where(and(eq(builderEmailLog.builderId, builderId), eq(builderEmailLog.type, "realtime_lock"), gte(builderEmailLog.sentAt, since)))
     .orderBy(desc(builderEmailLog.sentAt))
     .limit(1);
 
-  // Leaderboard rank (simple: count builders with higher score)
+  // 2. Recent fee earned (from realtime_fee log)
+  const [recentFeeLog] = await db
+    .select({ subject: builderEmailLog.subject, sentAt: builderEmailLog.sentAt })
+    .from(builderEmailLog)
+    .where(and(eq(builderEmailLog.builderId, builderId), eq(builderEmailLog.type, "realtime_fee"), gte(builderEmailLog.sentAt, since)))
+    .orderBy(desc(builderEmailLog.sentAt))
+    .limit(1);
+
+  // 3. Score trend — compare two latest snapshots
+  const snapshots = await db
+    .select({ bqiScore: builderSnapshots.bqiScore, snapshotAt: builderSnapshots.snapshotAt })
+    .from(builderSnapshots)
+    .where(eq(builderSnapshots.builderId, builderId))
+    .orderBy(desc(builderSnapshots.snapshotAt))
+    .limit(2);
+  const scoreTrend = snapshots.length === 2 && snapshots[0].bqiScore != null && snapshots[1].bqiScore != null
+    ? (snapshots[0].bqiScore - snapshots[1].bqiScore)
+    : 0;
+
+  // 4. Most recent daily reward
+  const [latestReward] = await db
+    .select({ scoutAmount: scoutDailyRewardEntries.scoutAmount, processedAt: scoutDailyRewardEntries.processedAt })
+    .from(scoutDailyRewardEntries)
+    .where(and(eq(scoutDailyRewardEntries.builderId, builderId), eq(scoutDailyRewardEntries.status, "completed")))
+    .orderBy(desc(scoutDailyRewardEntries.processedAt))
+    .limit(1);
+
+  // 5. Leaderboard rank
   const [rankRow] = await db.execute(sql`
     SELECT count(*)::int AS rank FROM builders WHERE score > ${score} AND score IS NOT NULL
   `).then((r: any) => (r.rows ?? r) as any[]);
   const rank = (rankRow?.rank ?? 0) + 1;
 
-  // Priority: significant locked SCOUT > good rank > score > general
-  if (totalScoutLocked >= 1000 && !recentLock) {
+  // --- Priority selection ---
+
+  // Highest priority: recent daily reward (direct value received)
+  if (latestReward?.scoutAmount && latestReward.scoutAmount >= 10) {
+    const amt = Math.round(latestReward.scoutAmount * 100) / 100;
+    return {
+      type: "fee",
+      subject: `You earned ${amt.toLocaleString()} SCOUT in daily rewards`,
+      details: { scoutAmount: amt, score, bqiScore, archetype, totalScoutLocked },
+      previewText: `Your daily SCOUT reward: ${amt.toLocaleString()} SCOUT distributed to your wallet.`,
+    };
+  }
+
+  // Positive score trend (≥3 points)
+  if (scoreTrend >= 3) {
+    return {
+      type: "score",
+      subject: `Your BQI score is trending up (+${scoreTrend} pts)`,
+      details: { score, bqiScore, archetype, totalScoutLocked, scoreTrend },
+      previewText: `Your Builder Quality Index rose +${scoreTrend} points since your last snapshot.`,
+    };
+  }
+
+  // Significant locked SCOUT (at least 500 and no recent lock alert sent)
+  if (totalScoutLocked >= 500 && !largestLockLog) {
     return {
       type: "lock",
       subject: `You have ${totalScoutLocked.toLocaleString()} SCOUT locked on you`,
       details: { totalScoutLocked, score, bqiScore, archetype },
-      previewText: `${totalScoutLocked.toLocaleString()} SCOUT is backing your builder profile right now.`,
+      previewText: `${totalScoutLocked.toLocaleString()} SCOUT is backing your builder profile.`,
     };
   }
 
+  // Top-20 rank
   if (rank <= 20) {
     return {
       type: "rank",
@@ -210,6 +262,7 @@ async function pickDigestSignal(
     };
   }
 
+  // Good BQI score
   if (bqiScore >= 50) {
     return {
       type: "score",
@@ -230,9 +283,8 @@ async function pickDigestSignal(
 export async function runDigestJob(): Promise<{ sent: number; skipped: number }> {
   log("Running daily digest job...");
   const cutoff = new Date(Date.now() - DIGEST_QUIET_DAYS * 24 * 60 * 60 * 1000);
-  const todayMidnightUtc = new Date(Date.UTC(
-    new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()
-  ));
+  // Rolling 24h window — consistent with realtime alert checkDailyLimit
+  const rolling24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
   const eligible = await db
     .select({
@@ -254,12 +306,12 @@ export async function runDigestJob(): Promise<{ sent: number; skipped: number }>
 
   for (const row of eligible) {
     try {
-      // Skip if already received any email today
-      const [todayRow] = await db
+      // Skip if already received any email in the last 24h (rolling window)
+      const [recentRow] = await db
         .select({ count: sql<number>`count(*)::int` })
         .from(builderEmailLog)
-        .where(and(eq(builderEmailLog.builderId, row.builderId), gte(builderEmailLog.sentAt, todayMidnightUtc)));
-      if ((todayRow?.count ?? 0) > 0) { skipped++; continue; }
+        .where(and(eq(builderEmailLog.builderId, row.builderId), gte(builderEmailLog.sentAt, rolling24h)));
+      if ((recentRow?.count ?? 0) > 0) { skipped++; continue; }
 
       // Skip if received any email within quiet period
       const lastSent = await getLastSentAt(row.builderId);
