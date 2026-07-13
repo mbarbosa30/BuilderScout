@@ -581,18 +581,18 @@ export function WalletBackfillSection() {
   const queryClient = useQueryClient();
 
   const { data: coverage, isLoading: loadingCoverage } = useQuery<{ total: number; withWallet: number; missing: number }>({
-    queryKey: ["/api/admin/wallet-backfill/coverage"],
+    queryKey: ["/api/admin/builders/wallet-backfill/coverage"],
     refetchInterval: 30000,
   });
 
   const { data: status } = useQuery<{ running: boolean; startedAt: string | null; completedAt: string | null; result: Record<string, unknown> | null; error: string | null }>({
-    queryKey: ["/api/admin/wallet-backfill/status"],
+    queryKey: ["/api/admin/builders/wallet-backfill/status"],
     refetchInterval: (q) => (q.state.data?.running ? 3000 : false),
   });
 
   const backfillMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch("/api/admin/wallet-backfill", {
+      const res = await fetch("/api/admin/builders/wallet-backfill", {
         method: "POST",
         credentials: "include",
       });
@@ -669,7 +669,7 @@ export function WalletBackfillSection() {
 
       {status?.result && !status.running && (
         <p className="text-[10px] text-muted-foreground font-mono" data-testid="text-backfill-result">
-          Last run: {String(status.result.found ?? 0)} wallets found of {String(status.result.total ?? 0)} checked
+          Last run: {String(status.result.found ?? 0)} found · {String(status.result.notFound ?? 0)} not found · {String(status.result.errors ?? 0)} errors · {String(status.result.total ?? 0)} total
           {status.completedAt ? ` · ${new Date(status.completedAt).toLocaleTimeString()}` : ""}
         </p>
       )}

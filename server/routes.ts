@@ -495,13 +495,13 @@ export async function registerRoutes(
   let walletBackfillState: { running: boolean; startedAt: string | null; completedAt: string | null; result: Record<string, unknown> | null; error: string | null } =
     { running: false, startedAt: null, completedAt: null, result: null, error: null };
 
-  app.get("/api/admin/wallet-backfill/status", isAuthenticated, isAdmin, (_req, res) => {
+  app.get("/api/admin/builders/wallet-backfill/status", isAuthenticated, isAdmin, (_req, res) => {
     res.json(walletBackfillState);
   });
 
-  app.get("/api/admin/wallet-backfill/coverage", isAuthenticated, isAdmin, async (_req, res) => {
+  app.get("/api/admin/builders/wallet-backfill/coverage", isAuthenticated, isAdmin, async (_req, res) => {
     try {
-      const { isNull: drizzleIsNull, notLike: drizzleNotLike, and: drizzleAnd, sql: drizzleSql } = await import("drizzle-orm");
+      const { isNull: drizzleIsNull, notLike: drizzleNotLike, and: drizzleAnd, or: drizzleOr, eq: drizzleEq, sql: drizzleSql } = await import("drizzle-orm");
       const { db: drizzleDb } = await import("./db");
       const { builders: buildersTable } = await import("@shared/schema");
       const realBuilderFilter = drizzleAnd(
@@ -509,8 +509,10 @@ export async function registerRoutes(
         drizzleNotLike(buildersTable.talentId, "manual_%"),
       );
       const [totalRow] = await drizzleDb.select({ count: drizzleSql<number>`count(*)::int` }).from(buildersTable).where(realBuilderFilter);
+      // Count builders missing a wallet: null OR empty string
+      const noWallet = drizzleOr(drizzleIsNull(buildersTable.mainWallet), drizzleEq(buildersTable.mainWallet, ""));
       const [missingRow] = await drizzleDb.select({ count: drizzleSql<number>`count(*)::int` }).from(buildersTable)
-        .where(drizzleAnd(drizzleIsNull(buildersTable.mainWallet), drizzleNotLike(buildersTable.talentId, "wallet_%"), drizzleNotLike(buildersTable.talentId, "manual_%")));
+        .where(drizzleAnd(noWallet, drizzleNotLike(buildersTable.talentId, "wallet_%"), drizzleNotLike(buildersTable.talentId, "manual_%")));
       const total = Number(totalRow?.count ?? 0);
       const missing = Number(missingRow?.count ?? 0);
       res.json({ total, withWallet: total - missing, missing });
@@ -519,7 +521,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/admin/wallet-backfill", isAuthenticated, isAdmin, (_req, res) => {
+  app.post("/api/admin/builders/wallet-backfill", isAuthenticated, isAdmin, (_req, res) => {
     if (walletBackfillState.running) {
       return res.status(409).json({ error: "Wallet backfill already running" });
     }

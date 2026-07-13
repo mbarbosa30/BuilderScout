@@ -2,7 +2,7 @@ import { storage } from "../storage";
 import type { InsertBuilder } from "@shared/schema";
 import { builders } from "@shared/schema";
 import { db } from "../db";
-import { eq, and, isNull, notLike } from "drizzle-orm";
+import { eq, and, isNull, notLike, or } from "drizzle-orm";
 import { getUserByUsername } from "./twitter";
 
 const TALENT_API_BASE = "https://api.talentprotocol.com";
@@ -1004,23 +1004,29 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
 
 export async function backfillBuilderWallets(
   onProgress?: (done: number, total: number) => void
-): Promise<{ total: number; found: number; updated: number }> {
+): Promise<{ total: number; processed: number; found: number; notFound: number; updated: number; errors: number }> {
   if (!isConfigured()) throw new Error("TALENT_API_KEY not configured");
+
+  // Include both null and empty-string wallets — bulk TP search sometimes stores ''
+  const noWalletFilter = or(isNull(builders.mainWallet), eq(builders.mainWallet, ""));
 
   const rows = await db
     .select({ id: builders.id, talentId: builders.talentId })
     .from(builders)
     .where(
       and(
-        isNull(builders.mainWallet),
+        noWalletFilter,
         notLike(builders.talentId, "wallet_%"),
         notLike(builders.talentId, "manual_%"),
       )
     );
 
   const total = rows.length;
+  let processed = 0;
   let found = 0;
+  let notFound = 0;
   let updated = 0;
+  let errors = 0;
 
   console.log(`[Talent] Wallet backfill: ${total} builders need wallet lookup`);
 
@@ -1031,22 +1037,26 @@ export async function backfillBuilderWallets(
         const profile = await getProfile(row.talentId);
         if (profile?.mainWallet) {
           await db.update(builders)
-            .set({ mainWallet: profile.mainWallet, updatedAt: new Date() })
+            .set({ mainWallet: profile.mainWallet, walletVerified: false, updatedAt: new Date() })
             .where(eq(builders.id, row.id));
           found++;
           updated++;
+        } else {
+          notFound++;
         }
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
         console.log(`[Talent] Wallet backfill: lookup failed for ${row.talentId}: ${msg}`);
+        errors++;
       }
-      if (onProgress) onProgress(index + 1, total);
+      processed++;
+      if (onProgress) onProgress(processed, total);
     },
     5
   );
 
-  console.log(`[Talent] Wallet backfill complete: ${total} checked, ${found} wallets found, ${updated} updated`);
-  return { total, found, updated };
+  console.log(`[Talent] Wallet backfill complete: ${total} checked, ${found} found, ${notFound} not found, ${errors} errors, ${updated} updated`);
+  return { total, processed, found, notFound, updated, errors };
 }
 
 export async function getCredentialsMeta(): Promise<CredentialMeta[]> {
