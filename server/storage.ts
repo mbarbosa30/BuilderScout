@@ -348,14 +348,17 @@ export class DatabaseStorage implements IStorage {
             name: item.name,
             bio: item.bio,
             imageUrl: item.imageUrl,
-            mainWallet: item.mainWallet,
+            // Never overwrite an existing wallet/handles with null — backfill /
+            // SIWE auth may have set these from a more authoritative source than
+            // the bulk search API. Only write if the incoming value is non-null.
+            mainWallet: sql`COALESCE(EXCLUDED.main_wallet, ${builders.mainWallet})`,
             humanCheckmark: item.humanCheckmark,
             tags: item.tags,
             mainRole: item.mainRole,
             rankPosition: item.rankPosition,
             score: item.score,
-            twitterHandle: item.twitterHandle,
-            githubHandle: item.githubHandle,
+            twitterHandle: sql`COALESCE(EXCLUDED.twitter_handle, ${builders.twitterHandle})`,
+            githubHandle: sql`COALESCE(EXCLUDED.github_handle, ${builders.githubHandle})`,
             updatedAt: new Date(),
           },
         });
