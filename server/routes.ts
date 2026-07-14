@@ -3407,7 +3407,7 @@ export async function registerRoutes(
   });
 
   let intelligenceScatterCache: { data: any[]; ts: number } | null = null;
-  const SCATTER_CACHE_TTL = 10 * 60 * 1000;
+  const SCATTER_CACHE_TTL = 60 * 60 * 1000; // 1 hour — data only changes on daily snapshot
 
   app.get("/api/public/intelligence-scatter", async (_req, res) => {
     try {
@@ -3422,44 +3422,31 @@ export async function registerRoutes(
       ]);
       const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
 
-      // Split into pre-computed (fast path) vs null (need live computation)
-      const nullBuilders = allBuilders.filter(b => b.bqiScore == null || b.computedRadarScore == null);
-      const liveBqiMap = new Map<number, { bqi: number; archetype: string }>();
-      const liveRadarMap = new Map<number, number>();
-
-      if (nullBuilders.length > 0) {
-        const pop = buildPopulationArrays(allBuilders);
-        const liveBqi = await computeBqiBatch(nullBuilders, pop, allBuilders);
-        for (const [id, r] of liveBqi) {
-          liveBqiMap.set(id, { bqi: r.bqi, archetype: r.archetype });
-        }
-        const snapshots = await storage.getAllBuilderSnapshots();
-        const liveRadar = await computeRadarBatchCalibrated(nullBuilders, snapshots, { highPotentialThreshold });
-        for (const a of liveRadar) {
-          liveRadarMap.set(a.builderId, a.radarScore);
-        }
-      }
-
-      const scatter = allBuilders.map(b => {
-        const bqi = b.bqiScore ?? liveBqiMap.get(b.id)?.bqi ?? 0;
-        const archetype = b.archetype ?? liveBqiMap.get(b.id)?.archetype ?? "Emerging";
-        const radarScore = b.computedRadarScore ?? liveRadarMap.get(b.id) ?? 0;
-        return {
-          builderId: b.id,
-          name: b.displayName,
-          bqi,
-          radarScore,
-          archetype,
-          color: ARCHETYPE_COLORS[archetype] || "#94a3b8",
-          highPotential: radarScore >= highPotentialThreshold,
-          confidence: "medium" as const,
-        };
-      }).filter(d => d.bqi > 0 || d.radarScore > 0);
+      // Only use pre-computed scores — no live fallback computation (too slow at scale).
+      // Builders without stored bqiScore + computedRadarScore are simply excluded from the scatter.
+      const scatter = allBuilders
+        .filter(b => b.bqiScore != null || b.computedRadarScore != null)
+        .map(b => {
+          const bqi = b.bqiScore ?? 0;
+          const archetype = b.archetype ?? "Emerging";
+          const radarScore = b.computedRadarScore ?? 0;
+          return {
+            builderId: b.id,
+            name: b.displayName,
+            bqi,
+            radarScore,
+            archetype,
+            color: ARCHETYPE_COLORS[archetype] || "#94a3b8",
+            highPotential: radarScore >= highPotentialThreshold,
+            confidence: "pre-computed" as const,
+          };
+        })
+        .filter(d => d.bqi > 0 || d.radarScore > 0);
 
       intelligenceScatterCache = { data: scatter, ts: Date.now() };
       res.json({ scatter, highPotentialCount: scatter.filter(d => d.highPotential).length });
     } catch (err: unknown) {
-      res.status(500).json({ error: "Failed to compute intelligence scatter data" });
+      res.status(500).json({ error: "Failed to load intelligence scatter data" });
     }
   });
 
