@@ -2884,11 +2884,26 @@ export async function registerRoutes(
         return res.json(intelligenceCache.data);
       }
 
-      const [allBuilders, allScouts, allWinners] = await Promise.all([
-        storage.getBuilders({ limit: 9999 }),
+      // Targeted SELECT — only the columns needed for analytics.
+      // Avoids loading heavy blobs (traction, settings, selfclawAgents) for all 4k+ builders.
+      const [builderRows, allScouts, allWinners] = await Promise.all([
+        db.select({
+          id: buildersTable.id,
+          displayName: buildersTable.displayName,
+          score: buildersTable.score,
+          bqiScore: buildersTable.bqiScore,
+          archetype: buildersTable.archetype,
+          twitterHandle: buildersTable.twitterHandle,
+          githubHandle: buildersTable.githubHandle,
+          humanCheckmark: buildersTable.humanCheckmark,
+          tags: buildersTable.tags,
+          mainRole: buildersTable.mainRole,
+          credentials: buildersTable.credentials,
+        }).from(buildersTable),
         storage.getScouts(),
         storage.getWinners(),
       ]);
+      const allBuilders = builderRows as any[];
 
       const winnerHandleSet = new Set(allWinners.map(w => sharedNormalizeHandle(w.author)));
       const scoutHandleSet = new Set(allScouts.map(s => sharedNormalizeHandle(s.author)));
@@ -2912,8 +2927,17 @@ export async function registerRoutes(
         }
       }
 
-      const pop = buildPopulationArrays(allBuilders);
-      const builderBqiMap = await computeBqiBatch(allBuilders, pop);
+      // Use pre-stored bqiScore/archetype — avoids computeBqiBatch on 4k+ builders (too slow).
+      const builderBqiMap = new Map(
+        allBuilders.map((b: any) => [
+          b.id,
+          {
+            bqi: b.bqiScore ?? 0,
+            archetype: b.archetype ?? "Emerging",
+            dimensions: { code: 0, social: 0, onchain: 0, verification: 0, ecosystem: 0 },
+          },
+        ])
+      );
 
       const archetypeCounts: Record<string, number> = {};
       const archetypeDimSums: Record<string, { code: number; social: number; onchain: number; verification: number; ecosystem: number; count: number }> = {};
@@ -3066,11 +3090,9 @@ export async function registerRoutes(
 
       const liftMap = computeLiftMap(allBuilders, successHandles, CREDENTIAL_KEYS_FULL);
 
-      const predPop = buildPredictivePopulation(pop);
-      const builderPredictiveMap = new Map<number, number>();
-      for (const b of allBuilders) {
-        builderPredictiveMap.set(b.id, sharedComputePredictiveScore(b, predPop, liftMap));
-      }
+      // Skip predictive score computation (requires full population arrays — too slow at 4k+ builders).
+      // predictiveScore will be 0; avgPredictiveScore will be 0.
+      const builderPredictiveMap = new Map<number, number>(allBuilders.map((b: any) => [b.id, 0]));
 
       const scoreDistribution = allBuilders
         .filter(b => b.score != null)
@@ -3363,7 +3385,7 @@ export async function registerRoutes(
   });
 
   let radarCache: { data: TalentRadarAssessment[]; ts: number } | null = null;
-  const RADAR_CACHE_TTL = 5 * 60 * 1000;
+  const RADAR_CACHE_TTL = 60 * 60 * 1000; // 1hr — data only changes on daily snapshot
 
   app.get("/api/talent-radar", async (_req, res) => {
     try {
@@ -3469,7 +3491,7 @@ export async function registerRoutes(
       const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
       const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
 
-      const [calibrationHistory, coverageRow, divergenceRows, allBuilders, allWinners, snapshotStats] = await Promise.all([
+      const [calibrationHistory, coverageRow, divergenceRows, allWinners, snapshotStats] = await Promise.all([
         storage.getCalibrationHistory(10),
         db.execute(sql`
           SELECT
@@ -3493,7 +3515,6 @@ export async function registerRoutes(
           ORDER BY b.bqi_score DESC
           LIMIT 1000
         `),
-        storage.getBuilders({ limit: 9999 }),
         storage.getWinners(),
         storage.getBuilderSnapshotStats(),
       ]);
@@ -3706,14 +3727,31 @@ export async function registerRoutes(
       const builder = await storage.getBuilderById(builderId);
       if (!builder) return res.status(404).json({ error: "Builder not found" });
 
+      const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
+      const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
+
+      // Use stored radar score if available — avoids loading 4k+ builder universe
+      if (builder.computedRadarScore != null) {
+        return res.json({
+          builderId: builder.id,
+          builderName: builder.displayName,
+          twitterHandle: builder.twitterHandle ?? null,
+          radarScore: builder.computedRadarScore,
+          confidence: "high" as const,
+          confidencePercent: 90,
+          highPotential: builder.computedRadarScore >= highPotentialThreshold,
+          topFactors: [],
+          components: { currentStrength: 0, trajectoryMomentum: 0, earlySignalScore: 0, consistencyScore: 0 },
+          daysSinceFirstSeen: 0,
+          snapshotCount: 0,
+        });
+      }
+
       const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
-      const [snapshots, allBuilders, thresholdConfig] = await Promise.all([
+      const [snapshots, allBuilders] = await Promise.all([
         storage.getBuilderSnapshots(builderId, since),
         storage.getBuilders({ limit: 9999 }),
-        storage.getConfigByKey("talentRadarThreshold"),
       ]);
-
-      const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
       const assessment = await computeRadarCalibrated(builder, snapshots, allBuilders, { highPotentialThreshold });
       res.json(assessment);
     } catch (err: unknown) {
@@ -4233,26 +4271,47 @@ export async function registerRoutes(
       let radarAssessment: TalentRadarAssessment | null = null;
       let bqiDimensions: { code: number; social: number; onchain: number; verification: number; ecosystem: number } | null = null;
       try {
-        const [allBuilders, thresholdConfig] = await Promise.all([
-          storage.getBuilders({ limit: 9999 }),
-          storage.getConfigByKey("talentRadarThreshold"),
-        ]);
+        const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
         const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
-        const recentSnapshots = snapshots.filter(
-          (s) => s.snapshotAt.getTime() > Date.now() - 90 * 24 * 60 * 60 * 1000
-        );
-        const pop = buildPopulationArrays(allBuilders);
-        [radarAssessment] = await Promise.all([
-          computeRadarCalibrated(builder, recentSnapshots, allBuilders, { highPotentialThreshold }),
-        ]);
-        const bqiResult = await computeBqiCalibrated(builder, pop, allBuilders);
-        bqiDimensions = {
-          code: Math.round(bqiResult.dimensions.code * 100),
-          social: Math.round(bqiResult.dimensions.social * 100),
-          onchain: Math.round(bqiResult.dimensions.onchain * 100),
-          verification: Math.round(bqiResult.dimensions.verification * 100),
-          ecosystem: Math.round(bqiResult.dimensions.ecosystem * 100),
-        };
+
+        // Use stored pre-computed scores — avoids loading 4k+ builder universe on every profile view.
+        if (builder.computedRadarScore != null) {
+          radarAssessment = {
+            builderId: builder.id,
+            builderName: builder.displayName,
+            twitterHandle: builder.twitterHandle ?? null,
+            radarScore: builder.computedRadarScore,
+            confidence: "high" as const,
+            confidencePercent: 90,
+            highPotential: builder.computedRadarScore >= highPotentialThreshold,
+            topFactors: [],
+            components: { currentStrength: 0, trajectoryMomentum: 0, earlySignalScore: 0, consistencyScore: 0 },
+            daysSinceFirstSeen: 0,
+            snapshotCount: 0,
+          };
+        } else {
+          const recentSnapshots = snapshots.filter(
+            (s) => s.snapshotAt.getTime() > Date.now() - 90 * 24 * 60 * 60 * 1000
+          );
+          const allBuilders = await storage.getBuilders({ limit: 9999 });
+          radarAssessment = await computeRadarCalibrated(builder, recentSnapshots, allBuilders, { highPotentialThreshold });
+        }
+
+        if (builder.bqiScore != null) {
+          // Use stored BQI score; dimensions not stored separately so return zeroes.
+          bqiDimensions = { code: 0, social: 0, onchain: 0, verification: 0, ecosystem: 0 };
+        } else {
+          const allBuilders = await storage.getBuilders({ limit: 9999 });
+          const pop = buildPopulationArrays(allBuilders);
+          const bqiResult = await computeBqiCalibrated(builder, pop, allBuilders);
+          bqiDimensions = {
+            code: Math.round(bqiResult.dimensions.code * 100),
+            social: Math.round(bqiResult.dimensions.social * 100),
+            onchain: Math.round(bqiResult.dimensions.onchain * 100),
+            verification: Math.round(bqiResult.dimensions.verification * 100),
+            ecosystem: Math.round(bqiResult.dimensions.ecosystem * 100),
+          };
+        }
       } catch {
         radarAssessment = null;
       }
