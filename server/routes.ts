@@ -3416,17 +3416,25 @@ export async function registerRoutes(
         return res.json({ scatter: data, highPotentialCount: data.filter((d: any) => d.highPotential).length });
       }
 
-      const [allBuilders, thresholdConfig] = await Promise.all([
-        storage.getBuilders({ limit: 9999 }),
-        storage.getConfigByKey("talentRadarThreshold"),
-      ]);
+      const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
       const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
 
-      // Only use pre-computed scores — no live fallback computation (too slow at scale).
-      // Builders without stored bqiScore + computedRadarScore are simply excluded from the scatter.
-      const scatter = allBuilders
-        .filter(b => b.bqiScore != null || b.computedRadarScore != null)
-        .map(b => {
+      // Lightweight targeted query — only the 4 columns the scatter needs.
+      // Avoids loading heavy JSON blobs (traction, credentials, settings) for all 4k+ builders.
+      const rows = await db
+        .select({
+          id: buildersTable.id,
+          displayName: buildersTable.displayName,
+          bqiScore: buildersTable.bqiScore,
+          computedRadarScore: buildersTable.computedRadarScore,
+          archetype: buildersTable.archetype,
+        })
+        .from(buildersTable)
+        .where(
+          sql`(${buildersTable.bqiScore} > 0 OR ${buildersTable.computedRadarScore} > 0)`
+        );
+
+      const scatter = rows.map(b => {
           const bqi = b.bqiScore ?? 0;
           const archetype = b.archetype ?? "Emerging";
           const radarScore = b.computedRadarScore ?? 0;
@@ -3440,8 +3448,7 @@ export async function registerRoutes(
             highPotential: radarScore >= highPotentialThreshold,
             confidence: "pre-computed" as const,
           };
-        })
-        .filter(d => d.bqi > 0 || d.radarScore > 0);
+        });
 
       intelligenceScatterCache = { data: scatter, ts: Date.now() };
       res.json({ scatter, highPotentialCount: scatter.filter(d => d.highPotential).length });
