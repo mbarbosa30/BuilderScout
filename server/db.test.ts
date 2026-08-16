@@ -1,0 +1,25 @@
+import { describe, expect, it, vi } from "vitest";
+import { isTransientDatabaseError, withDatabaseRetry } from "./db";
+
+describe("database retry helpers", () => {
+  it("recognizes terminated connection errors", () => {
+    expect(isTransientDatabaseError(new Error("Connection terminated unexpectedly"))).toBe(true);
+    expect(isTransientDatabaseError(new Error("invalid input syntax"))).toBe(false);
+  });
+
+  it("retries a transient operation and returns its later result", async () => {
+    const operation = vi.fn()
+      .mockRejectedValueOnce(new Error("Connection terminated due to connection timeout"))
+      .mockResolvedValueOnce("recovered");
+
+    await expect(withDatabaseRetry(operation, { attempts: 2, baseDelayMs: 0 })).resolves.toBe("recovered");
+    expect(operation).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a non-transient database error", async () => {
+    const operation = vi.fn().mockRejectedValue(new Error("invalid input syntax"));
+
+    await expect(withDatabaseRetry(operation, { attempts: 3, baseDelayMs: 0 })).rejects.toThrow("invalid input syntax");
+    expect(operation).toHaveBeenCalledTimes(1);
+  });
+});

@@ -123,7 +123,15 @@ export function registerSeoRoutes(app: Express): void {
 
       // Determine the most-recently-modified builder for the sitemap's own Last-Modified.
       // Truncate to second precision so the value round-trips correctly through HTTP-date headers.
-      const sitemapModified = truncToSeconds(await storage.getMostRecentBuilderModified());
+      let sitemapModified: Date;
+      try {
+        sitemapModified = truncToSeconds(await storage.getMostRecentBuilderModified());
+      } catch (err) {
+        // A temporary metadata-query failure must not turn a public sitemap
+        // request into a 500. Builder URLs can still use their own timestamps.
+        console.warn("Sitemap modified timestamp unavailable:", err);
+        sitemapModified = truncToSeconds(new Date());
+      }
 
       const ifModifiedSince = req.headers["if-modified-since"];
       if (ifModifiedSince) {
@@ -146,7 +154,12 @@ export function registerSeoRoutes(app: Express): void {
 
       // Fetch effective freshness timestamps for all eligible builders in one batch query.
       const builderIds = eligible.map(b => b.id);
-      const lastModifiedMap = await storage.getBuilderLastModifiedBatch(builderIds);
+      let lastModifiedMap = new Map<number, Date>();
+      try {
+        lastModifiedMap = await storage.getBuilderLastModifiedBatch(builderIds);
+      } catch (err) {
+        console.warn("Sitemap builder timestamps unavailable:", err);
+      }
 
       const lines: string[] = [];
       for (const u of staticUrls) {

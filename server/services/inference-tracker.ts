@@ -63,7 +63,23 @@ export async function pollBankrBalanceForRevenue(): Promise<void> {
   const bankr = await import("./bankr");
   if (!bankr.isConfigured()) return;
 
-  const balances = await bankr.getBalances("base");
+  let balances: Awaited<ReturnType<typeof bankr.getBalances>>;
+  try {
+    balances = await bankr.getBalances("base");
+  } catch (error) {
+    // The current Bankr key remains valid, but its balance endpoint may not
+    // be provisioned. Preserve recorded economics and disable just this
+    // polling driver instead of repeatedly failing every 15 minutes.
+    if (error instanceof bankr.BankrApiError && error.status === 404) {
+      markDisabled(
+        "inference-tracker",
+        "Bankr balance endpoint is unavailable for this API key; existing economics data is preserved",
+      );
+      console.warn("[economics] Bankr balance endpoint is unavailable; polling disabled until the provider endpoint is restored");
+      return;
+    }
+    throw error;
+  }
   const baseChain = (balances.balances?.["base"] as { nativeBalance?: string; nativeUsd?: string } | undefined)
     || (balances.balances?.["Base"] as { nativeBalance?: string; nativeUsd?: string } | undefined);
 

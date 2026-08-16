@@ -190,6 +190,10 @@ export function scheduleDriver(
   const backoffBase = opts.backoffBase ?? 2;
 
   const tick = async () => {
+    // A driver may be disabled after startup when an optional provider is not
+    // provisioned. Stop its schedule cleanly rather than continuing to emit
+    // the same known failure on every interval.
+    if (ensureDriver(name).disabledReason) return;
     const start = Date.now();
     let ok = false;
     try {

@@ -1,4 +1,4 @@
-import { db } from "../db";
+import { db, withDatabaseRetry } from "../db";
 import pg from "pg";
 import {
   scoutBalances, marketPositions, builderMarketStats,
@@ -9,7 +9,7 @@ import {
   type Builder, type BuilderSnapshot, type ScoutTransaction,
   type CampaignClaim,
 } from "@shared/schema";
-import { eq, desc, asc, and, gte, sql, count as drizzleCount } from "drizzle-orm";
+import { eq, desc, asc, and, gte, lt, sql, count as drizzleCount } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "@shared/schema";
 import { buildPopulationArrays } from "./scoring";
@@ -1079,17 +1079,43 @@ export async function getBuilderFeeEarnings(): Promise<Array<{
 }
 
 export async function recordScoreSnapshot(): Promise<void> {
-  const allStats = await db.select().from(builderMarketStats);
-  for (const stat of allStats) {
-    if (stat.totalScoutLocked <= 0) continue;
-    await db.insert(marketScoreHistory).values({
-      builderId: stat.builderId,
-      normalizedScore: stat.normalizedScore,
-      sharePrice: stat.sharePrice,
-      totalScoutLocked: stat.totalScoutLocked,
-      backersCount: stat.backersCount,
+  // Use a stable time bucket across retries. If a connection drops after the
+  // transaction commits but before the response returns, the retry sees the
+  // already-recorded builders rather than creating duplicate history entries.
+  const cycleStart = new Date(Math.floor(Date.now() / MARKET_SNAPSHOT_INTERVAL_MS) * MARKET_SNAPSHOT_INTERVAL_MS);
+  const cycleEnd = new Date(cycleStart.getTime() + MARKET_SNAPSHOT_INTERVAL_MS);
+
+  await withDatabaseRetry(async () => {
+    await db.transaction(async (tx) => {
+      // Serialize a scheduled bucket across replicas. This lock is released
+      // automatically at transaction end and avoids relying on a schema
+      // migration for cross-process snapshot idempotency.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`market-score-snapshot:${cycleStart.toISOString()}`}))`);
+      const [allStats, existing] = await Promise.all([
+        tx.select().from(builderMarketStats),
+        tx.select({ builderId: marketScoreHistory.builderId })
+          .from(marketScoreHistory)
+          .where(and(
+            gte(marketScoreHistory.recordedAt, cycleStart),
+            lt(marketScoreHistory.recordedAt, cycleEnd),
+          )),
+      ]);
+      const alreadyRecorded = new Set(existing.map(row => row.builderId));
+      const snapshots = allStats
+        .filter(stat => stat.totalScoutLocked > 0 && !alreadyRecorded.has(stat.builderId))
+        .map(stat => ({
+          builderId: stat.builderId,
+          normalizedScore: stat.normalizedScore,
+          sharePrice: stat.sharePrice,
+          totalScoutLocked: stat.totalScoutLocked,
+          backersCount: stat.backersCount,
+          recordedAt: cycleStart,
+        }));
+      if (snapshots.length > 0) {
+        await tx.insert(marketScoreHistory).values(snapshots);
+      }
     });
-  }
+  }, { label: "market snapshot" });
 }
 
 const MARKET_SNAPSHOT_INTERVAL_MS = 4 * 60 * 60 * 1000;
@@ -1579,6 +1605,7 @@ export async function adminProcessWithdrawal(
   const [locked] = await db.update(scoutTransactions).set({
     status: "processing",
     processedBy: adminUserId,
+    processedAt: new Date(),
   }).where(and(
     eq(scoutTransactions.id, transactionId),
     eq(scoutTransactions.type, "withdraw"),
@@ -1587,8 +1614,19 @@ export async function adminProcessWithdrawal(
 
   if (!locked) throw new Error("Pending withdrawal not found or already being processed");
 
+  let broadcastHash: string | null = null;
   try {
-    const txHash = await sendScoutTokens(locked.walletAddress, locked.amount);
+    const txHash = await sendScoutTokens(
+      locked.walletAddress,
+      locked.amount,
+      async (hash) => {
+        broadcastHash = hash;
+        await db.update(scoutTransactions).set({ txHash: hash }).where(and(
+          eq(scoutTransactions.id, transactionId),
+          eq(scoutTransactions.status, "processing"),
+        ));
+      },
+    );
 
     const [updated] = await db.update(scoutTransactions).set({
       status: "completed",
@@ -1599,6 +1637,11 @@ export async function adminProcessWithdrawal(
     console.log(`[withdraw] Admin ${adminUserId} processed withdrawal #${transactionId} → tx: ${txHash}`);
     return updated;
   } catch (err: unknown) {
+    if (err instanceof BroadcastPersistenceError || broadcastHash) {
+      // A broadcast may already have succeeded. Leave it processing for the
+      // worker's exact-hash reconciliation; never refund this ambiguous state.
+      throw new Error(`Withdrawal broadcast requires reconciliation: ${broadcastHash ?? "hash persistence failed"}`);
+    }
     const reason = err instanceof Error ? err.message : "Transaction send failed";
     await db.transaction(async (tx) => {
       await tx.update(scoutTransactions).set({
@@ -1658,7 +1701,12 @@ export function startDepositVerifier(): void {
     if (depositVerifierRunning) return;
     depositVerifierRunning = true;
     try {
-      const result = await verifyPendingDeposits();
+      // The verifier uses a status compare-and-swap before crediting a
+      // balance, so a replay after a dropped DB connection is safe.
+      const result = await withDatabaseRetry(
+        () => verifyPendingDeposits(),
+        { label: "deposit verification" },
+      );
       if (result.checked > 0 && (result.credited > 0 || result.failed > 0)) {
         console.log(
           `[deposit-verifier] checked=${result.checked} credited=${result.credited} failed=${result.failed} stillPending=${result.stillPending}`,
@@ -1829,7 +1877,18 @@ export function invalidatePoolNonce(): void {
   _poolWalletNonce = null;
 }
 
-export async function sendScoutTokens(toAddress: string, amount: number): Promise<string> {
+export class BroadcastPersistenceError extends Error {
+  constructor(public readonly txHash: string, cause: unknown) {
+    super(`Transfer broadcast as ${txHash}, but its recovery record could not be persisted: ${cause instanceof Error ? cause.message : String(cause)}`);
+    this.name = "BroadcastPersistenceError";
+  }
+}
+
+export async function sendScoutTokens(
+  toAddress: string,
+  amount: number,
+  onBroadcast?: (txHash: string) => Promise<void>,
+): Promise<string> {
   const privateKey = process.env.POOL_WALLET_PRIVATE_KEY;
   if (!privateKey) throw new Error("POOL_WALLET_PRIVATE_KEY not configured");
   const alchemyKey = process.env.ALCHEMY_API_KEY;
@@ -1876,6 +1935,16 @@ export async function sendScoutTokens(toAddress: string, amount: number): Promis
   } catch (err) {
     invalidatePoolNonce();
     throw err;
+  }
+
+  if (onBroadcast) {
+    try {
+      await onBroadcast(txHash);
+    } catch (error: unknown) {
+      // The transaction has already left the wallet. Callers must leave the
+      // withdrawal processing and reconcile it, never refund it.
+      throw new BroadcastPersistenceError(txHash, error);
+    }
   }
 
   // Wait for receipt and verify onchain success (status === "success" / 0x1).

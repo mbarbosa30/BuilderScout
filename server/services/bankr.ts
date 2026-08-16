@@ -1,5 +1,15 @@
 const BASE_URL = "https://api.bankr.bot";
 
+export class BankrApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+    this.name = "BankrApiError";
+  }
+}
+
 function getBaseRpc(): string {
   const alchemyKey = process.env.ALCHEMY_API_KEY;
   if (alchemyKey) return `https://base-mainnet.g.alchemy.com/v2/${alchemyKey}`;
@@ -95,7 +105,7 @@ async function request<T>(path: string, options: RequestInit = {}, timeoutMs = 1
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     console.error(`Bankr API error ${res.status} on ${path}: ${body || res.statusText}`);
-    throw new Error(`Bankr API request failed (${res.status})`);
+    throw new BankrApiError(`Bankr API request failed (${res.status})`, res.status);
   }
 
   return res.json() as Promise<T>;
@@ -201,7 +211,9 @@ export async function getUserInfo(): Promise<BankrUserInfo> {
 }
 
 export async function getBalances(chain?: string): Promise<BankrBalances> {
-  const params = chain ? `?chain=${encodeURIComponent(chain)}` : "";
+  // Bankr accepts a `chains` filter (plural). The old `chain` parameter
+  // returns a 404 and prevents the economics poller from recording data.
+  const params = chain ? `?chains=${encodeURIComponent(chain)}` : "";
   const raw = await request<any>(`/agent/balances${params}`);
   return {
     address: raw.address,

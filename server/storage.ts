@@ -940,49 +940,58 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getMostRecentBuilderModified(): Promise<Date> {
-    const [row] = await db.execute<{ latest: string | null }>(sql`
+    const result = await db.execute(sql`
       SELECT GREATEST(
         COALESCE((SELECT MAX(updated_at) FROM builders), '1970-01-01'::timestamptz),
         COALESCE((SELECT MAX(created_at) FROM market_transactions), '1970-01-01'::timestamptz),
         COALESCE((SELECT MAX(snapshot_at) FROM builder_snapshots), '1970-01-01'::timestamptz)
       ) AS latest
     `);
-    if (row?.latest) return new Date(row.latest);
+    const rows = (result as unknown as { rows?: Array<{ latest: string | Date | null }> }).rows ?? [];
+    const latest = rows[0]?.latest;
+    if (latest) {
+      const date = new Date(latest);
+      if (!Number.isNaN(date.getTime())) return date;
+    }
     return new Date();
   }
 
   async getBuilderLastModifiedBatch(builderIds: number[]): Promise<Map<number, Date>> {
     if (builderIds.length === 0) return new Map();
-    const rows = await db
-      .select({
-        builderId: builders.id,
-        builderUpdatedAt: builders.updatedAt,
-      })
-      .from(builders)
-      .where(sql`${builders.id} = ANY(${builderIds})`);
-
     const map = new Map<number, Date>();
-
+    // Aggregate all sources in one query. The previous N+1 query pattern was
+    // slow enough for a sitemap crawl to time out on a large builder set.
+    const result = await db.execute(sql`
+      SELECT
+        b.id AS "builderId",
+        GREATEST(
+          b.updated_at,
+          COALESCE(tx.latest, '1970-01-01'::timestamptz),
+          COALESCE(snap.latest, '1970-01-01'::timestamptz)
+        ) AS latest
+      FROM builders b
+      LEFT JOIN (
+        SELECT builder_id, MAX(created_at) AS latest
+        FROM market_transactions
+        WHERE builder_id = ANY(${builderIds})
+        GROUP BY builder_id
+      ) tx ON tx.builder_id = b.id
+      LEFT JOIN (
+        SELECT builder_id, MAX(snapshot_at) AS latest
+        FROM builder_snapshots
+        WHERE builder_id = ANY(${builderIds})
+        GROUP BY builder_id
+      ) snap ON snap.builder_id = b.id
+      WHERE b.id = ANY(${builderIds})
+    `);
+    const rows = (result as unknown as {
+      rows?: Array<{ builderId: number; latest: string | Date | null }>;
+    }).rows ?? [];
     for (const row of rows) {
-      const bid = row.builderId;
-      const candidates: Date[] = [new Date(row.builderUpdatedAt)];
-
-      const [txRow] = await db
-        .select({ latest: sql<string>`MAX(${marketTransactions.createdAt})` })
-        .from(marketTransactions)
-        .where(eq(marketTransactions.builderId, bid));
-
-      const [snapRow] = await db
-        .select({ latest: sql<string>`MAX(${builderSnapshots.snapshotAt})` })
-        .from(builderSnapshots)
-        .where(eq(builderSnapshots.builderId, bid));
-
-      if (txRow?.latest) candidates.push(new Date(txRow.latest));
-      if (snapRow?.latest) candidates.push(new Date(snapRow.latest));
-
-      map.set(bid, candidates.reduce((best, d) => (d > best ? d : best)));
+      if (!row.latest) continue;
+      const date = new Date(row.latest);
+      if (!Number.isNaN(date.getTime())) map.set(Number(row.builderId), date);
     }
-
     return map;
   }
 }
