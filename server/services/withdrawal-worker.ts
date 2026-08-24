@@ -107,7 +107,7 @@ type TransferReconciliation =
   | { state: "absent" }
   | { state: "indeterminate" };
 
-async function reconcileScoutTransfer(
+export async function reconcileScoutTransfer(
   walletAddress: string,
   amount: number,
   txHash: string | null,
@@ -162,7 +162,7 @@ async function reconcileScoutTransfer(
   return matches.length === 0 ? { state: "absent" } : { state: "indeterminate" };
 }
 
-async function reconcileStaleProcessingWithdrawals(): Promise<void> {
+export async function reconcileStaleProcessingWithdrawals(): Promise<void> {
   const staleBefore = new Date(Date.now() - RECONCILIATION_AGE_MS);
   const stale = await withDatabaseRetry(
     () => db.select().from(scoutTransactions).where(and(
