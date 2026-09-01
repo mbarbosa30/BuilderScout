@@ -8,3 +8,4 @@
 - [Talent radar universe bug](talent-radar-universe.md) — computeTalentRadarBatch needs full population as universe for percentile ranks; passing only candidates gives wrong scores
 - [Twitter signal key mismatch](twitter-signal-keys.md) — legacy path stored twitterAvgLikes/Impressions; new path stores twitterLikeVelocity/EngagementRate; scoring uses derive helpers that check both
 - [Bankr balance endpoint resilience](bankr-balance-endpoint.md) — a valid Bankr key can lack balance-route access; disable only the poller rather than repeatedly failing
+- [Corpus history invariants](corpus-history-invariants.md) — training history needs an independent immutable ledger and exact DB timestamp precision for safe temporal pagination

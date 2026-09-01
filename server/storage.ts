@@ -8,6 +8,7 @@ import {
   type BuilderReview, type InsertBuilderReview, builderReviews,
   type TokenSnapshot, type InsertTokenSnapshot, tokenSnapshots,
   type BuilderSnapshot, type InsertBuilderSnapshot, builderSnapshots,
+  corpusBuilderObservations,
   type AdvisorMessage, type InsertAdvisorMessage, advisorMessages,
   type RadarExplanation, type InsertRadarExplanation, radarExplanations,
   type InferenceLog, type InsertInferenceLog, inferenceLogs,
@@ -77,6 +78,41 @@ function validateBuilderJsonb<T extends Partial<InsertBuilder>>(data: T): T {
 }
 
 export { parseTractionSafe, parseCredentialsSafe, parseSettingsSafe, parseSelfclawAgentsSafe };
+
+async function mirrorBuilderSnapshotToCorpus(tx: any, snapshotId: number): Promise<void> {
+  await tx.execute(sql`
+    INSERT INTO ${corpusBuilderObservations} (
+      builder_id,
+      observed_at,
+      available_at,
+      revision,
+      values,
+      source_snapshot_id
+    )
+    SELECT
+      source.builder_id,
+      source.snapshot_at AT TIME ZONE 'UTC',
+      source.snapshot_at AT TIME ZONE 'UTC',
+      COALESCE((
+        SELECT MAX(existing.revision) + 1
+        FROM ${corpusBuilderObservations} existing
+        WHERE existing.builder_id = source.builder_id
+          AND existing.observed_at = source.snapshot_at AT TIME ZONE 'UTC'
+      ), 1),
+      jsonb_build_object(
+        'obs.builder_score', source.score,
+        'obs.github_contributions', source.github_contributions,
+        'obs.github_stars', source.github_stars,
+        'obs.github_repositories', source.github_repos,
+        'obs.farcaster_followers', source.farcaster_followers,
+        'model.bqi_score', source.bqi_score
+      ),
+      source.id
+    FROM ${builderSnapshots} source
+    WHERE source.id = ${snapshotId}
+    ON CONFLICT (source_snapshot_id) DO NOTHING
+  `);
+}
 
 export interface IStorage {
   getScouts(): Promise<Scout[]>;
@@ -674,8 +710,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createBuilderSnapshot(snapshot: InsertBuilderSnapshot): Promise<BuilderSnapshot> {
-    const [created] = await db.insert(builderSnapshots).values(snapshot).returning();
-    return created;
+    return db.transaction(async (tx) => {
+      const [created] = await tx.insert(builderSnapshots).values(snapshot).returning();
+      await mirrorBuilderSnapshotToCorpus(tx, created.id);
+      return created;
+    });
   }
 
   async getBuilderSnapshots(builderId: number, since?: Date): Promise<BuilderSnapshot[]> {
@@ -725,7 +764,8 @@ export class DatabaseStorage implements IStorage {
     if (snapshots.length === 0) return 0;
     await db.transaction(async (tx) => {
       for (const snap of snapshots) {
-        await tx.insert(builderSnapshots).values(snap);
+        const [created] = await tx.insert(builderSnapshots).values(snap).returning({ id: builderSnapshots.id });
+        await mirrorBuilderSnapshotToCorpus(tx, created.id);
       }
     });
     return snapshots.length;

@@ -39,6 +39,13 @@ import {
   computeBqiBatch,
 } from "./services/calibrated-scoring";
 import { trackInference, getEconomicsSummary } from "./services/inference-tracker";
+import {
+  getCorpusMeta,
+  getCorpusEntitiesPage,
+  getCorpusObservationsPage,
+  parsePageSize,
+  CorpusApiError,
+} from "./services/corpus-api";
 import * as uniswapSwap from "./services/uniswap-swap";
 import * as crypto from "crypto";
 
@@ -4619,6 +4626,39 @@ export async function registerRoutes(
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: "Rate limit exceeded. Get an API key at builderscout.ai for higher limits." },
+  });
+
+  app.get("/api/corpus/v1/meta", publicRateLimit, (_req, res) => {
+    res.json(getCorpusMeta());
+  });
+
+  app.get("/api/corpus/v1/entities", publicRateLimit, async (req, res) => {
+    try {
+      const limit = parsePageSize(req.query.limit);
+      const page = await getCorpusEntitiesPage(req.query.cursor, limit);
+      res.json(page);
+    } catch (err: unknown) {
+      const status = err instanceof CorpusApiError ? err.statusCode : 500;
+      if (status === 500) console.error("Corpus entities error:", err);
+      res.status(status).json({ error: err instanceof Error ? err.message : "Corpus unavailable" });
+    }
+  });
+
+  app.get("/api/corpus/v1/observations", publicRateLimit, async (req, res) => {
+    try {
+      const limit = parsePageSize(req.query.limit);
+      const page = await getCorpusObservationsPage(
+        req.query.entity,
+        req.query.since,
+        req.query.cursor,
+        limit,
+      );
+      res.json(page);
+    } catch (err: unknown) {
+      const status = err instanceof CorpusApiError ? err.statusCode : 500;
+      if (status === 500) console.error("Corpus observations error:", err);
+      res.status(status).json({ error: err instanceof Error ? err.message : "Corpus unavailable" });
+    }
   });
 
   app.get("/api/public/scout-service/builders", publicRateLimit, async (req, res) => {

@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import {
+  CORPUS_API_VERSION,
+  CORPUS_CHANNELS,
+  decodeCorpusCursor,
+  encodeCorpusCursor,
+  getCorpusMeta,
+  isIsoTimestamp,
+  ledgerToCorpusObservation,
+  parsePageSize,
+} from "./corpus-api";
+
+process.env.SESSION_SECRET ??= "corpus-api-test-secret";
+
+describe("Corpus API v1 contract", () => {
+  it("publishes exact version and explicit provenance for every channel", () => {
+    const meta = getCorpusMeta();
+    expect(meta.version).toBe(CORPUS_API_VERSION);
+    expect(meta.entity_kind).toBe("builder");
+    expect(meta.channels.length).toBeGreaterThan(0);
+    for (const channel of meta.channels) {
+      expect(channel.name).toMatch(/^(obs|model)\./);
+      expect(channel.license).toBeTruthy();
+      expect(["publication_time", "ingest_time", "event_time"]).toContain(channel.availability_mode);
+    }
+    expect(CORPUS_CHANNELS.find(channel => channel.class === "model_output")?.name).toBe("model.bqi_score");
+  });
+
+  it("signs cursors and rejects tampering", () => {
+    const cursor = encodeCorpusCursor({
+      v: 1,
+      kind: "observations",
+      limit: 50,
+      entity: "builder:7",
+      since: "2026-01-01T00:00:00.000Z",
+      afterAt: "2026-01-02T00:00:00.000Z",
+      afterId: 12,
+    });
+    expect(decodeCorpusCursor(cursor, "observations")).toMatchObject({
+      kind: "observations",
+      entity: "builder:7",
+      afterId: 12,
+    });
+    expect(() => decodeCorpusCursor(`${cursor.slice(0, -1)}x`, "observations")).toThrow("Invalid cursor");
+  });
+
+  it("fails closed when cursor signing is not configured", () => {
+    const sessionSecret = process.env.SESSION_SECRET;
+    const corpusSecret = process.env.CORPUS_CURSOR_SECRET;
+    delete process.env.SESSION_SECRET;
+    delete process.env.CORPUS_CURSOR_SECRET;
+    try {
+      expect(() => encodeCorpusCursor({
+        v: 1,
+        kind: "entities",
+        limit: 10,
+        afterId: 1,
+      })).toThrow("not configured");
+    } finally {
+      if (sessionSecret !== undefined) process.env.SESSION_SECRET = sessionSecret;
+      if (corpusSecret !== undefined) process.env.CORPUS_CURSOR_SECRET = corpusSecret;
+    }
+  });
+
+  it("requires timezone-bearing ISO timestamps and bounded page sizes", () => {
+    expect(isIsoTimestamp("2026-01-01T00:00:00Z")).toBe(true);
+    expect(isIsoTimestamp("2026-01-01T00:00:00+00:00")).toBe(true);
+    expect(isIsoTimestamp("2026-01-01")).toBe(false);
+    expect(parsePageSize("100")).toBe(100);
+    expect(() => parsePageSize("0")).toThrow();
+    expect(() => parsePageSize("1001")).toThrow();
+  });
+
+  it("emits numeric values or null and available_at for model rows", () => {
+    const row = ledgerToCorpusObservation({
+      id: 3,
+      observed_at: "2026-02-03T04:05:06.000000Z",
+      available_at: "2026-02-03T04:05:07.000000Z",
+      values: {
+        "obs.builder_score": "72",
+        "obs.github_contributions": "not-a-number",
+        "obs.github_stars": null,
+        "obs.github_repositories": 4,
+        "obs.farcaster_followers": 120,
+        "model.bqi_score": 68,
+        wallet: "must-not-pass-the-allowlist",
+      },
+      revision: 2,
+    });
+    expect(row).toMatchObject({
+      timestamp: "2026-02-03T04:05:06.000000Z",
+      available_at: "2026-02-03T04:05:07.000000Z",
+      revision: 2,
+    });
+    expect(row.values).toEqual({
+      "obs.builder_score": 72,
+      "obs.github_contributions": null,
+      "obs.github_stars": null,
+      "obs.github_repositories": 4,
+      "obs.farcaster_followers": 120,
+      "model.bqi_score": 68,
+    });
+    expect(row).not.toHaveProperty("credentials");
+    expect(row).not.toHaveProperty("wallet");
+  });
+});

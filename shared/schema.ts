@@ -313,6 +313,25 @@ export const insertBuilderSnapshotSchema = createInsertSchema(builderSnapshots).
 export type InsertBuilderSnapshot = z.infer<typeof insertBuilderSnapshotSchema>;
 export type BuilderSnapshot = typeof builderSnapshots.$inferSelect;
 
+export type CorpusObservationValues = Record<string, number | null>;
+
+export const corpusBuilderObservations = pgTable("corpus_builder_observations", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").notNull(),
+  observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
+  availableAt: timestamp("available_at", { withTimezone: true }).notNull(),
+  revision: integer("revision").notNull(),
+  values: jsonb("values").$type<CorpusObservationValues>().notNull(),
+  sourceSnapshotId: integer("source_snapshot_id").notNull().unique(),
+}, (table) => [
+  uniqueIndex("corpus_builder_observations_entity_time_revision")
+    .on(table.builderId, table.observedAt, table.revision),
+  index("corpus_builder_observations_entity_time")
+    .on(table.builderId, table.observedAt, table.id),
+]);
+
+export type CorpusBuilderObservation = typeof corpusBuilderObservations.$inferSelect;
+
 export const builderProjects = pgTable("builder_projects", {
   id: serial("id").primaryKey(),
   builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
