@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { asc, eq, gt, sql } from "drizzle-orm";
-import { corpusBuilderObservations } from "@shared/schema";
+import { builderSnapshots, corpusBuilderObservations } from "@shared/schema";
 import { db, withDatabaseRetry } from "../db";
 
 export const CORPUS_API_VERSION = "corpus-api/v1";
@@ -282,6 +282,56 @@ export function getCorpusMeta() {
       freshness: "Snapshot cadence varies by builder and is reported by the observations themselves.",
     },
   };
+}
+
+/**
+ * Populate the immutable corpus ledger for snapshots that predate the
+ * mirroring hook. This is intentionally idempotent so multiple production
+ * instances can perform the first backfill concurrently during a rollout.
+ */
+export async function backfillCorpusFromSnapshots(): Promise<number> {
+  const result = await withDatabaseRetry(
+    () => db.execute(sql`
+      WITH ranked AS (
+        SELECT
+          source.*,
+          ROW_NUMBER() OVER (
+            PARTITION BY source.builder_id, source.snapshot_at
+            ORDER BY source.id
+          )::integer AS revision
+        FROM ${builderSnapshots} source
+      )
+      INSERT INTO ${corpusBuilderObservations} (
+        builder_id,
+        observed_at,
+        available_at,
+        revision,
+        values,
+        source_snapshot_id
+      )
+      SELECT
+        ranked.builder_id,
+        ranked.snapshot_at AT TIME ZONE 'UTC',
+        ranked.snapshot_at AT TIME ZONE 'UTC',
+        ranked.revision,
+        jsonb_build_object(
+          'obs.builder_score', ranked.score,
+          'obs.github_contributions', ranked.github_contributions,
+          'obs.github_stars', ranked.github_stars,
+          'obs.github_repositories', ranked.github_repos,
+          'obs.farcaster_followers', ranked.farcaster_followers,
+          'model.bqi_score', ranked.bqi_score
+        ),
+        ranked.id
+      FROM ranked
+      ON CONFLICT DO NOTHING
+      RETURNING id
+    `),
+    { label: "corpus snapshot backfill" },
+  );
+
+  const rows = (result as unknown as { rows?: unknown[] }).rows ?? [];
+  return rows.length;
 }
 
 export async function getCorpusEntitiesPage(cursorValue: unknown, requestedLimit: number) {

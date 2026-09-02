@@ -16,6 +16,7 @@ import { installProcessGuards, markDisabled } from "./services/system-health";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { db } from "./db";
 import path from "path";
+import { backfillCorpusFromSnapshots } from "./services/corpus-api";
 
 const app = express();
 const httpServer = createServer(app);
@@ -169,6 +170,16 @@ if (process.env.NODE_ENV === "production") {
       const msg = err instanceof Error ? err.message : String(err);
       log(`Migration warning (non-fatal): ${msg}`, "migrate");
     }
+  }
+
+  try {
+    const backfilled = await backfillCorpusFromSnapshots();
+    if (backfilled > 0) {
+      log(`Backfilled ${backfilled} builder snapshots into the public corpus ledger`, "corpus");
+    }
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    log(`Corpus snapshot backfill warning: ${msg}`, "corpus");
   }
 
   setupAuth(app);
