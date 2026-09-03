@@ -4,6 +4,7 @@ import {
   CORPUS_CHANNELS,
   decodeCorpusCursor,
   encodeCorpusCursor,
+  getCorpusCapabilities,
   getCorpusMeta,
   isIsoTimestamp,
   ledgerToCorpusObservation,
@@ -24,6 +25,34 @@ describe("Corpus API v1 contract", () => {
       expect(["publication_time", "ingest_time", "event_time"]).toContain(channel.availability_mode);
     }
     expect(CORPUS_CHANNELS.find(channel => channel.class === "model_output")?.name).toBe("model.bqi_score");
+    expect(CORPUS_CHANNELS.find(channel => channel.class === "model_output")).toMatchObject({
+      prediction_horizon: "P30D",
+      target_channel: "obs.builder_score",
+      evaluation_status: "prospective_only",
+    });
+  });
+
+  it("publishes machine-readable public capabilities without overstating readiness", () => {
+    expect(getCorpusCapabilities()).toMatchObject({
+      access: "public",
+      authentication: "none",
+      pagination: {
+        type: "opaque_cursor",
+        terminal_page: { next_cursor: null, terminal: true },
+      },
+      observations: {
+        since: { required: true, semantics: "inclusive lower bound; never clamped" },
+        availability_timestamp: "available_at",
+      },
+      forecast: {
+        channel: "model.bqi_score",
+        target_channel: "obs.builder_score",
+        prediction_horizon: "P30D",
+        evaluation_status: "prospective_only",
+      },
+      cadence: { target: "P7D", scope: "full_roster" },
+      readiness: "not_ready",
+    });
   });
 
   it("signs cursors and rejects tampering", () => {

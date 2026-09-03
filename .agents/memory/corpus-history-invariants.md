@@ -14,3 +14,9 @@ In this Replit deployment, publishing can bring the ledger table schema to produ
 **Why:** Production had thousands of existing snapshots but an empty corpus ledger after the table was published, causing a valid API contract to return zero entities.
 
 **How to apply:** Run the backfill before registering routes, use a conflict-safe insert keyed by source snapshot, and treat failure as visible operational debt rather than silently claiming corpus readiness.
+
+The public corpus targets a seven-day full-roster heartbeat while retaining event-driven snapshots between heartbeats. BQI is a prospective 30-day forecast against the subsequently observed builder score, but readiness remains `not_ready` until enough horizons mature and outcomes are verified.
+
+**Why:** Change-only snapshots produced sparse, irregular histories, and an undated contemporaneous model output could not form forecast-to-outcome episodes.
+
+**How to apply:** Preserve weekly unchanged-value observations, publish the forecast horizon and target explicitly, and never promote readiness merely because row volume increased.

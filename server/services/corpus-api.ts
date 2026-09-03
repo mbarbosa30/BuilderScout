@@ -6,6 +6,8 @@ import { db, withDatabaseRetry } from "../db";
 export const CORPUS_API_VERSION = "corpus-api/v1";
 export const CORPUS_PAGE_SIZE = 100;
 export const CORPUS_MAX_PAGE_SIZE = 1000;
+export const CORPUS_PREDICTION_HORIZON = "P30D";
+export const CORPUS_TARGET_CADENCE = "P7D";
 
 const CURSOR_VERSION = 1;
 const TRAINING_LICENSE = process.env.CORPUS_TRAINING_LICENSE?.trim() || "CC-BY-4.0";
@@ -65,6 +67,10 @@ export const CORPUS_CHANNELS = [
     log_scale: false,
     processing_level: "BuilderScout_model_output",
     model: "Builder Quality Index",
+    prediction_horizon: CORPUS_PREDICTION_HORIZON,
+    target_channel: "obs.builder_score",
+    target_definition: "BQI published at T is evaluated against the observed builder score at or after T+30d.",
+    evaluation_status: "prospective_only",
   },
 ] as const;
 
@@ -278,9 +284,51 @@ export function getCorpusMeta() {
       name: "BuilderScout public builder snapshots",
       homepage: "https://builderscout.ai",
       readiness: "not_ready",
-      readiness_reason: "History accumulates in an append-only source; Zeno decides corpus readiness during its own gates.",
-      freshness: "Snapshot cadence varies by builder and is reported by the observations themselves.",
+      readiness_reason: "Longitudinal history and verified forecast outcomes are still accumulating; Zeno decides corpus readiness during its own gates.",
+      freshness: `Target full-roster heartbeat cadence is ${CORPUS_TARGET_CADENCE}; event-driven snapshots may occur between heartbeats.`,
     },
+  };
+}
+
+export function getCorpusCapabilities() {
+  return {
+    version: CORPUS_API_VERSION,
+    access: "public",
+    authentication: "none",
+    format: "json",
+    entity_kind: "builder",
+    pagination: {
+      type: "opaque_cursor",
+      default_page_size: CORPUS_PAGE_SIZE,
+      max_page_size: CORPUS_MAX_PAGE_SIZE,
+      terminal_page: {
+        next_cursor: null,
+        terminal: true,
+      },
+    },
+    observations: {
+      since: {
+        required: true,
+        format: "ISO-8601 timestamp with timezone",
+        semantics: "inclusive lower bound; never clamped",
+      },
+      ordering: ["timestamp", "revision"],
+      availability_timestamp: "available_at",
+      ingestion_timestamp: "ingested_at",
+      revisions: "append_only",
+    },
+    forecast: {
+      channel: "model.bqi_score",
+      target_channel: "obs.builder_score",
+      prediction_horizon: CORPUS_PREDICTION_HORIZON,
+      evaluation_status: "prospective_only",
+    },
+    cadence: {
+      target: CORPUS_TARGET_CADENCE,
+      scope: "full_roster",
+      event_driven_updates: true,
+    },
+    readiness: "not_ready",
   };
 }
 

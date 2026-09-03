@@ -16,6 +16,9 @@ import { computeBqiCalibrated, computeBqiBatch, computeRadarBatchCalibrated } fr
 
 const DEFAULT_INTERVAL_HOURS = 24;
 const SNAPSHOT_INTERVAL_MS = (parseInt(process.env.BUILDER_SNAPSHOT_INTERVAL_HOURS || String(DEFAULT_INTERVAL_HOURS)) || DEFAULT_INTERVAL_HOURS) * 60 * 60 * 1000;
+const SNAPSHOT_HEARTBEAT_DAYS = 7;
+const SNAPSHOT_HEARTBEAT_MS = SNAPSHOT_HEARTBEAT_DAYS * 24 * 60 * 60 * 1000;
+const SNAPSHOT_INITIAL_DELAY_MS = Math.min(SNAPSHOT_INTERVAL_MS, 10 * 60 * 1000);
 const PAGE_SIZE = 500;
 
 const TRACTION_BATCH_SIZE = parseInt(process.env.TRACTION_BATCH_SIZE || "50") || 50;
@@ -92,7 +95,10 @@ export async function captureBuilderSnapshot(builder: Builder, allBuilders?: Bui
 
   const lastSnapshot = await storage.getLatestBuilderSnapshot(builder.id);
   if (lastSnapshot && lastSnapshot.credentialsHash === credentialsHash) {
-    return false;
+    const lastSnapshotAt = new Date(lastSnapshot.snapshotAt).getTime();
+    const stillInsideHeartbeat = Number.isFinite(lastSnapshotAt)
+      && Date.now() - lastSnapshotAt < SNAPSHOT_HEARTBEAT_MS;
+    if (stillInsideHeartbeat) return false;
   }
 
   let bqiData = { bqi: 0, archetype: "Emerging" };
@@ -955,7 +961,10 @@ export async function seedComputedScoresIfNeeded(): Promise<void> {
 }
 
 export function startBuilderSnapshotService() {
-  log("Starting builder snapshot service (24h interval)", "builder-snapshots");
+  log(
+    `Starting builder snapshot service (${SNAPSHOT_INTERVAL_MS / (60 * 60 * 1000)}h checks, ${SNAPSHOT_HEARTBEAT_DAYS}d full-roster heartbeat)`,
+    "builder-snapshots",
+  );
   if (!process.env.BANKR_API_KEY) {
     markDisabled("bankr-re-enrich", "BANKR_API_KEY missing");
   }
@@ -966,7 +975,7 @@ export function startBuilderSnapshotService() {
     await captureAllBuilderSnapshots();
   }, {
     intervalMs: SNAPSHOT_INTERVAL_MS,
-    initialDelayMs: SNAPSHOT_INTERVAL_MS, // never run on boot — only on schedule
+    initialDelayMs: SNAPSHOT_INITIAL_DELAY_MS,
     logSource: "builder-snapshots",
   });
 }

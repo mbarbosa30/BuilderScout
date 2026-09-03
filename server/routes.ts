@@ -41,6 +41,7 @@ import {
 import { trackInference, getEconomicsSummary } from "./services/inference-tracker";
 import {
   getCorpusMeta,
+  getCorpusCapabilities,
   getCorpusEntitiesPage,
   getCorpusObservationsPage,
   parsePageSize,
@@ -4630,6 +4631,10 @@ export async function registerRoutes(
 
   app.get("/api/corpus/v1/meta", publicRateLimit, (_req, res) => {
     res.json(getCorpusMeta());
+  });
+
+  app.get("/api/corpus/v1/capabilities", publicRateLimit, (_req, res) => {
+    res.json(getCorpusCapabilities());
   });
 
   app.get("/api/corpus/v1/entities", publicRateLimit, async (req, res) => {
