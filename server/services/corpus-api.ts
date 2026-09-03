@@ -7,7 +7,10 @@ export const CORPUS_API_VERSION = "corpus-api/v1";
 export const CORPUS_PAGE_SIZE = 100;
 export const CORPUS_MAX_PAGE_SIZE = 1000;
 export const CORPUS_PREDICTION_HORIZON = "P30D";
+export const CORPUS_PREDICTION_HORIZON_DAYS = 30;
 export const CORPUS_TARGET_CADENCE = "P7D";
+export const CORPUS_FORECAST_CHANNEL = "forecast.bqi_score";
+export const CORPUS_FORECAST_TARGET_CHANNEL = "obs.builder_score";
 
 const CURSOR_VERSION = 1;
 const TRAINING_LICENSE = process.env.CORPUS_TRAINING_LICENSE?.trim() || "CC-BY-4.0";
@@ -59,8 +62,10 @@ export const CORPUS_CHANNELS = [
     processing_level: "public_aggregate",
   },
   {
-    name: "model.bqi_score",
+    name: CORPUS_FORECAST_CHANNEL,
     class: "forecast",
+    type: "forecast",
+    kind: "forecast",
     unit: "points_0_100",
     availability_mode: "publication_time",
     license: TRAINING_LICENSE,
@@ -68,9 +73,13 @@ export const CORPUS_CHANNELS = [
     processing_level: "BuilderScout_model_output",
     model: "Builder Quality Index",
     prediction_horizon: CORPUS_PREDICTION_HORIZON,
-    target_channel: "obs.builder_score",
+    forecast_horizon: CORPUS_PREDICTION_HORIZON,
+    horizon: CORPUS_PREDICTION_HORIZON,
+    horizon_days: CORPUS_PREDICTION_HORIZON_DAYS,
+    target_channel: CORPUS_FORECAST_TARGET_CHANNEL,
+    target: CORPUS_FORECAST_TARGET_CHANNEL,
     target_definition: "BQI published at T is evaluated against the observed builder score at or after T+30d.",
-    evaluation_status: "prospective_only",
+    evaluation_status: "historical_and_prospective",
   },
 ] as const;
 
@@ -267,7 +276,9 @@ export function ledgerToCorpusObservation(row: CorpusLedgerRow) {
       "obs.github_stars": finiteNumber(sourceValues["obs.github_stars"]),
       "obs.github_repositories": finiteNumber(sourceValues["obs.github_repositories"]),
       "obs.farcaster_followers": finiteNumber(sourceValues["obs.farcaster_followers"]),
-      "model.bqi_score": finiteNumber(sourceValues["model.bqi_score"]),
+      [CORPUS_FORECAST_CHANNEL]: finiteNumber(
+        sourceValues[CORPUS_FORECAST_CHANNEL] ?? sourceValues["model.bqi_score"],
+      ),
     },
     available_at: availableAtIso,
     ingested_at: availableAtIso,
@@ -318,10 +329,17 @@ export function getCorpusCapabilities() {
       revisions: "append_only",
     },
     forecast: {
-      channel: "model.bqi_score",
-      target_channel: "obs.builder_score",
+      channel: CORPUS_FORECAST_CHANNEL,
+      type: "forecast",
+      kind: "forecast",
+      target_channel: CORPUS_FORECAST_TARGET_CHANNEL,
+      target: CORPUS_FORECAST_TARGET_CHANNEL,
       prediction_horizon: CORPUS_PREDICTION_HORIZON,
-      evaluation_status: "prospective_only",
+      forecast_horizon: CORPUS_PREDICTION_HORIZON,
+      horizon: CORPUS_PREDICTION_HORIZON,
+      horizon_days: CORPUS_PREDICTION_HORIZON_DAYS,
+      evaluation_status: "historical_and_prospective",
+      outcome_matching: "For each forecast published at T, use the first target observation at or after T+P30D for the same entity.",
     },
     cadence: {
       target: CORPUS_TARGET_CADENCE,

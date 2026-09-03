@@ -21,6 +21,12 @@ The public corpus targets a seven-day full-roster heartbeat while retaining even
 
 **How to apply:** Preserve weekly unchanged-value observations, publish the forecast horizon and target explicitly, and never promote readiness merely because row volume increased.
 
+Zeno forecast discovery requires the public channel identity and emitted value key to agree on a canonical `forecast.*` name; describing a `model.*` output as a forecast is not sufficient.
+
+**Why:** Zeno repeatedly classified the source as observed-only even when `model.bqi_score` carried a forecast class and P30D metadata.
+
+**How to apply:** Emit `forecast.bqi_score` in both metadata and observations, include explicit forecast type/horizon/target fields, and prevent stale metadata caching.
+
 On autoscale publishes, calibration must not race the roster refresh. A production catch-up now checks seven-day coverage across the entire builder roster, runs ingestion and snapshot capture first, then force-trains BQI and Radar.
 
 **Why:** The previous independent timers produced a successful calibration timestamp before the same startup’s refreshed observations existed; checking only the newest snapshot also hid stale builders.

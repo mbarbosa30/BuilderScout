@@ -20,16 +20,22 @@ describe("Corpus API v1 contract", () => {
     expect(meta.entity_kind).toBe("builder");
     expect(meta.channels.length).toBeGreaterThan(0);
     for (const channel of meta.channels) {
-      expect(channel.name).toMatch(/^(obs|model)\./);
+      expect(channel.name).toMatch(/^(obs|forecast)\./);
       expect(channel.license).toBeTruthy();
       expect(["publication_time", "ingest_time", "event_time"]).toContain(channel.availability_mode);
     }
-    expect(CORPUS_CHANNELS.find(channel => channel.class === "forecast")?.name).toBe("model.bqi_score");
+    expect(CORPUS_CHANNELS.find(channel => channel.class === "forecast")?.name).toBe("forecast.bqi_score");
     expect(CORPUS_CHANNELS.find(channel => channel.class === "forecast")).toMatchObject({
       class: "forecast",
+      type: "forecast",
+      kind: "forecast",
       prediction_horizon: "P30D",
+      forecast_horizon: "P30D",
+      horizon: "P30D",
+      horizon_days: 30,
       target_channel: "obs.builder_score",
-      evaluation_status: "prospective_only",
+      target: "obs.builder_score",
+      evaluation_status: "historical_and_prospective",
     });
   });
 
@@ -46,10 +52,14 @@ describe("Corpus API v1 contract", () => {
         availability_timestamp: "available_at",
       },
       forecast: {
-        channel: "model.bqi_score",
+        channel: "forecast.bqi_score",
+        type: "forecast",
+        kind: "forecast",
         target_channel: "obs.builder_score",
+        target: "obs.builder_score",
         prediction_horizon: "P30D",
-        evaluation_status: "prospective_only",
+        horizon_days: 30,
+        evaluation_status: "historical_and_prospective",
       },
       cadence: { target: "P7D", scope: "full_roster" },
       readiness: "not_ready",
@@ -128,7 +138,7 @@ describe("Corpus API v1 contract", () => {
       "obs.github_stars": null,
       "obs.github_repositories": 4,
       "obs.farcaster_followers": 120,
-      "model.bqi_score": 68,
+      "forecast.bqi_score": 68,
     });
     expect(row).not.toHaveProperty("credentials");
     expect(row).not.toHaveProperty("wallet");

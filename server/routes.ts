@@ -4629,6 +4629,14 @@ export async function registerRoutes(
     message: { error: "Rate limit exceeded. Get an API key at builderscout.ai for higher limits." },
   });
 
+  app.use("/api/corpus/v1", (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    res.setHeader("Surrogate-Control", "no-store");
+    res.setHeader("Pragma", "no-cache");
+    res.removeHeader("ETag");
+    next();
+  });
+
   app.get("/api/corpus/v1/meta", publicRateLimit, (_req, res) => {
     res.json(getCorpusMeta());
   });
