@@ -20,3 +20,9 @@ The public corpus targets a seven-day full-roster heartbeat while retaining even
 **Why:** Change-only snapshots produced sparse, irregular histories, and an undated contemporaneous model output could not form forecast-to-outcome episodes.
 
 **How to apply:** Preserve weekly unchanged-value observations, publish the forecast horizon and target explicitly, and never promote readiness merely because row volume increased.
+
+On autoscale publishes, the ten-minute automatic calibration and ten-minute roster refresh can start together; calibration may complete against the prior corpus before newly refreshed snapshots are written.
+
+**Why:** A successful calibration timestamp alone does not prove that the current refresh cycle’s observations were included.
+
+**How to apply:** Verify both the calibration timestamp and corpus newest timestamp after a publish; a post-refresh calibration still needs an authenticated admin bootstrap unless the sequencing is made explicit.
