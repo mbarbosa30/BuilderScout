@@ -84,7 +84,7 @@ These endpoints return public, read-only JSON. No authentication required.
 
 ## Zeno Divergent Corpus API v1
 
-BuilderScout exposes a public, read-only Corpus API for Zeno Divergent training. It contains stable builder entities and append-only historical snapshot observations. Observed channels and BuilderScout model outputs are declared separately in `/meta`; every model-output observation includes `available_at` equal to the snapshot publication time. `model.bqi_score` has a prospective 30-day horizon targeting future `obs.builder_score`. The source reports `readiness: not_ready` while longitudinal history and verified outcomes accumulate, and never exposes credentials, wallets, user IDs, balances, transaction data, hashes, or raw provider payloads.
+BuilderScout exposes a public, read-only Corpus API for Zeno Divergent training. It contains stable builder entities and append-only historical snapshot observations. Observed channels and the `forecast` channel are declared in `/meta`; every forecast observation includes `available_at` equal to the snapshot publication time. `model.bqi_score` has a prospective 30-day horizon targeting future `obs.builder_score`. The source reports `readiness: not_ready` while longitudinal history and verified outcomes accumulate, and never exposes credentials, wallets, user IDs, balances, transaction data, hashes, or raw provider payloads.
 
 - `GET https://builderscout.ai/api/corpus/v1/meta` — Corpus API v1 metadata, channels, units, availability modes, licenses, and readiness.
 - `GET https://builderscout.ai/api/corpus/v1/capabilities` — machine-readable access, pagination, observation, forecast-horizon, cadence, and readiness capabilities.

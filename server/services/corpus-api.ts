@@ -60,7 +60,7 @@ export const CORPUS_CHANNELS = [
   },
   {
     name: "model.bqi_score",
-    class: "model_output",
+    class: "forecast",
     unit: "points_0_100",
     availability_mode: "publication_time",
     license: TRAINING_LICENSE,

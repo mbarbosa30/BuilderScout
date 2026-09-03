@@ -24,8 +24,9 @@ describe("Corpus API v1 contract", () => {
       expect(channel.license).toBeTruthy();
       expect(["publication_time", "ingest_time", "event_time"]).toContain(channel.availability_mode);
     }
-    expect(CORPUS_CHANNELS.find(channel => channel.class === "model_output")?.name).toBe("model.bqi_score");
-    expect(CORPUS_CHANNELS.find(channel => channel.class === "model_output")).toMatchObject({
+    expect(CORPUS_CHANNELS.find(channel => channel.class === "forecast")?.name).toBe("model.bqi_score");
+    expect(CORPUS_CHANNELS.find(channel => channel.class === "forecast")).toMatchObject({
+      class: "forecast",
       prediction_horizon: "P30D",
       target_channel: "obs.builder_score",
       evaluation_status: "prospective_only",
