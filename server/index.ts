@@ -5,7 +5,11 @@ import { serveStatic } from "./static";
 import { createServer } from "http";
 import { setupAuth, registerAuthRoutes } from "./auth";
 import { startSnapshotService } from "./services/token-snapshots";
-import { startBuilderSnapshotService, seedComputedScoresIfNeeded, runBootstrapCycle } from "./services/builder-snapshots";
+import {
+  runProductionDataPipelineCatchup,
+  seedComputedScoresIfNeeded,
+  startBuilderSnapshotService,
+} from "./services/builder-snapshots";
 import { refreshAllNormalizedScores, startMarketSnapshotService, startDepositVerifier } from "./services/talent-market";
 import { startRevenuePolling } from "./services/inference-tracker";
 import { startFeeDistributionScheduler } from "./services/fee-distribution";
@@ -224,7 +228,7 @@ if (process.env.NODE_ENV === "production") {
     () => {
       log(`serving on port ${port}`);
       startSnapshotService();
-      startBuilderSnapshotService();
+      startBuilderSnapshotService({ deferInitialRun: process.env.NODE_ENV === "production" });
       seedComputedScoresIfNeeded().catch(err => {
         log(`Score seed error: ${err instanceof Error ? err.message : String(err)}`, "boot");
       });
@@ -243,27 +247,13 @@ if (process.env.NODE_ENV === "production") {
         log(`Failed to recalculate market scores: ${err instanceof Error ? err.message : String(err)}`, "market");
       });
 
-      // 10 min after boot: if last calibration is >3d old (or never ran), re-train
-      // the model on current DB data. No external API fetching — the daily snapshot
-      // schedule handles data collection independently.
-      setTimeout(() => {
-        import("./services/model-calibration").then(({ getCalibration }) => getCalibration()).then(async (cal) => {
-          const ageMs = cal ? Date.now() - new Date(cal.runAt).getTime() : Infinity;
-          const ageH = Math.round(ageMs / (1000 * 60 * 60));
-          if (ageMs > 3 * 24 * 60 * 60 * 1000) {
-            log(`Auto-bootstrap: last calibration ${isFinite(ageH) ? `${ageH}h` : "never"} ago — re-calibrating model`, "boot");
-            runBootstrapCycle().then(() => {
-              log("Auto-bootstrap: complete", "boot");
-            }).catch(err => {
-              log(`Auto-bootstrap error: ${err instanceof Error ? err.message : String(err)}`, "boot");
-            });
-          } else {
-            log(`Auto-bootstrap: skipped — last calibration ${ageH}h ago (threshold: 72h)`, "boot");
-          }
-        }).catch(err => {
-          log(`Auto-bootstrap check failed: ${err instanceof Error ? err.message : String(err)}`, "boot");
-        });
-      }, 10 * 60 * 1000);
+      if (process.env.NODE_ENV === "production") {
+        setTimeout(() => {
+          runProductionDataPipelineCatchup().catch(err => {
+            log(`Production data catch-up error: ${err instanceof Error ? err.message : String(err)}`, "boot");
+          });
+        }, 15 * 1000);
+      }
     },
   );
 })();

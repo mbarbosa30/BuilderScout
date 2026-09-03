@@ -1,5 +1,5 @@
 import { storage } from "../storage";
-import { db } from "../db";
+import { db, pool } from "../db";
 import { sql } from "drizzle-orm";
 import { log } from "../index";
 import { createHash } from "crypto";
@@ -19,6 +19,8 @@ const SNAPSHOT_INTERVAL_MS = (parseInt(process.env.BUILDER_SNAPSHOT_INTERVAL_HOU
 const SNAPSHOT_HEARTBEAT_DAYS = 7;
 const SNAPSHOT_HEARTBEAT_MS = SNAPSHOT_HEARTBEAT_DAYS * 24 * 60 * 60 * 1000;
 const SNAPSHOT_INITIAL_DELAY_MS = Math.min(SNAPSHOT_INTERVAL_MS, 10 * 60 * 1000);
+const PRODUCTION_CATCHUP_LOCK_ID = 1_425_711_903;
+const CALIBRATION_STALE_MS = 3 * 24 * 60 * 60 * 1000;
 const PAGE_SIZE = 500;
 
 const TRACTION_BATCH_SIZE = parseInt(process.env.TRACTION_BATCH_SIZE || "50") || 50;
@@ -769,6 +771,113 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
   return { total: buildersToCapture.length, captured, unchanged };
 }
 
+export async function runProductionDataPipelineCatchup(): Promise<{
+  skipped: boolean;
+  reason?: string;
+  snapshotAgeHours?: number;
+  calibrationAgeHours?: number;
+  coveredBuilders?: number;
+  totalBuilders?: number;
+  capture?: { total: number; captured: number; unchanged: number };
+  bootstrap?: { scores: number; traction: number; farcaster: number; onchain: number; calibrated: boolean };
+}> {
+  if (process.env.NODE_ENV !== "production") {
+    return { skipped: true, reason: "not_production" };
+  }
+
+  const lockClient = await pool.connect();
+  let lockAcquired = false;
+  try {
+    const lockResult = await lockClient.query<{ acquired: boolean }>(
+      "SELECT pg_try_advisory_lock($1) AS acquired",
+      [PRODUCTION_CATCHUP_LOCK_ID],
+    );
+    lockAcquired = lockResult.rows[0]?.acquired === true;
+    if (!lockAcquired) {
+      log("Production data catch-up skipped: another instance holds the pipeline lock", "builder-snapshots");
+      return { skipped: true, reason: "already_running" };
+    }
+
+    const [snapshotStats, latestCalibration, coverageResult] = await Promise.all([
+      storage.getBuilderSnapshotStats(),
+      storage.getLatestCalibration(),
+      db.execute(sql`
+        SELECT
+          (SELECT COUNT(*)::integer FROM builders) AS total_builders,
+          COUNT(DISTINCT builder_id) FILTER (
+            WHERE snapshot_at >= NOW() - (${SNAPSHOT_HEARTBEAT_DAYS} * INTERVAL '1 day')
+          )::integer AS covered_builders
+        FROM builder_snapshots
+      `),
+    ]);
+    const coverage = (coverageResult as unknown as {
+      rows?: Array<{ total_builders?: number | string; covered_builders?: number | string }>;
+    }).rows?.[0];
+    const totalBuilders = Number(coverage?.total_builders ?? 0);
+    const coveredBuilders = Number(coverage?.covered_builders ?? 0);
+    const now = Date.now();
+    const latestSnapshotAt = snapshotStats.latestSnapshot
+      ? new Date(snapshotStats.latestSnapshot).getTime()
+      : Number.NaN;
+    const latestCalibrationAt = latestCalibration?.runAt
+      ? new Date(latestCalibration.runAt).getTime()
+      : Number.NaN;
+    const snapshotAgeMs = Number.isFinite(latestSnapshotAt) ? now - latestSnapshotAt : Infinity;
+    const calibrationAgeMs = Number.isFinite(latestCalibrationAt) ? now - latestCalibrationAt : Infinity;
+    const snapshotAgeHours = Number.isFinite(snapshotAgeMs) ? Math.round(snapshotAgeMs / (60 * 60 * 1000)) : undefined;
+    const calibrationAgeHours = Number.isFinite(calibrationAgeMs) ? Math.round(calibrationAgeMs / (60 * 60 * 1000)) : undefined;
+    const snapshotsStale = totalBuilders === 0
+      || coveredBuilders < totalBuilders
+      || snapshotAgeMs >= SNAPSHOT_HEARTBEAT_MS;
+    const calibrationStale = calibrationAgeMs >= CALIBRATION_STALE_MS;
+
+    if (!snapshotsStale && !calibrationStale) {
+      log(
+        `Production data catch-up skipped: ${coveredBuilders}/${totalBuilders} builders covered in ${SNAPSHOT_HEARTBEAT_DAYS}d, snapshots ${snapshotAgeHours}h old, calibration ${calibrationAgeHours}h old`,
+        "builder-snapshots",
+      );
+      return {
+        skipped: true,
+        reason: "fresh",
+        snapshotAgeHours,
+        calibrationAgeHours,
+        coveredBuilders,
+        totalBuilders,
+      };
+    }
+
+    let capture: { total: number; captured: number; unchanged: number } | undefined;
+    if (snapshotsStale) {
+      log(
+        `Production data catch-up: ${coveredBuilders}/${totalBuilders} builders covered in ${SNAPSHOT_HEARTBEAT_DAYS}d; starting ingestion, normalization, and full-roster capture`,
+        "builder-snapshots",
+      );
+      capture = await captureAllBuilderSnapshots();
+    }
+
+    log("Production data catch-up: force-training BQI and Radar on the refreshed snapshot ledger", "builder-snapshots");
+    const bootstrap = await runBootstrapCycle();
+    log("Production data catch-up: complete", "builder-snapshots");
+
+    return {
+      skipped: false,
+      snapshotAgeHours,
+      calibrationAgeHours,
+      coveredBuilders,
+      totalBuilders,
+      capture,
+      bootstrap,
+    };
+  } finally {
+    if (lockAcquired) {
+      await lockClient.query("SELECT pg_advisory_unlock($1)", [PRODUCTION_CATCHUP_LOCK_ID]).catch(err => {
+        log(`Production data catch-up lock release warning: ${err instanceof Error ? err.message : String(err)}`, "builder-snapshots");
+      });
+    }
+    lockClient.release();
+  }
+}
+
 let forceTractionRefreshAborted = false;
 export function abortForceTractionRefresh() { forceTractionRefreshAborted = true; }
 
@@ -960,7 +1069,7 @@ export async function seedComputedScoresIfNeeded(): Promise<void> {
   }
 }
 
-export function startBuilderSnapshotService() {
+export function startBuilderSnapshotService(options: { deferInitialRun?: boolean } = {}) {
   log(
     `Starting builder snapshot service (${SNAPSHOT_INTERVAL_MS / (60 * 60 * 1000)}h checks, ${SNAPSHOT_HEARTBEAT_DAYS}d full-roster heartbeat)`,
     "builder-snapshots",
@@ -975,7 +1084,7 @@ export function startBuilderSnapshotService() {
     await captureAllBuilderSnapshots();
   }, {
     intervalMs: SNAPSHOT_INTERVAL_MS,
-    initialDelayMs: SNAPSHOT_INITIAL_DELAY_MS,
+    initialDelayMs: options.deferInitialRun ? SNAPSHOT_INTERVAL_MS : SNAPSHOT_INITIAL_DELAY_MS,
     logSource: "builder-snapshots",
   });
 }

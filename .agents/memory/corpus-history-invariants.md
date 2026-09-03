@@ -21,8 +21,8 @@ The public corpus targets a seven-day full-roster heartbeat while retaining even
 
 **How to apply:** Preserve weekly unchanged-value observations, publish the forecast horizon and target explicitly, and never promote readiness merely because row volume increased.
 
-On autoscale publishes, the ten-minute automatic calibration and ten-minute roster refresh can start together; calibration may complete against the prior corpus before newly refreshed snapshots are written.
+On autoscale publishes, calibration must not race the roster refresh. A production catch-up now checks seven-day coverage across the entire builder roster, runs ingestion and snapshot capture first, then force-trains BQI and Radar.
 
-**Why:** A successful calibration timestamp alone does not prove that the current refresh cycle’s observations were included.
+**Why:** The previous independent timers produced a successful calibration timestamp before the same startup’s refreshed observations existed; checking only the newest snapshot also hid stale builders.
 
-**How to apply:** Verify both the calibration timestamp and corpus newest timestamp after a publish; a post-refresh calibration still needs an authenticated admin bootstrap unless the sequencing is made explicit.
+**How to apply:** Keep the catch-up single-flight across instances, base freshness on full-roster coverage rather than the global newest row, and verify both corpus and calibration timestamps after publish.
