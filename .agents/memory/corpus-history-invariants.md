@@ -32,3 +32,15 @@ On autoscale publishes, calibration must not race the roster refresh. A producti
 **Why:** The previous independent timers produced a successful calibration timestamp before the same startup’s refreshed observations existed; checking only the newest snapshot also hid stale builders.
 
 **How to apply:** Keep the catch-up single-flight across instances, base freshness on full-roster coverage rather than the global newest row, and verify both corpus and calibration timestamps after publish.
+
+The full-roster heartbeat must be persisted before any network enrichment, with shared batch scoring rather than per-builder calibration loads.
+
+**Why:** Slow enrichment and repeated scoring work left only a tiny prefix of the roster covered before an autoscale instance stopped.
+
+**How to apply:** Capture the current roster first, log batch progress, and run provider refreshes only after the immutable heartbeat is safe.
+
+Provider-derived channels that are provably duplicated across distinct metrics must be quarantined at serialization without mutating published ledger vintages.
+
+**Why:** Historical GitHub contribution counts were copied into stars and repository fields, making those channels look independent when they were not.
+
+**How to apply:** Preserve the immutable source row, retain only the plausible metric, and emit null for contaminated sibling channels.

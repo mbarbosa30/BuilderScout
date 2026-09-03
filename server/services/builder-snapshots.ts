@@ -3,7 +3,7 @@ import { db, pool } from "../db";
 import { sql } from "drizzle-orm";
 import { log } from "../index";
 import { createHash } from "crypto";
-import type { Builder, InsertBuilderSnapshot } from "@shared/schema";
+import type { Builder, BuilderSnapshot, InsertBuilderSnapshot } from "@shared/schema";
 import { builderMarketStats } from "@shared/schema";
 import { buildPopulationArrays, deriveTwitterLikeVelocity, deriveTwitterEngagementRate, deriveTwitterTweetsPerWeek } from "./scoring";
 import { getUserWithEngagement } from "./twitter";
@@ -92,10 +92,21 @@ function getTractionLevel(builder: Builder): string | null {
   return (traction.tractionLevel as string) || null;
 }
 
-export async function captureBuilderSnapshot(builder: Builder, allBuilders?: Builder[]): Promise<boolean> {
+type SnapshotCaptureContext = {
+  lastSnapshot?: BuilderSnapshot | null;
+  bqiData?: { bqi: number; archetype: string };
+};
+
+export async function captureBuilderSnapshot(
+  builder: Builder,
+  allBuilders?: Builder[],
+  context?: SnapshotCaptureContext,
+): Promise<boolean> {
   const credentialsHash = computeCredentialsHash(builder);
 
-  const lastSnapshot = await storage.getLatestBuilderSnapshot(builder.id);
+  const lastSnapshot = context && Object.prototype.hasOwnProperty.call(context, "lastSnapshot")
+    ? context.lastSnapshot ?? undefined
+    : await storage.getLatestBuilderSnapshot(builder.id);
   if (lastSnapshot && lastSnapshot.credentialsHash === credentialsHash) {
     const lastSnapshotAt = new Date(lastSnapshot.snapshotAt).getTime();
     const stillInsideHeartbeat = Number.isFinite(lastSnapshotAt)
@@ -103,8 +114,8 @@ export async function captureBuilderSnapshot(builder: Builder, allBuilders?: Bui
     if (stillInsideHeartbeat) return false;
   }
 
-  let bqiData = { bqi: 0, archetype: "Emerging" };
-  if (allBuilders && allBuilders.length > 0) {
+  let bqiData = context?.bqiData ?? { bqi: 0, archetype: "Emerging" };
+  if (!context?.bqiData && allBuilders && allBuilders.length > 0) {
     const pop = buildPopulationArrays(allBuilders);
     const result = await computeBqiCalibrated(builder, pop, allBuilders);
     bqiData = { bqi: result.bqi, archetype: result.archetype };
@@ -149,6 +160,48 @@ export async function captureBuilderSnapshot(builder: Builder, allBuilders?: Bui
   }
 
   return true;
+}
+
+async function captureBuilderSnapshotBatch(
+  builders: Builder[],
+  allBuilders: Builder[],
+): Promise<{ captured: number; unchanged: number }> {
+  const population = buildPopulationArrays(allBuilders);
+  const [bqiMap, existingSnapshots] = await Promise.all([
+    computeBqiBatch(builders, population, allBuilders),
+    storage.getAllBuilderSnapshots(),
+  ]);
+
+  const latestByBuilder = new Map<number, BuilderSnapshot>();
+  for (const snapshot of existingSnapshots) {
+    const current = latestByBuilder.get(snapshot.builderId);
+    if (!current || new Date(snapshot.snapshotAt).getTime() > new Date(current.snapshotAt).getTime()) {
+      latestByBuilder.set(snapshot.builderId, snapshot);
+    }
+  }
+
+  let captured = 0;
+  let unchanged = 0;
+  for (let i = 0; i < builders.length; i++) {
+    const builder = builders[i];
+    try {
+      const computed = bqiMap.get(builder.id);
+      const changed = await captureBuilderSnapshot(builder, undefined, {
+        lastSnapshot: latestByBuilder.get(builder.id) ?? null,
+        bqiData: computed ? { bqi: computed.bqi, archetype: computed.archetype } : undefined,
+      });
+      if (changed) captured++;
+      else unchanged++;
+    } catch (err) {
+      console.error(`[BuilderSnapshots] Error capturing snapshot for builder ${builder.id}:`, err);
+    }
+
+    if ((i + 1) % 250 === 0 || i + 1 === builders.length) {
+      log(`Builder heartbeat progress: ${i + 1}/${builders.length}`, "builder-snapshots");
+    }
+  }
+
+  return { captured, unchanged };
 }
 
 async function getAllBuildersPaginated(): Promise<Builder[]> {
@@ -723,6 +776,15 @@ async function enrichMissingDomainScores(allBuilders: Builder[]): Promise<void> 
 
 export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<{ total: number; captured: number; unchanged: number }> {
   const allBuilders = await getAllBuildersPaginated();
+  const buildersToCapture = filterIds
+    ? allBuilders.filter(b => filterIds.includes(b.id))
+    : allBuilders;
+
+  // The immutable full-roster heartbeat is the primary job. Capture it before
+  // slower network enrichments so autoscale restarts cannot leave the corpus
+  // with only a small prefix of the roster represented.
+  const { captured, unchanged } = await captureBuilderSnapshotBatch(buildersToCapture, allBuilders);
+  log(`Builder snapshot cycle complete: ${captured} captured, ${unchanged} unchanged out of ${buildersToCapture.length} builders`, "builder-snapshots");
 
   // Track sub-driver health independently so we can see in the UI when X
   // throttling or Bankr re-enrichment is degraded without the parent
@@ -742,24 +804,6 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
       throw new Error(`bankr-re-enrich: 0 enriched, ${result.failed} failed out of ${result.total}`);
     }
   });
-
-  const buildersToCapture = filterIds
-    ? allBuilders.filter(b => filterIds.includes(b.id))
-    : allBuilders;
-  let captured = 0;
-  let unchanged = 0;
-
-  for (const builder of buildersToCapture) {
-    try {
-      const changed = await captureBuilderSnapshot(builder, allBuilders);
-      if (changed) captured++;
-      else unchanged++;
-    } catch (err) {
-      console.error(`[BuilderSnapshots] Error capturing snapshot for builder ${builder.id}:`, err);
-    }
-  }
-
-  log(`Builder snapshot cycle complete: ${captured} captured, ${unchanged} unchanged out of ${buildersToCapture.length} builders`, "builder-snapshots");
 
   await runWithTracking("model-calibration", async () => {
     await runModelCalibration();

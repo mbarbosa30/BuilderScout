@@ -241,6 +241,28 @@ function finiteNumber(value: unknown): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
+function sanitizedGithubValues(sourceValues: Record<string, unknown>) {
+  let contributions = finiteNumber(sourceValues["obs.github_contributions"]);
+  let stars = finiteNumber(sourceValues["obs.github_stars"]);
+  let repositories = finiteNumber(sourceValues["obs.github_repositories"]);
+
+  // A historical provider-mapping defect copied the contribution count into
+  // all three GitHub channels. Keep the plausible contribution value, but do
+  // not expose duplicated stars/repository values as independent signals.
+  if (
+    contributions !== null
+    && contributions !== 0
+    && contributions === stars
+    && stars === repositories
+  ) {
+    if (contributions >= 2_147_483_647) contributions = null;
+    stars = null;
+    repositories = null;
+  }
+
+  return { contributions, stars, repositories };
+}
+
 function corpusTimestamp(value: Date | string): string {
   if (typeof value === "string" && isIsoTimestamp(value)) return value;
   const timestamp = new Date(value);
@@ -264,6 +286,7 @@ export function ledgerToCorpusObservation(row: CorpusLedgerRow) {
   const sourceValues = row.values && typeof row.values === "object" && !Array.isArray(row.values)
     ? row.values as Record<string, unknown>
     : {};
+  const github = sanitizedGithubValues(sourceValues);
   const revision = finiteNumber(row.revision);
   if (revision == null || !Number.isInteger(revision) || revision < 1) {
     throw new CorpusApiError("Corpus contains an invalid revision", 500);
@@ -272,9 +295,9 @@ export function ledgerToCorpusObservation(row: CorpusLedgerRow) {
     timestamp: timestampIso,
     values: {
       "obs.builder_score": finiteNumber(sourceValues["obs.builder_score"]),
-      "obs.github_contributions": finiteNumber(sourceValues["obs.github_contributions"]),
-      "obs.github_stars": finiteNumber(sourceValues["obs.github_stars"]),
-      "obs.github_repositories": finiteNumber(sourceValues["obs.github_repositories"]),
+      "obs.github_contributions": github.contributions,
+      "obs.github_stars": github.stars,
+      "obs.github_repositories": github.repositories,
       "obs.farcaster_followers": finiteNumber(sourceValues["obs.farcaster_followers"]),
       [CORPUS_FORECAST_CHANNEL]: finiteNumber(
         sourceValues[CORPUS_FORECAST_CHANNEL] ?? sourceValues["model.bqi_score"],

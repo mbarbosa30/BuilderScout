@@ -143,4 +143,33 @@ describe("Corpus API v1 contract", () => {
     expect(row).not.toHaveProperty("credentials");
     expect(row).not.toHaveProperty("wallet");
   });
+
+  it("quarantines duplicated GitHub channels without rewriting the source ledger", () => {
+    const sourceValues = {
+      "obs.builder_score": 72,
+      "obs.github_contributions": 4832,
+      "obs.github_stars": 4832,
+      "obs.github_repositories": 4832,
+      "obs.farcaster_followers": null,
+      "model.bqi_score": 68,
+    };
+    const row = ledgerToCorpusObservation({
+      id: 4,
+      observed_at: "2026-02-03T04:05:06.000000Z",
+      available_at: "2026-02-03T04:05:07.000000Z",
+      values: sourceValues,
+      revision: 1,
+    });
+
+    expect(row.values).toMatchObject({
+      "obs.github_contributions": 4832,
+      "obs.github_stars": null,
+      "obs.github_repositories": null,
+    });
+    expect(sourceValues).toMatchObject({
+      "obs.github_contributions": 4832,
+      "obs.github_stars": 4832,
+      "obs.github_repositories": 4832,
+    });
+  });
 });
