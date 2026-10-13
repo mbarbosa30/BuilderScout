@@ -240,7 +240,7 @@ export async function getCorpusModelRegistry() {
         id: "temporal_ridge_research_v1",
         status: "research_only",
         description: "Regularized time-held-out feature model using contemporaneous score, BQI, GitHub activity, and Farcaster reach.",
-        promotion_policy: "Requires prospective output logging, verified availability clocks, minimum sample gates, and positive paired-bootstrap improvement over baselines.",
+        promotion_policy: "Requires prospective output logging, verified availability clocks, minimum sample gates, and positive paired cluster-bootstrap improvement over baselines.",
       },
       {
         id: "trajectory_state_model",

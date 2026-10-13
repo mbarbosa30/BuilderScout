@@ -33,8 +33,10 @@ describe("temporal candidate evaluation", () => {
     expect(report.status).toBe("retrospective_temporal_holdout");
     expect(dataset.train_pairs).toBeLessThan(350);
     expect(dataset.test_pairs).toBe(150);
+    expect(dataset.test_entities).toBe(50);
     expect(candidate.promotion_gate.passed).toBe(false);
     expect(candidate.promotion_gate.blockers).toContain("candidate outputs have not been logged prospectively");
+    expect(candidate.paired_cluster_bootstrap_95ci_points).not.toBeNull();
   });
 
   it("does not claim evaluation metrics when temporal history is too small", () => {

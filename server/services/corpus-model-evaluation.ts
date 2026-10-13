@@ -27,7 +27,7 @@ const FEATURES: (keyof EvaluationSample)[] = [
   "farcasterFollowers",
 ];
 
-function featureVector(sample: EvaluationSample): number[] {
+function featureVector(sample: EvaluationSample): (number | null)[] {
   return [
     sample.currentBuilderScore,
     sample.bqiScore,
@@ -35,7 +35,7 @@ function featureVector(sample: EvaluationSample): number[] {
     sample.githubStars == null ? null : Math.log1p(Math.max(0, sample.githubStars)),
     sample.githubRepositories == null ? null : Math.log1p(Math.max(0, sample.githubRepositories)),
     sample.farcasterFollowers == null ? null : Math.log1p(Math.max(0, sample.farcasterFollowers)),
-  ].map((value) => value == null || !Number.isFinite(value) ? 0 : value);
+  ].map((value) => value == null || !Number.isFinite(value) ? null : value);
 }
 
 function solveLinearSystem(matrix: number[][], vector: number[]): number[] | null {
@@ -66,12 +66,17 @@ function fitRidge(training: EvaluationSample[], regularization = 1): {
 } | null {
   if (training.length < FEATURES.length + 2) return null;
   const matrix = training.map(featureVector);
-  const means = FEATURES.map((_, index) => matrix.reduce((sum, row) => sum + row[index], 0) / matrix.length);
+  const means = FEATURES.map((_, index) => {
+    const observed = matrix.map((row) => row[index]).filter((value): value is number => value !== null);
+    return observed.length > 0 ? observed.reduce((sum, value) => sum + value, 0) / observed.length : 0;
+  });
   const scales = FEATURES.map((_, index) => {
-    const variance = matrix.reduce((sum, row) => sum + (row[index] - means[index]) ** 2, 0) / matrix.length;
+    const observed = matrix.map((row) => row[index]).filter((value): value is number => value !== null);
+    const variance = observed.reduce((sum, value) => sum + (value - means[index]) ** 2, 0) / Math.max(observed.length, 1);
     return Math.sqrt(variance) || 1;
   });
-  const design = matrix.map((row) => [1, ...row.map((value, index) => (value - means[index]) / scales[index])]);
+  const design = matrix.map((row) => [1, ...row.map((value, index) =>
+    ((value ?? means[index]) - means[index]) / scales[index])]);
   const dimensions = FEATURES.length + 1;
   const gram = Array.from({ length: dimensions }, () => Array(dimensions).fill(0));
   const target = Array(dimensions).fill(0);
@@ -90,8 +95,8 @@ function fitRidge(training: EvaluationSample[], regularization = 1): {
 
 function predictRidge(model: NonNullable<ReturnType<typeof fitRidge>>, sample: EvaluationSample): number {
   const features = featureVector(sample);
-  const prediction = model.weights[0] + features.reduce((sum, value, index) =>
-    sum + model.weights[index + 1] * ((value - model.means[index]) / model.scales[index]), 0);
+  const prediction = model.weights[0] + features.reduce<number>((sum, value, index) =>
+    sum + model.weights[index + 1] * (((value ?? model.means[index]) - model.means[index]) / model.scales[index]), 0);
   return Math.max(0, Math.min(100, prediction));
 }
 
@@ -120,7 +125,7 @@ function bootstrapImprovementInterval(
     indexes.push(index);
     entityIndexes.set(sample.entityId, indexes);
   });
-  const clusters = [...entityIndexes.values()];
+  const clusters = Array.from(entityIndexes.values());
   if (clusters.length < 10) return null;
   let state = (samples.length * 2654435761) >>> 0;
   const draws: number[] = [];
@@ -204,7 +209,7 @@ export function evaluateTemporalCandidates(samples: EvaluationSample[], evaluate
         role: "research-only, regularized temporal feature model",
         test: ridgeMetrics,
         improvement_over_best_baseline: relativeImprovement,
-        paired_bootstrap_95ci_points: confidence,
+        paired_cluster_bootstrap_95ci_points: confidence,
         promotion_gate: {
           passed: false,
           blockers: [
