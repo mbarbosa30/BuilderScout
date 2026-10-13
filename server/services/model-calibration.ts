@@ -32,6 +32,7 @@ export interface RadarCalibrationWeights {
 }
 
 export interface CalibrationRecord {
+  calibrationId: number | null;
   bqiWeights: BqiCalibrationWeights;
   radarWeights: RadarCalibrationWeights;
   correlationMatrix: Array<{ row: string; col: string; value: number }>;
@@ -312,6 +313,7 @@ export async function runModelCalibration(force = false): Promise<CalibrationRec
     if (ageMs < CALIBRATION_STALE_DAYS * 24 * 60 * 60 * 1000) {
       log(`Model calibration: skipped — last run was ${Math.round(ageMs / (1000 * 60 * 60 * 24))}d ago (threshold: ${CALIBRATION_STALE_DAYS}d)`, "model-calibration");
       return {
+        calibrationId: latest.id,
         bqiWeights: latest.bqiWeights as BqiCalibrationWeights,
         radarWeights: latest.radarWeights as RadarCalibrationWeights,
         correlationMatrix: latest.correlationMatrix as Array<{ row: string; col: string; value: number }>,
@@ -559,7 +561,7 @@ export async function runModelCalibration(force = false): Promise<CalibrationRec
     `Largest BQI weight change: ${largestBqiChange.dim} shifted by ${largestBqiChange.diff.toFixed(1)}pp`,
   ].join(" | ");
 
-  await storage.createCalibrationRun({
+  const savedCalibration = await storage.createCalibrationRun({
     populationSize: allBuilders.length,
     bqiWeights,
     radarWeights,
@@ -570,6 +572,7 @@ export async function runModelCalibration(force = false): Promise<CalibrationRec
   log(`Model calibration complete: population=${allBuilders.length}, bqiWeights=${JSON.stringify(bqiWeights)}, radarWeights=${JSON.stringify(radarWeights)}`, "model-calibration");
 
   return {
+    calibrationId: savedCalibration.id,
     bqiWeights,
     radarWeights,
     correlationMatrix,
@@ -588,6 +591,7 @@ export async function getCalibration(): Promise<CalibrationRecord> {
   const latest = await storage.getLatestCalibration();
   if (latest) {
     const record: CalibrationRecord = {
+      calibrationId: latest.id,
       bqiWeights: latest.bqiWeights as BqiCalibrationWeights,
       radarWeights: latest.radarWeights as RadarCalibrationWeights,
       correlationMatrix: latest.correlationMatrix as Array<{ row: string; col: string; value: number }>,
@@ -598,6 +602,7 @@ export async function getCalibration(): Promise<CalibrationRecord> {
     return record;
   }
   return {
+    calibrationId: null,
     bqiWeights: DEFAULT_BQI_WEIGHTS,
     radarWeights: DEFAULT_RADAR_WEIGHTS,
     correlationMatrix: [],

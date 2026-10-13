@@ -79,7 +79,7 @@ export const CORPUS_CHANNELS = [
     target_channel: CORPUS_FORECAST_TARGET_CHANNEL,
     target: CORPUS_FORECAST_TARGET_CHANNEL,
     target_definition: "BQI published at T is evaluated against the observed builder score at or after T+30d.",
-    evaluation_status: "historical_and_prospective",
+    evaluation_status: "prospective_outcomes_accumulating",
   },
 ] as const;
 
@@ -318,8 +318,17 @@ export function getCorpusMeta() {
       name: "BuilderScout public builder snapshots",
       homepage: "https://builderscout.ai",
       readiness: "not_ready",
-      readiness_reason: "Longitudinal history and verified forecast outcomes are still accumulating; Zeno decides corpus readiness during its own gates.",
+      readiness_reason: "Longitudinal history is accumulating; snapshot capture time is only a proxy for provider publication time and model promotion remains gated.",
       freshness: `Target full-roster heartbeat cadence is ${CORPUS_TARGET_CADENCE}; event-driven snapshots may occur between heartbeats.`,
+    },
+    links: {
+      models: "/api/corpus/v1/models",
+      forecasts: "/api/corpus/v1/forecasts",
+      outcomes: "/api/corpus/v1/outcomes",
+      evaluation: "/api/corpus/v1/evaluation",
+      manifest: "/api/corpus/v1/manifest",
+      mcp: "/mcp",
+      developer_guide: "/developers",
     },
   };
 }
@@ -361,8 +370,24 @@ export function getCorpusCapabilities() {
       forecast_horizon: CORPUS_PREDICTION_HORIZON,
       horizon: CORPUS_PREDICTION_HORIZON,
       horizon_days: CORPUS_PREDICTION_HORIZON_DAYS,
-      evaluation_status: "historical_and_prospective",
+      evaluation_status: "prospective_outcomes_accumulating",
       outcome_matching: "For each forecast published at T, use the first target observation at or after T+P30D for the same entity.",
+    },
+    model_records: {
+      registry: "/api/corpus/v1/models",
+      forecasts: "/api/corpus/v1/forecasts",
+      outcomes: "/api/corpus/v1/outcomes",
+      evaluation: "/api/corpus/v1/evaluation",
+      manifest: "/api/corpus/v1/manifest",
+      model_lineage_recorded_for_new_snapshots: true,
+      legacy_lineage: "unknown_when_not_recorded",
+      availability_clock_basis: "snapshot_capture_time_proxy",
+    },
+    agent_interface: {
+      protocol: "Model Context Protocol",
+      transport: "stateless_streamable_http_json",
+      endpoint: "/mcp",
+      access: "read_only",
     },
     cadence: {
       target: CORPUS_TARGET_CADENCE,
@@ -396,7 +421,9 @@ export async function backfillCorpusFromSnapshots(): Promise<number> {
         available_at,
         revision,
         values,
-        source_snapshot_id
+        source_snapshot_id,
+        model_version,
+        calibration_run_id
       )
       SELECT
         ranked.builder_id,
@@ -411,7 +438,9 @@ export async function backfillCorpusFromSnapshots(): Promise<number> {
           'obs.farcaster_followers', ranked.farcaster_followers,
           'model.bqi_score', ranked.bqi_score
         ),
-        ranked.id
+        ranked.id,
+        ranked.model_version,
+        ranked.calibration_run_id
       FROM ranked
       ON CONFLICT DO NOTHING
       RETURNING id

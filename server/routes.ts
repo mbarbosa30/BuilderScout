@@ -47,6 +47,14 @@ import {
   parsePageSize,
   CorpusApiError,
 } from "./services/corpus-api";
+import {
+  getCorpusEvaluationReport,
+  getCorpusForecastsPage,
+  getCorpusManifest,
+  getCorpusModelRegistry,
+  getCorpusOutcomesPage,
+} from "./services/corpus-model-behavior";
+import { handleCorpusMcpMessage } from "./services/corpus-mcp";
 import * as uniswapSwap from "./services/uniswap-swap";
 import * as crypto from "crypto";
 
@@ -4643,6 +4651,113 @@ export async function registerRoutes(
 
   app.get("/api/corpus/v1/capabilities", publicRateLimit, (_req, res) => {
     res.json(getCorpusCapabilities());
+  });
+
+  app.get("/api/corpus/v1/models", publicRateLimit, async (_req, res) => {
+    try {
+      res.json(await getCorpusModelRegistry());
+    } catch (err: unknown) {
+      console.error("Corpus model registry error:", err);
+      res.status(500).json({ error: "Model registry unavailable" });
+    }
+  });
+
+  app.get("/api/corpus/v1/forecasts", publicRateLimit, async (req, res) => {
+    try {
+      res.json(await getCorpusForecastsPage(
+        req.query.entity,
+        req.query.since,
+        req.query.cursor,
+        parsePageSize(req.query.limit),
+      ));
+    } catch (err: unknown) {
+      const status = err instanceof CorpusApiError ? err.statusCode : 500;
+      if (status === 500) console.error("Corpus forecasts error:", err);
+      res.status(status).json({ error: err instanceof Error ? err.message : "Forecasts unavailable" });
+    }
+  });
+
+  app.get("/api/corpus/v1/outcomes", publicRateLimit, async (req, res) => {
+    try {
+      res.json(await getCorpusOutcomesPage(
+        req.query.entity,
+        req.query.since,
+        req.query.cursor,
+        parsePageSize(req.query.limit),
+      ));
+    } catch (err: unknown) {
+      const status = err instanceof CorpusApiError ? err.statusCode : 500;
+      if (status === 500) console.error("Corpus outcomes error:", err);
+      res.status(status).json({ error: err instanceof Error ? err.message : "Outcomes unavailable" });
+    }
+  });
+
+  app.get("/api/corpus/v1/evaluation", publicRateLimit, async (_req, res) => {
+    try {
+      res.json(await getCorpusEvaluationReport());
+    } catch (err: unknown) {
+      console.error("Corpus evaluation error:", err);
+      res.status(500).json({ error: "Evaluation report unavailable" });
+    }
+  });
+
+  app.get("/api/corpus/v1/manifest", publicRateLimit, async (_req, res) => {
+    try {
+      res.json(await getCorpusManifest());
+    } catch (err: unknown) {
+      console.error("Corpus manifest error:", err);
+      res.status(500).json({ error: "Corpus manifest unavailable" });
+    }
+  });
+
+  app.get("/mcp", (_req, res) => {
+    res.setHeader("Allow", "POST");
+    res.setHeader("Cache-Control", "no-store");
+    res.status(405).json({ error: "This stateless MCP server supports POST requests only." });
+  });
+
+  app.delete("/mcp", (_req, res) => {
+    res.setHeader("Allow", "POST");
+    res.setHeader("Cache-Control", "no-store");
+    res.status(405).json({ error: "This stateless MCP server does not create sessions." });
+  });
+
+  app.post("/mcp", publicRateLimit, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("MCP-Protocol-Version", "2025-06-18");
+    if (!req.is("application/json")) {
+      return res.status(415).json({ error: "MCP requests must use application/json" });
+    }
+    const accept = req.get("accept") ?? "";
+    if (!accept.includes("application/json") || !accept.includes("text/event-stream")) {
+      return res.status(406).json({ error: "MCP clients must accept application/json and text/event-stream." });
+    }
+    const requestedProtocol = req.get("MCP-Protocol-Version");
+    if (requestedProtocol && !["2025-06-18", "2025-03-26", "2024-11-05"].includes(requestedProtocol)) {
+      return res.status(400).json({ error: "Unsupported MCP protocol version" });
+    }
+    const origin = req.get("origin");
+    if (origin) {
+      try {
+        if (new URL(origin).host !== req.get("host")) {
+          return res.status(403).json({ error: "Cross-origin MCP requests are not allowed" });
+        }
+      } catch {
+        return res.status(403).json({ error: "Invalid request origin" });
+      }
+    }
+    try {
+      const response = await handleCorpusMcpMessage(req.body);
+      if (response === null) return res.status(202).end();
+      const result = response.result as { protocolVersion?: string } | undefined;
+      if (result?.protocolVersion || requestedProtocol) {
+        res.setHeader("MCP-Protocol-Version", result?.protocolVersion ?? requestedProtocol!);
+      }
+      res.json(response);
+    } catch (err: unknown) {
+      console.error("Corpus MCP error:", err);
+      res.status(500).json({ error: "MCP request failed" });
+    }
   });
 
   app.get("/api/corpus/v1/entities", publicRateLimit, async (req, res) => {

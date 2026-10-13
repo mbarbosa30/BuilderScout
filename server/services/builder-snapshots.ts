@@ -5,13 +5,13 @@ import { log } from "../index";
 import { createHash } from "crypto";
 import type { Builder, BuilderSnapshot, InsertBuilderSnapshot } from "@shared/schema";
 import { builderMarketStats } from "@shared/schema";
-import { buildPopulationArrays, deriveTwitterLikeVelocity, deriveTwitterEngagementRate, deriveTwitterTweetsPerWeek } from "./scoring";
+import { buildPopulationArrays, deriveTwitterLikeVelocity, deriveTwitterEngagementRate, deriveTwitterTweetsPerWeek, type BqiWeights } from "./scoring";
 import { getUserWithEngagement } from "./twitter";
 import { reEnrichUnknownTokens } from "./bankr";
 import { scheduleDriver, runWithTracking, markDisabled } from "./system-health";
 import { analyzeBuilderTraction } from "./traction";
 import { getBuilderCredentials, isConfigured as isTalentConfigured } from "./talent";
-import { runModelCalibration, invalidateCalibrationCache } from "./model-calibration";
+import { runModelCalibration, invalidateCalibrationCache, getCalibration } from "./model-calibration";
 import { computeBqiCalibrated, computeBqiBatch, computeRadarBatchCalibrated } from "./calibrated-scoring";
 
 const DEFAULT_INTERVAL_HOURS = 24;
@@ -95,6 +95,8 @@ function getTractionLevel(builder: Builder): string | null {
 type SnapshotCaptureContext = {
   lastSnapshot?: BuilderSnapshot | null;
   bqiData?: { bqi: number; archetype: string };
+  calibrationRunId?: number | null;
+  bqiWeights?: BqiWeights;
 };
 
 export async function captureBuilderSnapshot(
@@ -114,12 +116,20 @@ export async function captureBuilderSnapshot(
     if (stillInsideHeartbeat) return false;
   }
 
+  const calibration = context && Object.prototype.hasOwnProperty.call(context, "calibrationRunId")
+    ? null
+    : await getCalibration();
   let bqiData = context?.bqiData ?? { bqi: 0, archetype: "Emerging" };
+  let hasComputedBqi = context?.bqiData != null;
   if (!context?.bqiData && allBuilders && allBuilders.length > 0) {
     const pop = buildPopulationArrays(allBuilders);
-    const result = await computeBqiCalibrated(builder, pop, allBuilders);
+    const result = await computeBqiCalibrated(builder, pop, allBuilders, context?.bqiWeights ?? calibration?.bqiWeights);
     bqiData = { bqi: result.bqi, archetype: result.archetype };
+    hasComputedBqi = true;
   }
+  const calibrationRunId = context && Object.prototype.hasOwnProperty.call(context, "calibrationRunId")
+    ? context.calibrationRunId ?? null
+    : calibration?.calibrationId ?? null;
 
   const snapshot: InsertBuilderSnapshot = {
     builderId: builder.id,
@@ -139,6 +149,8 @@ export async function captureBuilderSnapshot(
     farcasterCasts: getCredNum(builder, "farcasterCasts"),
     twitterFollowers: getCredNum(builder, "twitterFollowers"),
     bqiScore: bqiData.bqi,
+    modelVersion: hasComputedBqi ? "builderscout-bqi-v1" : null,
+    calibrationRunId: hasComputedBqi ? calibrationRunId : null,
     archetype: bqiData.archetype,
     tractionLevel: getTractionLevel(builder),
     credentialsHash,
@@ -167,8 +179,9 @@ async function captureBuilderSnapshotBatch(
   allBuilders: Builder[],
 ): Promise<{ captured: number; unchanged: number }> {
   const population = buildPopulationArrays(allBuilders);
+  const calibration = await getCalibration();
   const [bqiMap, existingSnapshots] = await Promise.all([
-    computeBqiBatch(builders, population, allBuilders),
+    computeBqiBatch(builders, population, allBuilders, calibration.bqiWeights),
     storage.getAllBuilderSnapshots(),
   ]);
 
@@ -189,6 +202,8 @@ async function captureBuilderSnapshotBatch(
       const changed = await captureBuilderSnapshot(builder, undefined, {
         lastSnapshot: latestByBuilder.get(builder.id) ?? null,
         bqiData: computed ? { bqi: computed.bqi, archetype: computed.archetype } : undefined,
+        calibrationRunId: calibration.calibrationId,
+        bqiWeights: calibration.bqiWeights,
       });
       if (changed) captured++;
       else unchanged++;

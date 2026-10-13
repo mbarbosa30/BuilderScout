@@ -35,7 +35,7 @@ describe("Corpus API v1 contract", () => {
       horizon_days: 30,
       target_channel: "obs.builder_score",
       target: "obs.builder_score",
-      evaluation_status: "historical_and_prospective",
+      evaluation_status: "prospective_outcomes_accumulating",
     });
   });
 
@@ -59,7 +59,7 @@ describe("Corpus API v1 contract", () => {
         target: "obs.builder_score",
         prediction_horizon: "P30D",
         horizon_days: 30,
-        evaluation_status: "historical_and_prospective",
+        evaluation_status: "prospective_outcomes_accumulating",
       },
       cadence: { target: "P7D", scope: "full_roster" },
       readiness: "not_ready",

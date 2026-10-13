@@ -300,6 +300,8 @@ export const builderSnapshots = pgTable("builder_snapshots", {
   farcasterCasts: integer("farcaster_casts"),
   twitterFollowers: integer("twitter_followers"),
   bqiScore: integer("bqi_score"),
+  modelVersion: text("model_version"),
+  calibrationRunId: integer("calibration_run_id"),
   archetype: text("archetype"),
   tractionLevel: text("traction_level"),
   credentialsHash: text("credentials_hash").notNull(),
@@ -323,6 +325,8 @@ export const corpusBuilderObservations = pgTable("corpus_builder_observations", 
   revision: integer("revision").notNull(),
   values: jsonb("values").$type<CorpusObservationValues>().notNull(),
   sourceSnapshotId: integer("source_snapshot_id").notNull().unique(),
+  modelVersion: text("model_version"),
+  calibrationRunId: integer("calibration_run_id"),
 }, (table) => [
   uniqueIndex("corpus_builder_observations_entity_time_revision")
     .on(table.builderId, table.observedAt, table.revision),

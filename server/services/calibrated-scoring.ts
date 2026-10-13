@@ -25,9 +25,10 @@ async function loadWeights(): Promise<{ bqiWeights: BqiWeights | undefined; rada
 export async function computeBqiCalibrated(
   builder: Builder,
   pop: PopulationArrays,
-  allBuilders?: Builder[]
+  allBuilders?: Builder[],
+  weightsOverride?: BqiWeights,
 ): Promise<ReturnType<typeof computeBqi>> {
-  const { bqiWeights } = await loadWeights();
+  const bqiWeights = weightsOverride ?? (await loadWeights()).bqiWeights;
   if (allBuilders && allBuilders.length > 0) {
     // Two-pass: compute raw BQIs for all builders, then apply cohort blend.
     const rawBqiMap = new Map<number, number>();
@@ -62,9 +63,10 @@ export async function computeRadarBatchCalibrated(
 export async function computeBqiBatch(
   builders: Builder[],
   pop: PopulationArrays,
-  cohortUniverse?: Builder[]
+  cohortUniverse?: Builder[],
+  weightsOverride?: BqiWeights,
 ): Promise<Map<number, ReturnType<typeof computeBqi>>> {
-  const { bqiWeights } = await loadWeights();
+  const bqiWeights = weightsOverride ?? (await loadWeights()).bqiWeights;
   // When computing cohort percentiles for a subset (e.g. null-score builders),
   // callers can pass the full population as cohortUniverse so percentile ranking
   // is always against the whole dataset, not just the target subset.

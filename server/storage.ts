@@ -87,7 +87,9 @@ async function mirrorBuilderSnapshotToCorpus(tx: any, snapshotId: number): Promi
       available_at,
       revision,
       values,
-      source_snapshot_id
+      source_snapshot_id,
+      model_version,
+      calibration_run_id
     )
     SELECT
       source.builder_id,
@@ -107,7 +109,9 @@ async function mirrorBuilderSnapshotToCorpus(tx: any, snapshotId: number): Promi
         'obs.farcaster_followers', source.farcaster_followers,
         'model.bqi_score', source.bqi_score
       ),
-      source.id
+      source.id,
+      source.model_version,
+      source.calibration_run_id
     FROM ${builderSnapshots} source
     WHERE source.id = ${snapshotId}
     ON CONFLICT (source_snapshot_id) DO NOTHING

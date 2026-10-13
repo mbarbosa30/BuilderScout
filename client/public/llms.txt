@@ -84,12 +84,19 @@ These endpoints return public, read-only JSON. No authentication required.
 
 ## Zeno Divergent Corpus API v1
 
-BuilderScout exposes a public, read-only Corpus API for Zeno Divergent training. It contains stable builder entities and append-only historical snapshot observations. Observed channels and the `forecast` channel are declared in `/meta`; every forecast observation includes `available_at` equal to the snapshot publication time. `forecast.bqi_score` has a 30-day horizon targeting future `obs.builder_score`, with historical outcomes available for older forecasts and prospective outcomes accumulating for newer forecasts. The source reports `readiness: not_ready` while regular full-roster history accumulates, and never exposes credentials, wallets, user IDs, balances, transaction data, hashes, or raw provider payloads.
+BuilderScout exposes a public, read-only Corpus API and MCP endpoint for agent and developer use. The v1 corpus contains stable builder entities and append-only snapshot observations. `forecast.bqi_score` is a P30D point forecast targeting the first later `obs.builder_score` observation at or beyond the horizon. Its current scoring weights are calibrated against cross-sectional proxy correlations, not trained on that future target. The API reports `readiness: not_ready`; snapshot capture time is a proxy rather than a verified provider publication clock. New snapshots record model and calibration lineage; older records remain explicitly unknown. Forecasts are not probability distributions. The manifest endpoint describes a live query, not an immutable or training-eligible bundle. Private credentials, wallet addresses, account IDs, and raw provider payloads are excluded.
 
 - `GET https://builderscout.ai/api/corpus/v1/meta` — Corpus API v1 metadata, channels, units, availability modes, licenses, and readiness.
 - `GET https://builderscout.ai/api/corpus/v1/capabilities` — machine-readable access, pagination, observation, forecast-horizon, cadence, and readiness capabilities.
 - `GET https://builderscout.ai/api/corpus/v1/entities?cursor=<opaque>&limit=<1-1000>` — complete stable builder inventory with cursor pagination.
 - `GET https://builderscout.ai/api/corpus/v1/observations?entity=builder:<id>&since=<ISO-8601>&cursor=<opaque>&limit=<1-1000>` — timestamp-ordered observations with append-only revisions and model-output availability timestamps.
+- `GET https://builderscout.ai/api/corpus/v1/models` — BQI and Talent Radar registry, calibration lineage, methods, limitations, and research candidates.
+- `GET https://builderscout.ai/api/corpus/v1/forecasts?entity=builder:<id>&since=<ISO-8601>&cursor=<opaque>&limit=<1-1000>` — versioned BQI forecast records, horizon, availability basis, and matched outcome references.
+- `GET https://builderscout.ai/api/corpus/v1/outcomes?entity=builder:<id>&since=<ISO-8601>&cursor=<opaque>&limit=<1-1000>` — observed builder-score outcomes with revisions and source references.
+- `GET https://builderscout.ai/api/corpus/v1/evaluation` — chronological holdout metrics for BQI, score persistence, and a research-only regularized temporal candidate. Not a prospective promotion claim.
+- `GET https://builderscout.ai/api/corpus/v1/manifest` — live corpus counts, data boundaries, lineage coverage, and explicit frozen-bundle status.
+- `POST https://builderscout.ai/mcp` — stateless read-only Model Context Protocol endpoint; tools: `list_models`, `list_forecasts`, `list_outcomes`, `get_temporal_evaluation`, `get_live_manifest`.
+- `GET https://builderscout.ai/developers` — human-readable API, MCP, model behaviour, and data-limitations guide.
 
 Other endpoints (including most write endpoints) require an authenticated session and are not intended for unattended LLM access. Please limit fetches to the read-only endpoints listed above.
 
