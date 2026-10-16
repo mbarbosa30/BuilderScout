@@ -8,3 +8,9 @@ Assess calibration success, score publication, and prospective predictive validi
 **Why:** A production investigation found a completed calibration newer than all stored builder-score updates. Non-null scores and a recent calibration record could therefore make the models appear healthy without demonstrating that stored scores used the new weights. Proxy correlations also do not demonstrate improvement against future outcomes.
 
 **How to apply:** Check the applied model version and roster-wide refresh completion, not just the latest calibration timestamp. Report outcome-based validation separately, and distinguish inference, heuristic scoring, proxy calibration, and actual outcome-trained candidates in user-facing explanations.
+
+Publication recovery must be independent of null-score seeding and snapshot freshness.
+
+**Why:** Production logs confirmed that a terminated database connection caused an individual score write to fail while the refresh still reported completion. A subsequent calibration-only run advanced the weights again. Since every builder already had an older non-null score and recent snapshots, neither startup seeding nor the freshness-based catch-up repaired publication.
+
+**How to apply:** Treat a saved calibration as pending until its durable publication work is complete. Retry failed or interrupted work without retraining, and keep publication writes on the connection that owns the cross-instance lock so connection loss also stops the writer.

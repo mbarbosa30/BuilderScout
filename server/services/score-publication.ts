@@ -1,0 +1,238 @@
+import { createHash } from "crypto";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import {
+  builders, builderSnapshots, modelCalibration, scorePublicationRuns, scorePublicationEntries,
+  type Builder, type InsertBuilderSnapshot, type ModelCalibration,
+} from "@shared/schema";
+import { db, pool } from "../db";
+import { mirrorBuilderSnapshotToCorpus, storage } from "../storage";
+import { buildPopulationArrays } from "./scoring";
+import { computeBqiBatch, computeRadarBatchCalibrated } from "./calibrated-scoring";
+import type { BqiCalibrationWeights, RadarCalibrationWeights } from "./model-calibration";
+
+// All publication writes use the SAME connection that owns this lock. Losing
+// that connection stops the writer, rather than leaving an unfenced old worker.
+const PUBLICATION_LOCK = 1_425_711_904;
+
+export function publicationSnapshot(builder: Builder, calibrationId: number, bqi: number, archetype: string): InsertBuilderSnapshot {
+  const creds = builder.credentials ?? {};
+  const num = (key: string) => {
+    const value = creds[key];
+    if (value == null || !Number.isFinite(Number(value))) return null;
+    return Math.max(-2147483648, Math.min(2147483647, Math.round(Number(value))));
+  };
+  return {
+    builderId: builder.id, talentId: builder.talentId, displayName: builder.displayName,
+    score: builder.score, rankPosition: builder.rankPosition, humanCheckmark: builder.humanCheckmark,
+    githubContributions: num("githubTotalContributions"), githubStars: num("githubStars"),
+    githubRepos: num("githubRepositories"), githubCryptoCommits: num("githubCryptoRepoCommits"),
+    onchainContractTx: num("onchainTotalContractTx"), onchainContractsDeployed: num("onchainMainnetContractsDeployed"),
+    onchainActiveContracts: num("onchainActiveContracts"), farcasterFollowers: num("farcasterFollowers"),
+    farcasterCasts: num("farcasterCasts"), twitterFollowers: num("twitterFollowers"),
+    bqiScore: bqi, archetype, modelVersion: "builderscout-bqi-v1", calibrationRunId: calibrationId,
+    tractionLevel: builder.traction?.tractionLevel ?? null,
+    credentialsHash: createHash("sha256").update(JSON.stringify({
+      score: builder.score, rankPosition: builder.rankPosition, humanCheckmark: builder.humanCheckmark,
+      credentials: builder.credentials, traction: builder.traction,
+    })).digest("hex").slice(0, 16),
+  };
+}
+
+async function stageRoster(connection: ReturnType<typeof drizzle>, calibration: ModelCalibration, refreshCompleted = false) {
+  // Requeue a stored score that was cleared or overwritten outside publication.
+  // Version markers alone are not proof that the staged output is still present.
+  await connection.execute(sql`
+    UPDATE score_publication_entries e SET completed_at = NULL
+    FROM builders b WHERE e.calibration_id = ${calibration.id} AND e.builder_id = b.id
+      AND (b.score_calibration_id IS DISTINCT FROM e.calibration_id
+        OR b.bqi_score IS DISTINCT FROM e.bqi_score OR b.computed_radar_score IS DISTINCT FROM e.radar_score)
+      AND e.completed_at IS NOT NULL
+  `);
+  await connection.execute(sql`
+    UPDATE score_publication_runs r SET completed_at = NULL
+    WHERE r.calibration_id = ${calibration.id} AND EXISTS (
+      SELECT 1 FROM score_publication_entries e WHERE e.calibration_id = r.calibration_id AND e.completed_at IS NULL
+    )
+  `);
+  const roster = await storage.getBuilders();
+  const existing = await connection.select({ builderId: scorePublicationEntries.builderId })
+    .from(scorePublicationEntries).where(eq(scorePublicationEntries.calibrationId, calibration.id));
+  const known = new Set(existing.map(row => row.builderId));
+  const targets = refreshCompleted ? roster : roster.filter(builder => !known.has(builder.id));
+  if (!targets.length) return;
+  const [bqi, snapshots] = await Promise.all([
+    computeBqiBatch(targets, buildPopulationArrays(roster), roster, calibration.bqiWeights as BqiCalibrationWeights),
+    storage.getAllBuilderSnapshots(),
+  ]);
+  const radar = await computeRadarBatchCalibrated(targets, snapshots, {
+    universe: roster, radarWeights: calibration.radarWeights as RadarCalibrationWeights,
+  });
+  const radarMap = new Map(radar.map(item => [item.builderId, item.radarScore]));
+  // Freeze both outputs and source inputs together. A retry never reloads
+  // "latest" weights or changes the percentile universe for an existing entry.
+  await connection.transaction(async tx => {
+    await tx.insert(scorePublicationRuns).values({ calibrationId: calibration.id }).onConflictDoNothing();
+    await tx.update(scorePublicationRuns).set({
+      completedAt: null, ...(refreshCompleted ? { startedAt: new Date(), lastError: null } : {}),
+    }).where(eq(scorePublicationRuns.calibrationId, calibration.id));
+    if (refreshCompleted) {
+      await tx.delete(scorePublicationEntries).where(eq(scorePublicationEntries.calibrationId, calibration.id));
+    }
+    for (let i = 0; i < targets.length; i += 100) {
+      await tx.insert(scorePublicationEntries).values(targets.slice(i, i + 100).map(builder => {
+        const result = bqi.get(builder.id);
+        const radarScore = radarMap.get(builder.id);
+        if (!result || radarScore == null || !Number.isFinite(result.bqi) || !Number.isFinite(radarScore)) {
+          throw new Error(`Missing/invalid calibrated output for builder ${builder.id}`);
+        }
+        return {
+          calibrationId: calibration.id, builderId: builder.id, bqiScore: result.bqi,
+          archetype: result.archetype, radarScore,
+          snapshot: publicationSnapshot(builder, calibration.id, result.bqi, result.archetype),
+        };
+      })).onConflictDoNothing();
+    }
+  });
+}
+
+/**
+ * Database-backed, idempotent publisher. No credentials, enrichment or training.
+ * Drain old partial runs first; newer calibrations cannot overtake them.
+ */
+export async function resumeScorePublication(targetCalibrationId?: number, refreshCompleted = false): Promise<{ total: number; updated: number; busy?: boolean }> {
+  const client = await pool.connect();
+  // pg emits an error when an idle lock connection is terminated during scoring.
+  let connectionError: Error | undefined;
+  const onError = (error: Error) => { connectionError = error; };
+  client.on("error", onError);
+  let locked = false;
+  let updated = 0;
+  try {
+    locked = (await client.query("SELECT pg_try_advisory_lock($1) AS acquired", [PUBLICATION_LOCK])).rows[0]?.acquired === true;
+    if (!locked) return { total: 0, updated: 0, busy: true };
+    const connection = drizzle(client);
+    const calibrations = await connection.select().from(modelCalibration).orderBy(asc(modelCalibration.id));
+    const runs = await connection.select().from(scorePublicationRuns);
+    const latest = calibrations.at(-1);
+    const pending = calibrations.filter(calibration => {
+      const run = runs.find(item => item.calibrationId === calibration.id);
+      // Historical calibrations without a run are unknown, not backfilled.
+      return (run && !run.completedAt) || calibration.id === latest?.id;
+    });
+    for (const calibration of pending) {
+      try {
+        const run = runs.find(item => item.calibrationId === calibration.id);
+        await stageRoster(connection, calibration, refreshCompleted && calibration.id === targetCalibrationId
+          && calibration.id === latest?.id && run?.completedAt != null);
+        if (connectionError) throw connectionError;
+        const entries = await connection.select().from(scorePublicationEntries)
+          .where(and(eq(scorePublicationEntries.calibrationId, calibration.id), isNull(scorePublicationEntries.completedAt)))
+          .orderBy(asc(scorePublicationEntries.builderId));
+        let failed = 0;
+        for (const entry of entries) {
+          try {
+            await connection.transaction(async tx => {
+              const [builder] = await tx.update(builders).set({
+                bqiScore: entry.bqiScore, archetype: entry.archetype, computedRadarScore: entry.radarScore,
+                scoredAt: new Date(), scoreCalibrationId: calibration.id,
+              }).where(eq(builders.id, entry.builderId)).returning({ id: builders.id });
+              if (!builder) return; // deleted builders are removed from the live roster
+              const [snapshot] = await tx.insert(builderSnapshots).values(entry.snapshot).returning();
+              await mirrorBuilderSnapshotToCorpus(tx, snapshot.id);
+              await tx.update(scorePublicationEntries).set({
+                completedAt: new Date(), lastError: null, attempts: entry.attempts + 1,
+              }).where(and(eq(scorePublicationEntries.calibrationId, calibration.id), eq(scorePublicationEntries.builderId, entry.builderId)));
+            });
+            updated++;
+          } catch (error) {
+            failed++;
+            // If the lock-owning connection died, this write fails too and
+            // the whole worker exits. The uncommitted entry stays pending.
+            await connection.update(scorePublicationEntries).set({
+              lastError: String(error).slice(0, 2000), attempts: entry.attempts + 1,
+            }).where(and(eq(scorePublicationEntries.calibrationId, calibration.id), eq(scorePublicationEntries.builderId, entry.builderId)));
+          }
+        }
+        if (failed) throw new Error(`${failed} builder score updates failed; automatic retry pending`);
+        // Completion requires current roster coverage, not only staged entry count.
+        const check = await connection.execute(sql`
+          SELECT count(*)::int AS missing FROM builders b
+          WHERE b.score_calibration_id IS DISTINCT FROM ${calibration.id}
+            OR NOT EXISTS (SELECT 1 FROM score_publication_entries e
+              WHERE e.calibration_id = ${calibration.id} AND e.builder_id = b.id AND e.completed_at IS NOT NULL)
+        `);
+        if (Number(check.rows[0]?.missing) > 0) throw new Error("Roster changed during publication; automatic reconciliation pending");
+        await connection.insert(scorePublicationRuns).values({ calibrationId: calibration.id }).onConflictDoNothing();
+        await connection.update(scorePublicationRuns).set({ completedAt: new Date(), lastError: null })
+          .where(and(eq(scorePublicationRuns.calibrationId, calibration.id), isNull(scorePublicationRuns.completedAt)));
+      } catch (error) {
+        await connection.insert(scorePublicationRuns).values({
+          calibrationId: calibration.id, lastError: String(error).slice(0, 2000),
+        }).onConflictDoUpdate({ target: scorePublicationRuns.calibrationId, set: { lastError: String(error).slice(0, 2000), completedAt: null } });
+        throw error;
+      }
+    }
+    if (targetCalibrationId != null) {
+      const [target] = await connection.select().from(scorePublicationRuns)
+        .where(eq(scorePublicationRuns.calibrationId, targetCalibrationId));
+      if (!target?.completedAt) throw new Error(`Calibration ${targetCalibrationId} has not completed score publication`);
+    }
+    return { total: (await storage.getBuildersStats()).total, updated };
+  } finally {
+    if (locked && !connectionError) await client.query("SELECT pg_advisory_unlock($1)", [PUBLICATION_LOCK]).catch(error => { connectionError = error; });
+    client.removeListener("error", onError);
+    client.release(connectionError);
+  }
+}
+
+export async function getScorePublicationStatus() {
+  const result = await db.execute(sql`
+    SELECT
+      (SELECT id FROM model_calibration ORDER BY id DESC LIMIT 1) AS latest_calibration_id,
+      (SELECT run_at FROM model_calibration ORDER BY id DESC LIMIT 1) AS latest_calibration_at,
+      (SELECT max(calibration_id) FROM score_publication_runs WHERE completed_at IS NOT NULL) AS applied_calibration_id,
+      count(*)::int AS roster_total,
+      count(*) FILTER (WHERE b.score_calibration_id = (SELECT max(id) FROM model_calibration)
+        AND b.bqi_score IS NOT NULL AND b.computed_radar_score IS NOT NULL
+        AND EXISTS (SELECT 1 FROM score_publication_entries e WHERE e.builder_id = b.id
+          AND e.calibration_id = b.score_calibration_id AND e.completed_at IS NOT NULL
+          AND e.bqi_score = b.bqi_score AND e.radar_score = b.computed_radar_score))::int AS covered,
+      (SELECT count(*)::int FROM score_publication_entries e WHERE e.calibration_id = (SELECT max(id) FROM model_calibration)
+        AND e.completed_at IS NULL AND e.last_error IS NOT NULL) AS failed
+    FROM builders b
+  `);
+  const row = result.rows[0] as Record<string, unknown>;
+  const [run] = await db.select().from(scorePublicationRuns).orderBy(sql`calibration_id DESC`).limit(1);
+  const failures = await db.select({ builderId: scorePublicationEntries.builderId, error: scorePublicationEntries.lastError, attempts: scorePublicationEntries.attempts })
+    .from(scorePublicationEntries).where(sql`completed_at IS NULL AND last_error IS NOT NULL`).limit(20);
+  const pendingBuilders = await db.select({ builderId: builders.id }).from(builders)
+    .where(sql`NOT EXISTS (SELECT 1 FROM score_publication_entries e
+      WHERE e.builder_id = builders.id AND e.calibration_id = (SELECT max(id) FROM model_calibration)
+        AND e.calibration_id = builders.score_calibration_id AND e.completed_at IS NOT NULL
+        AND e.bqi_score = builders.bqi_score AND e.radar_score = builders.computed_radar_score)`)
+    .orderBy(asc(builders.id)).limit(20);
+  const [activeRun] = await db.select().from(scorePublicationRuns).where(isNull(scorePublicationRuns.completedAt))
+    .orderBy(asc(scorePublicationRuns.calibrationId)).limit(1);
+  const total = Number(row.roster_total), covered = Number(row.covered);
+  const latestId = row.latest_calibration_id == null ? null : Number(row.latest_calibration_id);
+  const appliedId = row.applied_calibration_id == null ? null : Number(row.applied_calibration_id);
+  return {
+    latestCalibrationId: latestId, appliedCalibrationId: appliedId,
+    calibrationAgeHours: row.latest_calibration_at ? (Date.now() - new Date(String(row.latest_calibration_at)).getTime()) / 3_600_000 : null,
+    status: latestId == null ? "no_calibration" : latestId === appliedId && total === covered ? "published" : "pending_or_partial",
+    total, covered, pending: total - covered, failed: Number(row.failed),
+    lastError: activeRun?.lastError ?? run?.lastError ?? null, startedAt: run?.startedAt ?? null, completedAt: run?.completedAt ?? null,
+    activeCalibrationId: activeRun?.calibrationId ?? null,
+    failures, pendingBuilders, retryPolicy: "Automatically resumes every 60 seconds in production; no retraining required.",
+    proxyCalibration: "Cross-sectional activity proxy calibration, not future-outcome training.",
+    prospectiveValidation: "Not established by calibration or score coverage; see prospective outcome evaluation.",
+  };
+}
+
+export function startScorePublicationRecovery() {
+  if (process.env.NODE_ENV !== "production") return;
+  const tick = () => resumeScorePublication().catch(error => console.error("[score-publication] Recovery pending:", error));
+  void tick();
+  setInterval(tick, 60_000).unref();
+}

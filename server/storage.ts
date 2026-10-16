@@ -20,7 +20,7 @@ import {
   type MarketTransaction, marketTransactions,
   type ScoutTransaction, scoutTransactions,
   builderProjects,
-  type ModelCalibration, type InsertModelCalibration, modelCalibration,
+  type ModelCalibration, type InsertModelCalibration, modelCalibration, scorePublicationRuns,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, gte, isNotNull, ilike, or, sql, count as drizzleCount } from "drizzle-orm";
@@ -87,7 +87,7 @@ function validateBuilderJsonb<T extends Partial<InsertBuilder>>(data: T): T {
 
 export { parseTractionSafe, parseCredentialsSafe, parseSettingsSafe, parseSelfclawAgentsSafe };
 
-async function mirrorBuilderSnapshotToCorpus(tx: any, snapshotId: number): Promise<void> {
+export async function mirrorBuilderSnapshotToCorpus(tx: any, snapshotId: number): Promise<void> {
   await tx.execute(sql`
     INSERT INTO ${corpusBuilderObservations} (
       builder_id,
@@ -231,7 +231,6 @@ export interface IStorage {
   getLatestCalibration(): Promise<ModelCalibration | undefined>;
   getCalibrationHistory(limit?: number): Promise<ModelCalibration[]>;
 
-  updateBuilderComputedScores(id: number, scores: { bqiScore: number; archetype: string; computedRadarScore: number }): Promise<void>;
   countBuildersWithNullBqiScore(): Promise<number>;
 }
 
@@ -919,8 +918,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createCalibrationRun(data: InsertModelCalibration): Promise<ModelCalibration> {
-    const [created] = await db.insert(modelCalibration).values(data).returning();
-    return created;
+    return db.transaction(async tx => {
+      const [created] = await tx.insert(modelCalibration).values(data).returning();
+      await tx.insert(scorePublicationRuns).values({ calibrationId: created.id });
+      return created;
+    });
   }
 
   async getLatestCalibration(): Promise<ModelCalibration | undefined> {
@@ -934,12 +936,6 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(modelCalibration)
       .orderBy(desc(modelCalibration.runAt))
       .limit(limit);
-  }
-
-  async updateBuilderComputedScores(id: number, scores: { bqiScore: number; archetype: string; computedRadarScore: number }): Promise<void> {
-    await db.update(builders)
-      .set({ bqiScore: scores.bqiScore, archetype: scores.archetype, computedRadarScore: scores.computedRadarScore, scoredAt: new Date() })
-      .where(eq(builders.id, id));
   }
 
   async countBuildersWithNullBqiScore(): Promise<number> {

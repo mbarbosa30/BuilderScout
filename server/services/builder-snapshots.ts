@@ -74,7 +74,7 @@ function getCredNum(builder: Builder, key: string): number | null {
   return Math.min(rounded, PG_INT_MAX);
 }
 
-function computeCredentialsHash(builder: Builder): string {
+export function computeCredentialsHash(builder: Builder): string {
   const data = {
     score: builder.score,
     rankPosition: builder.rankPosition,
@@ -108,7 +108,8 @@ export async function captureBuilderSnapshot(
   const lastSnapshot = context && Object.prototype.hasOwnProperty.call(context, "lastSnapshot")
     ? context.lastSnapshot ?? undefined
     : await storage.getLatestBuilderSnapshot(builder.id);
-  if (lastSnapshot && lastSnapshot.credentialsHash === credentialsHash) {
+  if (lastSnapshot && lastSnapshot.credentialsHash === credentialsHash
+    && (context?.calibrationRunId === undefined || lastSnapshot.calibrationRunId === context.calibrationRunId)) {
     const lastSnapshotAt = new Date(lastSnapshot.snapshotAt).getTime();
     const stillInsideHeartbeat = Number.isFinite(lastSnapshotAt)
       && Date.now() - lastSnapshotAt < SNAPSHOT_HEARTBEAT_MS;
@@ -823,8 +824,6 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
     invalidateCalibrationCache();
   });
 
-  await runWithTracking("score-computation", () => computeAndPersistAllScores(allBuilders));
-
   return { total: buildersToCapture.length, captured, unchanged };
 }
 
@@ -1067,7 +1066,6 @@ export async function runBootstrapCycle(): Promise<{ scores: number; traction: n
   invalidateCalibrationCache();
 
   const allBuilders = await getAllBuildersPaginated();
-  await computeAndPersistAllScores(allBuilders);
 
   const scoreCount = allBuilders.filter(b => b.talentId && !b.talentId.startsWith("manual_")).length;
   const farcasterCount = allBuilders.filter(b => {
@@ -1081,34 +1079,9 @@ export async function runBootstrapCycle(): Promise<{ scores: number; traction: n
 }
 
 export async function computeAndPersistAllScores(allBuilders?: Builder[]): Promise<{ total: number; updated: number }> {
-  const builders = allBuilders ?? await getAllBuildersPaginated();
-  if (builders.length === 0) return { total: 0, updated: 0 };
-
-  const pop = buildPopulationArrays(builders);
-  const bqiMap = await computeBqiBatch(builders, pop);
-
-  const allSnapshots = await storage.getAllBuilderSnapshots();
-  const radarAssessments = await computeRadarBatchCalibrated(builders, allSnapshots);
-  const radarMap = new Map(radarAssessments.map(a => [a.builderId, a.radarScore]));
-
-  let updated = 0;
-  for (const builder of builders) {
-    const bqi = bqiMap.get(builder.id);
-    if (!bqi) continue;
-    try {
-      await storage.updateBuilderComputedScores(builder.id, {
-        bqiScore: bqi.bqi,
-        archetype: bqi.archetype,
-        computedRadarScore: radarMap.get(builder.id) ?? 0,
-      });
-      updated++;
-    } catch (err) {
-      log(`Score persist failed for builder ${builder.id}: ${err instanceof Error ? err.message : String(err)}`, "score-computation");
-    }
-  }
-
-  log(`Score persistence complete: ${updated}/${builders.length} builders updated`, "score-computation");
-  return { total: builders.length, updated };
+  // The durable publisher always loads the full roster, never a caller's subset.
+  const { resumeScorePublication } = await import("./score-publication");
+  return resumeScorePublication();
 }
 
 export async function seedComputedScoresIfNeeded(): Promise<void> {

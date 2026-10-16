@@ -265,6 +265,7 @@ export const builders = pgTable("builders", {
   archetype: text("archetype"),
   computedRadarScore: integer("computed_radar_score"),
   scoredAt: timestamp("scored_at"),
+  scoreCalibrationId: integer("score_calibration_id"),
   emailNotificationsEnabled: boolean("email_notifications_enabled").notNull().default(true),
   emailUnsubToken: text("email_unsub_token"),
   discoveredAt: timestamp("discovered_at").defaultNow().notNull(),
@@ -741,6 +742,12 @@ export const insertModelCalibrationSchema = createInsertSchema(modelCalibration)
 export type InsertModelCalibration = z.infer<typeof insertModelCalibrationSchema>;
 export type ModelCalibration = typeof modelCalibration.$inferSelect;
 
+export const scorePublicationRuns = pgTable("score_publication_runs", {
+  calibrationId: integer("calibration_id").primaryKey().references(() => modelCalibration.id),
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+  lastError: text("last_error"),
+});
 export const scoutDailyRewards = pgTable("scout_daily_rewards", {
   id: serial("id").primaryKey(),
   runDate: text("run_date").notNull(),
@@ -806,3 +813,17 @@ export const notifDigestRuns = pgTable("notif_digest_runs", {
 });
 
 export type NotifDigestRun = typeof notifDigestRuns.$inferSelect;
+
+export const scorePublicationEntries = pgTable("score_publication_entries", {
+  calibrationId: integer("calibration_id").notNull().references(() => scorePublicationRuns.calibrationId),
+  builderId: integer("builder_id").notNull().references(() => builders.id, { onDelete: "cascade" }),
+  bqiScore: integer("bqi_score").notNull(),
+  archetype: text("archetype").notNull(),
+  radarScore: integer("radar_score").notNull(),
+  snapshot: jsonb("snapshot").$type<InsertBuilderSnapshot>().notNull(),
+  completedAt: timestamp("completed_at"),
+  attempts: integer("attempts").default(0).notNull(),
+  lastError: text("last_error"),
+}, table => [
+  uniqueIndex("score_publication_entry_key").on(table.calibrationId, table.builderId),
+]);

@@ -448,7 +448,9 @@ export async function registerRoutes(
         // calibration table might not exist yet in dev
       }
 
-      res.json({ drivers: health, calibration: calibrationMeta });
+      const { getScorePublicationStatus } = await import("./services/score-publication");
+      const publication = await getScorePublicationStatus();
+      res.json({ drivers: health, calibration: calibrationMeta, publication });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       res.status(500).json({ error: msg });
@@ -534,7 +536,8 @@ export async function registerRoutes(
       const { runModelCalibration, invalidateCalibrationCache } = await import("./services/model-calibration");
       const result = await runModelCalibration(force);
       invalidateCalibrationCache();
-      res.json({ success: true, populationSize: result.populationSize, runAt: result.runAt, bqiWeights: result.bqiWeights, radarWeights: result.radarWeights });
+      const { getScorePublicationStatus } = await import("./services/score-publication");
+      res.json({ success: true, calibrationId: result.calibrationId, publication: await getScorePublicationStatus(), populationSize: result.populationSize, runAt: result.runAt, bqiWeights: result.bqiWeights, radarWeights: result.radarWeights });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       res.status(500).json({ error: msg });
@@ -5147,4 +5150,3 @@ async function generateGrokResponse(userText: string): Promise<string> {
 
   return completion.choices[0]?.message?.content || "I couldn't generate a response. Please try again.";
 }
-

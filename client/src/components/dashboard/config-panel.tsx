@@ -1291,6 +1291,7 @@ function RewardsSection() {
 }
 
 function SystemHealthSection() {
+  const { toast } = useToast();
   type Driver = {
     name: string;
     status: "idle" | "healthy" | "degraded" | "unhealthy" | "disabled";
@@ -1313,7 +1314,16 @@ function SystemHealthSection() {
   };
   type CoverageSignal = { key: string; label: string; count: number; pct: number };
   type CoverageData = { total: number; signals: CoverageSignal[] };
-  type HealthData = { drivers: Driver[]; calibration: CalibrationMeta };
+  type Publication = {
+    latestCalibrationId: number | null; appliedCalibrationId: number | null;
+    status: string; total: number; covered: number; pending: number; failed: number;
+    lastError: string | null; startedAt: string | null; completedAt: string | null;
+    failures: { builderId: number; error: string; attempts: number }[];
+    calibrationAgeHours: number | null; activeCalibrationId: number | null;
+    pendingBuilders: { builderId: number }[];
+    retryPolicy: string; proxyCalibration: string; prospectiveValidation: string;
+  };
+  type HealthData = { drivers: Driver[]; calibration: CalibrationMeta; publication: Publication };
 
   const { data, isLoading } = useQuery<HealthData>({
     queryKey: ["/api/admin/system-health"],
@@ -1412,6 +1422,23 @@ function SystemHealthSection() {
                   </>
                 )}
               </div>
+              {data?.publication && (
+                <div className="space-y-2 rounded border p-3 text-xs" data-testid="model-publication-status">
+                  <div className="font-medium">Score publication: {data.publication.status === "published" ? "Published" : "Pending / partial"}</div>
+                  <div>Latest calibration: {data.publication.latestCalibrationId ?? "None"} · Fully applied calibration: {data.publication.appliedCalibrationId ?? "Not verified"}</div>
+                  <div>Calibration freshness: {data.publication.calibrationAgeHours == null ? "No calibration" : `${Math.floor(data.publication.calibrationAgeHours)}h old${data.publication.calibrationAgeHours >= 72 ? " — stale" : ""}`} · Active publication: {data.publication.activeCalibrationId ?? "None"}</div>
+                  <div>Latest-version roster coverage: {data.publication.covered}/{data.publication.total} · Pending: {data.publication.pending} · Failed: {data.publication.failed}</div>
+                  <div>Publication started: {data.publication.startedAt ? new Date(data.publication.startedAt).toLocaleString() : "Not started"} · Completed: {data.publication.completedAt ? new Date(data.publication.completedAt).toLocaleString() : "Not complete"}</div>
+                  {data.publication.lastError && <div className="text-amber-500">{data.publication.lastError}</div>}
+                  {data.publication.failures.map(failure => (
+                    <div key={failure.builderId} className="text-amber-500">Builder {failure.builderId}: {failure.error} ({failure.attempts} attempts)</div>
+                  ))}
+                  {data.publication.pendingBuilders.length > 0 && <div>Pending builder IDs (first 20): {data.publication.pendingBuilders.map(builder => builder.builderId).join(", ")}</div>}
+                  <div className="text-muted-foreground">{data.publication.retryPolicy}</div>
+                  <div className="text-muted-foreground">Proxy calibration: {data.publication.proxyCalibration}</div>
+                  <div className="text-muted-foreground">Prospective validation: {data.publication.prospectiveValidation}</div>
+                </div>
+              )}
               {calibration.notes && (
                 <div className="text-[10px] text-muted-foreground font-mono" data-testid="text-calibration-notes">
                   {calibration.notes}

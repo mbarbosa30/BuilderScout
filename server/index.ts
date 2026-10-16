@@ -22,6 +22,7 @@ import { db } from "./db";
 import path from "path";
 import { backfillCorpusFromSnapshots } from "./services/corpus-api";
 import { startSourceRefreshService } from "./services/source-refresh";
+import { startScorePublicationRecovery } from "./services/score-publication";
 
 const app = express();
 const httpServer = createServer(app);
@@ -172,7 +173,7 @@ if (process.env.NODE_ENV === "production") {
       await migrate(db, { migrationsFolder: path.join(process.cwd(), "migrations") });
       log("Database migrations complete.", "migrate");
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
+    const msg = err instanceof Error ? err.message : String(err);
       log(`Migration warning (non-fatal): ${msg}`, "migrate");
     }
   }
@@ -228,6 +229,7 @@ if (process.env.NODE_ENV === "production") {
     },
     () => {
       log(`serving on port ${port}`);
+      startScorePublicationRecovery();
       startSnapshotService();
       startBuilderSnapshotService({ deferInitialRun: process.env.NODE_ENV === "production" });
       startSourceRefreshService();

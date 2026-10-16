@@ -1,23 +1,17 @@
 import type { Builder, BuilderSnapshot } from "@shared/schema";
 import { computeBqi, buildPopulationArrays, computeCohortPercentile, type BqiWeights, type PopulationArrays } from "./scoring";
 import { computeTalentRadar, computeTalentRadarBatch, type TalentRadarAssessment } from "./talentRadar";
-import { getCalibration } from "./model-calibration";
+import { getCalibration, type RadarCalibrationWeights } from "./model-calibration";
 
 export type { BqiWeights, PopulationArrays };
 export type { TalentRadarAssessment };
 export { computeBqi, buildPopulationArrays };
 
-async function loadWeights(): Promise<{ bqiWeights: BqiWeights | undefined; radarWeights: Record<string, number> | undefined }> {
-  try {
-    const cal = await getCalibration();
-    if (cal.populationSize > 0) {
-      return {
-        bqiWeights: cal.bqiWeights as BqiWeights,
-        radarWeights: cal.radarWeights as Record<string, number>,
-      };
-    }
-  } catch {
-    // First run — no calibration record yet; fall back to defaults
+async function loadWeights(): Promise<{ bqiWeights: BqiWeights | undefined; radarWeights: RadarCalibrationWeights | undefined }> {
+  // Only an actual absent calibration permits defaults, never a failed lookup.
+  const cal = await getCalibration();
+  if (cal.populationSize > 0) {
+    return { bqiWeights: cal.bqiWeights as BqiWeights, radarWeights: cal.radarWeights };
   }
   return { bqiWeights: undefined, radarWeights: undefined };
 }
@@ -45,18 +39,18 @@ export async function computeRadarCalibrated(
   builder: Builder,
   snapshots: BuilderSnapshot[],
   allBuilders: Builder[],
-  config?: { highPotentialThreshold?: number }
+  config?: { highPotentialThreshold?: number; radarWeights?: RadarCalibrationWeights }
 ): Promise<TalentRadarAssessment> {
-  const { radarWeights } = await loadWeights();
+  const radarWeights = config?.radarWeights ?? (await loadWeights()).radarWeights;
   return computeTalentRadar(builder, snapshots, allBuilders, { ...config, radarWeights });
 }
 
 export async function computeRadarBatchCalibrated(
   allBuilders: Builder[],
   allSnapshots: BuilderSnapshot[],
-  config?: { highPotentialThreshold?: number; universe?: Builder[] }
+  config?: { highPotentialThreshold?: number; universe?: Builder[]; radarWeights?: RadarCalibrationWeights }
 ): Promise<TalentRadarAssessment[]> {
-  const { radarWeights } = await loadWeights();
+  const radarWeights = config?.radarWeights ?? (await loadWeights()).radarWeights;
   return computeTalentRadarBatch(allBuilders, allSnapshots, { ...config, radarWeights });
 }
 

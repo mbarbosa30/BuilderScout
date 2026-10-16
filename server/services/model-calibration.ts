@@ -305,6 +305,17 @@ function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Rec
 }
 
 export async function runModelCalibration(force = false): Promise<CalibrationRecord> {
+  const calibration = await calibrateWeights(force);
+  invalidateCalibrationCache();
+  const { resumeScorePublication } = await import("./score-publication");
+  // Preserve daily score recomputation even when the calibration itself is fresh.
+  // Recovery ticks resume the frozen in-progress outputs instead of restaging.
+  const publication = await resumeScorePublication(calibration.calibrationId ?? undefined, true);
+  if (publication.busy) throw new Error(`Calibration ${calibration.calibrationId} saved; score publication is running on another instance`);
+  return calibration;
+}
+
+async function calibrateWeights(force = false): Promise<CalibrationRecord> {
   log(`Model calibration: starting${force ? " (forced)" : ""}...`, "model-calibration");
 
   const latest = await storage.getLatestCalibration();

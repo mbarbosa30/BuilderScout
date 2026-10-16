@@ -12,6 +12,7 @@ import {
   ledgerToCorpusObservation,
 } from "./corpus-api";
 import { evaluateTemporalCandidates, type EvaluationSample } from "./corpus-model-evaluation";
+import { getScorePublicationStatus } from "./score-publication";
 
 const FORECAST_MODEL_ID = "builderscout.bqi";
 const RADAR_MODEL_ID = "builderscout.talent_radar";
@@ -177,6 +178,7 @@ function issueAvailability(row: DbRow) {
 
 export async function getCorpusModelRegistry() {
   const latest = await storage.getLatestCalibration();
+  const publication = await getScorePublicationStatus();
   const calibration = latest
     ? {
       status: "available",
@@ -200,6 +202,16 @@ export async function getCorpusModelRegistry() {
   return {
     registry_version: "builderscout-model-registry-v1",
     generated_at: new Date().toISOString(),
+    score_publication: {
+      status: publication.status,
+      latest_calibration_id: publication.latestCalibrationId,
+      applied_calibration_id: publication.appliedCalibrationId,
+      roster_total: publication.total,
+      latest_version_coverage: publication.covered,
+      pending: publication.pending,
+      proxy_calibration: publication.proxyCalibration,
+      prospective_validation: publication.prospectiveValidation,
+    },
     models: [
       {
         id: FORECAST_MODEL_ID,
