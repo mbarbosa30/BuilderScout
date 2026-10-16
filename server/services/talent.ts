@@ -409,15 +409,19 @@ export async function getDataPoints(id: string, credentialSlug: string): Promise
   }
 }
 
-export async function getAllDataPoints(id: string): Promise<DataPoint[]> {
+export async function getAllDataPoints(id: string, strict = false): Promise<DataPoint[]> {
   try {
     const apiKey = getApiKey();
     const params = new URLSearchParams({ id });
     const res = await talentFetch(`${TALENT_API_BASE}/data_points?${params}`, {
       headers: { "X-API-KEY": apiKey, "Accept": "application/json" },
     });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      if (strict) throw new Error(`Talent data points HTTP ${res.status}`);
+      return [];
+    }
     const data = await res.json();
+    if (strict && !Array.isArray(data.data_points)) throw new Error("Invalid Talent data points response");
     const points: DataPoint[] = [];
     for (const dp of data.data_points || []) {
       if (!dp.credential_slug || typeof dp.credential_slug !== "string") {
@@ -447,7 +451,8 @@ export async function getAllDataPoints(id: string): Promise<DataPoint[]> {
       console.log(`[Talent] Debug samples:`, Object.fromEntries(slugSamples));
     }
     return points;
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return [];
   }
 }
@@ -457,7 +462,7 @@ export async function getBuilderCredentials(talentId: string): Promise<BuilderCr
 
   const [scoreResult, allDataPoints] = await Promise.all([
     getScoreDirect(talentId, "builder_score"),
-    getAllDataPoints(talentId),
+    getAllDataPoints(talentId, true),
   ]);
 
   const credMap = new Map<string, string[]>();
@@ -474,7 +479,9 @@ export async function getBuilderCredentials(talentId: string): Promise<BuilderCr
     if (!values || values.length === 0) return null;
     const val = values[0];
     if (val.startsWith("0x") || val.match(/^[a-fA-F0-9]{40}/)) return null;
-    const cleaned = val.replace(/[^0-9.\-]/g, "");
+    // Never turn "1.2k" into 1.2 or an address/date into a plausible count.
+    const cleaned = val.trim().replace(/[$,\s]/g, "");
+    if (!/^\d+(?:\.\d+)?$/.test(cleaned)) return null;
     if (!cleaned) return null;
     const num = parseFloat(cleaned);
     return isNaN(num) ? null : num;
@@ -522,7 +529,7 @@ export async function getBuilderCredentials(talentId: string): Promise<BuilderCr
   function hasBooleanCred(slug: string): number | null {
     const values = credMap.get(slug);
     if (!values || values.length === 0) return null;
-    return 1;
+    return values.every(v => /^(false|0|no|\[\]|null)?$/i.test(v.trim())) ? 0 : 1;
   }
 
   // ── Project / bonus credential extraction ──────────────────────────────────
@@ -584,6 +591,15 @@ export async function getBuilderCredentials(talentId: string): Promise<BuilderCr
   };
 
   console.log(`[Talent] Credentials for ${talentId}: ghContribs=${result.githubTotalContributions}, ghStars=${result.githubStars}, fcFollowers=${result.farcasterFollowers}, onchainTx=${result.onchainTotalContractTx}, contracts=${result.onchainMainnetContractsDeployed}, rewards=$${result.talentBuilderRewardsUsd}, score=${result.builderScore}`);
+  Object.assign(result, {
+    _source: "talent", _sourceDataPoints: allDataPoints,
+    _sourceClocks: Object.fromEntries(Object.keys(result).map(key => {
+      const slug = key.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`);
+      const dates = allDataPoints.filter(dp => dp.credentialSlug === slug)
+        .map(dp => dp.recalculatedAt).filter((s): s is string => !!s && Number.isFinite(Date.parse(s)));
+      return [key, dates.length ? dates.sort((a, b) => Date.parse(a) - Date.parse(b))[0] : null];
+    })),
+  });
   return result;
 }
 
@@ -594,6 +610,7 @@ export async function getBuilderCredentialsWithTwitter(talentId: string, twitter
       const twUser = await getUserByUsername(twitterHandle);
       if (twUser) {
         creds.twitterFollowers = twUser.followersCount;
+        Object.assign(creds, { _twitterFetchedAt: new Date().toISOString() });
       } else if (previousTwitterFollowers != null) {
         creds.twitterFollowers = previousTwitterFollowers;
       }
@@ -778,11 +795,9 @@ export async function discoverTopBuilders(
 
         try {
           const hv = await checkHumanVerification(profile.id);
-          const freshBuilder = await storage.getBuilderByTalentId(profile.id);
-          const latestCreds = (freshBuilder?.credentials as Record<string, unknown>) || {};
+          await storage.patchBuilderCredentials(builder.id, { humanVerificationMethods: hv.methods });
           await db.update(builders).set({
             humanCheckmark: hv.verified,
-            credentials: { ...latestCreds, humanVerificationMethods: hv.methods },
             updatedAt: new Date(),
           }).where(eq(builders.id, builder.id));
           if (hv.verified) {
@@ -948,11 +963,9 @@ export async function syncBuilders(batchSize = 100): Promise<{ fetched: number; 
 
       try {
         const hv = await checkHumanVerification(profile.id);
-        const freshBuilder = await storage.getBuilderByTalentId(profile.id);
-        const latestCreds = (freshBuilder?.credentials as Record<string, unknown>) || {};
+        await storage.patchBuilderCredentials(builder.id, { humanVerificationMethods: hv.methods });
         await db.update(builders).set({
           humanCheckmark: hv.verified,
-          credentials: { ...latestCreds, humanVerificationMethods: hv.methods },
           updatedAt: new Date(),
         }).where(eq(builders.id, builder.id));
         if (hv.verified) {
@@ -1190,11 +1203,7 @@ export async function lookupAndSaveBuilder(twitterHandle: string): Promise<any> 
       console.log(`[Talent] Credential fetch failed for @${cleanHandle}: ${err.message}`);
     }
 
-    const freshBuilder = await storage.getBuilderById(saved.id);
-    const latestCreds = (freshBuilder?.credentials as Record<string, unknown>) || {};
-    await db.update(builders).set({
-      credentials: { ...latestCreds, humanVerificationMethods: verificationMethods },
-    }).where(eq(builders.id, saved.id));
+    await storage.patchBuilderCredentials(saved.id, { humanVerificationMethods: verificationMethods });
   }
 
   return saved;

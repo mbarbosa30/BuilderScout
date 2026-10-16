@@ -604,7 +604,7 @@ export async function analyzeBuilderTraction(githubHandle: string, twitterHandle
 
   console.log(`[Traction] Analyzing traction for @${githubHandle}...`);
 
-  const allRepos = await getTopRepos(githubHandle, 20);
+  const allRepos = await getTopRepos(githubHandle, 20, true);
   const originalRepos = allRepos.filter((r) => !r.isFork);
 
   console.log(`[Traction] Found ${allRepos.length} repos, ${originalRepos.length} original (non-fork)`);

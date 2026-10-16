@@ -395,6 +395,32 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/admin/training-readiness", isAuthenticated, isAdmin, async (_req, res) => {
+    try {
+      const { trainingReadiness } = await import("./services/source-evidence");
+      res.json(await trainingReadiness());
+    } catch {
+      res.status(503).json({ error: "Source evidence report unavailable; check database schema and source refresh health." });
+    }
+  });
+
+  app.get("/api/admin/training-features/:builderId", isAuthenticated, isAdmin, async (req, res) => {
+    const id = Number(req.params.builderId);
+    const asOf = typeof req.query.asOf === "string" ? req.query.asOf : "";
+    const isoCutoff = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(asOf);
+    if (!Number.isSafeInteger(id) || id <= 0 || !isoCutoff || !Number.isFinite(Date.parse(asOf)) || Date.parse(asOf) > Date.now()) {
+      res.status(400).json({ error: "A positive builder ID and a valid, non-future asOf timestamp are required." });
+      return;
+    }
+    try {
+      const { trainingFeaturesAt } = await import("./services/source-evidence");
+      // Preserve PostgreSQL microseconds; Date.toISOString would truncate the cutoff.
+      res.json(await trainingFeaturesAt(id, asOf));
+    } catch {
+      res.status(503).json({ error: "Point-in-time source evidence is unavailable." });
+    }
+  });
+
   app.get("/api/admin/system-health", isAuthenticated, isAdmin, async (_req, res) => {
     try {
       const { getHealth } = await import("./services/system-health");

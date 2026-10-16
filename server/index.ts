@@ -21,6 +21,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { db } from "./db";
 import path from "path";
 import { backfillCorpusFromSnapshots } from "./services/corpus-api";
+import { startSourceRefreshService } from "./services/source-refresh";
 
 const app = express();
 const httpServer = createServer(app);
@@ -229,6 +230,7 @@ if (process.env.NODE_ENV === "production") {
       log(`serving on port ${port}`);
       startSnapshotService();
       startBuilderSnapshotService({ deferInitialRun: process.env.NODE_ENV === "production" });
+      startSourceRefreshService();
       seedComputedScoresIfNeeded().catch(err => {
         log(`Score seed error: ${err instanceof Error ? err.message : String(err)}`, "boot");
       });

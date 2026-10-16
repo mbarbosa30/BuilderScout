@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { asc, eq, gt, sql } from "drizzle-orm";
 import { builderSnapshots, corpusBuilderObservations } from "@shared/schema";
 import { db, withDatabaseRetry } from "../db";
+import { duplicatedGithub } from "@shared/source-features";
 
 export const CORPUS_API_VERSION = "corpus-api/v1";
 export const CORPUS_PAGE_SIZE = 100;
@@ -250,12 +251,9 @@ function sanitizedGithubValues(sourceValues: Record<string, unknown>) {
   // all three GitHub channels. Keep the plausible contribution value, but do
   // not expose duplicated stars/repository values as independent signals.
   if (
-    contributions !== null
-    && contributions !== 0
-    && contributions === stars
-    && stars === repositories
+    duplicatedGithub(contributions, stars, repositories)
   ) {
-    if (contributions >= 2_147_483_647) contributions = null;
+    if (contributions !== null && contributions >= 2_147_483_647) contributions = null;
     stars = null;
     repositories = null;
   }

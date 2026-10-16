@@ -78,9 +78,12 @@ export async function getGithubProfile(handle: string): Promise<GithubProfile | 
   };
 }
 
-export async function getTopRepos(handle: string, limit = 5): Promise<GithubRepo[]> {
+export async function getTopRepos(handle: string, limit = 5, strict = false): Promise<GithubRepo[]> {
   const data = await githubFetch(`/users/${handle}/repos?sort=stars&direction=desc&per_page=${limit}&type=owner`);
-  if (!data || !Array.isArray(data)) return [];
+  if (!data || !Array.isArray(data)) {
+    if (strict) throw new Error("GitHub repository fetch failed");
+    return [];
+  }
   return data.map((r: any) => ({
     name: r.name || "",
     description: r.description || null,

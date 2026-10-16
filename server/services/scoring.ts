@@ -1,4 +1,5 @@
 import type { Builder } from "@shared/schema";
+import { credentialNumber } from "@shared/source-features";
 
 export interface BqiDimensions {
   code: number;
@@ -48,8 +49,7 @@ export interface PopulationArrays {
 export function getCredNumZero(builder: Builder, key: string): number {
   const creds = builder.credentials as Record<string, unknown> | null;
   if (!creds) return 0;
-  const v = creds[key];
-  return typeof v === "number" && isFinite(v) ? v : 0;
+  return credentialNumber(creds, key) ?? 0;
 }
 
 /**

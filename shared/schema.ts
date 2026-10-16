@@ -6,6 +6,40 @@ import { users } from "./models/auth";
 
 export * from "./models/auth";
 
+// Independent append-only evidence: builder deletion must not destroy training history.
+export const builderSourceObservations = pgTable("builder_source_observations", {
+  id: serial("id").primaryKey(),
+  builderId: integer("builder_id").notNull(),
+  source: text("source").notNull(),
+  status: text("status").notNull(),
+  identity: jsonb("identity").notNull(),
+  raw: jsonb("raw").notNull(),
+  features: jsonb("features").notNull(),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+  availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
+  version: text("version").notNull(),
+  error: text("error"),
+}, t => [index("source_observation_history_idx").on(t.builderId, t.source, t.availableAt)]);
+
+export const builderSourceState = pgTable("builder_source_state", {
+  builderId: integer("builder_id").notNull(),
+  source: text("source").notNull(),
+  identityKey: text("identity_key").notNull(),
+  status: text("status").notNull().default("pending"),
+  lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  observationId: integer("observation_id"),
+  successObservationId: integer("success_observation_id"),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+  leaseToken: text("lease_token"),
+  leaseUntil: timestamp("lease_until", { withTimezone: true }),
+  failures: integer("failures").notNull().default(0),
+  error: text("error"),
+}, t => [
+  uniqueIndex("builder_source_state_key").on(t.builderId, t.source),
+  index("source_state_due_idx").on(t.source, t.nextAttemptAt),
+]);
+
 export const builderTractionSchema = z.object({
   tractionLevel: z.string().optional(),
 }).partial().catchall(z.unknown());
@@ -56,7 +90,7 @@ export const builderCredentialsSchema = z.preprocess((data) => {
   if (data == null || typeof data !== "object" || Array.isArray(data)) return data;
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
-    if (v !== null) out[k] = v;
+    if (v !== null) out[k] = (k === "ensOwnership" || k === "linkedinVerified") && (v === 0 || v === 1) ? Boolean(v) : v;
   }
   return out;
 }, _credentialsBase);

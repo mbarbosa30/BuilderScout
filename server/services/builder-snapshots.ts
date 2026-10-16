@@ -5,6 +5,7 @@ import { log } from "../index";
 import { createHash } from "crypto";
 import type { Builder, BuilderSnapshot, InsertBuilderSnapshot } from "@shared/schema";
 import { builderMarketStats } from "@shared/schema";
+import { credentialNumber } from "@shared/source-features";
 import { buildPopulationArrays, deriveTwitterLikeVelocity, deriveTwitterEngagementRate, deriveTwitterTweetsPerWeek, type BqiWeights } from "./scoring";
 import { getUserWithEngagement } from "./twitter";
 import { reEnrichUnknownTokens } from "./bankr";
@@ -67,10 +68,8 @@ function smartSortKey(
 function getCredNum(builder: Builder, key: string): number | null {
   const creds = builder.credentials as Record<string, unknown> | null;
   if (!creds) return null;
-  const val = creds[key];
-  if (val == null) return null;
-  const num = typeof val === "number" ? val : parseFloat(String(val));
-  if (isNaN(num) || !isFinite(num)) return null;
+  const num = credentialNumber(creds, key);
+  if (num == null) return null;
   const rounded = Math.round(num);
   return Math.min(rounded, PG_INT_MAX);
 }
@@ -276,9 +275,7 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
     try {
       const result = await getUserWithEngagement(builder.twitterHandle!);
       if (result != null) {
-        const prevCreds = (builder.credentials as Record<string, unknown>) || {};
         const newCreds = {
-          ...prevCreds,
           twitterFollowers: result.followersCount,
           twitterFollowing: result.followingCount,
           twitterTweetCount: result.tweetCount,
@@ -289,6 +286,7 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
           twitterRecentTweetCount: result.recentTweetCount,
           twitterLastTweetAt: result.lastTweetAt,
           twitterFollowersUpdatedAt: new Date().toISOString(),
+          twitterUpdatedAt: new Date().toISOString(),
         };
         const updatedBuilder = await storage.updateBuilderCredentials(builder.id, newCreds);
         if (updatedBuilder) {
@@ -536,7 +534,7 @@ async function refreshFarcasterBatch(allBuilders: Builder[], force = false): Pro
 
   const eligible = allBuilders.filter(b => {
     const creds = b.credentials as Record<string, unknown> | null;
-    const handle = (creds?.farcasterHandle as string | undefined) || b.twitterHandle;
+    const handle = creds?.farcasterHandle as string | undefined;
     if (!handle) return false;
     const enrichedAt = creds?.farcasterEnrichedAt as string | undefined;
     return !enrichedAt || new Date(enrichedAt) < staleCutoff;
@@ -567,7 +565,7 @@ async function refreshFarcasterBatch(allBuilders: Builder[], force = false): Pro
   for (let i = 0; i < batch.length; i++) {
     const builder = batch[i];
     const creds = builder.credentials as Record<string, unknown> | null;
-    const username = (creds?.farcasterHandle as string | undefined) || builder.twitterHandle!;
+    const username = creds?.farcasterHandle as string;
     try {
       const data = await fetchFarcasterUser(username);
       if (data) {
@@ -594,7 +592,7 @@ async function refreshFarcasterBatch(allBuilders: Builder[], force = false): Pro
         log(`Farcaster refreshed for ${builder.displayName} (@${data.username}): followers=${data.followerCount}`, "builder-snapshots");
       } else {
         notFound++;
-        await storage.patchBuilderCredentials(builder.id, { farcasterEnrichedAt: new Date().toISOString() } as any);
+        // A failed lookup must not advance the successful-enrichment clock.
       }
     } catch (err) {
       failed++;
@@ -804,11 +802,11 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
   // Track sub-driver health independently so we can see in the UI when X
   // throttling or Bankr re-enrichment is degraded without the parent
   // builder-snapshots driver being marked unhealthy.
-  await runWithTracking("score-refresh", () => refreshScoresBatch(allBuilders));
+  const { runSourceRefreshPass } = await import("./source-refresh");
+  await runWithTracking("source-refresh", () => runSourceRefreshPass());
+  // The evidence ledger does not replace the existing display/activity analysis.
   await runWithTracking("traction-refresh", () => refreshTractionBatch(allBuilders));
   await runWithTracking("domain-enrichment", () => enrichMissingDomainScores(allBuilders));
-  await runWithTracking("farcaster-enrichment", () => refreshFarcasterBatch(allBuilders));
-  await runWithTracking("onchain-enrichment", () => refreshOnchainBatch(allBuilders));
   await runWithTracking("bankr-re-enrich", async () => {
     // reEnrichUnknownTokens returns counts instead of throwing on
     // per-token failures. Convert "tried but enriched 0 of N" into

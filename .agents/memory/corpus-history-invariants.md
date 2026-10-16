@@ -39,8 +39,8 @@ The full-roster heartbeat must be persisted before any network enrichment, with 
 
 **How to apply:** Capture the current roster first, log batch progress, and run provider refreshes only after the immutable heartbeat is safe.
 
-Provider-derived channels that are provably duplicated across distinct metrics must be quarantined at serialization without mutating published ledger vintages.
+Provider-derived channels that are provably duplicated across distinct metrics must be quarantined for internal model inputs and public serialization without mutating published ledger vintages.
 
 **Why:** Historical GitHub contribution counts were copied into stars and repository fields, making those channels look independent when they were not.
 
-**How to apply:** Preserve the immutable source row, retain only the plausible metric, and emit null for contaminated sibling channels.
+**How to apply:** Preserve the immutable source row, retain only the plausible metric, and emit null for contaminated sibling channels in both scoring/training accessors and public responses.

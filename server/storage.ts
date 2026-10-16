@@ -24,6 +24,14 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, gte, isNotNull, ilike, or, sql, count as drizzleCount } from "drizzle-orm";
+import { fuseCredentialPatch } from "./services/source-evidence";
+import { duplicatedGithub } from "@shared/source-features";
+
+function snapshotForModels(row: BuilderSnapshot): BuilderSnapshot {
+  return duplicatedGithub(row.githubContributions, row.githubStars, row.githubRepos)
+    ? { ...row, githubStars: null, githubRepos: null,
+      githubContributions: (row.githubContributions ?? 0) >= 2147483647 ? null : row.githubContributions } : row;
+}
 
 function parseTractionSafe(value: unknown): BuilderTraction | null {
   if (value == null) return null;
@@ -361,14 +369,15 @@ export class DatabaseStorage implements IStorage {
 
   async upsertBuilder(data: InsertBuilder): Promise<Builder> {
     const validated = validateBuilderJsonb(data);
-    const { talentId, ...updateData } = validated;
+    const { talentId, credentials, ...updateData } = validated;
     const [result] = await db.insert(builders)
-      .values(validated)
+      .values({ talentId, ...updateData })
       .onConflictDoUpdate({
         target: builders.talentId,
         set: { ...updateData, updatedAt: new Date() },
       })
       .returning();
+    if (credentials) return await this.patchBuilderCredentials(result.id, credentials) ?? normalizeBuilder(result);
     return normalizeBuilder(result);
   }
 
@@ -436,6 +445,17 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateBuilder(id: number, fields: Partial<InsertBuilder>): Promise<Builder | undefined> {
+    if (fields.credentials != null) {
+      // Credential updates share the same row lock as all source-specific refreshes.
+      return db.transaction(async tx => {
+        const [current] = await tx.select().from(builders).where(eq(builders.id, id)).for("update");
+        if (!current) return undefined;
+        const credentials = await fuseCredentialPatch(tx, current, fields.credentials as Record<string, unknown>);
+        const validated = validateBuilderJsonb({ ...fields, credentials });
+        const [updated] = await tx.update(builders).set({ ...validated, updatedAt: new Date() }).where(eq(builders.id, id)).returning();
+        return normalizeBuilder(updated);
+      });
+    }
     const validated = validateBuilderJsonb(fields);
     const [updated] = await db.update(builders)
       .set({ ...validated, updatedAt: new Date() })
@@ -459,28 +479,31 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateBuilderTraction(id: number, traction: unknown): Promise<Builder | undefined> {
-    const validated = traction == null ? null : builderTractionSchema.parse(traction);
-    const [updated] = await db.update(builders)
-      .set({ traction: validated, updatedAt: new Date() })
-      .where(eq(builders.id, id))
-      .returning();
-    return normalizeBuilder(updated);
+    return db.transaction(async tx => {
+      const [current] = await tx.select().from(builders).where(eq(builders.id, id)).for("update");
+      if (!current) return undefined;
+      const previous = current.traction as Record<string, unknown> ?? {};
+      const incoming = traction == null ? {} : builderTractionSchema.parse(traction);
+      const merged = { ...previous, ...Object.fromEntries(Object.entries(incoming).filter(([, v]) => v != null)) };
+      // Legacy display collectors do not distinguish a failed sublookup from absence.
+      // Preserve known display evidence; training reads the strict versioned source ledger.
+      if (!(incoming.npmDownloads as any)?.packages?.length && previous.npmDownloads) merged.npmDownloads = previous.npmDownloads;
+      if (!(incoming.webTraffic as any)?.bestTrancoRank && previous.webTraffic) merged.webTraffic = previous.webTraffic;
+      const [updated] = await tx.update(builders).set({ traction: merged, updatedAt: new Date() }).where(eq(builders.id, id)).returning();
+      return normalizeBuilder(updated);
+    });
   }
 
   async updateBuilderCredentials(id: number, credentials: unknown): Promise<Builder | undefined> {
-    const validated = credentials == null ? null : builderCredentialsSchema.parse(credentials);
-    const [updated] = await db.update(builders)
-      .set({ credentials: validated, updatedAt: new Date() })
-      .where(eq(builders.id, id))
-      .returning();
-    return normalizeBuilder(updated);
+    if (credentials == null) return this.getBuilderById(id);
+    return this.patchBuilderCredentials(id, credentials as Partial<BuilderCredentials>);
   }
 
   async patchBuilderCredentials(id: number, patch: Partial<BuilderCredentials>): Promise<Builder | undefined> {
     return db.transaction(async (tx) => {
-      const [current] = await tx.select().from(builders).where(eq(builders.id, id));
+      const [current] = await tx.select().from(builders).where(eq(builders.id, id)).for("update");
       if (!current) return undefined;
-      const merged = { ...(parseCredentialsSafe(current.credentials) ?? {}), ...patch } as BuilderCredentials;
+      const merged = await fuseCredentialPatch(tx, current, patch);
       const validated = builderCredentialsSchema.parse(merged);
       const [updated] = await tx.update(builders)
         .set({ credentials: validated, updatedAt: new Date() })
@@ -756,12 +779,12 @@ export class DatabaseStorage implements IStorage {
 
   async getAllBuilderSnapshots(since?: Date): Promise<BuilderSnapshot[]> {
     if (since) {
-      return db.select().from(builderSnapshots)
+      return (await db.select().from(builderSnapshots)
         .where(gte(builderSnapshots.snapshotAt, since))
-        .orderBy(asc(builderSnapshots.snapshotAt));
+        .orderBy(asc(builderSnapshots.snapshotAt))).map(snapshotForModels);
     }
-    return db.select().from(builderSnapshots)
-      .orderBy(asc(builderSnapshots.snapshotAt));
+    return (await db.select().from(builderSnapshots)
+      .orderBy(asc(builderSnapshots.snapshotAt))).map(snapshotForModels);
   }
 
   async createBuilderSnapshotsBatch(snapshots: InsertBuilderSnapshot[]): Promise<number> {

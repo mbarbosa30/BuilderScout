@@ -1,5 +1,6 @@
 import type { Builder, BuilderSnapshot } from "@shared/schema";
 import { percentileRank } from "./scoring";
+import { credentialNumber, snapshotNumber } from "@shared/source-features";
 
 export interface TalentRadarAssessment {
   builderId: number;
@@ -106,9 +107,7 @@ export const DEFAULT_RADAR_WEIGHTS: RadarWeights = {
 };
 
 function getCredNum(creds: Record<string, unknown> | null, key: string): number {
-  if (!creds) return 0;
-  const v = creds[key];
-  return typeof v === "number" && isFinite(v) ? v : 0;
+  return credentialNumber(creds, key) ?? 0;
 }
 
 
@@ -132,8 +131,7 @@ const SNAPSHOT_COLUMN_MAP: Record<string, keyof BuilderSnapshot> = {
 function getSnapshotMetric(snapshot: BuilderSnapshot, metricKey: string): number {
   const col = SNAPSHOT_COLUMN_MAP[metricKey];
   if (!col) return 0;
-  const v = snapshot[col];
-  return typeof v === "number" && isFinite(v) ? v : 0;
+  return snapshotNumber(snapshot as unknown as Record<string, unknown>, col) ?? 0;
 }
 
 function buildTimeSeries(
