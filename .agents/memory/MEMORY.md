@@ -1,7 +1,7 @@
 - [Traction + score refresh wiring](traction-score-refresh.md) — both were manual-only; now wired as daily sub-drivers in builder-snapshots.ts
 - [Prod executeSql limits](prod-sql-limits.md) — prod DB returns ROLLBACK for many aggregate queries; only simple scalar SELECTs work reliably
 - [scout_balances synthetic keys](scout-balances-synthetic.md) — table stores real user AND synthetic "builder_<id>" rows; FK was wrong, dropped
-- [Model calibration system](model-calibration.md) — weekly Pearson-correlation calibration derives BQI/Radar weights from data; `model_calibration` table stores runs; falls back to hard-coded defaults before first run.
+- [Model health interpretation](model-calibration.md) — assess calibration success, score publication, and prospective predictive validity separately.
 - [Calibration proxy fix](calibration-proxy.md) — flat proxy (snapshot-trajectory) caused all correlations ~0; fixed with 5-component presence score; signal quality went 0.031 → 0.705 after re-run.
 - [Domain archetype scoring](domain-archetype-scoring.md) — per-repo 0-3pts, threshold 40, score=min(100,pts*7); tag names are full strings ("AI Builder" not "AI"); githubDomainScore=max of 6 domain scores
 - [Shape archetype boosts](shape-archetype-boosts.md) — boosts apply to codeScore fraction; classify BEFORE rawBqi; Serial Launcher is domain tag only (not shape)
