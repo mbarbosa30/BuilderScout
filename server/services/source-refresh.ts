@@ -16,11 +16,20 @@ export async function seedSourceQueue(executor: QueueDatabase = db) {
     INSERT INTO builder_source_state(builder_id,source,identity_key)
     SELECT b.id,src.source,lower(regexp_replace(trim(coalesce(src.identity,'')),'^@',''))
     FROM builders b CROSS JOIN LATERAL (VALUES
-      ('talent',b.talent_id),('github',b.github_handle),
-      ('farcaster',b.credentials->>'farcasterHandle'),('x',b.twitter_handle),
-      ('base',b.main_wallet),('npm',b.github_handle),('hackernews',b.github_handle),
-      ('tranco',b.github_handle),('wayback',b.github_handle)
-    ) AS src(source,identity)
+      ('talent',CASE WHEN b.talent_id ~* '^(wallet|local|manual)_' THEN '' ELSE b.talent_id END,'talent'),
+      ('github',b.github_handle,'github'),
+      ('farcaster',b.credentials->>'farcasterHandle','farcaster'),('x',b.twitter_handle,'x'),
+      ('base',b.main_wallet,'wallet'),('npm',b.github_handle,'github'),('hackernews',b.github_handle,'github'),
+      ('tranco',b.github_handle,'github'),('wayback',b.github_handle,'github')
+     ) AS original(source,raw_identity,provider)
+     CROSS JOIN LATERAL (SELECT original.source,
+       CASE WHEN original.provider='github' AND NOT COALESCE((
+           (b.settings->'connections'->'github'->>'status'='connected'
+             AND lower(b.settings->'connections'->'github'->>'identity')=lower(original.raw_identity))
+           OR (b.settings->'connections'->'github' IS NULL AND b.talent_id !~* '^(wallet|local|manual)_')
+         ),false) THEN ''
+         WHEN b.settings->'connections'->original.provider->>'status' IN ('unverified','disconnected')
+         THEN '' ELSE original.raw_identity END AS identity) src
     LEFT JOIN builder_source_state existing ON existing.builder_id=b.id AND existing.source=src.source
     WHERE (trim(coalesce(src.identity,''))<>'' OR existing.builder_id IS NOT NULL)
       AND (existing.builder_id IS NULL OR existing.identity_key<>lower(regexp_replace(trim(coalesce(src.identity,'')),'^@','')))

@@ -11,3 +11,4 @@
 - [Corpus history invariants](corpus-history-invariants.md) — training history needs an independent immutable ledger and exact DB timestamp precision for safe temporal pagination
 - [Source evidence policy](source-evidence-policy.md) — count independent families, require identity evidence, and separate pipeline readiness from predictive validity.
 - [Optional platform membership](optional-platform-membership.md) — Talent is not required for signup/login; optional network connections belong in the internal profile dashboard.
+- [GitHub attribution policy](github-attribution-policy.md) — member-declared handles need proof across legacy enrichment, persistence, and scoring, not just the source queue.

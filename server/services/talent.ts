@@ -4,6 +4,7 @@ import { builders } from "@shared/schema";
 import { db } from "../db";
 import { eq, and, isNull, notLike, or } from "drizzle-orm";
 import { getUserByUsername } from "./twitter";
+import { isLocalProfileId } from "@shared/account-policy";
 
 const TALENT_API_BASE = "https://api.talentprotocol.com";
 const TALENT_FETCH_TIMEOUT = 10000;
@@ -193,6 +194,7 @@ let discoverCache: { data: TalentProfile[]; timestamp: number; key: string } | n
 const DISCOVER_CACHE_TTL = 30 * 60 * 1000;
 
 export async function getProfile(id: string, accountSource?: string): Promise<TalentProfile | null> {
+  if (isLocalProfileId(id)) return null;
   try {
     const apiKey = getApiKey();
     const params = new URLSearchParams({ id });
@@ -218,6 +220,7 @@ export async function getProfile(id: string, accountSource?: string): Promise<Ta
 }
 
 export async function getScore(id: string, accountSource?: string, scorerSlug?: string): Promise<TalentScore | null> {
+  if (isLocalProfileId(id)) return null;
   try {
     const apiKey = getApiKey();
     const params = new URLSearchParams({ id });
@@ -365,6 +368,7 @@ export async function getTopBuilders(page = 1, perPage = 25): Promise<{ profiles
 }
 
 export async function getSocials(id: string): Promise<TalentSocial[]> {
+  if (isLocalProfileId(id)) return [];
   try {
     const apiKey = getApiKey();
     const params = new URLSearchParams({ id });
@@ -384,6 +388,7 @@ export async function getSocials(id: string): Promise<TalentSocial[]> {
 }
 
 export async function getDataPoints(id: string, credentialSlug: string): Promise<DataPoint[]> {
+  if (isLocalProfileId(id)) return [];
   try {
     const apiKey = getApiKey();
     const params = new URLSearchParams({ id, credential_slug: credentialSlug });
@@ -410,6 +415,10 @@ export async function getDataPoints(id: string, credentialSlug: string): Promise
 }
 
 export async function getAllDataPoints(id: string, strict = false): Promise<DataPoint[]> {
+  if (isLocalProfileId(id)) {
+    if (strict) throw new Error("No linked Talent identity");
+    return [];
+  }
   try {
     const apiKey = getApiKey();
     const params = new URLSearchParams({ id });
@@ -458,6 +467,7 @@ export async function getAllDataPoints(id: string, strict = false): Promise<Data
 }
 
 export async function getBuilderCredentials(talentId: string): Promise<BuilderCredentials> {
+  if (isLocalProfileId(talentId)) throw new Error("No linked Talent identity");
   console.log(`[Talent] Fetching credentials for ${talentId}...`);
 
   const [scoreResult, allDataPoints] = await Promise.all([
@@ -1031,6 +1041,7 @@ export async function backfillBuilderWallets(
         noWalletFilter,
         notLike(builders.talentId, "wallet_%"),
         notLike(builders.talentId, "manual_%"),
+        notLike(builders.talentId, "local_%"),
       )
     );
 

@@ -370,31 +370,6 @@ function Router() {
     );
   }
 
-  if (isAuthenticated && user?.role === 'builder' && user?.needsOnboarding) {
-    return (
-      <Switch>
-        <Route path="/developers" component={LazyDevelopers} />
-        <Route path="/scout" component={LazyScout} />
-        <Route path="/synthesis" component={LazySynthesis} />
-        <Route path="/intelligence" component={LazyIntelligence} />
-        <Route path="/whitepaper" component={LazyWhitepaper} />
-        <Route path="/faq" component={LazyFaq} />
-        <Route path="/how-it-works" component={LazyHowItWorks} />
-        <Route path="/analytics"><Redirect to="/market" /></Route>
-        <Route path="/market" component={LazyTalentMarket} />
-        <Route path="/builder/:id" component={LazyBuilderProfile} />
-        <Route path="/onboarding">
-          <Suspense fallback={<LazyFallback />}>
-            <OnboardingPage />
-          </Suspense>
-        </Route>
-        <Route>
-          <Redirect to="/onboarding" />
-        </Route>
-      </Switch>
-    );
-  }
-
   if (isAuthenticated && user?.role === 'builder') {
     return (
       <Switch>
@@ -408,7 +383,9 @@ function Router() {
         <Route path="/analytics"><Redirect to="/market" /></Route>
         <Route path="/market" component={LazyTalentMarket} />
         <Route path="/builder/:id" component={LazyBuilderProfile} />
-        <Route path="/onboarding"><Redirect to="/portal" /></Route>
+        <Route path="/onboarding">
+          <Suspense fallback={<LazyFallback />}><OnboardingPage /></Suspense>
+        </Route>
         <Route path="/admin">
           <Redirect to="/portal" />
         </Route>

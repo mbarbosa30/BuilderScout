@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { log } from "../index";
 import { createHash } from "crypto";
 import type { Builder, BuilderSnapshot, InsertBuilderSnapshot } from "@shared/schema";
+import { isLocalProfileId, githubSignalsAllowed } from "@shared/account-policy";
 import { builderMarketStats } from "@shared/schema";
 import { credentialNumber } from "@shared/source-features";
 import { buildPopulationArrays, deriveTwitterLikeVelocity, deriveTwitterEngagementRate, deriveTwitterTweetsPerWeek, type BqiWeights } from "./scoring";
@@ -349,7 +350,7 @@ async function refreshScoresBatch(allBuilders: Builder[], force = false): Promis
 
   const eligible = allBuilders.filter(b =>
     b.talentId &&
-    !b.talentId.startsWith("manual_") &&
+    !isLocalProfileId(b.talentId) &&
     (!b.updatedAt || new Date(b.updatedAt) < staleCutoff)
   );
 
@@ -410,7 +411,7 @@ async function refreshTractionBatch(allBuilders: Builder[], force = false): Prom
   const staleCutoff = force ? new Date(0) : new Date(Date.now() - TRACTION_STALE_DAYS * 24 * 60 * 60 * 1000);
 
   const eligible = allBuilders.filter(b => {
-    if (!b.githubHandle) return false;
+    if (!githubSignalsAllowed(b)) return false;
     if ((b.score ?? 0) < TRACTION_MIN_SCORE) return false;
     const tr = b.traction as Record<string, unknown> | null;
     if (!tr) return true;
@@ -451,7 +452,7 @@ async function refreshTractionBatch(allBuilders: Builder[], force = false): Prom
       const result = await analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle, { sinceDate: prevAnalyzedAt, skipSocialBuzz: true });
       // updateBuilderTraction does a full replace — preserve existing X data so a skipped X call doesn't null it out.
       const resultToSave = (result.socialBuzz === null && prevSocialBuzz) ? { ...result, socialBuzz: prevSocialBuzz } : result;
-      await storage.updateBuilderTraction(builder.id, resultToSave);
+      await storage.updateBuilderTraction(builder.id, resultToSave, builder.githubHandle!);
       builder.traction = resultToSave as any;
 
       // Persist domain credentials derived from traction analysis
@@ -488,7 +489,7 @@ async function refreshTractionBatch(allBuilders: Builder[], force = false): Prom
             ...derivedTwitterPatch,
             githubDomainTag: finalDomainTag,
             serialLauncherCount,
-          } as any);
+          } as any, builder.githubHandle!);
         } catch (credErr) {
           log(`Domain credential patch failed for ${builder.displayName}: ${credErr instanceof Error ? credErr.message : String(credErr)}`, "builder-snapshots");
         }
@@ -737,12 +738,12 @@ async function refreshOnchainBatch(allBuilders: Builder[], force = false): Promi
  *
  * This covers the 87% of builders that traction refresh (score >= 20 gate) skips.
  */
-async function enrichMissingDomainScores(allBuilders: Builder[]): Promise<void> {
+export async function enrichMissingDomainScores(allBuilders: Builder[]): Promise<void> {
   const DOMAIN_ENRICH_BATCH = parseInt(process.env.DOMAIN_ENRICH_BATCH || "15") || 15;
   const DOMAIN_ENRICH_DELAY_MS = 3000;
 
   const missing = allBuilders.filter(b => {
-    if (!b.githubHandle) return false;
+    if (!githubSignalsAllowed(b)) return false;
     const creds = b.credentials as Record<string, unknown> | null;
     if (creds?.githubDomainScore != null) return false; // already enriched
     return true;
@@ -770,7 +771,7 @@ async function enrichMissingDomainScores(allBuilders: Builder[]): Promise<void> 
     try {
       const result = await analyzeBuilderTraction(builder.githubHandle!, null, { skipSocialBuzz: true });
       if (result.domainCredentials) {
-        await storage.patchBuilderCredentials(builder.id, result.domainCredentials as Record<string, unknown>);
+        await storage.patchBuilderCredentials(builder.id, result.domainCredentials as Record<string, unknown>, builder.githubHandle!);
         enriched++;
       }
     } catch (err) {
@@ -948,7 +949,7 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
   // Base eligibility: must have a GitHub handle.
   // The tier system caps tier 3 at 50 — score filtering is handled there, not here.
   // Tier 1 (SCOUT locked) and tier 2 (signed-up) should never be excluded by score.
-  const baseEligible = allBuilders.filter(b => !!b.githubHandle);
+  const baseEligible = allBuilders.filter(githubSignalsAllowed);
 
   // Incremental: skip builders analyzed within the staleness window.
   // For stale builders, sinceDate is passed so only NEW commits/activity are fetched — not a full re-fetch.
@@ -1001,7 +1002,7 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
       ]);
       // updateBuilderTraction does a full replace — preserve existing X data so a skipped X call doesn't null it out.
       const resultToSave = (result.socialBuzz === null && prevSocialBuzz) ? { ...result, socialBuzz: prevSocialBuzz } : result;
-      await storage.updateBuilderTraction(builder.id, resultToSave);
+      await storage.updateBuilderTraction(builder.id, resultToSave, builder.githubHandle!);
       builder.traction = resultToSave as any;
 
       if (result.domainCredentials) {
@@ -1034,7 +1035,7 @@ export async function runForceTractionRefresh(): Promise<{ refreshed: number; fa
             ...derivedTwitterPatch2,
             githubDomainTag: finalDomainTag,
             serialLauncherCount,
-          } as any);
+          } as any, builder.githubHandle!);
         } catch (_) { /* ignore credential patch errors */ }
       }
       refreshed++;
@@ -1067,7 +1068,7 @@ export async function runBootstrapCycle(): Promise<{ scores: number; traction: n
 
   const allBuilders = await getAllBuildersPaginated();
 
-  const scoreCount = allBuilders.filter(b => b.talentId && !b.talentId.startsWith("manual_")).length;
+  const scoreCount = allBuilders.filter(b => !isLocalProfileId(b.talentId)).length;
   const farcasterCount = allBuilders.filter(b => {
     const creds = b.credentials as Record<string, unknown> | null;
     return !!(creds?.farcasterHandle || b.twitterHandle);

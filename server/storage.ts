@@ -26,6 +26,7 @@ import { db } from "./db";
 import { eq, desc, asc, and, gte, isNotNull, ilike, or, sql, count as drizzleCount } from "drizzle-orm";
 import { fuseCredentialPatch } from "./services/source-evidence";
 import { duplicatedGithub } from "@shared/source-features";
+import { githubSignalsAllowed, githubCredentialsAllowed, withoutGithubCredentials } from "@shared/account-policy";
 
 function snapshotForModels(row: BuilderSnapshot): BuilderSnapshot {
   return duplicatedGithub(row.githubContributions, row.githubStars, row.githubRepos)
@@ -58,8 +59,8 @@ function normalizeBuilder<T extends Builder | undefined>(row: T): T {
   if (!row) return row;
   return {
     ...row,
-    traction: parseTractionSafe(row.traction),
-    credentials: parseCredentialsSafe(row.credentials),
+    traction: githubSignalsAllowed(row) ? parseTractionSafe(row.traction) : null,
+    credentials: parseCredentialsSafe(githubCredentialsAllowed(row) ? row.credentials : withoutGithubCredentials(row.credentials)),
     settings: parseSettingsSafe(row.settings),
     selfclawAgents: parseSelfclawAgentsSafe(row.selfclawAgents),
   } as T;
@@ -168,9 +169,9 @@ export interface IStorage {
   clearAllBuilders(): Promise<number>;
 
   updateBuilder(id: number, fields: Partial<InsertBuilder>): Promise<Builder | undefined>;
-  updateBuilderTraction(id: number, traction: unknown): Promise<Builder | undefined>;
+  updateBuilderTraction(id: number, traction: unknown, expectedGithubHandle?: string): Promise<Builder | undefined>;
   updateBuilderCredentials(id: number, credentials: unknown): Promise<Builder | undefined>;
-  patchBuilderCredentials(id: number, patch: Partial<BuilderCredentials>): Promise<Builder | undefined>;
+  patchBuilderCredentials(id: number, patch: Partial<BuilderCredentials>, expectedGithubHandle?: string): Promise<Builder | undefined>;
   patchBuilderSettings(id: number, patch: Partial<BuilderSettings>): Promise<Builder | undefined>;
   getBuilderByWallet(wallet: string): Promise<Builder | undefined>;
   updateBuilderCode(id: number, builderCode: string, codeWallet?: string): Promise<Builder | undefined>;
@@ -477,10 +478,11 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
-  async updateBuilderTraction(id: number, traction: unknown): Promise<Builder | undefined> {
+  async updateBuilderTraction(id: number, traction: unknown, expectedGithubHandle?: string): Promise<Builder | undefined> {
     return db.transaction(async tx => {
       const [current] = await tx.select().from(builders).where(eq(builders.id, id)).for("update");
       if (!current) return undefined;
+      if (!githubSignalsAllowed(current) || (expectedGithubHandle && current.githubHandle?.toLowerCase() !== expectedGithubHandle.toLowerCase())) return normalizeBuilder(current);
       const previous = current.traction as Record<string, unknown> ?? {};
       const incoming = traction == null ? {} : builderTractionSchema.parse(traction);
       const merged = { ...previous, ...Object.fromEntries(Object.entries(incoming).filter(([, v]) => v != null)) };
@@ -498,10 +500,11 @@ export class DatabaseStorage implements IStorage {
     return this.patchBuilderCredentials(id, credentials as Partial<BuilderCredentials>);
   }
 
-  async patchBuilderCredentials(id: number, patch: Partial<BuilderCredentials>): Promise<Builder | undefined> {
+  async patchBuilderCredentials(id: number, patch: Partial<BuilderCredentials>, expectedGithubHandle?: string): Promise<Builder | undefined> {
     return db.transaction(async (tx) => {
       const [current] = await tx.select().from(builders).where(eq(builders.id, id)).for("update");
       if (!current) return undefined;
+      if (expectedGithubHandle && (!githubSignalsAllowed(current) || current.githubHandle?.toLowerCase() !== expectedGithubHandle.toLowerCase())) return normalizeBuilder(current);
       const merged = await fuseCredentialPatch(tx, current, patch);
       const validated = builderCredentialsSchema.parse(merged);
       const [updated] = await tx.update(builders)

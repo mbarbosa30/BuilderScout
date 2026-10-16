@@ -36,12 +36,6 @@ export default function OnboardingPage() {
     if (!displayName.trim()) {
       newErrors.displayName = "Display name is required";
     }
-    if (!twitterHandle.trim() && !githubHandle.trim()) {
-      newErrors.social = "At least one social handle (X/Twitter or GitHub) is required";
-    }
-    if (!emailVerified) {
-      newErrors.email = "Please verify your email address";
-    }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   }
@@ -147,7 +141,7 @@ export default function OnboardingPage() {
             Complete Your Profile
           </CardTitle>
           <CardDescription data-testid="text-onboarding-description">
-            Tell us a bit about yourself to get started on BuilderScout
+            Add a display name to save your profile. Social handles and email verification are optional; you can also skip this for now.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -178,7 +172,7 @@ export default function OnboardingPage() {
             <div className="space-y-2">
               <Label htmlFor="email" className="flex items-center gap-2">
                 <Mail className="h-4 w-4" />
-                Email <span className="text-destructive">*</span>
+                Email <span className="text-xs text-muted-foreground font-normal">(optional)</span>
               </Label>
               {emailVerified ? (
                 <div className="flex items-center gap-2 px-3 py-2 bg-emerald-500/10 border border-emerald-500/20 rounded text-sm" data-testid="text-email-verified">
@@ -260,7 +254,7 @@ export default function OnboardingPage() {
               <div>
                 <p className="text-sm font-medium mb-1">Social Handles</p>
                 <p className="text-xs text-muted-foreground">
-                  Provide at least one social handle so others can find you
+                    Optional self-declared handles. They are not verified by entering them here; you can verify GitHub later in Connected accounts.
                 </p>
               </div>
 
@@ -300,17 +294,12 @@ export default function OnboardingPage() {
                 />
               </div>
 
-              {errors.social && (
-                <p className="text-sm text-destructive" data-testid="text-error-social">
-                  {errors.social}
-                </p>
-              )}
             </div>
 
             <Button
               type="submit"
               className="w-full"
-              disabled={isSubmitting || !emailVerified}
+              disabled={isSubmitting}
               data-testid="button-submit-onboarding"
             >
               {isSubmitting ? (
@@ -321,6 +310,15 @@ export default function OnboardingPage() {
               ) : (
                 "Continue to BuilderScout"
               )}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className="w-full text-muted-foreground"
+              onClick={() => setLocation("/portal")}
+              data-testid="button-skip-onboarding"
+            >
+              Skip for now
             </Button>
           </form>
         </CardContent>

@@ -1,4 +1,5 @@
 import type { Builder } from "@shared/schema";
+import { githubCredentialsAllowed, githubSignalsAllowed } from "@shared/account-policy";
 import { credentialNumber } from "@shared/source-features";
 
 export interface BqiDimensions {
@@ -47,6 +48,7 @@ export interface PopulationArrays {
 }
 
 export function getCredNumZero(builder: Builder, key: string): number {
+  if (key.startsWith("github") && !githubCredentialsAllowed(builder)) return 0;
   const creds = builder.credentials as Record<string, unknown> | null;
   if (!creds) return 0;
   return credentialNumber(creds, key) ?? 0;
@@ -325,7 +327,7 @@ export function computeBqi(
   };
 
   // Domain tag: read from credentials (Serial Launcher override written during traction refresh)
-  const domain = (creds?.githubDomainTag as string | null) ?? null;
+  const domain = githubCredentialsAllowed(builder) ? (creds?.githubDomainTag as string | null) ?? null : null;
 
   return {
     bqi,
@@ -440,7 +442,7 @@ export const CREDENTIAL_KEYS_FULL = [
 
 export function hasCredential(builder: Builder, credKey: string): boolean {
   if (credKey === "twitter") return !!builder.twitterHandle;
-  if (credKey === "github") return !!builder.githubHandle;
+  if (credKey === "github") return githubSignalsAllowed(builder);
   if (credKey === "human_verified") return builder.humanCheckmark;
 
   const creds = builder.credentials as Record<string, unknown> | null;

@@ -21,6 +21,8 @@ import {
   getCredNumZero, normalizeHandle,
 } from "./services/scoring";
 import { computeBqiCalibrated } from "./services/calibrated-scoring";
+import { isLocalProfileId, validNewPassword } from "@shared/account-policy";
+import { registerConnectionRoutes, updateDeclaredProfile } from "./account-connections";
 
 const projectStatusEnum = z.enum(["draft", "launched", "live"]);
 const normalizeOptionalUrl = z.preprocess((v) => {
@@ -71,6 +73,7 @@ declare module "express-session" {
     userId: string;
     walletNonce: string;
     walletNonceTimestamp: number;
+    walletNonceIntent: "login" | "link";
   }
 }
 
@@ -85,8 +88,7 @@ function builderNeedsOnboarding(builder: { displayName: string; mainWallet?: str
   const shortHexPattern = /^0x[a-f0-9]{6,10}$/i;
   const displayNameIsWalletDerived = truncatedPattern.test(builder.displayName) || shortHexPattern.test(builder.displayName) || builder.displayName.toLowerCase() === wallet.toLowerCase();
   const hasProperName = !displayNameIsWalletDerived && builder.displayName.length > 0;
-  const hasSocialHandle = !!(builder.twitterHandle?.trim() || builder.githubHandle?.trim());
-  return !hasProperName || !hasSocialHandle;
+  return !hasProperName;
 }
 
 async function safeUserWithBuilder(user: User) {
@@ -187,10 +189,10 @@ const aiLimiter = rateLimit({
 });
 
 export function registerAuthRoutes(app: Express) {
+  registerConnectionRoutes(app, isAuthenticated);
   app.get("/api/auth/registration-open", async (_req, res) => {
     try {
-      const [result] = await db.select({ value: count() }).from(users);
-      res.json({ open: result.value === 0 });
+      res.json({ open: true });
     } catch (error) {
       res.status(500).json({ message: "Failed to check registration status" });
     }
@@ -198,47 +200,49 @@ export function registerAuthRoutes(app: Express) {
 
   app.post("/api/auth/register", authLimiter, async (req, res) => {
     try {
-      const { email, password, firstName, lastName } = req.body;
+      const parsed = z.object({
+        email: z.string().trim().email().max(254).transform(v => v.toLowerCase()),
+        password: z.string().refine(validNewPassword, "Use at least 12 characters and at most 72 UTF-8 bytes"),
+        firstName: z.string().trim().max(100).optional(),
+        lastName: z.string().trim().max(100).optional(),
+      }).safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0].message });
+      const { email, password, firstName, lastName } = parsed.data;
 
-      if (!email || !password) {
-        return res.status(400).json({ message: "Email and password are required" });
-      }
-
-      if (password.length < 6) {
-        return res.status(400).json({ message: "Password must be at least 6 characters" });
-      }
-
-      const [userCount] = await db.select({ value: count() }).from(users);
-      const isFirstUser = userCount.value === 0;
-
-      if (!isFirstUser) {
-        return res.status(403).json({ message: "Registration is closed. Contact an admin to get access." });
-      }
-
-      const [existing] = await db.select().from(users).where(eq(users.email, email));
+      const [existing] = await db.select().from(users).where(sql`lower(${users.email})=${email}`);
       if (existing) {
         return res.status(409).json({ message: "An account with this email already exists" });
       }
 
       const hashedPassword = await bcrypt.hash(password, 12);
 
-      const [user] = await db
-        .insert(users)
-        .values({
+      const user = await db.transaction(async tx => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"account-email:" + email}))`);
+        const [duplicate] = await tx.select({ id: users.id }).from(users).where(sql`lower(${users.email})=${email}`);
+        if (duplicate) throw Object.assign(new Error("Email already registered"), { code: "23505" });
+        const [builder] = await tx.insert(builders).values({
+          talentId: `local_${crypto.randomUUID()}`,
+          displayName: [firstName, lastName].filter(Boolean).join(" ") || "New builder",
+          settings: { connections: {} },
+        }).returning();
+        const [created] = await tx.insert(users).values({
           email,
           password: hashedPassword,
           firstName: firstName || null,
           lastName: lastName || null,
-          isAdmin: true,
-          role: "admin",
-        })
-        .returning();
-
+          isAdmin: false,
+          role: "builder",
+          builderId: builder.id,
+        }).returning();
+        return created;
+      });
+      const response = await safeUserWithBuilder(user);
+      await new Promise<void>((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
       req.session.userId = user.id;
-      res.status(201).json(safeUser(user));
+      res.status(201).json(response);
     } catch (error) {
       console.error("Registration error:", error);
-      res.status(500).json({ message: "Failed to create account" });
+      res.status((error as any)?.code === "23505" ? 409 : 500).json({ message: (error as any)?.code === "23505" ? "An account with this email already exists" : "Failed to create account" });
     }
   });
 
@@ -246,11 +250,11 @@ export function registerAuthRoutes(app: Express) {
     try {
       const { email, password } = req.body;
 
-      if (!email || !password) {
+      if (typeof email !== "string" || typeof password !== "string" || password.length > 1024) {
         return res.status(400).json({ message: "Email and password are required" });
       }
 
-      const [user] = await db.select().from(users).where(eq(users.email, email));
+      const [user] = await db.select().from(users).where(sql`lower(${users.email}) = ${email.trim().toLowerCase()}`);
       if (!user || !user.password) {
         return res.status(401).json({ message: "Invalid email or password" });
       }
@@ -277,21 +281,33 @@ export function registerAuthRoutes(app: Express) {
   });
 
   app.get("/api/auth/nonce", authLimiter, (req, res) => {
+    const intent = req.query.intent === "link" ? "link" : "login";
+    if (intent === "link" && !req.session.userId) return res.status(401).json({ message: "Sign in before linking a wallet" });
     const nonce = crypto.randomBytes(16).toString("hex");
     req.session.walletNonce = nonce;
     req.session.walletNonceTimestamp = Date.now();
-    res.json({ nonce });
+    req.session.walletNonceIntent = intent;
+    const wallet = typeof req.query.walletAddress === "string" ? req.query.walletAddress : "";
+    const origin = `${req.secure || req.get("x-forwarded-proto") === "https" ? "https" : "http"}://${req.get("host")}`;
+    const action = intent === "link" ? `Link this wallet to BuilderScout account ${req.session.userId}` : "Sign in to BuilderScout";
+    const message = /^0x[a-fA-F0-9]{40}$/.test(wallet)
+      ? `BuilderScout wants you to sign in with your Ethereum account:\n${wallet}\n\n${action}\n\nURI: ${origin}\nVersion: 1\nChain ID: 8453\nNonce: ${nonce}` : undefined;
+    res.json({ nonce, message });
   });
 
   app.post("/api/auth/wallet", authLimiter, async (req, res) => {
     try {
       const { walletAddress, signature, domain } = req.body;
 
-      if (!walletAddress || !signature) {
+      if (typeof walletAddress !== "string" || !/^0x[a-fA-F0-9]{40}$/.test(walletAddress) || typeof signature !== "string" || signature.length > 20000) {
         return res.status(400).json({ message: "Wallet address and signature are required" });
       }
 
       const nonce = req.session.walletNonce;
+      const intent = req.body.intent === "link" ? "link" : "login";
+      if (intent !== (req.session.walletNonceIntent || "login") || (intent === "link" && !req.session.userId)) {
+        return res.status(400).json({ message: "Request a fresh nonce for this action" });
+      }
       const nonceTimestamp = req.session.walletNonceTimestamp;
       if (!nonce) {
         return res.status(400).json({ message: "No nonce found. Request a nonce first." });
@@ -311,7 +327,8 @@ export function registerAuthRoutes(app: Express) {
       }
       const protocol = req.secure || req.get("x-forwarded-proto") === "https" ? "https" : "http";
       const origin = `${protocol}://${requestDomain}`;
-      const message = `BuilderScout wants you to sign in with your Ethereum account:\n${walletAddress}\n\nSign in to BuilderScout\n\nURI: ${origin}\nVersion: 1\nChain ID: 8453\nNonce: ${nonce}`;
+      const action = intent === "link" ? `Link this wallet to BuilderScout account ${req.session.userId}` : "Sign in to BuilderScout";
+      const message = `BuilderScout wants you to sign in with your Ethereum account:\n${walletAddress}\n\n${action}\n\nURI: ${origin}\nVersion: 1\nChain ID: 8453\nNonce: ${nonce}`;
 
       const addr = walletAddress as `0x${string}`;
       const sig = signature as `0x${string}`;
@@ -339,8 +356,19 @@ export function registerAuthRoutes(app: Express) {
 
       delete req.session.walletNonce;
       delete req.session.walletNonceTimestamp;
+      delete req.session.walletNonceIntent;
+
+      // Consume the persisted nonce once, even for simultaneous requests with old session snapshots.
+      const consumed = await db.execute(sql`UPDATE sessions SET sess = sess - 'walletNonce' - 'walletNonceTimestamp' - 'walletNonceIntent'
+        WHERE sid=${req.sessionID} AND sess->>'walletNonce'=${nonce} RETURNING sid`);
+      if (!consumed.rows.length) return res.status(400).json({ message: "Nonce already used. Request a new one." });
 
       const normalizedWallet = walletAddress.toLowerCase();
+      if (intent === "link") {
+        const { linkVerifiedWallet } = await import("./account-connections");
+        const linked = await linkVerifiedWallet(req.session.userId!, normalizedWallet);
+        return res.json(await safeUserWithBuilder(linked));
+      }
 
       const [existingUser] = await db
         .select()
@@ -366,128 +394,6 @@ export function registerAuthRoutes(app: Express) {
         .then((rows) => rows[0]);
 
       if (!builder) {
-        let talentProfile = null;
-        try {
-          talentProfile = await talent.getProfile(normalizedWallet, "wallet");
-        } catch (e) {
-          console.error("Talent lookup failed:", e);
-        }
-
-        if (talentProfile) {
-          const existingByTalent = await db
-            .select()
-            .from(builders)
-            .where(eq(builders.talentId, talentProfile.id))
-            .then((rows) => rows[0]);
-
-          if (existingByTalent) {
-            console.log(`[auth] Wallet ${normalizedWallet} matched existing builder #${existingByTalent.id} (${existingByTalent.displayName}) via talentId ${talentProfile.id}`);
-            const refreshUpdates: Record<string, any> = {};
-            if (!existingByTalent.walletVerified) refreshUpdates.walletVerified = true;
-            if (!existingByTalent.mainWallet) refreshUpdates.mainWallet = normalizedWallet;
-
-            try {
-              const scoreData = await talent.getScore(talentProfile.id, undefined, "builder_score");
-              if (scoreData?.points != null) refreshUpdates.score = scoreData.points;
-            } catch {}
-            try {
-              const socials = await talent.getSocials(talentProfile.id);
-              const tw = socials.find((s: any) => s.source === "twitter" || s.source === "x")?.name || null;
-              const gh = socials.find((s: any) => s.source === "github")?.name || null;
-              if (tw && !existingByTalent.twitterHandle) refreshUpdates.twitterHandle = tw;
-              if (gh && !existingByTalent.githubHandle) refreshUpdates.githubHandle = gh;
-            } catch {}
-            let freshCreds = (existingByTalent.credentials as Record<string, unknown>) || {};
-            try {
-              const effectiveTwitterHandle = existingByTalent.builderCode
-                ? (refreshUpdates.twitterHandle ?? existingByTalent.twitterHandle)
-                : null;
-              const creds = await talent.getBuilderCredentialsWithTwitter(talentProfile.id, effectiveTwitterHandle);
-              if (creds) freshCreds = { ...freshCreds, ...creds };
-            } catch {}
-            try {
-              const hv = await talent.checkHumanVerification(talentProfile.id);
-              refreshUpdates.humanCheckmark = hv.verified;
-              freshCreds = { ...freshCreds, humanVerificationMethods: hv.methods };
-            } catch {}
-            refreshUpdates.credentials = freshCreds;
-            try {
-              const selfclaw = await import("./services/selfclaw");
-              const scData = await selfclaw.lookupByWallet(normalizedWallet);
-              if (scData) refreshUpdates.selfclawAgents = { agentCount: scData.agentCount, agents: scData.agents };
-            } catch {}
-
-            if (Object.keys(refreshUpdates).length > 0) {
-              const updated = await storage.updateBuilder(existingByTalent.id, refreshUpdates);
-              builder = updated ?? existingByTalent;
-            } else {
-              builder = existingByTalent;
-            }
-          } else {
-          let score: number | null = null;
-          try {
-            const scoreData = await talent.getScore(talentProfile.id, undefined, "builder_score");
-            score = scoreData?.points ?? null;
-          } catch {}
-
-          let socials: any[] = [];
-          try {
-            socials = await talent.getSocials(talentProfile.id);
-          } catch {}
-
-          const twitterHandle = socials.find(
-            (s: any) => s.source === "twitter" || s.source === "x"
-          )?.name || null;
-          const githubHandle = socials.find(
-            (s: any) => s.source === "github"
-          )?.name || null;
-
-          let credentials: any = null;
-          try {
-            credentials = await talent.getBuilderCredentials(talentProfile.id);
-          } catch {}
-
-          let humanVerified = false;
-          let verificationMethods: string[] = [];
-          try {
-            const hv = await talent.checkHumanVerification(talentProfile.id);
-            humanVerified = hv.verified;
-            verificationMethods = hv.methods;
-          } catch {}
-
-          let selfclawAgents: any = null;
-          try {
-            const selfclaw = await import("./services/selfclaw");
-            const scData = await selfclaw.lookupByWallet(normalizedWallet);
-            if (scData) {
-              selfclawAgents = { agentCount: scData.agentCount, agents: scData.agents };
-            }
-          } catch {}
-
-          const [newBuilder] = await db
-            .insert(builders)
-            .values({
-              talentId: talentProfile.id,
-              displayName: talentProfile.displayName || talentProfile.name || normalizedWallet.slice(0, 10),
-              name: talentProfile.name,
-              bio: talentProfile.bio,
-              imageUrl: talentProfile.imageUrl,
-              mainWallet: normalizedWallet,
-              humanCheckmark: humanVerified,
-              walletVerified: true,
-              tags: talentProfile.tags || [],
-              mainRole: talentProfile.mainRole,
-              rankPosition: talentProfile.rankPosition,
-              score: score,
-              twitterHandle,
-              githubHandle,
-              credentials: credentials ? { ...credentials, humanVerificationMethods: verificationMethods } : { humanVerificationMethods: verificationMethods },
-              selfclawAgents,
-            })
-            .returning();
-          builder = newBuilder;
-          }
-        } else {
           const tempId = `wallet_${normalizedWallet}`;
           const [newBuilder] = await db
             .insert(builders)
@@ -496,11 +402,13 @@ export function registerAuthRoutes(app: Express) {
               displayName: `${normalizedWallet.slice(0, 6)}...${normalizedWallet.slice(-4)}`,
               mainWallet: normalizedWallet,
               walletVerified: true,
+              settings: { connections: {} },
             })
             .returning();
           builder = newBuilder;
-        }
       } else {
+        const [owner] = await db.select({ id: users.id }).from(users).where(eq(users.builderId, builder.id));
+        if (owner) return res.status(409).json({ message: "This profile already belongs to an account. Sign in there and link your wallet." });
         if (!builder.walletVerified) {
           await storage.updateBuilder(builder.id, { walletVerified: true });
         }
@@ -527,6 +435,9 @@ export function registerAuthRoutes(app: Express) {
       });
     } catch (error: any) {
       console.error("Wallet auth error:", error);
+      if (req.body.intent === "link") {
+        return res.status(error?.status || 500).json({ message: error?.status ? error.message : "Could not link wallet" });
+      }
       if (error?.code === "23505") {
         const normalizedWallet = req.body.walletAddress?.toLowerCase();
         if (normalizedWallet) {
@@ -635,7 +546,7 @@ export function registerAuthRoutes(app: Express) {
       const userId = req.session.userId;
 
       const [existingWithEmail] = await db.select().from(users)
-        .where(and(eq(users.email, emailStr), sql`${users.id} != ${userId}`));
+        .where(and(sql`lower(${users.email})=${emailStr}`, sql`${users.id} != ${userId}`));
       if (existingWithEmail) {
         return res.status(409).json({ message: "This email is already used by another account" });
       }
@@ -732,17 +643,20 @@ export function registerAuthRoutes(app: Express) {
         return res.status(400).json({ message: "Invalid or expired code" });
       }
 
-      await db.update(emailVerifications)
-        .set({ usedAt: new Date() })
-        .where(eq(emailVerifications.id, verification.id));
-
-      await db.update(users)
-        .set({
-          email: verification.email,
-          emailVerified: true,
-          updatedAt: new Date(),
-        })
-        .where(eq(users.id, userId));
+      await db.transaction(async tx => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"account-email:" + verification.email}))`);
+        const [current] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
+        const [conflict] = await tx.select({ id: users.id }).from(users).where(and(
+          sql`lower(${users.email})=${verification.email}`, sql`${users.id}<>${userId}`,
+        ));
+        if (!current || conflict) throw new Error("Email is already in use");
+        const consumed = await tx.update(emailVerifications).set({ usedAt: new Date() }).where(and(
+          eq(emailVerifications.id, verification.id), isNull(emailVerifications.usedAt),
+          gte(emailVerifications.expiresAt, new Date()),
+        )).returning({ id: emailVerifications.id });
+        if (!consumed.length) throw new Error("Verification code already used");
+        await tx.update(users).set({ email: verification.email, emailVerified: true, updatedAt: new Date() }).where(eq(users.id, userId));
+      });
 
       verifyAttempts.delete(userId);
       res.json({ message: "Email verified successfully", email: verification.email });
@@ -1290,10 +1204,6 @@ function registerBuilderRoutes(app: Express) {
         return res.status(404).json({ error: "Builder profile not found" });
       }
 
-      if (!user.emailVerified) {
-        return res.status(403).json({ error: "Please verify your email before updating your profile." });
-      }
-
       const updates: Record<string, string | null> = {};
       if (parsed.data.displayName !== undefined) {
         if (!parsed.data.displayName) return res.status(400).json({ error: "Display name cannot be empty" });
@@ -1303,7 +1213,7 @@ function registerBuilderRoutes(app: Express) {
       if (parsed.data.twitterHandle !== undefined) updates.twitterHandle = parsed.data.twitterHandle || null;
       if (parsed.data.githubHandle !== undefined) updates.githubHandle = parsed.data.githubHandle || null;
 
-      const updated = await storage.updateBuilder(user.builderId, updates);
+      const updated = await updateDeclaredProfile(user.id, updates);
       res.json(updated);
     } catch (err: unknown) {
       console.error("Profile update error:", err);
@@ -1324,6 +1234,9 @@ function registerBuilderRoutes(app: Express) {
       }
 
       const walletForLookup = builder.mainWallet || user.walletAddress;
+      if (isLocalProfileId(builder.talentId) || (builder.settings?.connections as any)?.talent?.status === "disconnected") {
+        return res.status(400).json({ message: "Talent enrichment is optional. Connect it from Connected accounts to refresh it." });
+      }
       if (!walletForLookup) {
         return res.status(400).json({ message: "No wallet address available for lookup" });
       }
@@ -1824,7 +1737,7 @@ Builder Profile:
 - Score: ${builder.score ?? "not scored yet"}
 - Rank: ${builder.rankPosition ? `#${builder.rankPosition}` : "unranked"}
 - Human Verified: ${builder.humanCheckmark ? "yes" : "no"}
-- Talent ID: ${builder.talentId.startsWith("wallet_") ? "No Talent Protocol profile" : builder.talentId}
+- Talent ID: ${isLocalProfileId(builder.talentId) ? "No Talent Protocol profile" : builder.talentId}
 - Twitter: ${builder.twitterHandle ? `@${builder.twitterHandle}` : "not linked"}
 - GitHub: ${builder.githubHandle || "not linked"}
 - Builder Code: ${builder.builderCode || "none"}

@@ -280,15 +280,6 @@ export default function Landing() {
     description: "Lock $SCOUT on builders you believe in. Early backers of improving builders profit from the zero-sum global pool. AI-powered builder discovery, 1% builder fee, 1% deflationary burn. A DeFi primitive on Base by Zeno × Talent Protocol.",
   });
 
-  const { data: regStatus } = useQuery<{ open: boolean }>({
-    queryKey: ["/api/auth/registration-open"],
-    queryFn: async () => {
-      const res = await fetch("/api/auth/registration-open");
-      return res.json();
-    },
-  });
-  const registrationOpen = regStatus?.open ?? false;
-
   const { data: marketOverview } = useQuery<MarketOverview>({
     queryKey: ["/api/market/overview"],
     queryFn: async () => {
@@ -329,13 +320,13 @@ export default function Landing() {
     refetchInterval: 120000,
   });
 
-  const [mode, setMode] = useState<"login" | "register">(registrationOpen ? "register" : "login");
+  const [mode, setMode] = useState<"login" | "register">("register");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [error, setError] = useState("");
-  const [showAdminLogin, setShowAdminLogin] = useState(false);
+  const [showEmailAuth, setShowEmailAuth] = useState(true);
   const { login, register, isLoggingIn, isRegistering, user, isAuthenticated } = useAuth();
   const isSubmitting = isLoggingIn || isRegistering;
   const isAuthenticatedBuilder = isAuthenticated && user?.role === "builder";
@@ -361,9 +352,15 @@ export default function Landing() {
 
     try {
       if (mode === "register") {
+        const passwordBytes = new TextEncoder().encode(password).length;
+        if (password.length < 12 || passwordBytes > 72) {
+          throw new Error("Password must be at least 12 characters and no more than 72 bytes when encoded as UTF-8.");
+        }
         await register({ email, password, firstName: firstName || undefined, lastName: lastName || undefined });
+        navigate("/onboarding");
       } else {
-        await login({ email, password });
+        const signedInUser = await login({ email, password });
+        navigate(signedInUser.isAdmin ? "/admin" : "/portal");
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -854,7 +851,7 @@ export default function Landing() {
                   Join as a Builder
                 </h2>
                 <p className="text-sm text-muted-foreground" data-testid="text-auth-subtitle">
-                  Connect your wallet to get started.
+                  Create an account with email or connect a wallet. Talent Protocol is optional.
                 </p>
               </div>
 
@@ -909,11 +906,7 @@ export default function Landing() {
                       Connect Wallet
                     </Button>
                     <p className="text-[11px] text-muted-foreground text-center leading-relaxed" data-testid="text-talent-recommendation">
-                      We recommend setting up your{" "}
-                      <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground transition-colors" data-testid="link-talent-protocol">
-                        Talent Protocol
-                      </a>{" "}
-                      profile first. Your builder score and credentials will be auto-linked on sign-in.
+                    You can join without Talent Protocol. Connect a verified Talent profile later to add builder reputation and scoring.{" "}
                     </p>
                   </div>
                 ) : (
@@ -955,17 +948,17 @@ export default function Landing() {
               <div className="mt-6">
                 <button
                   type="button"
-                  onClick={() => setShowAdminLogin(!showAdminLogin)}
+                  onClick={() => setShowEmailAuth(!showEmailAuth)}
                   className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
-                  data-testid="button-toggle-admin-login"
+                  data-testid="button-toggle-email-auth"
                 >
-                  Admin access &rarr;
+                  {showEmailAuth ? "Hide email sign-in" : "Use email instead"} &rarr;
                 </button>
 
-                {showAdminLogin && (
+                {showEmailAuth && (
                   <div className="mt-4 p-6 border border-border bg-card">
-                    <h3 className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-4" data-testid="text-admin-auth-title">
-                      {mode === "register" ? (registrationOpen ? "Create admin account" : "Create account") : "Admin Login"}
+                    <h3 className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-4" data-testid="text-email-auth-title">
+                      {mode === "register" ? "Create your account" : "Sign in with email"}
                     </h3>
 
                     {error && (
@@ -996,29 +989,23 @@ export default function Landing() {
 
                       <div className="space-y-1.5">
                         <Label htmlFor="password" className="font-mono text-[10px] uppercase tracking-[0.1em]">Password</Label>
-                        <Input id="password" type="password" placeholder={mode === "register" ? "At least 6 characters" : "Enter your password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 6 : undefined} className="h-9" data-testid="input-password" />
+                        <Input id="password" type="password" placeholder={mode === "register" ? "12–72 characters; max 72 UTF-8 bytes" : "Enter your password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 12 : undefined} maxLength={72} className="h-9" data-testid="input-password" />
                       </div>
 
                       <Button type="submit" disabled={isSubmitting} className="w-full h-10 font-mono text-xs uppercase tracking-[0.1em]" data-testid="button-submit-auth">
                         {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                        {mode === "register" ? (registrationOpen ? "Create Admin Account" : "Create Account") : "Sign In"}
+                        {mode === "register" ? "Create Account" : "Sign In"}
                       </Button>
                     </form>
 
-                    {!registrationOpen && (
-                      <p className="mt-5 text-center font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
-                        Registration is by invite only.
-                      </p>
-                    )}
-
-                    {registrationOpen && (
-                      <div className="mt-5 text-center text-sm">
-                        <span className="text-muted-foreground">Already have an account? </span>
-                        <button type="button" onClick={() => setMode(mode === "login" ? "register" : "login")} className="text-primary hover:underline font-medium" data-testid="button-toggle-auth-mode">
-                          {mode === "login" ? "Create account" : "Sign in"}
-                        </button>
-                      </div>
-                    )}
+                    <div className="mt-5 text-center text-sm">
+                      <span className="text-muted-foreground">
+                        {mode === "register" ? "Already have an account? " : "New to BuilderScout? "}
+                      </span>
+                      <button type="button" onClick={() => setMode(mode === "login" ? "register" : "login")} className="text-primary hover:underline font-medium" data-testid="button-toggle-auth-mode">
+                        {mode === "login" ? "Create account" : "Sign in"}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

@@ -5,13 +5,18 @@ import {
   FEATURE_VERSION, SOURCE_POLICIES, credentialFeatures, ownedCredentialPatch, fuseTrainingFeatures,
   type Source, type SourceAttempt, type Identity, type HistoricalEvidence,
 } from "@shared/source-features";
+import { isLocalProfileId, githubSignalsAllowed, githubCredentialsAllowed, withoutGithubCredentials } from "@shared/account-policy";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export function sourceIdentity(builder: Builder, source: Source): Identity {
   const creds = builder.credentials as Record<string, unknown> | null;
-  const key = source === "talent" ? builder.talentId : source === "base" ? builder.mainWallet :
+  let key = source === "talent" ? (isLocalProfileId(builder.talentId) ? "" : builder.talentId) : source === "base" ? builder.mainWallet :
     source === "farcaster" ? creds?.farcasterHandle : source === "x" ? builder.twitterHandle : builder.githubHandle;
+  const provider = ["npm", "hackernews", "tranco", "wayback"].includes(source) ? "github" : source === "base" ? "wallet" : source;
+  const state = (builder.settings?.connections as Record<string, { status: string }> | undefined)?.[provider];
+  if (state && state.status !== "connected") key = "";
+  if (provider === "github" && !githubSignalsAllowed(builder)) key = "";
   return {
     key: typeof key === "string" ? key.trim().replace(/^@/, "").toLowerCase() : "",
     basis: source === "base" ? (builder.walletVerified ? "wallet_verified" : "stored_wallet") :
@@ -108,6 +113,10 @@ export async function recordSourceAttempt(builderId: number, attempt: SourceAtte
 
 /** Legacy ingestion entrypoints also enter the ledger; a stored spread is not fresh evidence. */
 export async function fuseCredentialPatch(tx: Tx, builder: Builder, input: Record<string, unknown>) {
+  if (!githubCredentialsAllowed(builder)) {
+    input = withoutGithubCredentials(input);
+    builder = { ...builder, credentials: withoutGithubCredentials(builder.credentials) };
+  }
   const source = input._source === "talent" || input.fetchedAt ? "talent" :
     input.directEnrichedAt ? "base" : input.farcasterEnrichedAt ? "farcaster" :
       input.twitterUpdatedAt ? "x" : null;

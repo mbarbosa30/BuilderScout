@@ -43,7 +43,7 @@ describe("source evidence database invariants", () => {
       // Only the columns used by queue discovery; no existing evidence tables are visible.
       await client.query(`CREATE TABLE builders (
         id integer PRIMARY KEY,talent_id text,github_handle text,twitter_handle text,
-        main_wallet text,credentials jsonb
+        main_wallet text,credentials jsonb,settings jsonb
       )`);
       for (const statement of migration!.sql) await client.query(statement);
       await client.query("INSERT INTO builders (id,talent_id,github_handle) VALUES (1,'fresh-talent','fresh-github')");

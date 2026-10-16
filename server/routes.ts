@@ -57,6 +57,7 @@ import {
 import { handleCorpusMcpMessage } from "./services/corpus-mcp";
 import * as uniswapSwap from "./services/uniswap-swap";
 import * as crypto from "crypto";
+import { githubSignalsAllowed } from "@shared/account-policy";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -1092,9 +1093,9 @@ export async function registerRoutes(
       if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
       const builder = await storage.getBuilderById(id);
       if (!builder) return res.status(404).json({ error: "Builder not found" });
-      if (!builder.githubHandle) return res.status(400).json({ error: "Builder has no GitHub handle" });
-      const result = await traction.analyzeBuilderTraction(builder.githubHandle, builder.twitterHandle);
-      await storage.updateBuilderTraction(id, result);
+      if (!githubSignalsAllowed(builder)) return res.status(400).json({ error: "Verify this GitHub connection before enriching its signals" });
+      const result = await traction.analyzeBuilderTraction(builder.githubHandle!, builder.twitterHandle);
+      await storage.updateBuilderTraction(id, result, builder.githubHandle!);
 
       if (result.domainCredentials) {
         try {
@@ -1117,7 +1118,7 @@ export async function registerRoutes(
             ...result.domainCredentials,
             githubDomainTag: finalDomainTag,
             serialLauncherCount,
-          } as any);
+          } as any, builder.githubHandle!);
         } catch (err) {
           console.warn("[Traction] Failed to patch domain credentials:", err);
         }

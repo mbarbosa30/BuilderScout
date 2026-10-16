@@ -8,6 +8,7 @@ import { formatPrice } from "@/lib/utils";
 import { smoothPath, smoothFillPath } from "@/lib/dashboard-utils";
 import { PublicNav } from "@/components/public-nav";
 import { CampaignStrip } from "@/pages/landing";
+import { BuilderConnections } from "@/components/builder-connections";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -685,7 +686,7 @@ function PipelineIndicator({ status }: { status: PipelineStatus }) {
   const nextStep = !status.verified
     ? { icon: Wallet, title: "Verify your wallet", desc: "Connect your wallet and sign a message to verify ownership. This is the first step to unlocking your builder profile.", action: null }
     : !status.scored
-    ? { icon: Target, title: "Verify your Talent Passport", desc: "Create your profile on Talent Protocol using the same wallet you connected here. Your builder score unlocks your builder code and leaderboard ranking.", action: { label: "Go to Talent Protocol", url: "https://www.talent.app" } }
+    ? { icon: Target, title: "Add an optional Talent profile", desc: "A linked Talent Protocol profile can add builder reputation and scoring. You can use BuilderScout without it.", action: { label: "Explore Talent Protocol", url: "https://www.talent.app" } }
     : !status.launched
     ? { icon: Rocket, title: "Launch your token", desc: "Create a project and deploy your token via Bankr. Make sure your Bankr account uses the same X handle connected to your Talent profile for proper attribution.", action: { label: "Set up Bankr", url: "https://bankr.bot" } }
     : !status.graduated
@@ -755,7 +756,13 @@ function PipelineIndicator({ status }: { status: PipelineStatus }) {
   );
 }
 
-function EmailVerificationSection() {
+function EmailVerificationSection({
+  forceVerify = false,
+  onVerified,
+}: {
+  forceVerify?: boolean;
+  onVerified?: () => void;
+}) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -809,6 +816,7 @@ function EmailVerificationSection() {
       setCodeSent(false);
       setCode("");
       toast({ title: "Email verified" });
+      onVerified?.();
     } catch (err: any) {
       setError(err.message || "Failed to verify");
     } finally {
@@ -816,7 +824,7 @@ function EmailVerificationSection() {
     }
   }
 
-  if (verified && !changing) {
+  if (verified && !changing && !forceVerify) {
     return (
       <div data-testid="field-email">
         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1">
@@ -849,8 +857,11 @@ function EmailVerificationSection() {
   return (
     <div data-testid="field-email">
       <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1">
-        <Mail className="h-3 w-3" /> Email {!verified && <span className="text-amber-500">(required)</span>}
+          <Mail className="h-3 w-3" /> Email {!verified && <span className="text-amber-500">(optional)</span>}
       </p>
+      {forceVerify && verified && (
+        <p className="text-xs text-muted-foreground mb-2">Send a fresh code to this same email and verify it. The code must be used within 10 minutes before setting your first email password.</p>
+      )}
       {codeSent ? (
         <div className="border border-foreground/5 p-3 space-y-2">
           <p className="text-xs text-muted-foreground">Code sent to <span className="font-mono text-foreground">{email}</span></p>
@@ -873,7 +884,7 @@ function EmailVerificationSection() {
             onClick={() => { setCodeSent(false); setCode(""); }}
             className="text-[10px] font-mono text-muted-foreground hover:text-foreground transition-colors"
           >
-            Change email or resend
+            {forceVerify && verified ? "Resend code" : "Change email or resend"}
           </button>
         </div>
       ) : (
@@ -883,6 +894,7 @@ function EmailVerificationSection() {
             value={email}
             onChange={(e) => { setEmail(e.target.value); setError(""); }}
             placeholder="you@example.com"
+            readOnly={forceVerify && !!verified}
             className="flex-1 bg-background border border-foreground/5 px-3 py-2.5 text-sm font-mono focus:outline-none focus:border-foreground/30"
             data-testid="input-email-address"
           />
@@ -907,7 +919,7 @@ export default function BuilderPortal() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"dashboard" | "profile" | "projects" | "community" | "assistant" | "settings" | "status">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "profile" | "projects" | "community" | "assistant" | "settings" | "status" | "connections">("dashboard");
   const [marketSort, setMarketSort] = useState<{ col: string; dir: "asc" | "desc" }>({ col: "score", dir: "desc" });
   const [portalLockTarget, setPortalLockTarget] = useState<{ builderId: number; name: string; sharePrice: number; normalizedScore: number } | null>(null);
   const [portalLockAmount, setPortalLockAmount] = useState("");
@@ -933,6 +945,7 @@ export default function BuilderPortal() {
     try { return localStorage.getItem("dismissed-value-prop") === "1"; } catch { return false; }
   });
   const [onboardingCollapsed, setOnboardingCollapsed] = useState<boolean | null>(null);
+  const [verifyForEmailConnection, setVerifyForEmailConnection] = useState(false);
   const [showTokenLaunchPrompt, setShowTokenLaunchPrompt] = useState(false);
   const [simulationResult, setSimulationResult] = useState<any>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
@@ -1793,13 +1806,14 @@ export default function BuilderPortal() {
 
   const unreadCount = notificationsData?.unreadCount || 0;
 
-  const navItems: Array<{ key: "dashboard" | "profile" | "projects" | "community" | "assistant" | "settings" | "status"; label: string; icon: typeof User; badge?: number }> = [
+  const navItems: Array<{ key: "dashboard" | "profile" | "projects" | "community" | "assistant" | "settings" | "status" | "connections"; label: string; icon: typeof User; badge?: number }> = [
     { key: "dashboard", label: "Dashboard", icon: User },
     { key: "profile", label: "Account", icon: Edit3 },
     { key: "status", label: "Scores", icon: Activity },
     { key: "projects", label: "Projects", icon: FolderOpen },
     { key: "community", label: "Community", icon: Users, badge: unreadCount },
     { key: "assistant", label: "AI Assistant", icon: Sparkles },
+    { key: "connections", label: "Connected accounts", icon: LinkIcon },
     { key: "settings", label: "Settings", icon: Settings },
   ];
 
@@ -2065,7 +2079,7 @@ export default function BuilderPortal() {
                         <Mail className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
                         <div>
                           <h3 className="font-mono text-xs uppercase tracking-[0.15em] font-medium text-foreground">Verify your email</h3>
-                          <p className="text-[10px] text-muted-foreground/60 mt-1 leading-relaxed">Required to claim campaign SCOUT and update your profile.</p>
+                          <p className="text-[10px] text-muted-foreground/60 mt-1 leading-relaxed">Email verification is only needed to claim campaign SCOUT. It is optional for dashboard access.</p>
                         </div>
                       </div>
                       <EmailVerificationSection />
@@ -2084,9 +2098,9 @@ export default function BuilderPortal() {
                       {
                         key: "talent",
                         done: hasTalentProfile,
-                        title: "Link Talent Protocol profile",
-                        why: "Unlocks your BQI score and leaderboard ranking — a higher BQI directly increases your daily SCOUT rewards and share price.",
-                        action: !hasTalentProfile ? { label: "Go to Talent Protocol", url: "https://www.talent.app" } : null,
+                        title: "Optional: link a Talent Protocol profile",
+                        why: "A linked, verified Talent profile can contribute reputation and scoring. It is not required to join or use BuilderScout.",
+                        action: !hasTalentProfile ? { label: "Explore Talent Protocol", url: "https://www.talent.app" } : null,
                       },
                       {
                         key: "code",
@@ -2096,7 +2110,7 @@ export default function BuilderPortal() {
                         action: !hasBuilderCode
                           ? (hasTalentProfile
                             ? { label: "Sync Profile", onClick: () => refreshMutation.mutate() }
-                            : { label: "Set up Talent first", url: "https://www.talent.app" })
+                            : { label: "Learn about Talent linking", url: "https://www.talent.app" })
                           : null,
                       },
                       {
@@ -2557,9 +2571,9 @@ export default function BuilderPortal() {
                     <div className="border border-foreground/5 bg-foreground/[0.02] p-4 flex items-start gap-3" data-testid="info-profile-talent-hint">
                       <Info className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
                       <p className="text-xs text-muted-foreground leading-relaxed">
-                        Your profile data is synced from{" "}
+                        You can use BuilderScout without Talent Protocol. Link an optional{" "}
                         <a href="https://www.talent.app" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors" data-testid="link-talent-profile-hint">Talent Protocol</a>.
-                        {" "}Building a strong Talent profile — adding credentials, linking GitHub, and connecting social accounts — directly improves your builder score and leaderboard ranking.
+                        {" "}profile later if you want to add verified reputation and scoring signals.
                       </p>
                     </div>
                   ) : null}
@@ -2668,7 +2682,10 @@ export default function BuilderPortal() {
                     </div>
 
                     <div className="space-y-4">
-                      <EmailVerificationSection />
+                      <EmailVerificationSection
+                        forceVerify={verifyForEmailConnection}
+                        onVerified={() => { setVerifyForEmailConnection(false); setActiveTab("connections"); }}
+                      />
 
                       <div data-testid="field-bio">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5">Bio</p>
@@ -4119,6 +4136,16 @@ export default function BuilderPortal() {
                       </section>
                     </div>
                   )}
+                </div>
+              )}
+
+              {activeTab === "connections" && (
+                <div className="space-y-6">
+                  <div>
+                    <h1 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Connected accounts</h1>
+                    <p className="text-xs text-muted-foreground mt-1">Manage optional sign-in methods and ownership proofs. No Talent account is needed to use BuilderScout.</p>
+                  </div>
+                  <BuilderConnections onVerifyEmail={() => { setVerifyForEmailConnection(true); setActiveTab("profile"); }} />
                 </div>
               )}
 
