@@ -19,10 +19,10 @@ function StepCard({ step, title, description, children }: { step: string; title:
 
 export default function HowItWorksPage() {
   usePageMeta({
-    title: "How It Works — BuilderScout Conviction Market",
-    description: "Step-by-step guide to the BuilderScout conviction market on Base. Discover builders, lock $SCOUT, zero-sum score rebalancing, conviction units, fee flows, and unlock mechanics explained.",
-    ogTitle: "How It Works — BuilderScout Conviction Market on Base",
-    ogDescription: "One global pool, score-based pricing, zero-sum rebalancing. Step-by-step guide to locking SCOUT, earning conviction units, and profiting from builder growth.",
+    title: "How BuilderScout Works — Intelligence and Legacy Base Market",
+    description: "See how BuilderScout presents builder evidence and scores, and how the separate legacy SCOUT conviction market works on Base.",
+    ogTitle: "How BuilderScout Works",
+    ogDescription: "Builder evidence and model limits come first. The existing conviction market is legacy SCOUT on Base.",
   });
 
   return (
@@ -39,20 +39,29 @@ export default function HowItWorksPage() {
           <div className="mb-10 sm:mb-16">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-hiw-badge">How It Works</p>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-hiw-title">
-              The conviction market,<br />
-              <span className="text-foreground/65">step by step</span>
+              Builder intelligence,<br />
+              <span className="text-foreground/65">then participation</span>
             </h1>
             <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-hiw-subtitle">
-              One global pool. Score-based pricing. Zero-sum rebalancing. Here's exactly how it works.
+              Inspect public evidence first. The existing Base conviction market is a separate participation feature, not a measure of builder potential.
             </p>
           </div>
 
+          <section className="mb-16 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.03] p-5 sm:p-6" data-testid="section-hiw-intelligence">
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-300">Builder intelligence</p>
+            <h2 className="mt-2 text-xl font-semibold">Evidence, scores, and forecasts are different things</h2>
+            <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">
+              BuilderScout combines observed public activity and dated snapshots where available. BQI is a weighted score; Talent Radar is a relative trajectory ranking. Active weights are calibrated against cross-sectional proxies, not the future 30-day target. Neither score is a calibrated probability, and missing evidence is not a negative finding.
+            </p>
+            <a href="/developers" className="mt-4 inline-flex items-center gap-1 text-xs text-emerald-300 hover:underline">Read model status, API, MCP, and evaluation details <ArrowRight className="h-3 w-3" /></a>
+          </section>
+
           {/* The Global Pool Concept */}
           <section className="mb-20" data-testid="section-hiw-pool">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">The Core Concept</p>
-            <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em] mb-4">One pool, many builders</h2>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Legacy participation · Base</p>
+            <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em] mb-4">The legacy Base market, step by step</h2>
             <p className="text-muted-foreground max-w-xl mb-8">
-              All locked $SCOUT sits in a single global pool. Each builder has a share of that pool based on their score. When you back a builder, you're betting their share will grow.
+              This section describes the existing Base conviction market and its legacy SCOUT token. It is separate from the new Solana token and its migration process.
             </p>
             <div className="border border-foreground/10 p-6" data-testid="diagram-hiw-pool">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Global Pool Structure</p>
@@ -79,9 +88,9 @@ export default function HowItWorksPage() {
           {/* Step-by-Step */}
           <section className="mb-20" data-testid="section-hiw-steps">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Step by Step</p>
-            <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em] mb-2">From locking to earning</h2>
+            <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em] mb-2">Legacy Base market mechanics</h2>
 
-            <StepCard step="01" title="Discover builders" description="BuilderScout surfaces builders who are shipping real projects. Each builder is scored across multiple dimensions — code output, onchain activity, social engagement, and consistency — with velocity signals that track rate of change, not just raw counts. Three analytics layers work together to identify the most promising builders before the market catches on.">
+            <StepCard step="01" title="Inspect builder evidence" description="Public profiles show available work and activity records, along with dated snapshots when history exists. BQI is a weighted score and Talent Radar is a trajectory ranking; neither is a calibrated probability or a promise about future outcomes.">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 font-mono text-xs mb-4">
                 <div className="border border-foreground/10 p-3 text-center">
                   <BarChart3 className="h-4 w-4 mx-auto mb-1 text-primary" />
@@ -114,21 +123,21 @@ export default function HowItWorksPage() {
                     <Radar className="h-3.5 w-3.5 text-violet-500" />
                     <p className="text-foreground font-medium">Talent Radar</p>
                   </div>
-                  <p className="text-muted-foreground text-[11px] leading-relaxed">AI-powered predictive scoring that measures trajectory momentum, early signals, and cross-platform consistency to surface high-potential builders.</p>
+                  <p className="text-muted-foreground text-[11px] leading-relaxed">A relative ranking based on current strength, trajectory momentum, early signals, and consistency. It is not a calibrated probability model.</p>
                 </div>
                 <div className="border border-foreground/10 p-3">
                   <div className="flex items-center gap-1.5 mb-1.5">
                     <Brain className="h-3.5 w-3.5 text-amber-500" />
                     <p className="text-foreground font-medium">Builder Quality Index</p>
                   </div>
-                  <p className="text-muted-foreground text-[11px] leading-relaxed">Multi-dimensional scoring (0–100) across 5 dimensions: Code Output (30%), Social Reach (25%), Onchain Activity (30%), Verification (5%), and Ecosystem Fit (10%). Classifies builders into shape archetypes and domain tags using 24+ live signals.</p>
+                  <p className="text-muted-foreground text-[11px] leading-relaxed">Weighted multi-signal scoring across code, ecosystem, social, onchain activity, and verification. Calibration uses proxy correlations, not future 30-day outcomes.</p>
                 </div>
                 <div className="border border-foreground/10 p-3">
                   <div className="flex items-center gap-1.5 mb-1.5">
                     <Camera className="h-3.5 w-3.5 text-blue-500" />
                     <p className="text-foreground font-medium">Snapshot Trajectories</p>
                   </div>
-                  <p className="text-muted-foreground text-[11px] leading-relaxed">Daily data capture builds time-series profiles. Trend detection shows which builders are accelerating, plateauing, or declining across all metrics.</p>
+                  <p className="text-muted-foreground text-[11px] leading-relaxed">Dated snapshots can show how recorded metrics change. A trend is shown only when enough history is available; missing history is not treated as low potential.</p>
                 </div>
               </div>
 
@@ -397,8 +406,10 @@ export default function HowItWorksPage() {
             <p className="text-sm text-muted-foreground mb-6">Connect your wallet, explore builders, and lock $SCOUT on the ones you believe in.</p>
             <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
               <a href="/market" className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-hiw-cta-market">
-                Enter Market <ArrowRight className="h-3.5 w-3.5" />
+                Open legacy Base market <ArrowRight className="h-3.5 w-3.5" />
               </a>
+              <span className="text-foreground/20">|</span>
+              <a href="/migration" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-hiw-cta-migration">SCOUT migration</a>
               <span className="text-foreground/20">|</span>
               <a href="/faq" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-hiw-cta-faq">Read FAQ</a>
               <span className="text-foreground/20">|</span>

@@ -1,105 +1,68 @@
 # BuilderScout
 
-> Builders conviction market DeFi primitive on Base. Lock $SCOUT on builders — early backers of improving builders profit.
+> Intelligence for discovering builder potential. Look beyond follower counts: explore the work, progress, and public signals behind emerging builders.
 
-BuilderScout is a conviction market on Base (ERC-20) where anyone can express conviction in onchain builders by locking $SCOUT. All locked SCOUT sits in a single global pool. Conviction units are priced by each builder's score ratio (normalizedScore / 100). When scores change, the pool redistributes zero-sum — improving builders gain pool share, declining builders lose it. Early, correct conviction is rewarded. Built by Zeno × Talent Protocol.
+BuilderScout presents public builder evidence, weighted scores, rankings, and AI-assisted explanations as distinct things. BQI is a weighted multi-signal score with proxy-calibrated weights; it is not trained on the prospective 30-day outcome target. Talent Radar is a relative ranking, not a calibrated success probability. A regularized temporal model is research-only. Check the live Developers page for current data readiness and model evaluation.
 
-## How It Works
+Public profiles and intelligence can be explored without a wallet. Talent Protocol is optional for signup and login. BuilderScout’s public Corpus API and stateless read-only MCP are live.
 
-1. **Discover builders**: AI-powered scouting surfaces builders across GitHub, X, and onchain activity. Builders are scored via Builder Quality Index (archetypes: Full Stack, Code-First, Social Builder, Onchain Native, Emerging), Talent Radar predictions, and Talent Protocol reputation.
-2. **Lock $SCOUT**: Choose a builder and lock $SCOUT. A 1% builder fee goes directly to the builder. The remaining 99% enters the global pool. You receive conviction units: `units = amountToPool / scoreRatio`.
-3. **Scores change, value shifts**: Builder scores update periodically. The global pool auto-redistributes based on new score ratios. Zero-sum — improving builders gain at the expense of declining builders.
-4. **Unlock and collect**: Sell conviction units at the current share price. 1% of the returned SCOUT is permanently burned (deflationary). No emissions, no inflation.
+## SCOUT token identities and migration
 
-## Scoring & Composite
+- **New SCOUT · Solana mint:** `2WrhezpS8GYymUgpoRibvGzHURkXEE8PbGnfqjwghray`
+- **Legacy SCOUT · Base token:** `0x8fe435d4f6900bbbe6b48431b91833f69beacba3`
+- **Legacy exchange deposit wallet · Base:** `0xdd8be3601c690e3547aed59d3b67223925f049c6`
+- **Project-stated snapshot:** November 9, 2026 at 09:00 UTC. The stated eligibility includes qualifying locked market positions; those holders do not need to withdraw or send positions separately.
+- **Project-stated exchange:** Eligible legacy SCOUT is surrendered to register a pending claim. The intended ratio is 1:1 by token quantity, not guaranteed market value.
+- **Project-stated release plan:** Up to 12 weeks of non-linear releases after graduation and required bridging. The starting event and detailed schedule are not published. FCFS processing does not reduce stated entitlement.
+- **Status limits:** Snapshot completion, graduation, Base/Celo bridging, and replacement-token distributions are not confirmed here unless live status is independently verified. Campaign credits are separate and not automatically eligible. There is no personal claim checker on the site.
 
-- **Composite score**: 55% conviction unit share + 45% Builder Intelligence Score
-- **Builder Intelligence Score**: Blends BQI, Talent Radar, Talent Protocol score, and snapshot growth
-- **Lock Activity Boost**: Up to +10 points (proportional to builder's % of global pool)
-- **Holdings Boost**: Up to +5 points (logarithmic; `holdingsRef = max(1000, totalScoutLocked)`)
-- **Score Ratio**: `max(0.01, normalizedScore / 100)`
+The project states that legacy deposits are open to the listed Base wallet. Confirm current instructions through an official project channel before sending; a deposit is not an instant swap and may be irreversible. The website does not submit deposits or swaps.
 
-## Fee Structure
+A public Raydium pair for the Solana mint was observed on November 9, 2026 at 22:33 UTC: [view market reference](https://dexscreener.com/solana/fp3uw5qingbak27wytibw54j23wjpyz29f62bavkcnvq). This observation does not confirm migration claims or distributions.
 
-- **Lock fee**: 1% builder fee on lock (paid to the builder as income)
-- **Unlock fee**: 1% permanent burn on unlock (deflationary)
-- No emissions, no new tokens minted
+SCOUT is BuilderScout’s project token. ZENO is a separate token in the wider Zeno Vision ecosystem. The public API and read-only MCP are live; integrations with Offdiagonal, Surprise Intelligence, or the Zeno agent team are not implied by this document.
 
-## Key Formulas
-
-- `scoreRatio = max(0.01, normalizedScore / 100)`
-- `units = amountToPool / scoreRatio`
-- `totalCV = sum(units_i × scoreRatio_i)`
-- `builderShare_i = (units_i × scoreRatio_i / totalCV) × pool`
-- `sharePrice_i = builderShare_i / totalShares_i`
-- `grossReturn = units × sharePrice`
-- `netReturn = grossReturn × 0.99` (1% burned)
-
-## Platform Features
-
-- **Conviction Market**: Global pool, score-based pricing, zero-sum rebalancing, lock/unlock with fee flows
-- **Builder Discovery**: AI scouting from X posts, Talent Protocol verification, Builder Quality Index archetypes
-- **Talent Radar**: Predictive model (30/30/25/15 weights) identifying high-potential builders before the market
-- **Builder Portal**: SIWE wallet auth, profile management, earnings tracking, AI advisor, activity analytics
-- **Leaderboard**: Sortable builder ranking by score, price, 24h change, locked SCOUT, market cap, volume, backers
-- **Snapshot Infrastructure**: Daily longitudinal data for trajectory analysis and growth trends
-- **SCOUT Backing Campaign**: 100K non-withdrawable SCOUT per user (with Talent Protocol profile) for conviction market participation
-- **Bankr Agent**: Natural language chat for wallet monitoring and token operations
-- **Community Feed**: Posts, comments, likes, notifications
-
-## $SCOUT Token
-
-- Address: `0x8fe435d4F6900BbBe6b48431B91833f69BeaCba3`
-- Chain: Base (ERC-20)
-- Launch: Community-driven fair launch via Bankr with locked liquidity
-- No private rounds, no pre-sales, no team allocations
-
-## Links
+## Public pages
 
 - Website: https://builderscout.ai
-- Whitepaper: https://builderscout.ai/whitepaper
-- Market: https://builderscout.ai/market
+- Builder intelligence: https://builderscout.ai/intelligence
+- API, MCP, data, and models: https://builderscout.ai/developers
+- SCOUT migration status and instructions: https://builderscout.ai/migration
 - FAQ: https://builderscout.ai/faq
-- How It Works: https://builderscout.ai/how-it-works
-- X (Twitter): https://x.com/BuilderScout
-- Bankr Agent: https://bankr.bot/agents/builderscout
+- Legacy Base market: https://builderscout.ai/market
+- Legacy Base SCOUT analytics: https://builderscout.ai/scout
+- Legacy Base whitepaper: https://builderscout.ai/whitepaper
+- X: https://x.com/BuilderScout
 
-## Read-Only API Endpoints (safe for LLMs to fetch)
+## Read-only API endpoints
 
-These endpoints return public, read-only JSON. No authentication required.
+These endpoints expose public data without authentication. Their records can be incomplete; absence of data is not a negative assessment.
 
-- `GET https://builderscout.ai/api/builders` — list of public builder profiles. Returns: id, displayName, name, bio, imageUrl, mainWallet, humanCheckmark, walletVerified, builderCode, mainRole, rankPosition, score, twitterHandle, githubHandle, tags, discoveredAt, updatedAt. Supports `?hasTwitter=true`, `?hasGithub=true`, `?ranked=true`, `?minScore=N`, `?limit=N` (max 500), `?offset=N`, `?search=q`.
-- `GET https://builderscout.ai/api/market/overview` — global conviction-pool overview (total locked SCOUT, total builders, total backers, top gainers/losers).
-- `GET https://builderscout.ai/api/market/leaderboard` — sortable builder leaderboard ranked by score, locked SCOUT, market cap, volume, and 24h change.
-- `GET https://builderscout.ai/api/market/builder/:id` — public builder market stats (locked SCOUT, conviction units, normalized score, price).
-- `GET https://builderscout.ai/api/market/discover` — list of public builders with scores and archetypes.
-- `GET https://builderscout.ai/api/market/history/:builderId` — historical normalized-score series for a builder.
-- `GET https://builderscout.ai/api/market/ecosystem-snapshots` — periodic snapshots of the conviction-market ecosystem.
-- `GET https://builderscout.ai/api/talent-radar` — Talent Radar predictive scores across all tracked builders.
-- `GET https://builderscout.ai/api/talent-radar/:builderId` — Talent Radar assessment for one builder, including AI explanation.
-- `GET https://builderscout.ai/api/scout-token` — $SCOUT token price, volume, liquidity (DexScreener-derived).
-- `GET https://builderscout.ai/api/scout-token/summary` — concise $SCOUT summary card.
-- `GET https://builderscout.ai/api/public/analytics-intelligence` — public analytics intelligence panel.
-- `GET https://builderscout.ai/sitemap.xml` — full sitemap including one entry per active builder.
+- `GET https://builderscout.ai/api/builders` — public builder profiles and available scores. Supports pagination and search.
+- `GET https://builderscout.ai/api/public/intelligence-scatter` — precomputed BQI and Talent Radar values for the current intelligence view; scores are not probabilities.
+- `GET https://builderscout.ai/api/public/builders/:id/profile` — public profile snapshots and recent activity where available.
+- `GET https://builderscout.ai/api/talent-radar` — relative Talent Radar rankings; not a probability forecast.
+- `GET https://builderscout.ai/api/market/overview` — legacy Base conviction-market overview.
+- `GET https://builderscout.ai/api/market/leaderboard` — legacy Base builder-market metrics. Market activity is not builder potential.
+- `GET https://builderscout.ai/api/market/builder/:id` — legacy Base market stats.
+- `GET https://builderscout.ai/api/market/history/:builderId` — legacy Base market history.
+- `GET https://builderscout.ai/api/scout-token` — token-market data for legacy Base SCOUT.
+- `GET https://builderscout.ai/sitemap.xml` — public site and builder-page sitemap.
 
 ## Zeno Divergent Corpus API v1
 
-BuilderScout exposes a public, read-only Corpus API and MCP endpoint for agent and developer use. The v1 corpus contains stable builder entities and append-only snapshot observations. `forecast.bqi_score` is a P30D point forecast targeting the first later `obs.builder_score` observation at or beyond the horizon. Its current scoring weights are calibrated against cross-sectional proxy correlations, not trained on that future target. The API reports `readiness: not_ready`; snapshot capture time is a proxy rather than a verified provider publication clock. New snapshots record model and calibration lineage; older records remain explicitly unknown. Forecasts are not probability distributions. The manifest endpoint describes a live query, not an immutable or training-eligible bundle. Private credentials, wallet addresses, account IDs, and raw provider payloads are excluded.
+The public, read-only corpus contains stable builder entities and append-only snapshot observations. The live corpus reports `readiness: not_ready`; snapshot time may not equal the provider’s publication time. BQI point forecasts and matched outcomes are kept distinct from probabilities. Calibration lineage may be unknown for older records. A live manifest is not an immutable, training-eligible bundle.
 
-- `GET https://builderscout.ai/api/corpus/v1/meta` — Corpus API v1 metadata, channels, units, availability modes, licenses, and readiness.
-- `GET https://builderscout.ai/api/corpus/v1/capabilities` — machine-readable access, pagination, observation, forecast-horizon, cadence, and readiness capabilities.
-- `GET https://builderscout.ai/api/corpus/v1/entities?cursor=<opaque>&limit=<1-1000>` — complete stable builder inventory with cursor pagination.
-- `GET https://builderscout.ai/api/corpus/v1/observations?entity=builder:<id>&since=<ISO-8601>&cursor=<opaque>&limit=<1-1000>` — timestamp-ordered observations with append-only revisions and model-output availability timestamps.
-- `GET https://builderscout.ai/api/corpus/v1/models` — BQI and Talent Radar registry, calibration lineage, methods, limitations, and research candidates.
-- `GET https://builderscout.ai/api/corpus/v1/forecasts?entity=builder:<id>&since=<ISO-8601>&cursor=<opaque>&limit=<1-1000>` — versioned BQI forecast records, horizon, availability basis, and matched outcome references.
-- `GET https://builderscout.ai/api/corpus/v1/outcomes?entity=builder:<id>&since=<ISO-8601>&cursor=<opaque>&limit=<1-1000>` — observed builder-score outcomes with revisions and source references.
-- `GET https://builderscout.ai/api/corpus/v1/evaluation` — chronological holdout metrics for BQI, score persistence, and a research-only regularized temporal candidate. Not a prospective promotion claim.
-- `GET https://builderscout.ai/api/corpus/v1/manifest` — live corpus counts, data boundaries, lineage coverage, and explicit frozen-bundle status.
-- `POST https://builderscout.ai/mcp` — stateless read-only Model Context Protocol endpoint; tools: `list_models`, `list_forecasts`, `list_outcomes`, `get_temporal_evaluation`, `get_live_manifest`.
-- `GET https://builderscout.ai/developers` — human-readable API, MCP, model behaviour, and data-limitations guide.
+- `GET https://builderscout.ai/api/corpus/v1/meta` — channels, units, availability, licenses, and readiness.
+- `GET https://builderscout.ai/api/corpus/v1/capabilities` — pagination, observation, horizon, cadence, and readiness capabilities.
+- `GET https://builderscout.ai/api/corpus/v1/entities?cursor=<opaque>&limit=<1-1000>` — stable builder inventory.
+- `GET https://builderscout.ai/api/corpus/v1/observations?entity=builder:<id>&since=<ISO-8601>&cursor=<opaque>&limit=<1-1000>` — timestamp-ordered observations and revisions.
+- `GET https://builderscout.ai/api/corpus/v1/models` — model registry, calibration lineage, methods, limitations, and research candidates.
+- `GET https://builderscout.ai/api/corpus/v1/forecasts?entity=builder:<id>&since=<ISO-8601>&cursor=<opaque>&limit=<1-1000>` — versioned BQI point forecasts and matched outcome references.
+- `GET https://builderscout.ai/api/corpus/v1/outcomes?entity=builder:<id>&since=<ISO-8601>&cursor=<opaque>&limit=<1-1000>` — observed builder-score outcomes and source references.
+- `GET https://builderscout.ai/api/corpus/v1/evaluation` — chronological holdout metrics, including a research-only temporal candidate; not a prospective promotion claim.
+- `GET https://builderscout.ai/api/corpus/v1/manifest` — live counts, lineage coverage, data boundaries, and frozen-bundle status.
+- `POST https://builderscout.ai/mcp` — stateless, read-only MCP tools: `list_models`, `list_forecasts`, `list_outcomes`, `get_temporal_evaluation`, `get_live_manifest`.
+- `GET https://builderscout.ai/developers` — human-readable API, MCP, model behavior, and data-limitations guide.
 
-Other endpoints (including most write endpoints) require an authenticated session and are not intended for unattended LLM access. Please limit fetches to the read-only endpoints listed above.
-
-## Contact
-
-For partnerships, integrations, or builder inquiries, reach out via X @BuilderScout.
+Credentials, private account data, and raw provider payloads are not part of the public corpus. Other endpoints may require authentication and are not intended for unattended access.

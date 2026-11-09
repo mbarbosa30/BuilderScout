@@ -289,9 +289,9 @@ export default function BuilderProfilePage() {
   const builderScore = data?.builder?.score;
   usePageMeta({
     title: `${builderName} — BuilderScout Builder Profile`,
-    description: `${builderName} is a ${builderRole} on BuilderScout${builderScore != null ? ` with a score of ${builderScore}` : ""}. View their conviction market stats, lock $SCOUT, and track their trajectory on Base.`,
+    description: `Explore ${builderName}'s public BuilderScout profile, recorded activity, and available scores. Rankings are not outcome probabilities; legacy Base market data is separate.`,
     ogTitle: `${builderName} — Builder Profile on BuilderScout`,
-    ogDescription: `Back ${builderName} on the BuilderScout conviction market. Lock $SCOUT, track score trajectory, and profit from builder growth on Base.`,
+    ogDescription: `Explore ${builderName}'s public work and recorded trajectory on BuilderScout. Scores are signals to inspect, not outcome probabilities.`,
   });
 
   const { data: scoreHistory } = useQuery<MarketScoreHistoryEntry[]>({
@@ -467,6 +467,11 @@ export default function BuilderProfilePage() {
           Back
         </button>
 
+        <div className="mb-4 rounded-lg border border-amber-300/15 bg-amber-300/[0.03] px-3 py-2 text-xs leading-5 text-muted-foreground">
+          Builder evidence and scores are separate from legacy Base market activity. SCOUT locks, prices, and market rankings below are not measures of builder potential.
+          {" "}<a href="/migration" className="text-amber-200 hover:underline">View SCOUT migration details</a>
+        </div>
+
         <div className={`${CHART_BG} p-4 sm:p-6 mb-4 sm:mb-6`} data-testid="section-builder-header">
           <div className="flex items-start gap-3 sm:gap-5">
             {builder.imageUrl ? (
@@ -560,9 +565,9 @@ export default function BuilderProfilePage() {
               {radar ? (
                 <div data-testid="text-predictive-header">
                   <p className="font-mono text-3xl font-bold text-emerald-500">{radar.radarScore.toFixed(0)}</p>
-                  <p className="font-mono text-[10px] text-muted-foreground/65 uppercase">Success Likelihood</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/65 uppercase">Talent Radar · ranking</p>
                   {radar.highPotential && (
-                    <span className="font-mono text-[10px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500 mt-1 inline-block">High Potential</span>
+                    <span className="font-mono text-[10px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500 mt-1 inline-block">High Radar band</span>
                   )}
                 </div>
               ) : builder.rankPosition != null ? (
@@ -596,12 +601,12 @@ export default function BuilderProfilePage() {
           </div>
           <div className={`${CHART_BG} p-3`}>
             <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground/70 mb-1 flex items-center gap-1.5">
-              BQI <InfoTip text="Builder Quality Index — composite score across code, social, onchain, verification, and ecosystem. Percentile-ranked against 351+ builders." />
+              BQI · weighted score <InfoTip text="Builder Quality Index — weighted multi-signal score across code, social, onchain, verification, and ecosystem. It is not a percentile or a probability of future success." />
             </p>
             <p className="font-mono text-xl font-semibold" data-testid="text-score-bqi">{latestSnapshot?.bqiScore ?? "—"}</p>
             {latestSnapshot?.bqiScore != null && (
               <p className="font-mono text-[10px] mt-0.5" style={{ color: archetypeColor }}>
-                {latestSnapshot.bqiScore >= 70 ? "top 10%" : latestSnapshot.bqiScore >= 50 ? "top 30%" : latestSnapshot.bqiScore >= 30 ? "top 60%" : "emerging"} · {latestSnapshot.archetype ?? archetype}
+                {latestSnapshot.archetype ?? archetype}
               </p>
             )}
           </div>
@@ -687,11 +692,11 @@ export default function BuilderProfilePage() {
             <div data-testid="section-market-performance" className="flex flex-col">
               <div className="flex items-center gap-2 mb-3">
                 <Activity className="h-4 w-4 text-primary" />
-                <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Market Performance</h3>
+                <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Legacy Base Market Performance</h3>
               </div>
               <div className={`${CHART_BG} p-4 flex-1`}>
                 <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-3">
-                  Conviction Unit Price · Pool Allocation · Market Score
+                  Legacy SCOUT unit price · pool allocation · market score
                 </p>
                 <div className="h-[200px] sm:h-[280px]">
                 <ResponsiveContainer width="100%" height="100%">
@@ -727,11 +732,11 @@ export default function BuilderProfilePage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-mono text-2xl font-bold" data-testid="text-radar-score-large">{radar.radarScore.toFixed(0)}</p>
-                    <p className="font-mono text-[10px] text-muted-foreground/65 uppercase">Predictive Score</p>
+                    <p className="font-mono text-[10px] text-muted-foreground/65 uppercase">Talent Radar · ranking</p>
                   </div>
                   {radar.highPotential && (
                     <span className="font-mono text-[10px] px-2 py-1 bg-amber-500/10 border border-amber-500/20 text-amber-500 uppercase">
-                      High Potential
+                      High Radar band
                     </span>
                   )}
                 </div>
@@ -796,7 +801,7 @@ export default function BuilderProfilePage() {
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2 min-w-0">
                 <Lock className="h-4 w-4 text-primary shrink-0" />
-                <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Conviction Market</h3>
+                <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Legacy Base Conviction Market</h3>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button

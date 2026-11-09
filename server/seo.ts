@@ -60,7 +60,7 @@ function injectBuilderMeta(template: string, builder: Builder): string {
     ? bio.length > 280
       ? bio.slice(0, 277).trimEnd() + "…"
       : bio
-    : `Back ${name} on the BuilderScout conviction market on Base. Lock $SCOUT, track score trajectory, and profit from builder growth.`;
+    : `Explore ${name}'s public profile, recorded work, and available trajectory evidence on BuilderScout. Scores are signals to inspect, not outcome probabilities.`;
   const image = builder.imageUrl || `${SITE_ORIGIN}/opengraph.png`;
   // Canonical share URL for builder profiles is the plural form, matching
   // the sitemap. /builder/:id is kept as the SPA-routed alias.
@@ -144,6 +144,9 @@ export function registerSeoRoutes(app: Express): void {
 
       const staticUrls = [
         { loc: `${SITE_ORIGIN}/`, changefreq: "daily", priority: "1.0" },
+        { loc: `${SITE_ORIGIN}/intelligence`, changefreq: "daily", priority: "0.9" },
+        { loc: `${SITE_ORIGIN}/developers`, changefreq: "weekly", priority: "0.9" },
+        { loc: `${SITE_ORIGIN}/migration`, changefreq: "weekly", priority: "0.8" },
         { loc: `${SITE_ORIGIN}/market`, changefreq: "hourly", priority: "0.9" },
         { loc: `${SITE_ORIGIN}/whitepaper`, changefreq: "monthly", priority: "0.8" },
         { loc: `${SITE_ORIGIN}/portal`, changefreq: "weekly", priority: "0.7" },

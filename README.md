@@ -8,13 +8,24 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Synthesis Hackathon](https://img.shields.io/badge/Synthesis-Hackathon-blueviolet)](https://synthesis.devfolio.co/projects/builderscout-a203)
 
-**A DeFi primitive for builder capital allocation on Base.**
+**Intelligence for discovering builder potential.**
 
-Early backers of improving builders profit. Builders earn ongoing income from lock fees. The platform pays for its own AI inference through swap fee revenue.
+BuilderScout helps people look beyond follower counts: inspect the work, progress, and public signals behind emerging builders, and understand what the evidence does—and does not—say. BQI is a weighted score; Talent Radar is a relative ranking. Neither is a calibrated probability of success.
 
-**[builderscout.ai](https://builderscout.ai)** | **[Synthesis Hackathon Submission](https://synthesis.devfolio.co/projects/builderscout-a203)** | **Team Zeno**
+**[Explore BuilderScout](https://builderscout.ai)** | **[API & Models](https://builderscout.ai/developers)** | **[SCOUT Migration](https://builderscout.ai/migration)** | **[Synthesis Hackathon Submission](https://synthesis.devfolio.co/projects/builderscout-a203)**
 
-### Key Stats
+### Current product and token identities
+
+- Public builder profiles and intelligence can be explored without a wallet. Talent Protocol is optional for signup and login.
+- The public Corpus API and read-only MCP are live. The Developers page is the source of truth for current data readiness, model behavior, and evaluation limits.
+- New **SCOUT** is on Solana: `2WrhezpS8GYymUgpoRibvGzHURkXEE8PbGnfqjwghray`.
+- **Legacy SCOUT** is the existing Base ERC-20: `0x8fe435d4f6900bbbe6b48431b91833f69beacba3`. Existing Base market behavior, balances, and records remain separate from the new Solana token.
+- The project-stated migration exchange is intended to be 1:1 by eligible token quantity, not guaranteed market value. The snapshot and eligibility are project-supplied; graduation, required bridging, and distributions are not confirmed unless the live migration page says otherwise.
+- Campaign credits, market positions, wallet balances, SCOUT, and ZENO are distinct. SCOUT is not interchangeable with ZENO.
+
+The implementation notes below include historical Base-market mechanics and integration details. They describe legacy or earlier project behavior unless a current status is explicitly stated; they are not documentation for the new Solana token.
+
+### Historical project snapshot
 
 | Metric | Value |
 |--------|-------|
@@ -22,37 +33,38 @@ Early backers of improving builders profit. Builders earn ongoing income from lo
 | **API Integrations** | 8 (Bankr, Uniswap, Talent Protocol, xAI Grok, X, GitHub, DexScreener, Alchemy) |
 | **Builder Tasks** | 140+ human-agent collaboration tasks |
 | **On-chain Proofs** | ERC-8004 identity + self-custody transfer on Base Mainnet |
-| **Campaign** | 100K SCOUT per user, 10-month linear vesting |
+| **Campaign** | Legacy campaign credits; separate from migration eligibility |
 
 ---
 
 ## Quick Judge Path (2 minutes)
 
-1. **Live app:** [builderscout.ai](https://builderscout.ai) — landing page, market, leaderboard
-2. **Bankr integration proof:** `server/services/bankr.ts` (Partner API), `server/services/bankr-signals.ts` (Signal publishing)
-3. **Uniswap integration proof:** `server/services/uniswap-swap.ts` (Trading API + ERC-8021 attribution)
-4. **On-chain identity:** [ERC-8004 tx](https://basescan.org/tx/0x6d2cbdf79179e36abc553c1eaf17ddfd56cef3f4d70739a301d78a66c972fe8a)
-5. **Self-funding economics:** `server/services/inference-tracker.ts` — every AI call tracked with USD cost vs. fee revenue
+1. **Live app:** [builderscout.ai](https://builderscout.ai) — builder intelligence, public profiles, and legacy market
+2. **Data and models:** [Developers](https://builderscout.ai/developers) — corpus API, read-only MCP, model registry, evaluation and limitations
+3. **SCOUT identities:** [Migration page](https://builderscout.ai/migration) — new Solana token, legacy Base token, and status of transition milestones
+4. **Legacy integrations:** `server/services/bankr.ts`, `server/services/uniswap-swap.ts`, and `server/services/inference-tracker.ts` document previous Base-market and integration work; they do not establish a live self-funding claim.
 
 ---
 
-## How It Works
+## How BuilderScout Works
 
-BuilderScout creates a **conviction market** where community members lock SCOUT tokens on builders they believe in. The system uses score-ratio-based pricing — when a builder improves, early backers profit; when a builder declines, late backers lose. This zero-sum mechanism aligns incentives between builders and their supporters.
+BuilderScout collects and serves available public evidence about builders, including dated observations where source history exists. BQI is weighted multi-signal scoring; Talent Radar is a relative ranking. Model-generated explanations are separate from the underlying observations. The current active scores are not future-outcome probabilities; see [API & Models](https://builderscout.ai/developers) for model lineage, evaluation, data readiness, and research-only candidates.
 
 ```
-AI Scouting (xAI Grok)
-        |
-        v
-Builder Discovery ──> Token Launch (Bankr Partner API)
-        |                       |
-        v                       v
-Conviction Market        Swap Fees (Uniswap Trading API)
-   (lock/unlock)                |
-        |                       v
-        v               Revenue splits back to platform
-  1% fee to builder     ──> covers AI inference costs
-  1% burn (deflationary)     = self-funding flywheel
+Public source observations + timestamps
+                 |
+                 v
+       Builder profile evidence
+          /             \
+         v               v
+  BQI weighted score   Talent Radar ranking
+        (not a probability; not market activity)
+                 |
+                 v
+   Public Corpus API + read-only MCP
+
+Separate legacy participation: Base market + legacy SCOUT token
+New SCOUT: Solana token; migration status tracked separately
 ```
 
 ---

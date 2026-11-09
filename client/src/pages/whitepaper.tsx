@@ -14,7 +14,7 @@ const SECTIONS = [
   { id: "tokenomics", label: "Tokenomics & Fees" },
   { id: "flywheel", label: "Economic Flywheel" },
   { id: "builder-alignment", label: "Builder & Backer Alignment" },
-  { id: "analytics", label: "Predictive Analytics" },
+  { id: "analytics", label: "Scoring Methodology · Legacy" },
   { id: "index", label: "$SCOUT as Index" },
   { id: "builder-codes", label: "Builder Codes" },
   { id: "governance", label: "Governance & Future" },
@@ -67,10 +67,10 @@ function SectionAnchor({ id, icon, title, children }: { id: string; icon: React.
 
 export default function WhitepaperPage() {
   usePageMeta({
-    title: "$SCOUT Whitepaper — BuilderScout Conviction Market",
-    description: "$SCOUT is a builders conviction market index token on Base. Lock SCOUT on builders to fund their work — unlock burns reduce supply. A DeFi primitive by BuilderScout.",
-    ogTitle: "$SCOUT Whitepaper — Builders Conviction Market",
-    ogDescription: "The complete economics of $SCOUT: conviction locking, builder fee flows, deflationary burn mechanics, and predictive analytics. A DeFi primitive on Base.",
+    title: "Legacy SCOUT Whitepaper — Base Conviction Market",
+    description: "Historical documentation for legacy SCOUT on Base and the existing BuilderScout conviction-market mechanics. New Solana SCOUT is separate.",
+    ogTitle: "Legacy SCOUT Whitepaper — Base",
+    ogDescription: "This whitepaper describes existing legacy SCOUT market mechanics on Base, not the new Solana token.",
   });
 
   return (
@@ -87,12 +87,16 @@ export default function WhitepaperPage() {
           <div className="mb-10 sm:mb-16">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-wp-badge">Whitepaper v1.1</p>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-wp-title">
-              $SCOUT<br />
-              <span className="text-foreground/65">Builders Conviction Market</span>
+              Legacy $SCOUT<br />
+              <span className="text-foreground/65">Base Conviction Market</span>
             </h1>
             <p className="text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-wp-subtitle">
-              A community-driven fair launch DeFi primitive where demand funds builders and supply burns benefit everyone. One token, collective builder success.
+              This document covers the existing Base token and market mechanics only. The new SCOUT token is on Solana and has a separate migration path.
             </p>
+            <div className="mt-5 rounded-lg border border-amber-300/20 bg-amber-300/[0.03] p-4 text-xs leading-5 text-muted-foreground" data-testid="notice-legacy-whitepaper">
+              Legacy Base balances, deposits, withdrawals, and market actions remain separate from new Solana SCOUT. No bridge or replacement distribution is represented as complete here.
+              {" "}<a href="/migration" className="font-medium text-amber-200 hover:underline">Read migration details</a>.
+            </div>
           </div>
 
           <div className="flex flex-col lg:flex-row gap-8 lg:gap-16">
@@ -589,19 +593,22 @@ export default function WhitepaperPage() {
                 </p>
               </SectionAnchor>
 
-              <SectionAnchor id="analytics" icon={<BarChart3 className="h-4 w-4" />} title="Predictive Analytics Layer">
+              <SectionAnchor id="analytics" icon={<BarChart3 className="h-4 w-4" />} title="Historical Scoring Methodology · Legacy Base">
                 <p className="text-foreground font-medium">
-                  Data-driven intelligence that helps backers make informed conviction decisions.
+                  Archived model descriptions for the legacy Base market; not a specification of the current active models.
                 </p>
                 <p>
-                  BuilderScout doesn't just provide a market — it provides the intelligence layer to navigate it. The platform combines multiple data sources into predictive models that surface high-potential builders before the market recognizes them. Three interconnected systems work together: Talent Radar for forward-looking predictions, the Builder Quality Index for classification, and Snapshot Trajectories for longitudinal trend detection.
+                  Earlier versions described Talent Radar, BQI, and snapshot trajectories as one predictive scoring stack. Today, BQI is a weighted score calibrated against cross-sectional proxy correlations; Talent Radar is a relative ranking, not a calibrated probability. Future-outcome models remain research-only until independently evaluated. See the <a href="/developers" className="text-primary hover:underline">live API &amp; Models page</a> for current methods, versions, and evaluation.
+                </p>
+                <p className="rounded border border-amber-300/15 bg-amber-300/[0.03] p-3 text-xs text-muted-foreground">
+                  The component weights and formulas below document an earlier market-scoring design. They are historical context, not evidence of current model training, forecast confidence, or the new Solana token’s utility.
                 </p>
 
                 <div className="space-y-6">
                   <div className="border border-foreground/10 p-5" data-testid="card-wp-talent-radar">
                     <h4 className="font-mono text-sm font-medium text-foreground mb-3">Talent Radar</h4>
                     <p className="text-sm text-muted-foreground mb-3">
-                      AI-powered predictive scoring that measures code output, onchain deployments, social growth, and consistency across multiple platforms. Identifies high-potential builders by analyzing trajectory patterns — not just current metrics but rate of change and momentum. Momentum is computed purely from observed growth (no free baseline). The Talent Radar score (0–100) is computed from four weighted components:
+                      Legacy materials described a 0–100 score from strength, trajectory, early-signal, and consistency components. The current Talent Radar output is a ranking assessment, not a success-probability model. These old weights and descriptions are retained only as historical documentation:
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
                       <div className="border border-foreground/5 p-3" data-testid="card-wp-radar-strength">
@@ -625,19 +632,19 @@ export default function WhitepaperPage() {
                       <div className="border border-foreground/5 p-3" data-testid="card-wp-radar-consistency">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-violet-500 mb-1">Consistency Score (15%)</p>
                         <p className="text-xs text-muted-foreground">
-                          Measures whether builders show metric changes across snapshots rather than sporadic jumps. A builder with steady growth across multiple snapshots scores higher than one with long inactive gaps. Default for new builders with fewer than 2 snapshots is 0.25 (low confidence).
+                          Earlier design notes used a default for builders with fewer than two snapshots. That default is not a calibrated confidence estimate.
                         </p>
                       </div>
                     </div>
                     <p className="text-xs text-muted-foreground mt-3">
-                      Confidence level (low/medium/high) is determined by the number of snapshots available and the builder's age in the system. More data points mean higher confidence in the prediction.
+                      Snapshot count and data coverage are not forecast confidence. No probability distribution or confidence interval is published for the current scores.
                     </p>
                   </div>
 
                   <div className="border border-foreground/10 p-5" data-testid="card-wp-bqi">
                     <h4 className="font-mono text-sm font-medium text-foreground mb-3">Builder Quality Index (BQI)</h4>
                     <p className="text-sm text-muted-foreground mb-3">
-                      Multi-dimensional scoring (0–100) across five weighted dimensions, tracking 24+ live signals from 8 data sources. BQI uses statistical normalization against the full builder population — each metric is compared to population percentiles for fair comparison regardless of ecosystem size.
+                      The legacy market design described a 0–100 weighted score across five dimensions. Current active weights and methods are documented in the live model registry; this historical table should not be interpreted as the current production specification.
                     </p>
 
                     <div className="border border-foreground/5 rounded overflow-hidden mb-4" data-testid="table-wp-bqi-dimensions">
@@ -749,7 +756,7 @@ export default function WhitepaperPage() {
                   <div className="border border-foreground/10 p-5" data-testid="card-wp-snapshots">
                     <h4 className="font-mono text-sm font-medium text-foreground mb-3">Snapshot Trajectories</h4>
                     <p className="text-sm text-muted-foreground mb-3">
-                      Longitudinal data collection captures builder metrics at regular intervals (every 24 hours), building a time-series profile for every builder. This powers trend detection that static scoring cannot provide:
+                      Dated snapshots can support time-series analysis where coverage exists. Collection times and source availability vary; missing history is not a low-potential finding:
                     </p>
                     <div className="space-y-2 mt-3 font-mono text-xs">
                       <div className="flex items-start gap-2 text-muted-foreground">
@@ -766,11 +773,11 @@ export default function WhitepaperPage() {
                       </div>
                       <div className="flex items-start gap-2 text-muted-foreground">
                         <span className="text-foreground/30 shrink-0">&mdash;</span>
-                        <p><span className="text-foreground/80 font-medium">Confidence calibration</span> — More snapshots increase prediction confidence. A builder with 2 snapshots gets "low" confidence; 5+ snapshots earn "high" confidence. This prevents premature conviction based on limited data.</p>
+                        <p><span className="text-foreground/80 font-medium">History coverage</span> — Additional snapshots add historical observations, but snapshot count alone does not establish calibrated prediction confidence.</p>
                       </div>
                     </div>
                     <p className="text-xs text-muted-foreground mt-3">
-                      Together, these three systems feed the Builder Intelligence Score (BIS) — a weighted composite (15% Talent Protocol score, 25% BQI, 15% snapshot BQI, 30% Talent Radar, 15% growth factor) that forms the intelligence component of the market's composite scoring formula.
+                      Earlier market versions described a composite Builder Intelligence Score (BIS). That historical composite and market-feedback loop are separate from current BQI/Talent Radar outputs; current status is listed on the Developers page.
                     </p>
                   </div>
                 </div>

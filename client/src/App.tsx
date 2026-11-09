@@ -12,7 +12,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useSiweSignIn } from "@/hooks/use-siwe-sign-in";
 import { useAppKit } from "@reown/appkit/react";
 import NotFound from "@/pages/not-found";
-import Landing from "@/pages/landing";
+import Landing from "@/pages/landing-home";
 
 const Dashboard = React.lazy(() => import("@/pages/dashboard"));
 const ScoutPage = React.lazy(() => import("@/pages/scout"));
@@ -28,6 +28,7 @@ const OnboardingPage = React.lazy(() => import("@/pages/onboarding"));
 const SynthesisPage = React.lazy(() => import("@/pages/synthesis"));
 const IntelligencePage = React.lazy(() => import("@/pages/intelligence"));
 const DevelopersPage = React.lazy(() => import("@/pages/developers"));
+const MigrationPage = React.lazy(() => import("@/pages/migration"));
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -324,9 +325,16 @@ function Router() {
     </Suspense>
   );
 
+  const LazyMigration = () => (
+    <Suspense fallback={<LazyFallback />}>
+      <MigrationPage />
+    </Suspense>
+  );
+
   if (isLoading) {
     return (
       <Switch>
+        <Route path="/migration" component={LazyMigration} />
         <Route path="/developers" component={LazyDevelopers} />
         <Route path="/scout" component={LazyScout} />
         <Route path="/synthesis" component={LazySynthesis} />
@@ -353,6 +361,7 @@ function Router() {
   if (isAuthenticated && user?.role === 'admin') {
     return (
       <Switch>
+        <Route path="/migration" component={LazyMigration} />
         <Route path="/developers" component={LazyDevelopers} />
         <Route path="/scout" component={LazyScout} />
         <Route path="/synthesis" component={LazySynthesis} />
@@ -373,6 +382,7 @@ function Router() {
   if (isAuthenticated && user?.role === 'builder') {
     return (
       <Switch>
+        <Route path="/migration" component={LazyMigration} />
         <Route path="/developers" component={LazyDevelopers} />
         <Route path="/scout" component={LazyScout} />
         <Route path="/synthesis" component={LazySynthesis} />
@@ -402,6 +412,7 @@ function Router() {
 
   return (
     <Switch>
+      <Route path="/migration" component={LazyMigration} />
       <Route path="/developers" component={LazyDevelopers} />
       <Route path="/scout" component={LazyScout} />
       <Route path="/synthesis" component={LazySynthesis} />
