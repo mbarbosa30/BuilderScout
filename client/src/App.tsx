@@ -12,7 +12,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useSiweSignIn } from "@/hooks/use-siwe-sign-in";
 import { useAppKit } from "@reown/appkit/react";
 import NotFound from "@/pages/not-found";
-import Landing from "@/pages/landing-home";
+import Landing from "@/pages/landing";
 
 const Dashboard = React.lazy(() => import("@/pages/dashboard"));
 const ScoutPage = React.lazy(() => import("@/pages/scout"));

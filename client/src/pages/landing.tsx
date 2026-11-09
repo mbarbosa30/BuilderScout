@@ -276,8 +276,8 @@ export function CampaignStrip() {
 
 export default function Landing() {
   usePageMeta({
-    title: "BuilderScout — Builders Conviction Market on Base | Back Builders, Earn $SCOUT",
-    description: "Lock $SCOUT on builders you believe in. Early backers of improving builders profit from the zero-sum global pool. AI-powered builder discovery, 1% builder fee, 1% deflationary burn. A DeFi primitive on Base by Zeno × Talent Protocol.",
+    title: "BuilderScout — Legacy Base Conviction Market | Back Builders with $SCOUT",
+    description: "Explore builder intelligence and the existing conviction market using legacy SCOUT on Base. Learn about builder fees, unlock burns, and the separate new SCOUT token on Solana.",
   });
 
   const { data: marketOverview } = useQuery<MarketOverview>({
@@ -372,6 +372,13 @@ export default function Landing() {
       <PublicNav />
 
       <main className="pt-14">
+        <div className="border-b border-foreground/10 bg-emerald-500/[0.04]" data-testid="notice-scout-migration">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-muted-foreground">New SCOUT is on Solana. The existing BuilderScout market and campaign features use legacy SCOUT on Base.</span>
+            <a href="/migration" className="font-medium text-emerald-400 hover:underline" data-testid="link-scout-migration">SCOUT migration details →</a>
+          </div>
+        </div>
+
         {/* SCOUT Backing Budget Campaign Strip */}
         <CampaignStrip />
 
@@ -385,7 +392,7 @@ export default function Landing() {
                 <span className="font-medium italic text-foreground/65">with Conviction.</span>
               </h1>
               <p className="text-sm sm:text-lg text-muted-foreground max-w-2xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
-                The first DeFi primitive to back builders with data. Lock $SCOUT on builders you believe in — when they improve, your position grows. Powered by a 4-layer intelligence engine scoring 351+ builders daily across code, onchain, and social signals.
+                A DeFi primitive to back builders with data. Lock legacy $SCOUT on builders you believe in — when their market score improves, your position can grow. BuilderScout combines community conviction with multi-signal research across code, onchain activity, social, and ecosystem signals.
               </p>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-4 mb-10 sm:mb-14">
                 <button onClick={() => scrollTo("auth")} className="px-5 py-2.5 border border-emerald-500/50 text-emerald-400 hover:bg-emerald-500/8 transition-colors font-mono text-sm uppercase tracking-[0.1em] w-full sm:w-auto" data-testid="button-hero-cta">
@@ -563,7 +570,7 @@ export default function Landing() {
               How we score builders
             </h2>
             <p className="text-muted-foreground max-w-xl mb-8" data-testid="text-intelligence-description">
-              Every builder is evaluated across 5 independent dimensions using 24+ live signals updated daily.
+              Every builder is evaluated across five dimensions using available signals from code, onchain activity, social, ecosystem, and verification data. Coverage varies by builder.
             </p>
 
             {/* Live stats strip */}
@@ -576,7 +583,7 @@ export default function Landing() {
               <span className="text-foreground/15 hidden sm:inline self-center">·</span>
               <span className="text-muted-foreground/70">Updated daily</span>
               <span className="text-foreground/15 hidden sm:inline self-center">·</span>
-              <span className="text-muted-foreground/70">Powered by <span className="text-foreground/90">Grok AI</span> + <span className="text-foreground/90">Talent Protocol</span></span>
+              <span className="text-muted-foreground/70">Public builder data + <span className="text-foreground/90">Talent Protocol</span></span>
             </div>
 
             {/* BQI dimension grid */}
@@ -724,7 +731,7 @@ export default function Landing() {
                   <Brain className="h-3.5 w-3.5 text-blue-400" />
                   <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-blue-400">Not launchpad speculation</p>
                 </div>
-                <p className="text-sm text-muted-foreground leading-relaxed">Conviction backed by data — a 5-dimension BQI score, Talent Protocol credentials, and Grok AI scouting that surfaces builders before the crowd.</p>
+                <p className="text-sm text-muted-foreground leading-relaxed">Conviction backed by builder research — multi-signal BQI scoring, optional Talent Protocol credentials, and public evidence that helps scouts find builders to investigate.</p>
               </div>
             </div>
 
@@ -756,22 +763,22 @@ export default function Landing() {
                 {
                   step: "01",
                   title: "Discover",
-                  description: "Grok AI and Talent Protocol scan 351+ builders across GitHub, Base, Farcaster, and X daily. Each builder is classified into an archetype — Code-First, Onchain Native, Social Builder, and more — so you find the right type to back.",
+                  description: "BuilderScout combines public activity and optional Talent Protocol profile data across GitHub, Base, Farcaster, and X. Archetypes such as Code-First, Onchain Native, and Social Builder help you find the right type of builder to research.",
                 },
                 {
                   step: "02",
                   title: "Evaluate",
-                  description: "Every builder gets a Builder Quality Index (BQI) across 5 dimensions: Code Output, Onchain Activity, Social Reach, Verification, and Ecosystem. 24+ live signals. The Intelligence page shows score trajectories, dimension scatter, and hidden-potential rankings.",
+                  description: "BQI summarizes available evidence across code, onchain activity, social, verification, and ecosystem dimensions. The Intelligence page shows score distributions, dimension profiles, trajectory rankings, and market comparisons.",
                 },
                 {
                   step: "03",
                   title: "Lock $SCOUT",
-                  description: "Lock $SCOUT on a builder you believe in. 1% goes directly to the builder as income. Your position is denominated in conviction units priced by the builder's score ratio — locking early at a lower score means more units per SCOUT. Locking also signals the intelligence engine: builders with more SCOUT locked get analyzed first and carry more weight in model training.",
+                  description: "Lock legacy SCOUT on Base to back a builder. A 1% builder fee goes directly to the builder, and your remaining position is denominated in conviction units priced using the builder's market score ratio. Market backing changes market conviction; it does not increase a builder's weight in BQI or Talent Radar.",
                 },
                 {
                   step: "04",
                   title: "Grow Together",
-                  description: "As a builder's BQI improves, their conviction unit price rises and yours are worth more. The pool is zero-sum: improving builders gain share from declining ones. Early backers of rising builders profit the most. The more the community backs a builder, the more data the model collects on them — your conviction actively improves their measurement.",
+                  description: "As market scores and pool shares change, conviction unit prices can rise or fall. The pool redistributes value between builders; a position can lose value as well as gain it. Market activity is shown separately from builder evidence and intelligence scores.",
                 },
                 {
                   step: "05",
