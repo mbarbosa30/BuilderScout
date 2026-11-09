@@ -46,14 +46,20 @@ function makeBuilder(overrides: Partial<Builder> = {}): Builder {
 function zeroPop(): PopulationArrays {
   return {
     ghContribs: [],
+    gh30dContribs: [],
     ghStars: [],
     ghRepos: [],
+    ghForks: [],
     ghCrypto: [],
     gh7dContribs: [],
     ghBaseEco: [],
     ghFollowers: [],
     fcFollowers: [],
     fcCasts: [],
+    twFollowers: [],
+    twLikeVelocity: [],
+    twEngagementRate: [],
+    twTweetsPerWeek: [],
     contracts: [],
     contractTx: [],
     activeContracts: [],
@@ -63,6 +69,7 @@ function zeroPop(): PopulationArrays {
     baseActiveContracts: [],
     walletBalance: [],
     builderRewards: [],
+    ghDomainScore: [],
   };
 }
 
@@ -175,12 +182,12 @@ describe("computeBqi", () => {
     expect(result.dimensions.ecosystem).toBe(0);
   });
 
-  it("adds 0.15 social for having twitter handle", () => {
+  it("does not award social points for a Twitter handle without activity evidence", () => {
     const builder = makeBuilder({ twitterHandle: "test" });
     const pop = zeroPop();
     const result = computeBqi(builder, pop);
-    expect(result.dimensions.social).toBeCloseTo(0.15);
-    expect(result.bqi).toBe(Math.min(Math.round(0.15 * 25), 100));
+    expect(result.dimensions.social).toBe(0);
+    expect(result.bqi).toBe(0);
   });
 
   it("caps bqi at 100", () => {
@@ -230,12 +237,11 @@ describe("computeBqi", () => {
         githubFollowers: 100,
         farcasterFollowers: 5000,
         farcasterCasts: 500,
+        twitterLastTweetAt: new Date(Date.now() - 86400000).toISOString(),
         onchainMainnetContractsDeployed: 50,
         onchainTotalContractTx: 1000,
         onchainActiveContracts: 20,
         onchainMonthlyContractTx: 100,
-        baseMainnetContractsDeployed: 10,
-        baseTotalContractTx: 200,
         baseActiveContracts: 5,
       },
     });
@@ -309,9 +315,9 @@ describe("computeBqi", () => {
 
     const builderA = makeBuilder({
       credentials: {
-        githubTotalContributions: 100,
+        githubTotalContributions: 101,
         githubStars: 100,
-        githubRepositories: 100,
+        githubRepositories: 99,
         githubCryptoRepoCommits: 100,
         github7dContributions: 100,
         githubBaseEcoCommits: 100,
@@ -319,8 +325,6 @@ describe("computeBqi", () => {
         onchainTotalContractTx: 100,
         onchainActiveContracts: 100,
         onchainMonthlyContractTx: 100,
-        baseMainnetContractsDeployed: 100,
-        baseTotalContractTx: 100,
         baseActiveContracts: 100,
       },
     });
@@ -347,8 +351,6 @@ describe("computeBqi", () => {
         onchainTotalContractTx: 100,
         onchainActiveContracts: 100,
         onchainMonthlyContractTx: 100,
-        baseMainnetContractsDeployed: 100,
-        baseTotalContractTx: 100,
         baseActiveContracts: 100,
       },
     });
@@ -372,7 +374,7 @@ describe("computeBqi", () => {
     });
     const pop: PopulationArrays = {
       ...zeroPop(),
-      fcFollowers: [0, 0, 0, 0, 5, 10, 10, 10, 10, 10],
+      fcFollowers: [0, 0, 0, 0, 0, 0, 0, 5, 5, 10],
     };
     const result = computeBqi(builder, pop);
     expect(result.dimensions.social).toBeGreaterThan(0.15);
@@ -395,6 +397,7 @@ describe("computeBqi", () => {
         githubFollowers: 100,
         farcasterFollowers: 100,
         farcasterCasts: 100,
+        twitterLastTweetAt: new Date(Date.now() - 86400000).toISOString(),
         onchainMainnetContractsDeployed: 100,
         onchainTotalContractTx: 100,
         onchainActiveContracts: 100,
@@ -430,6 +433,7 @@ describe("computeBqi", () => {
         githubFollowers: 100,
         farcasterFollowers: 100,
         farcasterCasts: 100,
+        twitterLastTweetAt: new Date(Date.now() - 86400000).toISOString(),
       },
     });
     const low = makeBuilder({ id: 2, credentials: {

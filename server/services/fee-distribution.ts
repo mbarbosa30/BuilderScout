@@ -2,7 +2,7 @@ import { db } from "../db";
 import { feeDistributionRuns, type FeeDistributionRun } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
 import { submitPrompt, getJobStatus, isConfigured as bankrConfigured } from "./bankr";
-import { log } from "../index";
+import { log } from "../logger";
 import { verifyClaim, verifyTransfers, toUnits, getLatestBlockNumber, scanOutgoingTransfers, type ExpectedTransfer } from "./onchain-verify";
 import { recordSuccess, recordFailure, markDisabled, scheduleDriver } from "./system-health";
 

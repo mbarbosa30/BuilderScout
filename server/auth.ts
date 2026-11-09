@@ -22,7 +22,7 @@ import {
 } from "./services/scoring";
 import { computeBqiCalibrated } from "./services/calibrated-scoring";
 import { isLocalProfileId, validNewPassword } from "@shared/account-policy";
-import { registerConnectionRoutes, updateDeclaredProfile } from "./account-connections";
+import { registerConnectionRoutes, updateDeclaredProfile, updateTalentRefreshedProfile } from "./account-connections";
 
 const projectStatusEnum = z.enum(["draft", "launched", "live"]);
 const normalizeOptionalUrl = z.preprocess((v) => {
@@ -1320,7 +1320,7 @@ function registerBuilderRoutes(app: Express) {
           : builder.credentials;
       delete updateFields.credentials;
 
-      const updated = await storage.updateBuilder(builder.id, {
+      const refreshResult = await updateTalentRefreshedProfile(user.id, {
         ...updateFields,
         score,
         twitterHandle,
@@ -1330,6 +1330,10 @@ function registerBuilderRoutes(app: Express) {
         builderCode,
         codeWallet,
       });
+      const updated = refreshResult.builder;
+      if (refreshResult.preservedVerifiedGithub) {
+        warnings.push("Kept your verified GitHub account; the Talent profile lists a different GitHub handle.");
+      }
 
       if (warnings.length > 0) {
         res.json({ ...updated, _warnings: warnings });

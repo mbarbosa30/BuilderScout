@@ -3,7 +3,7 @@ import * as twitter from "./twitter";
 import * as talent from "./talent";
 import * as github from "./github";
 import { storage } from "../storage";
-import { log } from "../index";
+import { log } from "../logger";
 import { trackInference } from "./inference-tracker";
 
 const xai = new OpenAI({

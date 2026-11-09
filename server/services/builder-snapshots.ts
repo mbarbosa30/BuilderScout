@@ -1,7 +1,7 @@
 import { storage } from "../storage";
 import { db, pool } from "../db";
 import { sql } from "drizzle-orm";
-import { log } from "../index";
+import { log } from "../logger";
 import { createHash } from "crypto";
 import type { Builder, BuilderSnapshot, InsertBuilderSnapshot } from "@shared/schema";
 import { isLocalProfileId, githubSignalsAllowed } from "@shared/account-policy";

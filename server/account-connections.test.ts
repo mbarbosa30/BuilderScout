@@ -17,6 +17,7 @@ import { getCredNumZero, computeBqi, buildPopulationArrays } from "./services/sc
 import { githubSignalsAllowed } from "@shared/account-policy";
 import { sourceIdentity } from "./services/source-evidence";
 import * as talent from "./services/talent";
+import * as selfclaw from "./services/selfclaw";
 import bcrypt from "bcryptjs";
 
 describe("optional-platform membership", () => {
@@ -258,5 +259,61 @@ describe("optional-platform membership", () => {
     const population = buildPopulationArrays([poisoned]);
     expect(computeBqi(poisoned, population).bqi).toBe(computeBqi(after, population).bqi);
     analyze.mockRestore();
+  });
+  it("keeps Talent refresh from reattributing stale GitHub evidence or overriding verified GitHub", async () => {
+    const api = client(), user = await member(api, "talent-github-refresh");
+    const wallet = privateKeyToAccount(generatePrivateKey());
+    const walletProof = await signWallet(api, wallet, true);
+    expect((await api("/api/auth/wallet", walletProof.body)).status).toBe(200);
+    const talentId = `${prefix}-refresh-talent`;
+    talentLookup.mockResolvedValue({ id: talentId, mainWallet: wallet.address } as any);
+    expect((await api("/api/builder/connections/talent", {})).status).toBe(200);
+    const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+    await db.update(builders).set({
+      githubHandle: "old-imported-handle",
+      credentials: {
+        githubDomainScore: 71, githubAiTopicScore: 67, twitterFollowers: 12, talentBuilderRewardsUsd: 8,
+        _sourceOwners: { githubDomainScore: { source: "github" }, twitterFollowers: { source: "x" } },
+      },
+      traction: { githubHandle: "old-imported-handle", totalStars: 7000 }, bqiScore: 72,
+    }).where(eq(builders.id, builder.id));
+    const socials = vi.spyOn(talent, "getSocials").mockResolvedValue([{ source: "github", name: "new-talent-handle" }] as any);
+    vi.spyOn(talent, "getScore").mockResolvedValue(null);
+    vi.spyOn(talent, "getBuilderCredentialsWithTwitter").mockResolvedValue({
+      githubDomainScore: 99, githubAiTopicScore: 98, twitterFollowers: 25, talentBuilderRewardsUsd: 11,
+    } as any);
+    vi.spyOn(talent, "checkHumanVerification").mockResolvedValue({ verified: false, methods: [] } as any);
+    vi.spyOn(selfclaw, "lookupByWallet").mockResolvedValue(null);
+    const firstRefresh = await api("/api/builder/refresh-profile", {});
+    expect(firstRefresh.status).toBe(200);
+    let [refreshed] = await db.select().from(builders).where(eq(builders.id, builder.id));
+    expect(refreshed.githubHandle).toBe("new-talent-handle");
+    expect(refreshed.settings?.connections?.github?.status).toBe("unverified");
+    expect(refreshed.traction).toBeNull();
+    expect(refreshed.bqiScore).toBeNull();
+    expect(refreshed.credentials?.githubDomainScore).toBeUndefined();
+    expect(refreshed.credentials?.githubAiTopicScore).toBeUndefined();
+    expect(refreshed.credentials?.twitterFollowers).toBe(25);
+    expect(refreshed.credentials?.talentBuilderRewardsUsd).toBe(11);
+
+    githubProfile = { type: "User", id: 987654329, login: "new-talent-handle", bio: githubProof(user.id) };
+    expect((await api("/api/builder/connections/github", { handle: "new-talent-handle" })).status).toBe(200);
+    await db.update(builders).set({
+      credentials: { ...(refreshed.credentials ?? {}), githubDomainScore: 44, githubAiTopicScore: 33 },
+      traction: { githubHandle: "new-talent-handle", totalStars: 4400 }, bqiScore: 49,
+    }).where(eq(builders.id, builder.id));
+    socials.mockResolvedValue([{ source: "github", name: "different-talent-handle" }] as any);
+    vi.mocked(talent.getBuilderCredentialsWithTwitter).mockResolvedValue({
+      githubDomainScore: 999, githubAiTopicScore: 998, twitterFollowers: 28, talentBuilderRewardsUsd: 12,
+    } as any);
+    const secondRefresh = await api("/api/builder/refresh-profile", {});
+    expect(secondRefresh.status).toBe(200);
+    [refreshed] = await db.select().from(builders).where(eq(builders.id, builder.id));
+    expect(refreshed.githubHandle).toBe("new-talent-handle");
+    expect(refreshed.settings?.connections?.github?.status).toBe("connected");
+    expect(refreshed.credentials?.githubDomainScore).toBe(44);
+    expect(refreshed.credentials?.githubAiTopicScore).toBe(33);
+    expect(refreshed.traction?.totalStars).toBe(4400);
+    expect(refreshed.bqiScore).toBe(49);
   });
 });

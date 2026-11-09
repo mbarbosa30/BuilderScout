@@ -1,6 +1,6 @@
 import { storage } from "../storage";
 import { getTokenPairs } from "./dexscreener";
-import { log } from "../index";
+import { log } from "../logger";
 import { db } from "../db";
 import { builderProjects } from "@shared/schema";
 import { isNotNull } from "drizzle-orm";

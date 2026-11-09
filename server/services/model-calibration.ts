@@ -2,7 +2,7 @@ import type { Builder, BuilderSnapshot, ModelCalibration } from "@shared/schema"
 import { builderMarketStats } from "@shared/schema";
 import { db } from "../db";
 import { storage } from "../storage";
-import { log } from "../index";
+import { log } from "../logger";
 import {
   buildPopulationArrays,
   computeBqi,

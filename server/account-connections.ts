@@ -7,7 +7,7 @@ import { z } from "zod";
 import { db } from "./db";
 import { builders, type Builder } from "@shared/schema";
 import { users, emailVerifications, type User } from "@shared/models/auth";
-import { canRemoveLogin, isLocalProfileId, validNewPassword, withoutGithubCredentials } from "@shared/account-policy";
+import { canRemoveLogin, isLocalProfileId, validNewPassword, githubCredentialsAllowed, withoutGithubCredentials } from "@shared/account-policy";
 import { ownedCredentialPatch, type Source } from "@shared/source-features";
 import * as talent from "./services/talent";
 import { seedSourceQueue } from "./services/source-refresh";
@@ -59,7 +59,7 @@ async function invalidateSources(builderId?: number, sources: Source[] = []) {
 }
 
 export async function linkVerifiedWallet(userId: string, wallet: string): Promise<User> {
-  const user = await db.transaction(async tx => {
+  const result = await db.transaction(async tx => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"account-wallet:" + wallet}))`);
     const { user, builder } = await lockAccount(tx, userId);
     if (user.walletAddress && user.walletAddress !== wallet) return fail(409, "Disconnect your current wallet before linking another");
@@ -76,34 +76,85 @@ export async function linkVerifiedWallet(userId: string, wallet: string): Promis
       updatedAt: new Date(),
     }).where(eq(builders.id, builder.id));
     const [updated] = await tx.update(users).set({ walletAddress: wallet, updatedAt: new Date() }).where(eq(users.id, user.id)).returning();
-    return updated;
+    return { user: updated, builderId: builder.id };
   });
-  await invalidateSources();
-  return user;
+  await invalidateSources(result.builderId, ["base", "talent"]);
+  return result.user;
 }
 
 /** Profile handles are declarations, not proof. Do not keep old attributed metrics after a change. */
-export async function updateDeclaredProfile(userId: string, fields: Record<string, string | null>) {
+async function updateProfileWithIdentityPolicy(
+  userId: string,
+  fields: Record<string, unknown>,
+  preserveVerifiedGithub: boolean,
+) {
   const result = await db.transaction(async tx => {
     const { builder } = await lockAccount(tx, userId);
     const linked = { ...connections(builder) };
+    const updates = { ...fields };
     const cleared: Source[] = [];
+    const sourcesToRefresh: Source[] = [];
+    let suppressIncomingGithub = false;
     for (const [provider, column] of [["github", "githubHandle"], ["x", "twitterHandle"]] as const) {
-      if (column in fields && (fields[column] || "").toLowerCase() !== (builder[column] || "").toLowerCase()) {
-        linked[provider] = { status: fields[column] ? "unverified" : "disconnected", identity: fields[column] };
-        cleared.push(provider, ...(provider === "github" ? ["npm", "hackernews", "tranco", "wayback"] as Source[] : []));
+      if (!(column in fields)) continue;
+      const proposed = typeof fields[column] === "string" ? fields[column] as string : "";
+      const current = builder[column] || "";
+      if (proposed.toLowerCase() === current.toLowerCase()) continue;
+      if (provider === "github" && preserveVerifiedGithub && linked.github?.status === "connected") {
+        // Talent is a source of enrichment, not authority to replace a proved identity.
+        updates.githubHandle = builder.githubHandle;
+        suppressIncomingGithub = true;
+        continue;
       }
+      linked[provider] = { status: proposed ? "unverified" : "disconnected", identity: proposed || null };
+      if (provider === "github") suppressIncomingGithub = true;
+      cleared.push(provider, ...(provider === "github" ? ["npm", "hackernews", "tranco", "wayback"] as Source[] : []));
+      sourcesToRefresh.push(provider, ...(provider === "github" ? ["npm", "hackernews", "tranco", "wayback"] as Source[] : []));
+    }
+    const nextBuilder = { ...builder, ...updates, settings: { ...builder.settings, connections: linked } } as Builder;
+    // Never materialize GitHub metrics from a Talent refresh unless the exact
+    // identity is already verified. Keep other providers' fresh credentials.
+    const stripGithub = suppressIncomingGithub || !githubCredentialsAllowed(nextBuilder);
+    const invalidateGithub = cleared.includes("github");
+    if (stripGithub || invalidateGithub) {
+      const sourcesToClear = invalidateGithub ? ["github", "npm", "hackernews", "tranco", "wayback"] as Source[] : [];
+      const clearExisting = invalidateGithub || !githubCredentialsAllowed(nextBuilder);
+      const existing = clearExisting
+        ? withoutGithubCredentials(sourcesToClear.length ? withoutEvidence(builder, sourcesToClear) : builder.credentials ?? {})
+        : { ...(builder.credentials ?? {}) };
+      const incoming = updates.credentials && typeof updates.credentials === "object"
+        ? withoutGithubCredentials(updates.credentials as Record<string, unknown>)
+        : {};
+      const ownersOf = (value: Record<string, unknown>) => Object.fromEntries(
+        Object.entries(value._sourceOwners as Record<string, { source: Source }> ?? {})
+          .filter(([key, owner]) => !key.startsWith("github") && !sourcesToClear.includes(owner.source)),
+      );
+      updates.credentials = {
+        ...existing,
+        ...incoming,
+        _sourceOwners: { ...ownersOf(existing), ...ownersOf(incoming) },
+      };
     }
     const [updated] = await tx.update(builders).set({
-      ...fields, settings: { ...builder.settings, connections: linked },
-      ...(cleared.length ? { credentials: cleared.includes("github") ? withoutGithubCredentials(withoutEvidence(builder, cleared)) : withoutEvidence(builder, cleared) } : {}),
-      ...(cleared.includes("github") ? { traction: null, bqiScore: null, computedRadarScore: null, archetype: null, scoredAt: null, scoreCalibrationId: null } : {}),
+      ...updates,
+      settings: { ...builder.settings, connections: linked },
+      ...(cleared.some(source => source === "github") ? {
+        traction: null, bqiScore: null, computedRadarScore: null, archetype: null, scoredAt: null, scoreCalibrationId: null,
+      } : {}),
       updatedAt: new Date(),
-    }).where(eq(builders.id, builder.id)).returning();
-    return updated;
+    } as Partial<Builder>).where(eq(builders.id, builder.id)).returning();
+    return { builder: updated, preservedVerifiedGithub: suppressIncomingGithub && preserveVerifiedGithub, sourcesToRefresh: Array.from(new Set(sourcesToRefresh)) };
   });
-  await invalidateSources();
+  if (result.sourcesToRefresh.length) await invalidateSources(result.builder.id, result.sourcesToRefresh);
   return result;
+}
+
+export async function updateDeclaredProfile(userId: string, fields: Record<string, string | null>) {
+  return (await updateProfileWithIdentityPolicy(userId, fields, false)).builder;
+}
+
+export async function updateTalentRefreshedProfile(userId: string, fields: Record<string, unknown>) {
+  return updateProfileWithIdentityPolicy(userId, fields, true);
 }
 
 export function connectionSummary(user: User, builder: Builder) {

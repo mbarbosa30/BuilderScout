@@ -1,7 +1,7 @@
 import { db } from "../db";
 import { scoutDailyRewards, scoutDailyRewardEntries, builders, type ScoutDailyReward, type ScoutDailyRewardEntry } from "@shared/schema";
 import { eq, and, isNotNull, gt, desc } from "drizzle-orm";
-import { log } from "../index";
+import { log } from "../logger";
 import { sendScoutTokens } from "./talent-market";
 import { recordSuccess, recordFailure, markDisabled, scheduleDriver } from "./system-health";
 

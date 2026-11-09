@@ -1,7 +1,7 @@
 import { db, withDatabaseRetry } from "../db";
 import { scoutBalances, scoutTransactions, type ScoutTransaction } from "@shared/schema";
 import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
-import { log } from "../index";
+import { log } from "../logger";
 import {
   POOL_WALLET_ADDRESS,
   SCOUT_TOKEN_ADDRESS,
