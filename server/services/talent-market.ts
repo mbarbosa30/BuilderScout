@@ -1,5 +1,4 @@
-import { db, withDatabaseRetry } from "../db";
-import pg from "pg";
+import { db, pool, withDatabaseRetry } from "../db";
 import {
   scoutBalances, marketPositions, builderMarketStats,
   marketScoreHistory, marketTransactions, builders,
@@ -2108,7 +2107,6 @@ export async function claimCampaignScout(
   const talentId = builderRow?.talentId ?? normalizedWallet;
   const talentScore: number | null = builderRow?.score ?? null;
 
-  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -2154,7 +2152,6 @@ export async function claimCampaignScout(
     throw err;
   } finally {
     client.release();
-    await pool.end();
   }
 }
 

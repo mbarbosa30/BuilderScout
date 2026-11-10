@@ -40,6 +40,18 @@ export async function trackInference(params: {
 
 let lastSnapshotBalanceEth: number | null = null;
 let lastSnapshotEthPriceUsd = 3500;
+let bankrBalancePollingDisabled = false;
+
+function disableBankrBalancePolling(status: 401 | 404): void {
+  if (bankrBalancePollingDisabled) return;
+
+  bankrBalancePollingDisabled = true;
+  const reason = status === 401
+    ? "Bankr rejected the configured API key with HTTP 401; existing economics data is preserved"
+    : "Bankr balance endpoint is unavailable with HTTP 404; existing economics data is preserved";
+  markDisabled("inference-tracker", reason);
+  console.warn(`[economics] ${reason}; balance polling paused until the service restarts`);
+}
 
 async function fetchEthPrice(): Promise<number> {
   try {
@@ -61,21 +73,16 @@ export async function pollBankrBalanceForRevenue(): Promise<void> {
   // function swallowed all errors which made repeated AbortError /
   // network failures look like "100% healthy" in system health.
   const bankr = await import("./bankr");
-  if (!bankr.isConfigured()) return;
+  if (!bankr.isConfigured() || bankrBalancePollingDisabled) return;
 
   let balances: Awaited<ReturnType<typeof bankr.getBalances>>;
   try {
     balances = await bankr.getBalances("base");
   } catch (error) {
-    // The current Bankr key remains valid, but its balance endpoint may not
-    // be provisioned. Preserve recorded economics and disable just this
-    // polling driver instead of repeatedly failing every 15 minutes.
-    if (error instanceof bankr.BankrApiError && error.status === 404) {
-      markDisabled(
-        "inference-tracker",
-        "Bankr balance endpoint is unavailable for this API key; existing economics data is preserved",
-      );
-      console.warn("[economics] Bankr balance endpoint is unavailable; polling disabled until the provider endpoint is restored");
+    // Authentication and endpoint-availability failures will not heal through
+    // retries. Preserve recorded economics and pause only this poller.
+    if (error instanceof bankr.BankrApiError && (error.status === 401 || error.status === 404)) {
+      disableBankrBalancePolling(error.status);
       return;
     }
     throw error;
@@ -128,9 +135,9 @@ export async function getEconomicsSummary(): Promise<{
   let bankrWalletBalanceEth: number | null = null;
   let bankrWalletBalanceUsd: number | null = null;
 
-  try {
-    const bankr = await import("./bankr");
-    if (bankr.isConfigured()) {
+  const bankr = await import("./bankr");
+  if (bankr.isConfigured() && !bankrBalancePollingDisabled) {
+    try {
       const balances = await bankr.getBalances("base");
       const baseChain = (balances.balances?.["base"] as { nativeBalance?: string; nativeUsd?: string } | undefined)
         || (balances.balances?.["Base"] as { nativeBalance?: string; nativeUsd?: string } | undefined);
@@ -143,8 +150,11 @@ export async function getEconomicsSummary(): Promise<{
       if (baseChain?.nativeUsd) {
         bankrWalletBalanceUsd = parseFloat(baseChain.nativeUsd);
       }
+    } catch (error) {
+      if (error instanceof bankr.BankrApiError && (error.status === 401 || error.status === 404)) {
+        disableBankrBalancePolling(error.status);
+      }
     }
-  } catch {
   }
 
   return {
