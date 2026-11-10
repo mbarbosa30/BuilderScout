@@ -137,7 +137,7 @@ export function CampaignStrip() {
       queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
       queryClient.invalidateQueries({ queryKey: ["/api/campaign/config"] });
       queryClient.invalidateQueries({ queryKey: ["/api/campaign/eligibility"] });
-      toast({ title: "100K SCOUT claimed!", description: "Your campaign SCOUT backing budget is now active." });
+      toast({ title: "100K SCOUT credits claimed!", description: "Your BuilderScout market-credit budget is now active." });
     },
     onError: (err: unknown) => {
       const msg = err instanceof Error ? err.message : "Claim failed";
@@ -164,31 +164,31 @@ export function CampaignStrip() {
         <div className="sm:hidden flex items-center justify-center gap-2 font-mono text-[10px] text-muted-foreground/50" data-testid="text-campaign-mobile">
           {hasClaimed ? (
             <a href="/market" className="hover:text-muted-foreground/70 transition-colors">
-              {formatScoutAmount(balance?.vesting?.vestedAmount ?? 0)}/{formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT vested — <span className="underline">Back Builders</span>
+              {formatScoutAmount(balance?.vesting?.vestedAmount ?? 0)}/{formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT credits vested — <span className="underline">Back Builders</span>
             </a>
           ) : isAuthenticated && !user?.emailVerified ? (
             <a href="/portal" className="hover:text-muted-foreground/70 transition-colors">
-              Free 100K $SCOUT — <span className="underline">Verify email to claim</span>
+              Free 100K SCOUT market credits — <span className="underline">Verify email to claim</span>
             </a>
           ) : isAuthenticated && eligibility?.reason === "no_ml_score" ? (
-            <span>Free 100K $SCOUT — score not yet computed</span>
+              <span>SCOUT market credits — score not yet computed</span>
           ) : isAuthenticated && (eligibility?.reason === "wallet_already_claimed") ? (
-            <span>100K SCOUT — wallet already used for another account</span>
+              <span>SCOUT market credits — wallet already used for another account</span>
           ) : isAuthenticated && (eligibility?.reason === "campaign_ended") ? (
-            <span>SCOUT campaign allocation fully distributed</span>
+              <span>SCOUT market-credit allocation fully distributed</span>
           ) : isAuthenticated && eligibility?.eligible ? (
             <button
               onClick={() => claimCampaignMutation.mutate()}
               disabled={claimCampaignMutation.isPending}
               className="hover:text-muted-foreground/70 transition-colors disabled:opacity-60"
             >
-              {claimCampaignMutation.isPending ? "Claiming 100K SCOUT..." : <>Free 100K $SCOUT — <span className="underline">Claim Now</span></>}
+              {claimCampaignMutation.isPending ? "Claiming 100K SCOUT credits..." : <>Free 100K SCOUT market credits — <span className="underline">Claim Now</span></>}
             </button>
           ) : isAuthenticated && eligibilityLoading ? (
-            <span>Free 100K $SCOUT — checking eligibility...</span>
+              <span>SCOUT market credits — checking eligibility...</span>
           ) : (
             <a href="/market" className="hover:text-muted-foreground/70 transition-colors">
-              Free 100K $SCOUT — <span className="underline">Connect wallet to claim</span>
+              Free 100K SCOUT market credits — <span className="underline">Connect wallet to claim</span>
             </a>
           )}
         </div>
@@ -197,20 +197,20 @@ export function CampaignStrip() {
             <div className="flex items-center gap-2 shrink-0">
               <Gift className={`h-3.5 w-3.5 ${hasClaimed ? "text-primary" : "text-emerald-500"}`} />
               <span className={`font-mono text-xs font-medium uppercase tracking-[0.1em] ${hasClaimed ? "text-primary" : "text-emerald-500"}`} data-testid="badge-campaign">
-                {hasClaimed ? "Budget Active" : "Free 100K $SCOUT"}
+                {hasClaimed ? "Market Credit Active" : "Free 100K SCOUT Credits"}
               </span>
             </div>
             <span className="text-foreground/15">|</span>
             <div className="flex items-center gap-3 font-mono text-[11px] text-muted-foreground/70 min-w-0">
               {hasClaimed ? (
                 <span data-testid="text-campaign-balance">
-                  {formatScoutAmount(balance?.vesting?.vestedAmount ?? 0)} of {formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT vested
+                  {formatScoutAmount(balance?.vesting?.vestedAmount ?? 0)} of {formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT market credits vested
                   {balance?.vesting && !balance.vesting.fullyVested && (
                     <span className="text-muted-foreground/40 ml-1">({balance.vesting.monthsElapsed}/{balance.vesting.totalMonths} mo)</span>
                   )}
                 </span>
               ) : (
-                <span data-testid="text-campaign-description">Back the builders you believe in</span>
+                <span data-testid="text-campaign-description">BuilderScout account credits for Base market backing</span>
               )}
             </div>
           </div>
@@ -265,7 +265,7 @@ export function CampaignStrip() {
               className="inline-flex items-center gap-1.5 shrink-0 font-mono text-xs font-medium text-emerald-500 hover:text-emerald-400 transition-colors uppercase tracking-[0.1em] cursor-pointer"
               data-testid="button-campaign-cta"
             >
-              Claim Now <ArrowRight className="h-3 w-3" />
+              Claim Credits <ArrowRight className="h-3 w-3" />
             </a>
           )}
         </div>
@@ -276,8 +276,8 @@ export function CampaignStrip() {
 
 export default function Landing() {
   usePageMeta({
-    title: "BuilderScout — Legacy Base Conviction Market | Back Builders with $SCOUT",
-    description: "Explore builder intelligence and the existing conviction market using legacy SCOUT on Base. Learn about builder fees, unlock burns, and the separate new SCOUT token on Solana.",
+    title: "BuilderScout — Base Conviction Market | Back Builders with SCOUT",
+    description: "Explore builder intelligence and the Base conviction market. SCOUT has project-provided deployments on Solana, Base, and Celo; BuilderScout market actions remain Base-specific.",
   });
 
   const { data: marketOverview } = useQuery<MarketOverview>({
@@ -374,8 +374,8 @@ export default function Landing() {
       <main className="pt-14">
         <div className="border-b border-foreground/10 bg-emerald-500/[0.04]" data-testid="notice-scout-migration">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-muted-foreground">New SCOUT is on Solana. The existing BuilderScout market and campaign features use legacy SCOUT on Base.</span>
-            <a href="/migration" className="font-medium text-emerald-400 hover:underline" data-testid="link-scout-migration">SCOUT migration details →</a>
+            <span className="text-muted-foreground">SCOUT is listed on Solana, Base, and Celo. BuilderScout's current conviction market and token actions use its existing Base market contract.</span>
+            <a href="/migration" className="font-medium text-emerald-400 hover:underline" data-testid="link-scout-migration">SCOUT network addresses →</a>
           </div>
         </div>
 
@@ -392,7 +392,7 @@ export default function Landing() {
                 <span className="font-medium italic text-foreground/65">with Conviction.</span>
               </h1>
               <p className="text-sm sm:text-lg text-muted-foreground max-w-2xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
-                A DeFi primitive to back builders with data. Lock legacy $SCOUT on builders you believe in — when their market score improves, your position can grow. BuilderScout combines community conviction with multi-signal research across code, onchain activity, social, and ecosystem signals.
+                A DeFi primitive to back builders with data. Use the Base conviction market to lock SCOUT on builders you believe in; your position can rise or fall as market scores change. BuilderScout combines community conviction with multi-signal research across code, onchain activity, social, and ecosystem signals.
               </p>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-4 mb-10 sm:mb-14">
                 <button onClick={() => scrollTo("auth")} className="px-5 py-2.5 border border-emerald-500/50 text-emerald-400 hover:bg-emerald-500/8 transition-colors font-mono text-sm uppercase tracking-[0.1em] w-full sm:w-auto" data-testid="button-hero-cta">
@@ -755,7 +755,7 @@ export default function Landing() {
               Back builders. Earn from their growth.
             </h2>
             <p className="text-muted-foreground max-w-lg mb-10 sm:mb-16" data-testid="text-how-description">
-              Find promising builders, back them with legacy SCOUT on Base, and follow how market scores and positions change as they ship.
+              Find promising builders, back them with SCOUT in the Base market, and follow how market scores and positions change as they ship.
             </p>
 
             <div className="space-y-0">
@@ -773,7 +773,7 @@ export default function Landing() {
                 {
                   step: "03",
                   title: "Lock $SCOUT",
-                  description: "Lock legacy SCOUT on Base to back a builder. A 1% builder fee goes directly to the builder, and your remaining position is denominated in conviction units priced using the builder's market score ratio. Market backing changes market conviction; it does not increase a builder's weight in BQI or Talent Radar.",
+                  description: "Lock SCOUT in BuilderScout's Base market to back a builder. A 1% builder fee goes directly to the builder, and your remaining position is denominated in conviction units priced using the builder's market score ratio. Market backing changes market conviction; it does not increase a builder's weight in BQI or Talent Radar.",
                 },
                 {
                   step: "04",
@@ -783,7 +783,7 @@ export default function Landing() {
                 {
                   step: "05",
                   title: "Unlock & Burn",
-                  description: "Unlock anytime to receive $SCOUT at the current value. 1% is permanently burned on every unlock — reducing total supply and making remaining $SCOUT scarcer as the ecosystem grows.",
+                  description: "Unlock anytime to receive SCOUT at the current Base market value. The Base market burns 1% of returned SCOUT on unlock; this reduces that contract's supply but does not guarantee price appreciation.",
                 },
               ].map((item) => (
                 <div key={item.step} className="border-t border-foreground/5 py-6 sm:py-8 flex items-start gap-4 sm:gap-8 md:gap-12" data-testid={`card-step-${item.step}`}>
@@ -811,7 +811,7 @@ export default function Landing() {
               Locking funds builders. Unlocking burns supply.
             </h2>
             <p className="text-muted-foreground max-w-2xl mb-10 sm:mb-16" data-testid="text-flywheel-description">
-              In the legacy Base market, each lock sends a fee to the builder and each unlock burns a portion of returned SCOUT. These mechanics do not guarantee token appreciation or market returns.
+              In BuilderScout's current Base market, each lock sends a fee to the builder and each unlock burns a portion of returned SCOUT. These Base-specific mechanics do not guarantee token appreciation or market returns on any chain.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-0">
@@ -822,7 +822,7 @@ export default function Landing() {
                 </div>
                 <h3 className="text-sm font-semibold mb-2">Locking creates builder income</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Lock legacy $SCOUT on a builder you believe in. 1% goes directly to them as income. The rest backs your position. Your position can gain or lose value as market scores and pool shares change.
+                  Lock SCOUT in the Base market on a builder you believe in. 1% goes directly to them as income. The rest backs your position. Your position can gain or lose value as market scores and pool shares change.
                 </p>
                 <div className="mt-4 pt-4 border-t border-foreground/5 flex items-baseline gap-2 font-mono" data-testid="stat-fee-builder">
                   <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Builder Fee</span>
@@ -837,7 +837,7 @@ export default function Landing() {
                 </div>
                 <h3 className="text-sm font-semibold mb-2">Every unlock permanently reduces supply</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  When you unlock, you receive legacy $SCOUT at the current market value. 1% is permanently burned under the existing Base market mechanic. A supply reduction does not guarantee higher market value.
+                  When you unlock, you receive SCOUT at the current Base market value. 1% is permanently burned under the existing Base market mechanic. A supply reduction does not guarantee higher market value.
                 </p>
                 <div className="mt-4 pt-4 border-t border-foreground/5 flex items-baseline gap-2 font-mono" data-testid="stat-fee-burn">
                   <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Burn Rate</span>

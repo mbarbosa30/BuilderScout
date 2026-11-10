@@ -6,19 +6,15 @@ BuilderScout presents public builder evidence, weighted scores, rankings, and AI
 
 Public profiles and intelligence can be explored without a wallet. Talent Protocol is optional for signup and login. BuilderScout’s public Corpus API and stateless read-only MCP are live.
 
-## SCOUT token identities and migration
+## SCOUT token addresses and BuilderScout features
 
-- **New SCOUT · Solana mint:** `2WrhezpS8GYymUgpoRibvGzHURkXEE8PbGnfqjwghray`
-- **Legacy SCOUT · Base token:** `0x8fe435d4f6900bbbe6b48431b91833f69beacba3`
-- **Legacy exchange deposit wallet · Base:** `0xdd8be3601c690e3547aed59d3b67223925f049c6`
-- **Project-stated snapshot:** November 9, 2026 at 09:00 UTC. The stated eligibility includes qualifying locked market positions; those holders do not need to withdraw or send positions separately.
-- **Project-stated exchange:** Eligible legacy SCOUT is surrendered to register a pending claim. The intended ratio is 1:1 by token quantity, not guaranteed market value.
-- **Project-stated release plan:** Up to 12 weeks of non-linear releases after graduation and required bridging. The starting event and detailed schedule are not published. FCFS processing does not reduce stated entitlement.
-- **Status limits:** Snapshot completion, graduation, Base/Celo bridging, and replacement-token distributions are not confirmed here unless live status is independently verified. Campaign credits are separate and not automatically eligible. There is no personal claim checker on the site.
-
-The project states that legacy deposits are open to the listed Base wallet. Confirm current instructions through an official project channel before sending; a deposit is not an instant swap and may be irreversible. The website does not submit deposits or swaps.
-
-A public Raydium pair for the Solana mint was observed on November 9, 2026 at 22:33 UTC: [view market reference](https://dexscreener.com/solana/fp3uw5qingbak27wytibw54j23wjpyz29f62bavkcnvq). This observation does not confirm migration claims or distributions.
+- **Solana mint:** `2WrhezpS8GYymUgpoRibvGzHURkXEE8PbGnfqjwghray` ([Solscan](https://solscan.io/token/2WrhezpS8GYymUgpoRibvGzHURkXEE8PbGnfqjwghray))
+- **Base deployment:** `0xB1A47e3762315fE8A78088d6302c73FE55489cfD` ([BaseScan](https://basescan.org/token/0xB1A47e3762315fE8A78088d6302c73FE55489cfD))
+- **Celo deployment:** `0x26cBA79b7A4384Ea3a422d737047cE1543c6d86F` ([CeloScan](https://celoscan.io/token/0x26cBA79b7A4384Ea3a422d737047cE1543c6d86F))
+- These addresses identify chain-specific token deployments; they do not imply shared balances, value, liquidity, or a completed bridge.
+- BuilderScout's current conviction market, account balances, deposits, withdrawals, rewards, and swap use the separate existing Base market contract `0x8fe435d4f6900bbbe6b48431b91833f69beacba3` ([BaseScan](https://basescan.org/token/0x8fe435d4f6900bbbe6b48431b91833f69beacba3)). The live public market API reports this 18-decimal contract; it differs from the project-provided 6-decimal Base deployment above. Existing transaction routing and records have not been changed.
+- The app does not currently execute market actions, aggregate balances, or bridge SCOUT on Solana or Celo.
+- Earlier project materials described a holder transition. Its current status and eligibility are unverified here; archived instructions are not current deposit or claim guidance.
 
 SCOUT is BuilderScout’s project token. ZENO is a separate token in the wider Zeno Vision ecosystem. The public API and read-only MCP are live; integrations with Offdiagonal, Surprise Intelligence, or the Zeno agent team are not implied by this document.
 
@@ -27,11 +23,11 @@ SCOUT is BuilderScout’s project token. ZENO is a separate token in the wider Z
 - Website: https://builderscout.ai
 - Builder intelligence: https://builderscout.ai/intelligence
 - API, MCP, data, and models: https://builderscout.ai/developers
-- SCOUT migration status and instructions: https://builderscout.ai/migration
+- SCOUT chain addresses and current app integrations: https://builderscout.ai/migration
 - FAQ: https://builderscout.ai/faq
-- Legacy Base market: https://builderscout.ai/market
-- Legacy Base SCOUT analytics: https://builderscout.ai/scout
-- Legacy Base whitepaper: https://builderscout.ai/whitepaper
+- Base conviction market: https://builderscout.ai/market
+- Base SCOUT market analytics: https://builderscout.ai/scout
+- Base market whitepaper: https://builderscout.ai/whitepaper
 - X: https://x.com/BuilderScout
 
 ## Read-only API endpoints
@@ -42,11 +38,11 @@ These endpoints expose public data without authentication. Their records can be 
 - `GET https://builderscout.ai/api/public/intelligence-scatter` — precomputed BQI and Talent Radar values for the current intelligence view; scores are not probabilities.
 - `GET https://builderscout.ai/api/public/builders/:id/profile` — public profile snapshots and recent activity where available.
 - `GET https://builderscout.ai/api/talent-radar` — relative Talent Radar rankings; not a probability forecast.
-- `GET https://builderscout.ai/api/market/overview` — legacy Base conviction-market overview.
-- `GET https://builderscout.ai/api/market/leaderboard` — legacy Base builder-market metrics. Market activity is not builder potential.
-- `GET https://builderscout.ai/api/market/builder/:id` — legacy Base market stats.
-- `GET https://builderscout.ai/api/market/history/:builderId` — legacy Base market history.
-- `GET https://builderscout.ai/api/scout-token` — token-market data for legacy Base SCOUT.
+- `GET https://builderscout.ai/api/market/overview` — Base conviction-market overview.
+- `GET https://builderscout.ai/api/market/leaderboard` — Base builder-market metrics. Market activity is not builder potential.
+- `GET https://builderscout.ai/api/market/builder/:id` — Base market stats.
+- `GET https://builderscout.ai/api/market/history/:builderId` — Base market history.
+- `GET https://builderscout.ai/api/scout-token` — token-market data for the existing Base market contract; it does not aggregate the Solana or Celo deployments.
 - `GET https://builderscout.ai/sitemap.xml` — public site and builder-page sitemap.
 
 ## Zeno Divergent Corpus API v1

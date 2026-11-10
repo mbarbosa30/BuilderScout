@@ -7,7 +7,7 @@ import { PublicNav, PublicFooter } from "@/components/public-nav";
 
 const SECTIONS = [
   { id: "overview", label: "Overview" },
-  { id: "fair-launch", label: "Fair Launch" },
+  { id: "fair-launch", label: "Base Launch History" },
   { id: "problem", label: "The Problem" },
   { id: "mechanism", label: "The Mechanism" },
   { id: "score-boosts", label: "Score Influence" },
@@ -67,10 +67,10 @@ function SectionAnchor({ id, icon, title, children }: { id: string; icon: React.
 
 export default function WhitepaperPage() {
   usePageMeta({
-    title: "Legacy SCOUT Whitepaper — Base Conviction Market",
-    description: "Historical documentation for legacy SCOUT on Base and the existing BuilderScout conviction-market mechanics. New Solana SCOUT is separate.",
-    ogTitle: "Legacy SCOUT Whitepaper — Base",
-    ogDescription: "This whitepaper describes existing legacy SCOUT market mechanics on Base, not the new Solana token.",
+    title: "SCOUT Whitepaper — BuilderScout Base Conviction Market",
+    description: "Documentation for BuilderScout's current Base conviction-market mechanics. SCOUT is listed on Solana, Base, and Celo; this paper does not describe market features on those chains.",
+    ogTitle: "SCOUT Whitepaper — Base Conviction Market",
+    ogDescription: "Base market mechanics for BuilderScout, with a clear distinction from SCOUT deployments on Solana and Celo.",
   });
 
   return (
@@ -87,15 +87,15 @@ export default function WhitepaperPage() {
           <div className="mb-10 sm:mb-16">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-wp-badge">Whitepaper v1.1</p>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-wp-title">
-              Legacy $SCOUT<br />
+              SCOUT<br />
               <span className="text-foreground/65">Base Conviction Market</span>
             </h1>
             <p className="text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-wp-subtitle">
-              This document covers the existing Base token and market mechanics only. The new SCOUT token is on Solana and has a separate migration path.
+              This document covers BuilderScout's current Base market mechanics only. Project-provided SCOUT deployments are listed on Solana, Base, and Celo; those chain addresses are not connected to the market actions described here.
             </p>
             <div className="mt-5 rounded-lg border border-amber-300/20 bg-amber-300/[0.03] p-4 text-xs leading-5 text-muted-foreground" data-testid="notice-legacy-whitepaper">
-              Legacy Base balances, deposits, withdrawals, and market actions remain separate from new Solana SCOUT. No bridge or replacement distribution is represented as complete here.
-              {" "}<a href="/migration" className="font-medium text-amber-200 hover:underline">Read migration details</a>.
+              The current market uses a separate existing Base contract. Project-provided SCOUT addresses on Solana, Base, and Celo—and the distinction from this market contract—are listed on the{" "}
+              <a href="/migration" className="font-medium text-amber-200 hover:underline">SCOUT Networks page</a>.
             </div>
           </div>
 
@@ -119,16 +119,16 @@ export default function WhitepaperPage() {
             <div className="flex-1 min-w-0 space-y-16">
               <SectionAnchor id="overview" icon={<Coins className="h-4 w-4" />} title="Overview">
                 <p className="text-foreground font-medium">
-                  $SCOUT is a builders conviction market index token deployed on Base (ERC-20), launched through a community-driven fair launch via Bankr with locked liquidity.
+                  SCOUT has project-provided token addresses on Solana, Base, and Celo. BuilderScout's current conviction market and its transaction mechanics operate on Base using the separate existing market contract shown below.
                 </p>
                 <p>
-                  BuilderScout is a DeFi primitive that lets anyone express conviction in builders — the people shipping real products onchain. By locking $SCOUT on a builder, you signal belief in their work and directly generate income for them. When you unlock, a portion of $SCOUT is permanently burned, reducing total supply and benefiting all remaining holders.
+                  BuilderScout is a DeFi primitive that lets anyone express conviction in builders — the people shipping real products onchain. In the current Base market, locking SCOUT signals belief in a builder's work and routes a fee to them. Unlocking burns a portion of the market contract's returned SCOUT.
                 </p>
                 <p>
-                  The result is a market where only genuine, sustained conviction survives. Builders earn sustainable income tied to quality — not speculation. Holders benefit from natural deflation. And the ecosystem gains a transparent, market-driven signal of builder value.
+                  These mechanics are designed to connect community conviction with builder income. Positions can lose value; a token burn does not guarantee price appreciation or benefit any particular holder.
                 </p>
                 <p>
-                  Every lock is simultaneously a grant, an investment, and a vote of influence. Backers directly fund builder income through the 1% lock fee, gain upside exposure through zero-sum pool dynamics that reward early conviction in improving builders, and actively shape builder rankings — each lock raises the builder's score through the Lock Activity Boost (up to +10 points). Builders and backers win together when conviction grows.
+                  Every lock expresses conviction and, in this Base market, sends a 1% fee to the builder. Market locks can influence the market score and pool allocation, but do not raise BQI or Talent Radar. Backers can lose value, and no market outcome is guaranteed.
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
                   <div className="border border-foreground/10 p-4" data-testid="stat-wp-chain">
@@ -150,35 +150,35 @@ export default function WhitepaperPage() {
                 </div>
               </SectionAnchor>
 
-              <SectionAnchor id="fair-launch" icon={<Shield className="h-4 w-4" />} title="Community-Driven Fair Launch">
+              <SectionAnchor id="fair-launch" icon={<Shield className="h-4 w-4" />} title="Base Launch History · Project-Stated">
                 <p className="text-foreground font-medium">
-                  $SCOUT was launched through Bankr — a fair, permissionless launch mechanism on Base with locked liquidity.
+                  Earlier project materials described the Base market deployment as a Bankr fair launch with locked liquidity.
                 </p>
                 <p>
-                  Unlike VC-backed token launches with insider allocations, pre-sales, or team vesting schedules, $SCOUT was launched as a community-driven fair launch through <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">@bankrbot</a>. This means no private rounds, no privileged access, and no insider advantages — every participant had equal opportunity from the start.
+                  This section records that historical description, not independent verification of allocations, participant access, or current liquidity status. It does not establish the launch terms or current state of the separately listed Solana and Celo deployments.
                 </p>
                 <p>
-                  The liquidity for $SCOUT is locked, ensuring that the trading pool cannot be drained or rugged. This locked liquidity commitment aligns with the core philosophy of BuilderScout: genuine conviction over speculation. By removing the possibility of liquidity withdrawal, the market is fundamentally more trustworthy and transparent.
+                  The prior launch description referenced Bankr as the distribution mechanism. A historical liquidity-lock claim does not prove current pool conditions or eliminate market risk.
                 </p>
                 <div className="border border-foreground/10 p-6 space-y-4" data-testid="diagram-wp-fair-launch">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Fair Launch Properties</p>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Previously Stated Base Launch Properties</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono text-sm">
                     <div className="space-y-1">
-                      <p className="text-primary font-medium">Equal Access</p>
-                      <p className="text-muted-foreground text-xs">No pre-sale, no private rounds, no insider allocations. Everyone starts on equal footing.</p>
+                      <p className="text-primary font-medium">Access</p>
+                      <p className="text-muted-foreground text-xs">Earlier materials described an open, community-driven launch; allocation details are not verified here.</p>
                     </div>
                     <div className="space-y-1">
-                      <p className="text-emerald-500 font-medium">Locked Liquidity</p>
-                      <p className="text-muted-foreground text-xs">LP tokens are locked — the trading pool cannot be pulled. Community trust is built into the contract.</p>
+                      <p className="text-emerald-500 font-medium">Liquidity</p>
+                      <p className="text-muted-foreground text-xs">Earlier materials described locked liquidity; current lock status is not verified here.</p>
                     </div>
                     <div className="space-y-1">
-                      <p className="text-foreground font-medium">Community Owned</p>
-                      <p className="text-muted-foreground text-xs">No team token allocation. $SCOUT is fully in the hands of the community from day one.</p>
+                      <p className="text-foreground font-medium">Distribution</p>
+                      <p className="text-muted-foreground text-xs">Launch and allocation claims apply only to the historical Base market deployment and are not independently verified here.</p>
                     </div>
                   </div>
                 </div>
                 <p>
-                  This fair launch model elevates the democratization of the conviction market. The builders it supports are evaluated by the same community that holds the token — creating a fully aligned ecosystem where success is shared, not extracted.
+                  These historical launch notes do not describe the Solana or Celo contracts and do not guarantee liquidity, equal access, or market outcomes.
                 </p>
               </SectionAnchor>
 
@@ -595,13 +595,13 @@ export default function WhitepaperPage() {
 
               <SectionAnchor id="analytics" icon={<BarChart3 className="h-4 w-4" />} title="Historical Scoring Methodology · Legacy Base">
                 <p className="text-foreground font-medium">
-                  Archived model descriptions for the legacy Base market; not a specification of the current active models.
+                  Archived model descriptions for the Base market; not a specification of the current active models.
                 </p>
                 <p>
                   Earlier versions described Talent Radar, BQI, and snapshot trajectories as one predictive scoring stack. Today, BQI is a weighted score calibrated against cross-sectional proxy correlations; Talent Radar is a relative ranking, not a calibrated probability. Future-outcome models remain research-only until independently evaluated. See the <a href="/developers" className="text-primary hover:underline">live API &amp; Models page</a> for current methods, versions, and evaluation.
                 </p>
                 <p className="rounded border border-amber-300/15 bg-amber-300/[0.03] p-3 text-xs text-muted-foreground">
-                  The component weights and formulas below document an earlier market-scoring design. They are historical context, not evidence of current model training, forecast confidence, or the new Solana token’s utility.
+                  The component weights and formulas below document an earlier market-scoring design. They are historical context, not evidence of current model training, forecast confidence, or the utility of SCOUT deployments on any chain.
                 </p>
 
                 <div className="space-y-6">
@@ -809,7 +809,7 @@ export default function WhitepaperPage() {
                 </div>
 
                 <div className="border border-primary/20 bg-primary/5 p-5" data-testid="card-wp-scout-ca">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary mb-2">$SCOUT Token Contract (Base)</p>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary mb-2">Existing BuilderScout Base Market Contract</p>
                   <div className="flex items-center gap-2 flex-wrap">
                     <code className="font-mono text-sm text-foreground break-all" data-testid="text-wp-scout-address">0x8fe435d4F6900BbBe6b48431B91833f69BeaCba3</code>
                     <a
@@ -823,7 +823,7 @@ export default function WhitepaperPage() {
                     </a>
                   </div>
                   <p className="text-xs text-muted-foreground mt-2">
-                    Deployed on Base (Chain ID 8453). ERC-20 token with standard transfer, approval, and allowance functions.
+                    This is the separate 18-decimal contract currently used by BuilderScout's Base market. It differs from the project-provided Base SCOUT deployment listed on the SCOUT Networks page; market and account behavior have not been redirected.
                   </p>
                 </div>
               </SectionAnchor>

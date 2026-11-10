@@ -39,10 +39,10 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
               <a href="/developers" className={LINK_CLASS} data-testid="link-nav-developers">Developers</a>
             </>
           )}
-          {currentPage !== "Migration" && (
+          {currentPage !== "SCOUT Networks" && (
             <>
               <span className="text-foreground/20 select-none" aria-hidden="true">|</span>
-              <a href="/migration" className={LINK_CLASS} data-testid="link-nav-migration">Migration</a>
+              <a href="/migration" className={LINK_CLASS} data-testid="link-nav-migration">SCOUT Networks</a>
             </>
           )}
           {currentPage !== "Dashboard" && (
@@ -110,8 +110,8 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
           {currentPage !== "Developers" && (
             <a href="/developers" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-developers">Developers</a>
           )}
-          {currentPage !== "Migration" && (
-            <a href="/migration" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-migration">SCOUT Migration</a>
+          {currentPage !== "SCOUT Networks" && (
+            <a href="/migration" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-migration">SCOUT Networks</a>
           )}
           {currentPage !== "Dashboard" && (
             <a href="/portal" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-dashboard">Dashboard</a>
@@ -144,7 +144,7 @@ export function PublicFooter() {
           <a href="/whitepaper" className="hover:text-foreground transition-colors" data-testid="link-footer-scout">$SCOUT</a>
           <a href="/faq" className="hover:text-foreground transition-colors" data-testid="link-footer-faq">FAQ</a>
           <a href="/developers" className="hover:text-foreground transition-colors" data-testid="link-footer-developers">API &amp; Models</a>
-          <a href="/migration" className="hover:text-foreground transition-colors" data-testid="link-footer-migration">SCOUT Migration</a>
+          <a href="/migration" className="hover:text-foreground transition-colors" data-testid="link-footer-migration">SCOUT Networks</a>
           <a href="/whitepaper" className="hover:text-foreground transition-colors" data-testid="link-footer-whitepaper">Whitepaper</a>
           <a href="https://x.com/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-x">X</a>
           <a href="https://t.me/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-telegram">Telegram</a>

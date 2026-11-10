@@ -6,11 +6,11 @@ import { PublicNav, PublicFooter } from "@/components/public-nav";
 const FAQ_ITEMS = [
   {
     q: "What is $SCOUT?",
-    a: "Legacy SCOUT on Base (ERC-20) powers the existing BuilderScout conviction market. A separate new SCOUT token is on Solana; the migration page explains the project-stated transition and which milestones remain unconfirmed.",
+    a: "SCOUT has project-provided token addresses on Solana, Base, and Celo. BuilderScout's current conviction market and swap use a separate existing Base contract; the network page lists all three deployments and explains this distinction.",
   },
   {
     q: "How does the conviction market work?",
-    a: "In the legacy Base market, locked SCOUT backs positions in a shared pool. When you lock on a builder, you receive conviction units priced using that builder's market score ratio. As market scores and pool shares change, the value of a position can rise or fall. This is not a guaranteed return.",
+    a: "In BuilderScout's current Base market, locked SCOUT backs positions in a shared pool. When you lock on a builder, you receive conviction units priced using that builder's market score ratio. As market scores and pool shares change, the value of a position can rise or fall. This is not a guaranteed return.",
   },
   {
     q: "What are conviction units?",
@@ -26,11 +26,11 @@ const FAQ_ITEMS = [
   },
   {
     q: "What happens when a builder's score changes?",
-    a: "When the legacy market score changes, pool shares and conviction-unit prices can change. Your unit count stays the same, but its market value may rise or fall. This market activity is distinct from current BQI and Talent Radar assessments.",
+    a: "When the Base market score changes, pool shares and conviction-unit prices can change. Your unit count stays the same, but its market value may rise or fall. This market activity is distinct from current BQI and Talent Radar assessments.",
   },
   {
     q: "What is the score ratio?",
-    a: "The legacy market uses a builder's normalized market score divided by 100, with a minimum of 0.01, to price conviction units. For example, a normalized market score of 80 gives a score ratio of 0.80. This is a market-pricing input, not a success probability.",
+    a: "BuilderScout's Base market uses a builder's normalized market score divided by 100, with a minimum of 0.01, to price conviction units. For example, a normalized market score of 80 gives a score ratio of 0.80. This is a market-pricing input, not a success probability.",
   },
   {
     q: "What are the fees?",
@@ -38,23 +38,23 @@ const FAQ_ITEMS = [
   },
   {
     q: "Is this a zero-sum game?",
-    a: "The legacy market redistributes pool share as market scores change, less fees and burns. A builder position can gain or lose value; past score movement does not guarantee future results.",
+    a: "The Base market redistributes pool share as market scores change, less fees and burns. A builder position can gain or lose value; past score movement does not guarantee future results.",
   },
   {
     q: "What is the burn and why does it matter?",
-    a: "In the legacy Base market, 1% of returned SCOUT is burned on unlock. This describes the existing Base market mechanic only; it does not describe the new Solana token's supply or distribution.",
+    a: "BuilderScout's current Base market burns 1% of returned SCOUT on unlock. This describes that Base market contract only; it does not establish the supply, distribution, or behavior of the Solana or Celo deployments.",
   },
   {
     q: "How is a builder's score calculated?",
-    a: "BQI is a weighted score and Talent Radar is a relative trajectory ranking. The legacy market also has its own normalized score and conviction data for pricing positions. These are distinct measures; current builder assessments are not calibrated probabilities of success.",
+    a: "BQI is a weighted score and Talent Radar is a relative trajectory ranking. The Base market also has its own normalized score and conviction data for pricing positions. These are distinct measures; current builder assessments are not calibrated probabilities of success.",
   },
   {
     q: "How often do scores update?",
-    a: "Builder assessments update as source data and scheduled scoring runs change. Legacy market prices update through their own scoring and market activity. Snapshot history can show recorded changes over time.",
+    a: "Builder assessments update as source data and scheduled scoring runs change. Base market prices update through their own scoring and market activity. Snapshot history can show recorded changes over time.",
   },
   {
     q: "What is graduation?",
-    a: "Graduation has been described as a future builder-token launch path. Current graduation and liquidity milestones are not confirmed here. It is separate from the new Solana SCOUT migration; see the migration page for status.",
+    a: "Graduation has been described as a future builder-token launch path. Current graduation and liquidity milestones are not confirmed here. It is separate from the SCOUT token deployments listed on the networks page.",
   },
   {
     q: "What is the Builder Intelligence Score?",
@@ -70,7 +70,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "How do builders earn income?",
-    a: "In the legacy Base market, the builder receives a 1% fee from each lock on them. Any additional revenue from future token launches or DEX fees depends on separate launches and is not guaranteed.",
+    a: "In BuilderScout's current Base market, the builder receives a 1% fee from each lock on them. Any additional revenue from future token launches or DEX fees depends on separate launches and is not guaranteed.",
   },
   {
     q: "What is the Talent Radar?",
@@ -86,39 +86,39 @@ const FAQ_ITEMS = [
   },
   {
     q: "Does locking activity affect a builder's score?",
-    a: "Locking affects legacy Base market positions and conviction data. It does not directly change current BQI or Talent Radar scores; market popularity should not be read as builder quality.",
+    a: "Locking affects Base market positions and conviction data. It does not directly change current BQI or Talent Radar scores; market popularity should not be read as builder quality.",
   },
   {
     q: "Does holding $SCOUT help a builder's score?",
-    a: "No. Holding either token does not directly change current BQI or Talent Radar. Legacy market balances and current builder assessments are separate.",
+    a: "No. Holding SCOUT on any listed chain does not directly change current BQI or Talent Radar. Base market balances and current builder assessments are separate.",
   },
   {
     q: "Was $SCOUT a fair launch?",
-    a: "The project has previously described legacy SCOUT as a fair launch. This FAQ does not independently verify historical allocations or current liquidity status. The new Solana token is separate; consult official project information before making a transaction.",
+    a: "Earlier project materials described a Base SCOUT deployment as a fair launch. This FAQ does not independently verify its allocation or current liquidity, and that description does not establish launch terms for the Solana or Celo deployments.",
   },
   {
     q: "How do I get started?",
-    a: "Public pages do not require a wallet. To use existing market features, connect a wallet on Base, review the legacy market terms, and explore builders. Any market position can lose value.",
+    a: "Public pages do not require a wallet. To use BuilderScout's current market features, connect a wallet on Base and review the market terms. Any market position can lose value.",
   },
   {
     q: "What wallet do I need?",
-    a: "A wallet that supports Base is needed only for features that require a wallet, such as legacy market transactions. The new SCOUT token is on Solana and is separate. Check the migration page and official instructions before transferring tokens.",
+    a: "A wallet that supports Base is needed for BuilderScout's current market transactions. The site does not currently execute market actions or aggregate balances on Solana or Celo.",
   },
   {
-    q: "Where can I see the new Solana SCOUT address?",
-    a: "The migration page lists the project-supplied Solana mint and public explorer links, separately from the legacy Base token contract and deposit wallet.",
+    q: "Where can I find SCOUT on each chain?",
+    a: "The SCOUT Networks page lists the project-provided Solana, Base, and Celo addresses with chain-specific explorer links. BuilderScout's current Base market uses a separate existing Base contract, which is identified there too.",
   },
   {
-    q: "Are the migration snapshot and distributions complete?",
-    a: "The migration page distinguishes project-stated dates and terms from milestones that are not yet confirmed. It does not show a personal eligibility checker or claim status.",
+    q: "Are balances shared across chains?",
+    a: "No shared balance, bridge, or cross-chain market action is provided by BuilderScout. The addresses identify chain-specific deployments only.",
   },
   {
-    q: "Does a 1:1 migration mean equal market value?",
-    a: "No. The project-stated ratio is by token quantity only; it does not guarantee equal market value. Check the current official instructions before taking action.",
+    q: "Does a token address confirm a migration?",
+    a: "No. A token address identifies a deployment; it does not confirm a bridge, migration, equal value, shared balances, or a claim process. Earlier transition materials are not current transaction guidance.",
   },
   {
-    q: "Are campaign credits automatically eligible for migration?",
-    a: "No eligibility is inferred here. Campaign credits, wallet balances, and locked market positions are distinct; consult the migration page and current official instructions.",
+    q: "Are campaign credits on a chain?",
+    a: "Campaign credits are BuilderScout account records, not an on-chain balance on the Solana, Base, or Celo deployments. They are separate from market positions and wallet holdings.",
   },
 ];
 
@@ -144,10 +144,10 @@ export default function FaqPage() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   usePageMeta({
-    title: "FAQ — BuilderScout Market and SCOUT Migration",
-    description: "How the legacy Base conviction market works, how current builder scores differ from market activity, and where to find new Solana SCOUT migration information.",
-    ogTitle: "FAQ — BuilderScout Market and SCOUT Migration",
-    ogDescription: "Market mechanics for legacy Base SCOUT, builder score limits, and the separate Solana SCOUT transition.",
+    title: "FAQ — BuilderScout Market and SCOUT Networks",
+    description: "How BuilderScout's current Base conviction market works, how builder scores differ from market activity, and where to find SCOUT across three chains.",
+    ogTitle: "FAQ — BuilderScout Market and SCOUT Networks",
+    ogDescription: "Base market mechanics, builder score limits, and project-provided SCOUT addresses on Solana, Base, and Celo.",
   });
 
   return (
@@ -193,7 +193,7 @@ export default function FaqPage() {
               <span className="text-foreground/20">|</span>
               <a href="/how-it-works" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-hiw">How It Works</a>
               <span className="text-foreground/20">|</span>
-              <a href="/migration" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-migration">SCOUT Migration</a>
+              <a href="/migration" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-migration">SCOUT Networks</a>
               <span className="text-foreground/20">|</span>
               <a href="/market" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-market">Enter Market</a>
             </div>

@@ -27,6 +27,7 @@ import {
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { formatPrice } from "@/lib/utils";
 import { smoothPath, smoothFillPath } from "@/lib/dashboard-utils";
+import { BUILDERSCOUT_BASE_MARKET_TOKEN } from "@/lib/scout-networks";
 
 const ETH_TOKEN: Token = {
   address: "",
@@ -38,7 +39,7 @@ const ETH_TOKEN: Token = {
 };
 
 const SCOUT_TOKEN: Token = {
-  address: "0x8fe435d4f6900bbbe6b48431b91833f69beacba3",
+  address: BUILDERSCOUT_BASE_MARKET_TOKEN,
   chainId: 8453,
   decimals: 18,
   name: "Scout",
@@ -213,7 +214,7 @@ function ScoutSwapDialog({ open, onClose }: { open: boolean; onClose: () => void
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
       <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/5 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
         <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
-          <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Buy legacy SCOUT on Base</h3>
+          <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Buy SCOUT in BuilderScout's Base market</h3>
           <button
             onClick={onClose}
             className="text-muted-foreground hover:text-foreground transition-colors"
@@ -518,10 +519,10 @@ function DataFreshness({ dataUpdatedAt }: { dataUpdatedAt: number | undefined })
 
 export default function ScoutPage() {
   usePageMeta({
-    title: "Legacy SCOUT Analytics — Base | BuilderScout",
-    description: "Market analytics and legacy conviction-market features for SCOUT on Base. The new SCOUT token is on Solana and is separate from these Base balances and market actions.",
-    ogTitle: "Legacy SCOUT Analytics — Base",
-    ogDescription: "The existing Base SCOUT market and token analytics. New Solana SCOUT and migration instructions are separate.",
+    title: "SCOUT Analytics — BuilderScout Base Market",
+    description: "Analytics for BuilderScout's current Base market contract. SCOUT is also listed on Solana and Celo, but app market and swap actions remain Base-specific.",
+    ogTitle: "SCOUT Analytics — Base Market",
+    ogDescription: "Explore the current BuilderScout Base market and its token analytics. Solana and Celo deployments are listed separately from app market actions.",
   });
 
   const { toast } = useToast();
@@ -615,7 +616,7 @@ export default function ScoutPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Flame className="h-4 w-4 text-primary shrink-0" />
-            <h1 className="font-mono text-xs uppercase tracking-[0.2em] font-semibold shrink-0">Legacy SCOUT · Base</h1>
+            <h1 className="font-mono text-xs uppercase tracking-[0.2em] font-semibold shrink-0">SCOUT · BuilderScout Base market</h1>
             <DataFreshness dataUpdatedAt={dataUpdatedAt} />
           </div>
           <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
@@ -624,7 +625,7 @@ export default function ScoutPage() {
               className="h-8 px-3 bg-primary hover:bg-primary/90 text-primary-foreground text-[10px] font-mono uppercase tracking-[0.1em] rounded-md transition-colors inline-flex items-center"
               data-testid="button-buy-scout"
             >
-              Buy legacy SCOUT on Base
+              Buy SCOUT on Base
             </button>
             <a
               href="/market"
@@ -645,8 +646,10 @@ export default function ScoutPage() {
           </div>
         </div>
         <div className="mb-5 flex flex-col gap-2 rounded-lg border border-amber-300/20 bg-amber-300/[0.03] p-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs leading-5 text-muted-foreground">This page and its swap widget are for legacy SCOUT on Base only. New SCOUT is a separate Solana token.</p>
-          <a href="/migration" className="shrink-0 text-xs font-medium text-amber-200 hover:underline">View migration details →</a>
+          <p className="text-xs leading-5 text-muted-foreground">
+            This page and its swap widget use BuilderScout's existing 18-decimal Base market contract, not the separate 6-decimal Base deployment listed on the networks page. Solana and Celo are not connected to these market actions.
+          </p>
+          <a href="/migration" className="shrink-0 text-xs font-medium text-amber-200 hover:underline">View SCOUT network addresses →</a>
         </div>
         {isLoading ? (
           <div className="space-y-6" data-testid="panel-scout-token">

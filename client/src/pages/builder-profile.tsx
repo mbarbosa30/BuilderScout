@@ -289,7 +289,7 @@ export default function BuilderProfilePage() {
   const builderScore = data?.builder?.score;
   usePageMeta({
     title: `${builderName} — BuilderScout Builder Profile`,
-    description: `Explore ${builderName}'s public BuilderScout profile, recorded activity, and available scores. Rankings are not outcome probabilities; legacy Base market data is separate.`,
+    description: `Explore ${builderName}'s public BuilderScout profile, recorded activity, and available scores. Rankings are not outcome probabilities; Base market data is separate.`,
     ogTitle: `${builderName} — Builder Profile on BuilderScout`,
     ogDescription: `Explore ${builderName}'s public work and recorded trajectory on BuilderScout. Scores are signals to inspect, not outcome probabilities.`,
   });
@@ -468,8 +468,8 @@ export default function BuilderProfilePage() {
         </button>
 
         <div className="mb-4 rounded-lg border border-amber-300/15 bg-amber-300/[0.03] px-3 py-2 text-xs leading-5 text-muted-foreground">
-          Builder evidence and scores are separate from legacy Base market activity. SCOUT locks, prices, and market rankings below are not measures of builder potential.
-          {" "}<a href="/migration" className="text-amber-200 hover:underline">View SCOUT migration details</a>
+          Builder evidence and scores are separate from Base market activity. SCOUT locks, prices, and market rankings below are not measures of builder potential.
+          {" "}<a href="/migration" className="text-amber-200 hover:underline">View SCOUT network addresses</a>
         </div>
 
         <div className={`${CHART_BG} p-4 sm:p-6 mb-4 sm:mb-6`} data-testid="section-builder-header">
@@ -692,11 +692,11 @@ export default function BuilderProfilePage() {
             <div data-testid="section-market-performance" className="flex flex-col">
               <div className="flex items-center gap-2 mb-3">
                 <Activity className="h-4 w-4 text-primary" />
-                <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Legacy Base Market Performance</h3>
+                <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Base Market Performance</h3>
               </div>
               <div className={`${CHART_BG} p-4 flex-1`}>
                 <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-3">
-                  Legacy SCOUT unit price · pool allocation · market score
+                  Base market SCOUT unit price · pool allocation · market score
                 </p>
                 <div className="h-[200px] sm:h-[280px]">
                 <ResponsiveContainer width="100%" height="100%">
@@ -801,7 +801,7 @@ export default function BuilderProfilePage() {
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2 min-w-0">
                 <Lock className="h-4 w-4 text-primary shrink-0" />
-                <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Legacy Base Conviction Market</h3>
+                <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Base Conviction Market</h3>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button

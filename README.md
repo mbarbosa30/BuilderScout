@@ -12,18 +12,19 @@
 
 BuilderScout helps people look beyond follower counts: inspect the work, progress, and public signals behind emerging builders, and understand what the evidence does—and does not—say. BQI is a weighted score; Talent Radar is a relative ranking. Neither is a calibrated probability of success.
 
-**[Explore BuilderScout](https://builderscout.ai)** | **[API & Models](https://builderscout.ai/developers)** | **[SCOUT Migration](https://builderscout.ai/migration)** | **[Synthesis Hackathon Submission](https://synthesis.devfolio.co/projects/builderscout-a203)**
+**[Explore BuilderScout](https://builderscout.ai)** | **[API & Models](https://builderscout.ai/developers)** | **[SCOUT Networks](https://builderscout.ai/migration)** | **[Synthesis Hackathon Submission](https://synthesis.devfolio.co/projects/builderscout-a203)**
 
 ### Current product and token identities
 
 - Public builder profiles and intelligence can be explored without a wallet. Talent Protocol is optional for signup and login.
 - The public Corpus API and read-only MCP are live. The Developers page is the source of truth for current data readiness, model behavior, and evaluation limits.
-- New **SCOUT** is on Solana: `2WrhezpS8GYymUgpoRibvGzHURkXEE8PbGnfqjwghray`.
-- **Legacy SCOUT** is the existing Base ERC-20: `0x8fe435d4f6900bbbe6b48431b91833f69beacba3`. Existing Base market behavior, balances, and records remain separate from the new Solana token.
-- The project-stated migration exchange is intended to be 1:1 by eligible token quantity, not guaranteed market value. The snapshot and eligibility are project-supplied; graduation, required bridging, and distributions are not confirmed unless the live migration page says otherwise.
-- Campaign credits, market positions, wallet balances, SCOUT, and ZENO are distinct. SCOUT is not interchangeable with ZENO.
+- Project-provided **SCOUT deployments:** Solana mint `2WrhezpS8GYymUgpoRibvGzHURkXEE8PbGnfqjwghray`; Base contract `0xB1A47e3762315fE8A78088d6302c73FE55489cfD`; Celo contract `0x26cBA79b7A4384Ea3a422d737047cE1543c6d86F`.
+- BuilderScout's current Base conviction market, balances, deposits, withdrawals, rewards, and swap use a separate existing Base contract: `0x8fe435d4f6900bbbe6b48431b91833f69beacba3` (18 decimals). The project-provided Base deployment is a distinct 6-decimal contract; the app's transaction target and historical records have not been redirected.
+- The app lists the Solana and Celo deployments for identification; it does not provide market transactions, balance aggregation, or bridging on those chains. A contract address alone does not prove shared supply, value, liquidity, or migration.
+- Earlier project materials described a holder transition, but its current status and eligibility are not verified here. Do not treat archived transition details as active deposit or claim instructions.
+- Campaign credits, market positions, wallet balances, SCOUT deployments, and ZENO are distinct. SCOUT is not interchangeable with ZENO.
 
-The implementation notes below include historical Base-market mechanics and integration details. They describe legacy or earlier project behavior unless a current status is explicitly stated; they are not documentation for the new Solana token.
+The implementation notes below include Base-market mechanics and integration details. They describe Base-specific behavior and do not imply equivalent features on Solana or Celo.
 
 ### Historical project snapshot
 
@@ -33,15 +34,15 @@ The implementation notes below include historical Base-market mechanics and inte
 | **API Integrations** | 8 (Bankr, Uniswap, Talent Protocol, xAI Grok, X, GitHub, DexScreener, Alchemy) |
 | **Builder Tasks** | 140+ human-agent collaboration tasks |
 | **On-chain Proofs** | ERC-8004 identity + self-custody transfer on Base Mainnet |
-| **Campaign** | Legacy campaign credits; separate from migration eligibility |
+| **Campaign** | BuilderScout account credits; not on-chain SCOUT or an automatic migration claim |
 
 ---
 
 ## Quick Judge Path (2 minutes)
 
-1. **Live app:** [builderscout.ai](https://builderscout.ai) — builder intelligence, public profiles, and legacy market
+1. **Live app:** [builderscout.ai](https://builderscout.ai) — builder intelligence, public profiles, and the Base conviction market
 2. **Data and models:** [Developers](https://builderscout.ai/developers) — corpus API, read-only MCP, model registry, evaluation and limitations
-3. **SCOUT identities:** [Migration page](https://builderscout.ai/migration) — new Solana token, legacy Base token, and status of transition milestones
+3. **SCOUT identities:** [Networks page](https://builderscout.ai/migration) — project-provided Solana, Base, and Celo addresses, plus the separate Base market contract
 4. **Legacy integrations:** `server/services/bankr.ts`, `server/services/uniswap-swap.ts`, and `server/services/inference-tracker.ts` document previous Base-market and integration work; they do not establish a live self-funding claim.
 
 ---
@@ -63,15 +64,15 @@ Public source observations + timestamps
                  v
    Public Corpus API + read-only MCP
 
-Separate legacy participation: Base market + legacy SCOUT token
-New SCOUT: Solana token; migration status tracked separately
+Current participation: BuilderScout Base market contract
+SCOUT deployments: Solana, Base, and Celo (chain-specific; no in-app bridge)
 ```
 
 ---
 
-## Bankr Integration
+## Bankr Integrations
 
-BuilderScout uses three Bankr services to create a self-sustaining revenue loop.
+The codebase includes Bankr integrations for token deployment, agent chat, and signal publishing. Their presence does not guarantee current service availability, recurring revenue, or a self-funding platform.
 
 ### Partner API — Token Deployment
 
@@ -84,7 +85,7 @@ POST /token-launches/deploy
 └── Partner fee split: 50% of partner share → platform revenue
 ```
 
-Every token launched through BuilderScout generates ongoing swap fee revenue. This revenue covers the platform's AI inference costs (xAI Grok for builder evaluation, deep reviews, and traction analysis), making the platform self-funding.
+Token launches and swap-fee revenue depend on separate services, market activity, and current configuration. No ongoing revenue amount or coverage of AI inference costs is guaranteed.
 
 **Files:** `server/services/bankr.ts` — `deployToken()`, `simulateToken()`
 
@@ -119,7 +120,7 @@ All signals are transaction-verified — the tx hash proves the trade actually h
 
 **Files:** `server/services/bankr-signals.ts` — `registerProvider()`, `publishLaunchSignal()`, `signMessage()`
 
-### Self-Funding Economics
+### Historical Revenue Model (Not a Current Guarantee)
 
 ```
 Token Launch (Bankr Partner API)
@@ -206,10 +207,10 @@ The core economic mechanism. A single global SCOUT pool where users lock tokens 
 | **Pricing** | Score-ratio-based — each builder's conviction unit price is proportional to their normalized score |
 | **Zero-sum** | Score changes redistribute pool value. Improving builders → early backers profit. Declining builders → late backers lose |
 | **Lock fee** | 1% paid to the builder (ongoing income stream) |
-| **Unlock fee** | 1% burned (deflationary pressure on SCOUT supply) |
+| **Unlock fee** | 1% burned in the existing Base market contract; does not guarantee token-price appreciation |
 | **Scoring** | 55% conviction unit share + 45% Builder Intelligence Score (BQI + TalentRadar + Talent Protocol + snapshot growth) |
 | **Campaign** | 100K SCOUT per user with Talent Protocol profile, 10-month linear vesting at 10K/month |
-| **Deposits** | Real ERC20 SCOUT transfers → on-chain verification via Alchemy RPC → internal balance credit |
+| **Deposits** | Base ERC-20 transfers to the configured market token → on-chain verification via Alchemy RPC → internal account credit |
 | **Withdrawals** | Automated processing via pool wallet private key signing ERC20 transfers |
 
 ---

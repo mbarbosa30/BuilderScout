@@ -19,10 +19,10 @@ function StepCard({ step, title, description, children }: { step: string; title:
 
 export default function HowItWorksPage() {
   usePageMeta({
-    title: "How It Works — Legacy BuilderScout Conviction Market",
-    description: "See how the existing BuilderScout conviction market works with legacy SCOUT on Base, including pool pricing, builder fees, and unlock burns.",
+    title: "How It Works — BuilderScout Base Conviction Market",
+    description: "See how BuilderScout's current Base conviction market works, including pool pricing, builder fees, and unlock burns. SCOUT is listed on three chains, but market actions remain Base-specific.",
     ogTitle: "How the BuilderScout Conviction Market Works",
-    ogDescription: "One shared pool, conviction units, builder fees, and unlock burns for legacy SCOUT on Base.",
+    ogDescription: "One shared Base pool, conviction units, builder fees, and unlock burns. Other SCOUT chain deployments are not connected to these actions.",
   });
 
   return (
@@ -43,16 +43,20 @@ export default function HowItWorksPage() {
               <span className="text-foreground/65">step by step</span>
             </h1>
             <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-hiw-subtitle">
-              One shared pool. Score-based pricing. Builder income. Unlock burns. Here is how the existing Base market works.
+              One shared pool. Score-based pricing. Builder income. Unlock burns. Here is how BuilderScout's current Base market works.
+            </p>
+            <p className="mt-4 max-w-2xl text-xs leading-5 text-muted-foreground">
+              SCOUT is listed on Solana, Base, and Celo. The market steps below describe Base-only app functionality.{" "}
+              <a href="/migration" className="text-primary hover:underline">View the chain addresses</a>.
             </p>
           </div>
 
           {/* The Global Pool Concept */}
           <section className="mb-20" data-testid="section-hiw-pool">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">The Core Concept · Legacy Base SCOUT</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">The Core Concept · Base Market</p>
             <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em] mb-4">One pool, many builders</h2>
             <p className="text-muted-foreground max-w-xl mb-8">
-              All locked legacy $SCOUT sits in one shared pool. Each builder has a share of that pool based on their market score; backing a builder gives you conviction units tied to that share.
+              All SCOUT locked through BuilderScout's current Base market sits in one shared pool. Each builder has a share based on their market score; backing a builder gives you conviction units tied to that share.
             </p>
             <div className="border border-foreground/10 p-6" data-testid="diagram-hiw-pool">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Global Pool Structure</p>
@@ -176,7 +180,7 @@ export default function HowItWorksPage() {
               </div>
             </StepCard>
 
-            <StepCard step="02" title="Lock $SCOUT on a builder" description="Choose a builder and lock $SCOUT. A 1% builder fee goes directly to the builder as income. The remaining 99% enters the global pool, and you receive conviction units based on the builder's score ratio.">
+            <StepCard step="02" title="Lock SCOUT on a builder in the Base market" description="Choose a builder and lock SCOUT through BuilderScout's Base market. A 1% builder fee goes directly to the builder as income. The remaining 99% enters the global pool, and you receive conviction units based on the builder's score ratio.">
               <div className="border border-foreground/10 p-5 font-mono text-sm space-y-3" data-testid="diagram-hiw-lock">
                 <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-2">Lock Formula</p>
                 <div className="space-y-2">
@@ -292,7 +296,7 @@ export default function HowItWorksPage() {
                 </div>
                 <p className="text-3xl font-bold text-primary mb-2">Up to +5</p>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Builders who hold legacy $SCOUT themselves can receive a logarithmic score boost (capped at 5 points). The boost scales with their holdings relative to the amount locked on that builder, subject to a minimum reference amount.
+                  Builders who hold SCOUT in the Base market themselves can receive a logarithmic score boost (capped at 5 points). The boost scales with their holdings relative to the amount locked on that builder, subject to a minimum reference amount.
                 </p>
               </div>
             </div>
@@ -321,7 +325,7 @@ export default function HowItWorksPage() {
                 </div>
                 <p className="text-3xl font-bold text-orange-500 mb-2">Permanent Burn</p>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  In the legacy Base market, 1% of returned $SCOUT is burned on unlock. This reduces that token's supply but does not guarantee a higher market value.
+                  In BuilderScout's current Base market, 1% of returned SCOUT is burned on unlock. This reduces that contract's supply but does not guarantee a higher market value.
                 </p>
               </div>
             </div>
@@ -397,10 +401,10 @@ export default function HowItWorksPage() {
             <p className="text-sm text-muted-foreground mb-6">Connect your wallet, explore builders, and lock $SCOUT on the ones you believe in.</p>
             <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
               <a href="/market" className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-hiw-cta-market">
-                Open legacy Base market <ArrowRight className="h-3.5 w-3.5" />
+                Open Base market <ArrowRight className="h-3.5 w-3.5" />
               </a>
               <span className="text-foreground/20">|</span>
-              <a href="/migration" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-hiw-cta-migration">SCOUT migration</a>
+              <a href="/migration" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-hiw-cta-migration">SCOUT network addresses</a>
               <span className="text-foreground/20">|</span>
               <a href="/faq" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-hiw-cta-faq">Read FAQ</a>
               <span className="text-foreground/20">|</span>
