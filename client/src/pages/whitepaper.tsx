@@ -67,10 +67,10 @@ function SectionAnchor({ id, icon, title, children }: { id: string; icon: React.
 
 export default function WhitepaperPage() {
   usePageMeta({
-    title: "SCOUT Whitepaper — BuilderScout Base Conviction Market",
-    description: "Documentation for BuilderScout's current Base conviction-market mechanics. SCOUT is listed on Solana, Base, and Celo; this paper does not describe market features on those chains.",
-    ogTitle: "SCOUT Whitepaper — Base Conviction Market",
-    ogDescription: "Base market mechanics for BuilderScout, with a clear distinction from SCOUT deployments on Solana and Celo.",
+    title: "BuilderScout Whitepaper — Builder Intelligence and SCOUT",
+    description: "BuilderScout is a chain-agnostic intelligence product for discovering builders through public evidence. Its active SCOUT conviction market is a separate Base-specific feature.",
+    ogTitle: "BuilderScout Whitepaper — Builder Intelligence and SCOUT",
+    ogDescription: "BuilderScout's chain-agnostic intelligence product, with a separate active Base-specific SCOUT market.",
   });
 
   return (
@@ -85,13 +85,13 @@ export default function WhitepaperPage() {
           </a>
 
           <div className="mb-10 sm:mb-16">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-wp-badge">Whitepaper v1.1</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-wp-badge">BuilderScout Whitepaper</p>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-wp-title">
-              SCOUT<br />
-              <span className="text-foreground/65">Base Conviction Market</span>
+              BuilderScout<br />
+              <span className="text-foreground/65">Intelligence and SCOUT</span>
             </h1>
             <p className="text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-wp-subtitle">
-              This document covers BuilderScout's current Base market mechanics only. Project-provided SCOUT deployments are listed on Solana, Base, and Celo; those chain addresses are not connected to the market actions described here.
+              This document describes BuilderScout's intelligence product and its separate current Base market mechanics. Project-provided SCOUT deployments on Solana, Base, and Celo are not all connected to the market actions described here.
             </p>
             <div className="mt-5 rounded-lg border border-amber-300/20 bg-amber-300/[0.03] p-4 text-xs leading-5 text-muted-foreground" data-testid="notice-legacy-whitepaper">
               The current market uses a separate existing Base contract. Project-provided SCOUT addresses on Solana, Base, and Celo—and the distinction from this market contract—are listed on the{" "}
@@ -119,13 +119,13 @@ export default function WhitepaperPage() {
             <div className="flex-1 min-w-0 space-y-16">
               <SectionAnchor id="overview" icon={<Coins className="h-4 w-4" />} title="Overview">
                 <p className="text-foreground font-medium">
-                  SCOUT has project-provided token addresses on Solana, Base, and Celo. BuilderScout's current conviction market and its transaction mechanics operate on Base using the separate existing market contract shown below.
+                  BuilderScout is a chain-agnostic intelligence product. SCOUT has project-provided token deployments on Solana, Base, and Celo; the current BuilderScout conviction market is a separate, Base-specific feature.
                 </p>
                 <p>
-                  BuilderScout is a DeFi primitive that lets anyone express conviction in builders — the people shipping real products onchain. In the current Base market, locking SCOUT signals belief in a builder's work and routes a fee to them. Unlocking burns a portion of the market contract's returned SCOUT.
+                  BuilderScout helps people discover emerging builders by examining available public evidence and progress over time. BQI summarizes available evidence and Talent Radar provides a relative ranking; neither is a probability of success.
                 </p>
                 <p>
-                  These mechanics are designed to connect community conviction with builder income. Positions can lose value; a token burn does not guarantee price appreciation or benefit any particular holder.
+                  Separately, the active Base market lets participants express community conviction by locking SCOUT. Its market score affects market pricing and pool allocation, not BQI or Talent Radar. Market positions can lose value; a token burn does not guarantee price appreciation or benefit any holder.
                 </p>
                 <p>
                   Every lock expresses conviction and, in this Base market, sends a 1% fee to the builder. Market locks can influence the market score and pool allocation, but do not raise BQI or Talent Radar. Backers can lose value, and no market outcome is guaranteed.
@@ -133,7 +133,7 @@ export default function WhitepaperPage() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
                   <div className="border border-foreground/10 p-4" data-testid="stat-wp-chain">
                     <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Chain</p>
-                    <p className="font-mono text-sm font-medium text-foreground">Base</p>
+                    <p className="font-mono text-sm font-medium text-foreground">Base-specific market</p>
                   </div>
                   <div className="border border-foreground/10 p-4" data-testid="stat-wp-standard">
                     <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Standard</p>
@@ -593,15 +593,22 @@ export default function WhitepaperPage() {
                 </p>
               </SectionAnchor>
 
-              <SectionAnchor id="analytics" icon={<BarChart3 className="h-4 w-4" />} title="Historical Scoring Methodology · Legacy Base">
+              <SectionAnchor id="analytics" icon={<BarChart3 className="h-4 w-4" />} title="Intelligence Models and Market Scoring">
                 <p className="text-foreground font-medium">
-                  Archived model descriptions for the Base market; not a specification of the current active models.
+                  BuilderScout intelligence and the Base conviction market are separate systems.
                 </p>
                 <p>
-                  Earlier versions described Talent Radar, BQI, and snapshot trajectories as one predictive scoring stack. Today, BQI is a weighted score calibrated against cross-sectional proxy correlations; Talent Radar is a relative ranking, not a calibrated probability. Future-outcome models remain research-only until independently evaluated. See the <a href="/developers" className="text-primary hover:underline">live API &amp; Models page</a> for current methods, versions, and evaluation.
+                  The active Base market score blends 55% conviction and 45% relative Builder Intelligence Score (BIS), adds capped lock-activity and holdings boosts, then normalizes across market participants. It is used for Base market pricing and pool allocation; it is not a training target, a forecast, or a score used by BQI/Talent Radar.
+                </p>
+                <div className="rounded border border-foreground/10 bg-foreground/[0.02] p-3 text-xs text-muted-foreground" data-testid="box-live-market-formula">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] mb-1 text-foreground/75">Active market formula · Base only</p>
+                  <p>Raw score = 0.55 × (conviction share + lock-activity boost) + 0.45 × (relative BIS + holdings boost). The raw scores are normalized across the market; score changes can affect market prices and pool allocation.</p>
+                </div>
+                <p>
+                  Earlier materials described Talent Radar, BQI, provider data, and snapshot trajectories as one predictive stack. Today, BQI is an evidence-weighted score and its weights may be calibrated against a current-activity proxy; Talent Radar is a relative ranking. Neither is trained or evaluated as a future-success probability. See the <a href="/developers" className="text-primary hover:underline">API &amp; Models page</a> for current methods, data lineage, versions, and evaluation status.
                 </p>
                 <p className="rounded border border-amber-300/15 bg-amber-300/[0.03] p-3 text-xs text-muted-foreground">
-                  The component weights and formulas below document an earlier market-scoring design. They are historical context, not evidence of current model training, forecast confidence, or the utility of SCOUT deployments on any chain.
+                  The detailed component weights and formulas below describe earlier model designs. They are retained as historical documentation, not as production specifications or evidence of forecast confidence. The separate Base market formula above is active.
                 </p>
 
                 <div className="space-y-6">

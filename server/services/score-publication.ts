@@ -9,7 +9,7 @@ import { db, pool } from "../db";
 import { mirrorBuilderSnapshotToCorpus, storage } from "../storage";
 import { buildPopulationArrays } from "./scoring";
 import { computeBqiBatch, computeRadarBatchCalibrated } from "./calibrated-scoring";
-import type { BqiCalibrationWeights, RadarCalibrationWeights } from "./model-calibration";
+import { resolveActiveCalibrationWeights } from "./model-calibration";
 
 // All publication writes use the SAME connection that owns this lock. Losing
 // that connection stops the writer, rather than leaving an unfenced old worker.
@@ -61,12 +61,13 @@ async function stageRoster(connection: ReturnType<typeof drizzle>, calibration: 
   const known = new Set(existing.map(row => row.builderId));
   const targets = refreshCompleted ? roster : roster.filter(builder => !known.has(builder.id));
   if (!targets.length) return;
+  const activeWeights = resolveActiveCalibrationWeights(calibration);
   const [bqi, snapshots] = await Promise.all([
-    computeBqiBatch(targets, buildPopulationArrays(roster), roster, calibration.bqiWeights as BqiCalibrationWeights),
+    computeBqiBatch(targets, buildPopulationArrays(roster), roster, activeWeights.bqiWeights),
     storage.getAllBuilderSnapshots(),
   ]);
   const radar = await computeRadarBatchCalibrated(targets, snapshots, {
-    universe: roster, radarWeights: calibration.radarWeights as RadarCalibrationWeights,
+    universe: roster, radarWeights: activeWeights.radarWeights,
   });
   const radarMap = new Map(radar.map(item => [item.builderId, item.radarScore]));
   // Freeze both outputs and source inputs together. A retry never reloads

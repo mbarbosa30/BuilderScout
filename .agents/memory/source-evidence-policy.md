@@ -20,3 +20,9 @@ Data-pipeline readiness is not model readiness. New provenance begins when evide
 **Why:** Successful fetching, trustworthy temporal features, and prospective predictive validity are separate requirements.
 
 **How to apply:** Keep readiness blockers explicit. Do not backfill invented source clocks or claim predictive improvement from richer ingestion. Background timers also cannot guarantee refresh cadence while an autoscale instance is asleep.
+
+BQI must omit missing metrics, shrink partially observed dimension scores toward a neutral midpoint by feature coverage, and require at least half of a dimension's feature weight before assigning that dimension an archetype. Show evidence coverage separately; it is not confidence.
+
+**Why:** Reweighting a single available signal to a full dimension score over-rewards sparse profiles, while filling missing values with zero unfairly penalizes them.
+
+**How to apply:** Keep score computation, archetype eligibility, and profile coverage displays aligned. Never present missing evidence as low performance or as a success probability.

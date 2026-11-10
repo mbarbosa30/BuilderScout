@@ -9,7 +9,7 @@
 - [Twitter signal key mismatch](twitter-signal-keys.md) — legacy path stored twitterAvgLikes/Impressions; new path stores twitterLikeVelocity/EngagementRate; scoring uses derive helpers that check both
 - [Bankr balance endpoint resilience](bankr-balance-endpoint.md) — a valid Bankr key can lack balance-route access; disable only the poller rather than repeatedly failing
 - [Corpus history invariants](corpus-history-invariants.md) — training history needs an independent immutable ledger and exact DB timestamp precision for safe temporal pagination
-- [Source evidence policy](source-evidence-policy.md) — count independent families, require identity evidence, and separate pipeline readiness from predictive validity.
+- [Source evidence policy](source-evidence-policy.md) — count independent families, require identity evidence, and score partial evidence without treating missingness as low performance.
 - [Optional platform membership](optional-platform-membership.md) — Talent is not required for signup/login; optional network connections belong in the internal profile dashboard.
 - [GitHub attribution policy](github-attribution-policy.md) — member-declared handles need proof across legacy enrichment, persistence, and scoring, not just the source queue.
 - [Startup import boundary](startup-import-boundary.md) — server services must not import the entrypoint; keep shared helpers in leaf modules.

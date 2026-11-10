@@ -77,8 +77,6 @@ interface BuilderProfileData {
   }>;
   radar: {
     radarScore: number;
-    confidence: string;
-    confidencePercent: number;
     highPotential: boolean;
     topFactors: string[];
     components: {
@@ -86,7 +84,9 @@ interface BuilderProfileData {
       trajectoryMomentum: number;
       earlySignalScore: number;
       consistencyScore: number;
-    };
+    } | null;
+    daysSinceFirstSeen: number | null;
+    snapshotCount: number | null;
   } | null;
   bqiDimensions: {
     code: number;
@@ -95,6 +95,13 @@ interface BuilderProfileData {
     verification: number;
     ecosystem: number;
   } | null;
+  bqiDimensionCoverage: {
+    code: number;
+    social: number;
+    onchain: number;
+    verification: number;
+    ecosystem: number;
+  };
   recentActivity: Array<{
     type: string;
     description: string;
@@ -563,7 +570,7 @@ export default function BuilderProfilePage() {
             </div>
             <div className="text-right shrink-0">
               {radar ? (
-                <div data-testid="text-predictive-header">
+                <div data-testid="text-radar-header">
                   <p className="font-mono text-3xl font-bold text-emerald-500">{radar.radarScore.toFixed(0)}</p>
                   <p className="font-mono text-[10px] text-muted-foreground/65 uppercase">Talent Radar · ranking</p>
                   {radar.highPotential && (
@@ -573,12 +580,12 @@ export default function BuilderProfilePage() {
               ) : builder.rankPosition != null ? (
                 <div data-testid="text-talent-rank">
                   <p className="font-mono text-3xl font-bold text-emerald-500">#{builder.rankPosition.toLocaleString()}</p>
-                  <p className="font-mono text-[10px] text-muted-foreground/65 uppercase">Builder Rank</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/65 uppercase">Optional Talent Protocol rank</p>
                 </div>
               ) : builder.score != null ? (
                 <div data-testid="text-talent-score">
                   <p className="font-mono text-3xl font-bold text-emerald-500">{builder.score}</p>
-                  <p className="font-mono text-[10px] text-muted-foreground/65 uppercase">Talent Score</p>
+                  <p className="font-mono text-[10px] text-muted-foreground/65 uppercase">Optional Talent Protocol score</p>
                 </div>
               ) : null}
             </div>
@@ -588,7 +595,7 @@ export default function BuilderProfilePage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3" data-testid="section-score-cards">
           <div className={`${CHART_BG} p-3`}>
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
-              Builder Rank <InfoTip text="Rank position on Talent Protocol — a global reputation ranking across onchain credentials, GitHub activity, and social presence." />
+              Optional provider rank <InfoTip text="External Talent Protocol rank, shown only when available. It is not required for an account and is separate from BQI, Talent Radar, and the Base market score." />
             </p>
             <p className="font-mono text-xl font-semibold" data-testid="text-score-talent">
               {builder.rankPosition != null ? `#${builder.rankPosition.toLocaleString()}` : builder.score ?? "—"}
@@ -603,8 +610,10 @@ export default function BuilderProfilePage() {
             <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground/70 mb-1 flex items-center gap-1.5">
               BQI · weighted score <InfoTip text="Builder Quality Index — weighted multi-signal score across code, social, onchain, verification, and ecosystem. It is not a percentile or a probability of future success." />
             </p>
-            <p className="font-mono text-xl font-semibold" data-testid="text-score-bqi">{latestSnapshot?.bqiScore ?? "—"}</p>
-            {latestSnapshot?.bqiScore != null && (
+            <p className="font-mono text-xl font-semibold" data-testid="text-score-bqi">
+              {Object.values(data.bqiDimensionCoverage).some(value => value > 0) ? latestSnapshot?.bqiScore ?? "—" : "Insufficient evidence"}
+            </p>
+            {Object.values(data.bqiDimensionCoverage).some(value => value > 0) && latestSnapshot?.bqiScore != null && (
               <p className="font-mono text-[10px] mt-0.5" style={{ color: archetypeColor }}>
                 {latestSnapshot.archetype ?? archetype}
               </p>
@@ -646,35 +655,54 @@ export default function BuilderProfilePage() {
             ) : (
               <>
                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
-                  {marketStats && marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"} <InfoTip text="Conviction market score based on SCOUT locked and normalized pool share." />
+                  {marketStats && marketStats.normalizedScore > 0 ? "Base Market Score" : "No active market score"} <InfoTip text="The market score is a Base-specific pricing input. It is separate from BQI and Talent Radar." />
                 </p>
                 <p className="font-mono text-xl font-semibold text-emerald-500" data-testid="text-score-market">
-                  {marketStats && marketStats.normalizedScore > 0
-                    ? marketStats.normalizedScore.toFixed(1)
-                    : (latestSnapshot?.bqiScore ?? radar?.radarScore?.toFixed(0) ?? builder.score ?? "—")}
+                  {marketStats && marketStats.normalizedScore > 0 ? marketStats.normalizedScore.toFixed(1) : "—"}
                 </p>
               </>
             )}
           </div>
         </div>
 
+        {data.bqiDimensionCoverage && (
+          <div className={`${CHART_BG} p-3 sm:p-4 mb-6`} data-testid="section-bqi-evidence-coverage">
+            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 mb-2">Evidence availability</p>
+            <p className="text-[10px] text-muted-foreground/60 mb-3">Coverage shows which signal families have data, not how strong the builder is. Missing data is not scored as zero.</p>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-3">
+              {[
+                { key: "Code", value: data.bqiDimensionCoverage.code },
+                { key: "Social", value: data.bqiDimensionCoverage.social },
+                { key: "Onchain", value: data.bqiDimensionCoverage.onchain },
+                { key: "Verification", value: data.bqiDimensionCoverage.verification },
+                { key: "Ecosystem", value: data.bqiDimensionCoverage.ecosystem },
+              ].map((item) => (
+                <div key={item.key} className="border border-foreground/5 p-2">
+                  <p className="font-mono text-[9px] text-muted-foreground/70">{item.key}</p>
+                  <p className="font-mono text-sm font-semibold">{Math.round(item.value * 100)}%</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* BQI dimension bars */}
         {data.bqiDimensions && (
           <div className={`${CHART_BG} p-3 sm:p-4 mb-6`} data-testid="section-bqi-dimensions">
             <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 mb-3">BQI Breakdown</p>
+            <p className="text-[10px] text-muted-foreground/60 mb-3">Per-dimension values are shown only when computed from available evidence. Active weights can be proxy-calibrated; this is not an outcome probability.</p>
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 sm:gap-3">
               {[
-                { key: "Code", value: data.bqiDimensions.code, color: "#3b82f6", weight: "30%" },
-                { key: "Ecosystem", value: data.bqiDimensions.ecosystem, color: "#14b8a6", weight: "28%" },
-                { key: "Social", value: data.bqiDimensions.social, color: "#f59e0b", weight: "19%" },
-                { key: "Onchain", value: data.bqiDimensions.onchain, color: "#8b5cf6", weight: "16%" },
-                { key: "Verify", value: data.bqiDimensions.verification, color: "#10b981", weight: "7%" },
-              ].map(({ key, value, color, weight }) => (
+                { key: "Code", value: data.bqiDimensions.code, color: "#3b82f6" },
+                { key: "Ecosystem", value: data.bqiDimensions.ecosystem, color: "#14b8a6" },
+                { key: "Social", value: data.bqiDimensions.social, color: "#f59e0b" },
+                { key: "Onchain", value: data.bqiDimensions.onchain, color: "#8b5cf6" },
+                { key: "Verify", value: data.bqiDimensions.verification, color: "#10b981" },
+              ].map(({ key, value, color }) => (
                 <div key={key} className="flex flex-col gap-1">
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-[10px] text-muted-foreground/70">{key}</span>
                     <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-[9px] text-muted-foreground/40">{weight}</span>
                       <span className="font-mono text-[11px] font-semibold" style={{ color }}>{value}</span>
                     </div>
                   </div>
@@ -740,24 +768,30 @@ export default function BuilderProfilePage() {
                     </span>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  {[
-                    { label: "Strength", value: radar.components.currentStrength },
-                    { label: "Momentum", value: radar.components.trajectoryMomentum },
-                    { label: "Early Signal", value: radar.components.earlySignalScore },
-                    { label: "Consistency", value: radar.components.consistencyScore },
-                  ].map(({ label, value }) => (
-                    <div key={label}>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-mono text-[10px] text-muted-foreground/60 uppercase">{label}</span>
-                        <span className="font-mono text-xs font-medium">{value.toFixed(0)}</span>
+                {radar.components ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    {[
+                      { label: "Strength", value: radar.components.currentStrength },
+                      { label: "Momentum", value: radar.components.trajectoryMomentum },
+                      { label: "Early Signal", value: radar.components.earlySignalScore },
+                      { label: "Consistency", value: radar.components.consistencyScore },
+                    ].map(({ label, value }) => (
+                      <div key={label}>
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-mono text-[10px] text-muted-foreground/60 uppercase">{label}</span>
+                          <span className="font-mono text-xs font-medium">{value.toFixed(0)}</span>
+                        </div>
+                        <div className="h-1.5 bg-foreground/5 rounded-full overflow-hidden">
+                          <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${value}%` }} />
+                        </div>
                       </div>
-                      <div className="h-1.5 bg-foreground/5 rounded-full overflow-hidden">
-                        <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${value}%` }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[10px] text-muted-foreground/60">
+                    Component breakdown is unavailable for this precomputed Radar score.
+                  </p>
+                )}
                 {radar.topFactors.length > 0 && (
                   <div>
                     <p className="font-mono text-[10px] text-muted-foreground/65 uppercase mb-1.5">Key Factors</p>
@@ -844,12 +878,10 @@ export default function BuilderProfilePage() {
               </div>
               <div className={`${CHART_BG} p-3`}>
                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1 flex items-center gap-1.5">
-                  {marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"} <InfoTip text="Blended conviction score combining market activity and builder reputation." />
+                  Base Market Score <InfoTip text="Base-specific pricing input. It is separate from BQI, Talent Radar, and optional provider scores." />
                 </p>
                 <p className="font-mono text-lg font-semibold text-emerald-500" data-testid="text-market-score-value">
-                  {marketStats.normalizedScore > 0
-                    ? marketStats.normalizedScore.toFixed(1)
-                    : (latestSnapshot?.bqiScore ?? radar?.radarScore?.toFixed(0) ?? builder.score ?? "—")}
+                  {marketStats.normalizedScore > 0 ? marketStats.normalizedScore.toFixed(1) : "—"}
                 </p>
               </div>
             </div>
@@ -1218,12 +1250,10 @@ export default function BuilderProfilePage() {
                 </div>
                 <div className={`${CHART_BG} p-3`}>
                   <p className="font-mono text-[10px] text-muted-foreground/60 uppercase flex items-center gap-1.5">
-                    {marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"} <InfoTip text="Blended conviction score combining market activity and builder reputation." />
+                    Base Market Score <InfoTip text="Base-specific pricing input. It is separate from BQI, Talent Radar, and optional provider scores." />
                   </p>
                   <p className="font-mono text-lg font-semibold">
-                    {marketStats.normalizedScore > 0
-                      ? marketStats.normalizedScore.toFixed(1)
-                      : (latestSnapshot?.bqiScore ?? radar?.radarScore?.toFixed(0) ?? builder.score ?? "—")}
+                    {marketStats.normalizedScore > 0 ? marketStats.normalizedScore.toFixed(1) : "—"}
                   </p>
                 </div>
               </div>

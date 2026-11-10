@@ -19,10 +19,10 @@ function StepCard({ step, title, description, children }: { step: string; title:
 
 export default function HowItWorksPage() {
   usePageMeta({
-    title: "How It Works — BuilderScout Base Conviction Market",
-    description: "See how BuilderScout's current Base conviction market works, including pool pricing, builder fees, and unlock burns. SCOUT is listed on three chains, but market actions remain Base-specific.",
-    ogTitle: "How the BuilderScout Conviction Market Works",
-    ogDescription: "One shared Base pool, conviction units, builder fees, and unlock burns. Other SCOUT chain deployments are not connected to these actions.",
+    title: "How BuilderScout Works — Builder Intelligence and SCOUT",
+    description: "Learn how BuilderScout organizes public builder evidence, BQI, and Talent Radar. Its active conviction market is a separate Base-specific feature.",
+    ogTitle: "How BuilderScout Works",
+    ogDescription: "Builder discovery through public evidence, with a separate Base-specific SCOUT market.",
   });
 
   return (
@@ -39,21 +39,46 @@ export default function HowItWorksPage() {
           <div className="mb-10 sm:mb-16">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-hiw-badge">How It Works</p>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-hiw-title">
-              The conviction market,<br />
-              <span className="text-foreground/65">step by step</span>
+              Discover builders through evidence.<br />
+              <span className="text-foreground/65">Market participation is separate.</span>
             </h1>
             <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-hiw-subtitle">
-              One shared pool. Score-based pricing. Builder income. Unlock burns. Here is how BuilderScout's current Base market works.
+              BuilderScout helps communities examine public work, progress, and signals behind emerging builders. BQI and Talent Radar are research tools, not success probabilities; public profiles do not require a wallet.
             </p>
             <p className="mt-4 max-w-2xl text-xs leading-5 text-muted-foreground">
-              SCOUT is listed on Solana, Base, and Celo. The market steps below describe Base-only app functionality.{" "}
+              SCOUT has project-provided token deployments on Solana, Base, and Celo. The market section below describes a separate Base-only feature.{" "}
               <a href="/migration" className="text-primary hover:underline">View the chain addresses</a>.
             </p>
           </div>
 
+          <section className="mb-20" data-testid="section-intelligence-workflow">
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Builder Intelligence</p>
+            <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em] mb-4">From public evidence to a useful shortlist</h2>
+            <p className="text-muted-foreground max-w-2xl mb-8">
+              The system organizes available evidence for discovery. It does not treat social reach, a token, or one data provider as a measure of a builder’s worth.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {[
+                { step: "1", title: "Collect evidence", body: "Connect public work and activity to builder profiles where identity can be matched. Sources update on different schedules; missing data is not a negative signal." },
+                { step: "2", title: "Summarize with BQI", body: "BQI combines the evidence available for a profile. Missing metrics are omitted rather than scored as zero; coverage should be considered alongside the score." },
+                { step: "3", title: "Compare trajectories", body: "Talent Radar ranks builders relative to the observed population using current strength and change over time. It is a relative ranking, not a probability of success." },
+                { step: "4", title: "Review the evidence", body: "Use source details, history, and model-status notes to decide what deserves a closer look. Proxy calibration is not training on future outcomes." },
+              ].map((item) => (
+                <div key={item.step} className="border border-foreground/10 p-5" data-testid={`intelligence-step-${item.step}`}>
+                  <p className="font-mono text-lg font-bold text-primary mb-2">{item.step}</p>
+                  <h3 className="font-medium mb-2">{item.title}</h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{item.body}</p>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground mt-5">
+              Talent Protocol is an optional source, not a signup requirement. For source lineage, API/MCP status, and model limitations, see the <a href="/developers" className="text-primary hover:underline">API &amp; Models page</a>.
+            </p>
+          </section>
+
           {/* The Global Pool Concept */}
           <section className="mb-20" data-testid="section-hiw-pool">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">The Core Concept · Base Market</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Separate Feature · Active Base Market</p>
             <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em] mb-4">One pool, many builders</h2>
             <p className="text-muted-foreground max-w-xl mb-8">
               All SCOUT locked through BuilderScout's current Base market sits in one shared pool. Each builder has a share based on their market score; backing a builder gives you conviction units tied to that share.

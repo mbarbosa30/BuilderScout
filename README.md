@@ -1,12 +1,8 @@
 # BuilderScout
 
-[![Base](https://img.shields.io/badge/Chain-Base-0052FF?logo=coinbase)](https://base.org)
-[![Uniswap](https://img.shields.io/badge/Swaps-Uniswap-FF007A?logo=uniswap)](https://uniswap.org)
-[![Bankr](https://img.shields.io/badge/Agent-Bankr-000000)](https://bankr.bot)
-[![ERC-8021](https://img.shields.io/badge/Attribution-ERC--8021-627EEA)](https://eips.ethereum.org/EIPS/eip-8021)
-[![ERC-8004](https://img.shields.io/badge/Identity-ERC--8004-627EEA)](https://eips.ethereum.org/EIPS/eip-8004)
+[![Builder Intelligence](https://img.shields.io/badge/Product-Builder%20Intelligence-2563eb)](https://builderscout.ai/intelligence)
+[![API & Models](https://img.shields.io/badge/Docs-API%20%26%20Models-0f766e)](https://builderscout.ai/developers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Synthesis Hackathon](https://img.shields.io/badge/Synthesis-Hackathon-blueviolet)](https://synthesis.devfolio.co/projects/builderscout-a203)
 
 **Intelligence for discovering builder potential.**
 
@@ -24,14 +20,14 @@ BuilderScout helps people look beyond follower counts: inspect the work, progres
 - Earlier project materials described a holder transition, but its current status and eligibility are not verified here. Do not treat archived transition details as active deposit or claim instructions.
 - Campaign credits, market positions, wallet balances, SCOUT deployments, and ZENO are distinct. SCOUT is not interchangeable with ZENO.
 
-The implementation notes below include Base-market mechanics and integration details. They describe Base-specific behavior and do not imply equivalent features on Solana or Celo.
+The current BuilderScout product is chain-agnostic builder intelligence. Market actions are a separate, active Base-specific feature. Integration notes below describe code paths, not guaranteed availability on every deployment.
 
 ### Historical project snapshot
 
 | Metric | Value |
 |--------|-------|
 | **Hackathon Tracks** | 5 (Bankr, Uniswap, Base, ERC-8004, Open) |
-| **API Integrations** | 8 (Bankr, Uniswap, Talent Protocol, xAI Grok, X, GitHub, DexScreener, Alchemy) |
+| **Integration work** | Historical code paths; check the Developers page for current operational status |
 | **Builder Tasks** | 140+ human-agent collaboration tasks |
 | **On-chain Proofs** | ERC-8004 identity + self-custody transfer on Base Mainnet |
 | **Campaign** | BuilderScout account credits; not on-chain SCOUT or an automatic migration claim |
@@ -40,7 +36,7 @@ The implementation notes below include Base-market mechanics and integration det
 
 ## Quick Judge Path (2 minutes)
 
-1. **Live app:** [builderscout.ai](https://builderscout.ai) — builder intelligence, public profiles, and the Base conviction market
+1. **Live app:** [builderscout.ai](https://builderscout.ai) — builder intelligence, public profiles, and a separate Base market
 2. **Data and models:** [Developers](https://builderscout.ai/developers) — corpus API, read-only MCP, model registry, evaluation and limitations
 3. **SCOUT identities:** [Networks page](https://builderscout.ai/migration) — project-provided Solana, Base, and Celo addresses, plus the separate Base market contract
 4. **Legacy integrations:** `server/services/bankr.ts`, `server/services/uniswap-swap.ts`, and `server/services/inference-tracker.ts` document previous Base-market and integration work; they do not establish a live self-funding claim.
@@ -70,9 +66,9 @@ SCOUT deployments: Solana, Base, and Celo (chain-specific; no in-app bridge)
 
 ---
 
-## Bankr Integrations
+## Optional and Historical Integrations
 
-The codebase includes Bankr integrations for token deployment, agent chat, and signal publishing. Their presence does not guarantee current service availability, recurring revenue, or a self-funding platform.
+These integration modules are separate from core builder intelligence. Their presence in the repository does not establish current availability, adoption, revenue, or a live connection to Zeno/Offdiagonal.
 
 ### Partner API — Token Deployment
 
@@ -136,7 +132,7 @@ The inference tracker (`server/services/inference-tracker.ts`) logs every AI cal
 
 ---
 
-## Uniswap Integration
+## Base-Specific Swap Integrations
 
 BuilderScout integrates the Uniswap Trading API for programmatic swap execution on Base, with full ERC-8021 builder code attribution.
 
@@ -198,9 +194,9 @@ Graduated builder tokens are paired with SCOUT in Uniswap v4 pools. The platform
 
 ---
 
-## Conviction Market
+## BuilderScout Base Conviction Market
 
-The core economic mechanism. A single global SCOUT pool where users lock tokens on builders they back.
+An active network-specific participation feature, separate from BQI/Radar model training. A single global SCOUT pool where users lock tokens on builders they back.
 
 | Mechanism | Detail |
 |-----------|--------|
@@ -208,8 +204,8 @@ The core economic mechanism. A single global SCOUT pool where users lock tokens 
 | **Zero-sum** | Score changes redistribute pool value. Improving builders → early backers profit. Declining builders → late backers lose |
 | **Lock fee** | 1% paid to the builder (ongoing income stream) |
 | **Unlock fee** | 1% burned in the existing Base market contract; does not guarantee token-price appreciation |
-| **Scoring** | 55% conviction unit share + 45% Builder Intelligence Score (BQI + TalentRadar + Talent Protocol + snapshot growth) |
-| **Campaign** | 100K SCOUT per user with Talent Protocol profile, 10-month linear vesting at 10K/month |
+| **Market score** | 55% conviction signal + 45% intelligence component; this is the current Base market-pricing formula, not a model-training objective |
+| **Campaign** | Historical/feature-specific account credits; eligibility and status are separate from token balances and migration claims |
 | **Deposits** | Base ERC-20 transfers to the configured market token → on-chain verification via Alchemy RPC → internal account credit |
 | **Withdrawals** | Automated processing via pool wallet private key signing ERC20 transfers |
 
@@ -222,12 +218,12 @@ client/                     server/
 ├── src/                    ├── services/
 │   ├── pages/              │   ├── bankr.ts          ← Bankr Agent + Partner API
 │   │   ├── landing.tsx     │   ├── bankr-signals.ts  ← Verified signal publishing
-│   │   ├── talent-market   │   ├── uniswap-swap.ts   ← Uniswap Trading API
+│   │   ├── talent-market   │   ├── uniswap-swap.ts   ← Base-specific swap integration
 │   │   ├── builder-portal  │   ├── talent-market.ts   ← Conviction market logic
 │   │   └── scout.tsx       │   ├── scout.ts           ← AI scouting (xAI Grok)
 │   ├── components/         │   ├── review.ts          ← Deep builder reviews
 │   │   └── dashboard/      │   ├── traction.ts        ← Social traction analysis
-│   │       ├── trade-      │   ├── talentRadar.ts     ← Predictive model
+│   │       ├── trade-      │   ├── talentRadar.ts     ← Relative builder ranking
 │   │       │   dialog.tsx  │   ├── scoring.ts         ← BQI + archetype engine
 │   │       ├── bankr-      │   ├── twitter.ts         ← X API integration
 │   │       │   panel.tsx   │   ├── talent.ts          ← Talent Protocol API
@@ -249,7 +245,7 @@ shared/
 | **Database** | PostgreSQL, Drizzle ORM, drizzle-zod |
 | **Auth** | SIWE (Sign-In with Ethereum) for builders, email/password for admins |
 | **Web3** | wagmi v2, viem, OnchainKit (Coinbase) |
-| **Chain** | Base (Chain ID 8453) |
+| **Market transactions** | Base-specific, using the existing market contract |
 | **AI** | xAI Grok API |
 | **UI** | shadcn/ui, Radix UI, Tailwind CSS v4 |
 
@@ -341,7 +337,7 @@ The app runs on port 5000 by default (serves both API and frontend).
 
 ## Synthesis Hackathon
 
-BuilderScout is submitted to the **Synthesis Hackathon** under **Team Zeno**.
+This section archives the project's earlier **Synthesis Hackathon** submission under **Team Zeno**. It is not a statement that every listed integration or track capability is currently operational.
 
 | Track | Description |
 |-------|-------------|
@@ -357,9 +353,9 @@ BuilderScout is submitted to the **Synthesis Hackathon** under **Team Zeno**.
 
 ## Suggested Repository Metadata
 
-**Description:** DeFi primitive for builder capital allocation on Base — conviction market, AI scouting, Bankr token launches, Uniswap swaps with ERC-8021 attribution
+**Description:** Chain-agnostic builder intelligence for discovering promising builders, examining public evidence, and following trajectories; includes a separate Base-specific SCOUT market
 
-**Topics:** `defi` `base` `uniswap` `bankr` `erc-8021` `erc-8004` `ai-agents` `talent-protocol` `conviction-market` `scout-token` `builder-economy` `typescript` `react` `express` `postgresql`
+**Topics:** `builder-intelligence` `builder-discovery` `machine-learning` `public-data` `scout-token` `base-market` `typescript` `react` `express` `postgresql`
 
 ---
 

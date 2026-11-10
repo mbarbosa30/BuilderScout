@@ -4,6 +4,7 @@ import {
   percentileRank,
   getCredNumZero,
   computeBqi,
+  computeBqiDimensionCoverage,
   buildPopulationArrays,
   buildPredictivePopulation,
   computePredictiveScore,
@@ -169,6 +170,17 @@ describe("getCredNumZero", () => {
 });
 
 describe("computeBqi", () => {
+  it("separates missing signals from observed zero values in coverage", () => {
+    const noSignals = makeBuilder();
+    const observedZero = makeBuilder({ credentials: { onchainMainnetContractsDeployed: 0 } });
+    const missingCoverage = computeBqiDimensionCoverage(noSignals);
+    const zeroCoverage = computeBqiDimensionCoverage(observedZero);
+
+    expect(missingCoverage.onchain).toBe(0);
+    expect(zeroCoverage.onchain).toBeGreaterThan(0);
+    expect(computeBqi(noSignals, zeroPop()).evidenceCoverage).toBe(0);
+  });
+
   it("returns bqi=0 and Emerging for builder with no credentials", () => {
     const builder = makeBuilder();
     const pop = zeroPop();
@@ -309,35 +321,58 @@ describe("computeBqi", () => {
     expect(result.archetype).toBe("Emerging");
   });
 
-  it("archetype tie-breaking uses deterministic priority (code > onchain > social)", () => {
+  it("uses the strongest well-covered archetype dimension, with deterministic code-first ties", () => {
     const result1 = computeBqi(makeBuilder(), zeroPop());
     expect(result1.archetype).toBe("Emerging");
 
     const builderA = makeBuilder({
       credentials: {
         githubTotalContributions: 101,
+        github30dContributions: 100,
         githubStars: 100,
-        githubRepositories: 99,
+        githubDomainScore: 100,
         githubCryptoRepoCommits: 100,
-        github7dContributions: 100,
         githubBaseEcoCommits: 100,
+        githubForks: 100,
+        github7dContributions: 100,
         onchainMainnetContractsDeployed: 100,
         onchainTotalContractTx: 100,
         onchainActiveContracts: 100,
         onchainMonthlyContractTx: 100,
+        baseMainnetContractsDeployed: 100,
+        baseTotalContractTx: 100,
         baseActiveContracts: 100,
       },
     });
     const low = makeBuilder({ id: 2, credentials: {
       githubTotalContributions: 1,
+      github30dContributions: 1,
+      githubStars: 1,
+      githubDomainScore: 1,
+      githubCryptoRepoCommits: 1,
+      githubBaseEcoCommits: 1,
+      githubForks: 1,
+      github7dContributions: 1,
       onchainMainnetContractsDeployed: 1,
+      onchainTotalContractTx: 1,
+      onchainActiveContracts: 1,
+      onchainMonthlyContractTx: 1,
+      baseMainnetContractsDeployed: 1,
+      baseTotalContractTx: 1,
+      baseActiveContracts: 1,
     }});
     const pop = buildPopulationArrays([builderA, low]);
     const result2 = computeBqi(builderA, pop);
     expect(result2.dimensions.code).toBeGreaterThan(0.25);
     expect(result2.dimensions.onchain).toBeGreaterThan(0.25);
     expect(result2.dimensions.social).toBe(0);
-    expect(result2.archetype).toBe("Code-First");
+    if (result2.dimensions.code === result2.dimensions.onchain) {
+      expect(result2.archetype).toBe("Code-First");
+    } else if (result2.dimensions.onchain > result2.dimensions.code) {
+      expect(result2.archetype).toBe("Onchain Native");
+    } else {
+      expect(result2.archetype).toBe("Code-First");
+    }
   });
 
   it("archetype tie-breaking: onchain wins over social when code is absent", () => {
@@ -377,8 +412,9 @@ describe("computeBqi", () => {
       fcFollowers: [0, 0, 0, 0, 0, 0, 0, 5, 5, 10],
     };
     const result = computeBqi(builder, pop);
-    expect(result.dimensions.social).toBeGreaterThan(0.15);
-    expect(result.dimensions.social).toBeLessThan(0.25);
+    expect(result.dimensions.social).toBeGreaterThan(0.5);
+    expect(result.dimensions.social).toBeLessThan(0.65);
+    expect(result.dimensionCoverage.social).toBeLessThan(0.5);
     expect(result.dimensions.code).toBe(0);
     expect(result.dimensions.onchain).toBe(0);
     expect(result.archetype).toBe("Emerging");

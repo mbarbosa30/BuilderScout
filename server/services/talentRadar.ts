@@ -7,8 +7,6 @@ export interface TalentRadarAssessment {
   builderName: string;
   twitterHandle: string | null;
   radarScore: number;
-  confidence: "low" | "medium" | "high";
-  confidencePercent: number;
   highPotential: boolean;
   topFactors: string[];
   components: {
@@ -16,9 +14,9 @@ export interface TalentRadarAssessment {
     trajectoryMomentum: number;
     earlySignalScore: number;
     consistencyScore: number;
-  };
-  daysSinceFirstSeen: number;
-  snapshotCount: number;
+  } | null;
+  daysSinceFirstSeen: number | null;
+  snapshotCount: number | null;
 }
 
 const METRIC_KEYS = [
@@ -87,8 +85,6 @@ const SUCCESSFUL_BUILDER_BASELINES_DAY30: Record<string, number> = {
 };
 
 const HIGH_POTENTIAL_THRESHOLD = 65;
-const CONFIDENCE_HIGH_SNAPSHOTS = 5;
-const CONFIDENCE_MEDIUM_SNAPSHOTS = 2;
 
 const DECAY_K = Math.LN2 / 30; // half-life = 30 days → 60d=50%, 90d=25%
 
@@ -364,19 +360,6 @@ export function computeTalentRadar(
     (currentStrength * rw.currentStrength + trajectoryMomentum * rw.trajectoryMomentum + earlySignalScore * rw.earlySignalScore + consistencyScore * rw.consistencyScore) * 100 / 100
   )));
 
-  let confidencePercent: number;
-  let confidence: "low" | "medium" | "high";
-  if (snapshotCount >= CONFIDENCE_HIGH_SNAPSHOTS && daysSinceFirstSeen >= 14) {
-    confidencePercent = Math.min(95, 60 + snapshotCount * 3 + Math.min(20, daysSinceFirstSeen));
-    confidence = "high";
-  } else if (snapshotCount >= CONFIDENCE_MEDIUM_SNAPSHOTS || daysSinceFirstSeen >= 7) {
-    confidencePercent = Math.min(65, 30 + snapshotCount * 8 + Math.min(15, daysSinceFirstSeen));
-    confidence = "medium";
-  } else {
-    confidencePercent = Math.min(35, 10 + snapshotCount * 10 + Math.min(10, daysSinceFirstSeen));
-    confidence = "low";
-  }
-
   if (builder.humanCheckmark) {
     factorContributions.push({ factor: "Human verified", contribution: 0.1 });
   }
@@ -402,8 +385,6 @@ export function computeTalentRadar(
     builderName: builder.displayName,
     twitterHandle: builder.twitterHandle,
     radarScore,
-    confidence,
-    confidencePercent,
     highPotential: radarScore >= threshold,
     topFactors,
     components: {

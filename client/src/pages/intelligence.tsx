@@ -71,15 +71,15 @@ const MODEL_STACK = [
     desc: "A weighted score summarizing available evidence across five dimensions. Active weights are proxy-calibrated; this score is not trained on the prospective 30-day outcome target or expressed as a success probability.",
     color: "#3b82f6",
     segments: [
-      { label: "Code", weight: 0.301, color: "#3b82f6" },
-      { label: "Ecosystem", weight: 0.281, color: "#14b8a6" },
-      { label: "Social", weight: 0.190, color: "#f59e0b" },
-      { label: "Onchain", weight: 0.155, color: "#8b5cf6" },
-      { label: "Verify", weight: 0.074, color: "#10b981" },
+      { label: "Code", weight: 0.30, color: "#3b82f6" },
+      { label: "Social", weight: 0.25, color: "#f59e0b" },
+      { label: "Onchain", weight: 0.30, color: "#8b5cf6" },
+      { label: "Verify", weight: 0.05, color: "#10b981" },
+      { label: "Ecosystem", weight: 0.10, color: "#14b8a6" },
     ],
   },
   {
-    layer: "Layer 2", label: "Talent Radar — Trajectory Model", score: "0–100",
+    layer: "Layer 2", label: "Talent Radar — Relative Ranking", score: "0–100",
     desc: "A relative ranking built from current strength, trajectory momentum, early signals, and consistency. It is a prioritization signal, not a probability of future success.",
     color: "#8b5cf6",
     segments: [
@@ -102,8 +102,8 @@ const MODEL_STACK = [
     ],
   },
   {
-    layer: "Layer 4", label: "Legacy Market Score — Conviction Pricing", score: "market weight",
-    desc: "Historical market-pricing formulation combining community conviction and intelligence. Market backing affects legacy Base market pricing; it does not increase a builder's weight in model training.",
+    layer: "Layer 4", label: "Base Conviction Market", score: "active market score",
+    desc: "A separate, active Base market formula combines conviction (55%) and an intelligence component (45%) for SCOUT pricing. Market participation is not a model-training target.",
     color: "#f59e0b",
     segments: [
       { label: "Conviction Share", weight: 0.55, color: "#f59e0b" },
@@ -115,22 +115,21 @@ const MODEL_STACK = [
 interface AnalyticsData {
   totalBuilders: number;
   totalWinners: number;
+  scoredBuilderCount: number;
   avgBqi: number;
-  avgPredictiveScore: number;
-  conversionRate: number;
   scoreDistribution: Array<{
-    name: string; score: number; builderQualityIndex: number;
-    archetype: string; predictiveScore: number; hasToken: boolean;
+    name: string; builderQualityIndex: number;
+    archetype: string; hasToken: boolean;
   }>;
   archetypeDistribution: Array<{ name: string; count: number; percent: number; color: string }>;
   archetypeRadar: Array<{ archetype: string; code: number; social: number; onchain: number; verification: number; ecosystem: number; color: string }>;
   credentialSuccessCorrelation: Array<{ credential: string; liftRatio: number | null; successPercent: number; nonSuccessPercent: number; totalCount: number }>;
-  hiddenPotential: Array<{ id: number; name: string; score: number; builderQualityIndex: number; archetype: string; predictiveScore: number; twitterHandle: string | null; githubHandle: string | null }>;
+  unbackedBuilders: Array<{ id: number; name: string; builderQualityIndex: number; archetype: string; twitterHandle: string | null; githubHandle: string | null }>;
 }
 
 interface RadarStar {
   builderId: number; builderName: string; twitterHandle: string | null;
-  radarScore: number; confidence: "low" | "medium" | "high";
+  radarScore: number;
   highPotential: boolean; topFactors: string[];
   components: { currentStrength: number; trajectoryMomentum: number; earlySignalScore: number; consistencyScore: number };
   daysSinceFirstSeen: number; snapshotCount: number;
@@ -138,7 +137,7 @@ interface RadarStar {
 
 interface ScatterPoint {
   builderId: number; name: string; bqi: number; radarScore: number;
-  archetype: string; color: string; highPotential: boolean; confidence: string;
+  archetype: string; color: string; highPotential: boolean;
 }
 
 interface CalibrationRun {
@@ -157,7 +156,7 @@ interface ModelData {
   calibrationLastUpdatedAt: string | null;
   dataCoverage: { total: number; signals: CoverageSignal[]; lastUpdatedAt: string };
   divergence: { id: number; name: string; twitterHandle: string | null; bis: number; radarScore: number; conviction: number; archetype: string }[];
-  predictionRecall: {
+  bqiFollowup: {
     hasEnoughData: boolean;
     threshold: number;
     cycles: Array<{
@@ -165,14 +164,14 @@ interface ModelData {
       cohortSize: number;
       withFollowup: number;
       improved: number;
-      recallPct: number | null;
+      observedImprovementPct: number | null;
       daysElapsed: number;
       timeElapsedPct: number;
       coverageScore: number;
-      confidencePct: number;
+      trackingProgressPct: number;
       isComplete: boolean;
     }>;
-    currentRecallPct: number | null;
+    currentObservedImprovementPct: number | null;
     currentCohortSize: number;
     currentImproved: number;
     sparkline: Array<number | null>;
@@ -180,10 +179,6 @@ interface ModelData {
   };
   generatedAt: string;
 }
-
-const CONFIDENCE_COLORS: Record<string, string> = {
-  high: "#10b981", medium: "#f59e0b", low: "#94a3b8",
-};
 
 function MiniBar({ value, color, label }: { value: number; color: string; label: string }) {
   return (
@@ -204,7 +199,10 @@ interface CalibrationWeights {
   populationSize: number | null;
   notes: string | null;
   isDefault: boolean;
-  signalQuality: number;
+  bqiIsDefault: boolean;
+  radarIsDefault: boolean;
+  bqiMaxProxyCorrelation: number;
+  radarMaxProxyCorrelation: number;
 }
 
 const DIM_META: Record<string, { label: string; color: string }> = {
@@ -257,6 +255,34 @@ export default function IntelligencePage() {
       });
   }, [calibration]);
 
+  const liveRadarSegments = useMemo(() => {
+    const weights = calibration?.radarWeights ?? {
+      currentStrength: 0.30,
+      trajectoryMomentum: 0.30,
+      earlySignalScore: 0.25,
+      consistencyScore: 0.15,
+    };
+    const labels: Record<string, string> = {
+      currentStrength: "Strength",
+      trajectoryMomentum: "Momentum",
+      earlySignalScore: "Early Signal",
+      consistencyScore: "Consistency",
+    };
+    const colors: Record<string, string> = {
+      currentStrength: "#8b5cf6",
+      trajectoryMomentum: "#a78bfa",
+      earlySignalScore: "#c4b5fd",
+      consistencyScore: "#ddd6fe",
+    };
+    return Object.entries(weights)
+      .sort(([, a], [, b]) => b - a)
+      .map(([key, weight]) => ({
+        label: labels[key] ?? key,
+        weight,
+        color: colors[key] ?? "#94a3b8",
+      }));
+  }, [calibration]);
+
   const calibrationAge = useMemo(() => {
     if (!calibration?.runAt) return null;
     const ms = Date.now() - new Date(calibration.runAt).getTime();
@@ -299,7 +325,7 @@ export default function IntelligencePage() {
       }));
   }, [intelligence]);
 
-  const topHidden = intelligence?.hiddenPotential?.slice(0, 8) ?? [];
+  const topHidden = intelligence?.unbackedBuilders?.slice(0, 8) ?? [];
   const topRising = radarData?.risingStars?.slice(0, 10) ?? [];
 
   return (
@@ -315,16 +341,16 @@ export default function IntelligencePage() {
               <p className={`${MONO} text-primary`}>Builder Intelligence</p>
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] mb-3">
-              Find Builders Before the Market Does
+              Find Builders Through Their Evidence
             </h1>
             <p className="text-muted-foreground text-sm max-w-xl mb-8">
-              Explore public builder signals, weighted BQI scores, Talent Radar rankings, and market activity side by side. Proxy calibration, historical follow-up, and conviction data are shown as separate diagnostics—not as a calibrated success forecast.
+              Explore dated public signals, weighted BQI scores, and relative Talent Radar rankings. SCOUT market activity is a separate, network-specific feature; none of these scores is a success forecast.
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <StatCard label="Builders Tracked" value={intelligence?.totalBuilders?.toLocaleString() ?? "—"} icon={<Users className="h-4 w-4" />} />
-              <StatCard label="Avg BQI Score" value={intelligence?.avgBqi ?? "—"} sub="population baseline" icon={<Activity className="h-4 w-4" />} />
+              <StatCard label="Avg stored BQI" value={intelligence?.avgBqi ?? "—"} sub={intelligence ? `${intelligence.scoredBuilderCount.toLocaleString()} stored scores` : undefined} icon={<Activity className="h-4 w-4" />} />
               <StatCard label="Rising Stars" value={scatterData?.highPotentialCount ?? radarData?.risingStars?.length ?? "—"} sub="high Radar band" icon={<Star className="h-4 w-4" />} />
-              <StatCard label="Tokens Launched" value={intelligence?.totalWinners ?? "—"} sub={intelligence ? `${intelligence.conversionRate.toFixed(1)}% tracked launch rate` : undefined} icon={<Zap className="h-4 w-4" />} />
+              <StatCard label="Historical launch records" value={intelligence?.totalWinners ?? "—"} sub="dataset labels, not model outcomes" icon={<Zap className="h-4 w-4" />} />
             </div>
           </div>
         </div>
@@ -335,8 +361,8 @@ export default function IntelligencePage() {
           <section data-testid="section-population">
             <SectionHeader
               label="Population Distribution"
-              title="BQI Score Distribution & Archetypes"
-              sub="How the builder population distributes across quality tiers and classification archetypes."
+              title="BQI Score Bands & Archetypes"
+              sub="Distribution of stored BQI scores and descriptive builder classifications; score bands are not success tiers."
             />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className={`${CHART_BG} p-4`} data-testid="chart-bqi-histogram">
@@ -433,13 +459,22 @@ export default function IntelligencePage() {
               </div>
             </section>
           )}
+          {intelligence && intelligence.archetypeRadar?.length === 0 && (
+            <section data-testid="section-archetype-dna-unavailable">
+              <SectionHeader
+                label="Archetype detail"
+                title="Dimension comparison not available"
+                sub="Current score records do not retain the component values needed for a truthful archetype radar chart. The page does not substitute zeroes for missing dimensions."
+              />
+            </section>
+          )}
 
           {/* ── Model Stack ────────────────────────────────── */}
           <section data-testid="section-model-stack">
             <SectionHeader
               label="Scoring Architecture"
               title="Scoring and Market Signal Layers"
-              sub="Current BQI and Talent Radar outputs are shown alongside historical composite and legacy Base market formulations; these do not form one current ML pipeline."
+              sub="BQI and Talent Radar are separate discovery outputs. The active Base market uses its own 55/45 formula; neither market participation nor proxy calibration is future-outcome training."
             />
             <div className="space-y-2">
               {MODEL_STACK.map((layer, i) => (
@@ -447,9 +482,15 @@ export default function IntelligencePage() {
                   <div className="shrink-0 sm:w-48">
                     <div className="flex items-center gap-2 mb-0.5">
                       <span className="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 border rounded-sm" style={{ borderColor: `${layer.color}40`, color: layer.color, backgroundColor: `${layer.color}10` }}>{layer.layer}</span>
-                      {i === 0 && calibration && (
-                        <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded-sm border ${calibration.isDefault ? "text-amber-400/70 border-amber-400/20" : "text-muted-foreground/60 border-foreground/10"}`}>
-                          {calibration.isDefault ? "design defaults" : `calibrated ${calibrationAge}`}
+                      {i < 2 && calibration && (
+                        <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded-sm border ${
+                          (i === 0 ? calibration.bqiIsDefault : calibration.radarIsDefault)
+                            ? "text-amber-400/70 border-amber-400/20"
+                            : "text-muted-foreground/60 border-foreground/10"
+                        }`}>
+                          {(i === 0 ? calibration.bqiIsDefault : calibration.radarIsDefault)
+                            ? "design defaults"
+                            : `proxy-calibrated ${calibrationAge}`}
                         </span>
                       )}
                     </div>
@@ -461,7 +502,7 @@ export default function IntelligencePage() {
                   </div>
                   <div className="flex-1 space-y-2">
                     <p className="text-xs text-muted-foreground leading-relaxed">{layer.desc}</p>
-                    <WeightBar segments={i === 0 ? liveBqiSegments : layer.segments} />
+                    <WeightBar segments={i === 0 ? liveBqiSegments : i === 1 ? liveRadarSegments : layer.segments} />
                   </div>
                   {i < MODEL_STACK.length - 1 && (
                     <div className="sm:hidden flex justify-center text-muted-foreground/40">
@@ -547,7 +588,7 @@ export default function IntelligencePage() {
             <section data-testid="section-rising-stars">
               <SectionHeader
                 label="Talent Radar"
-                title="Rising Stars — High Trajectory Builders"
+                title="Radar Leaders"
                 sub="Ranked by Talent Radar, a relative assessment of current strength, trajectory momentum, early signals, and consistency."
               />
               <div className="space-y-2">
@@ -573,10 +614,8 @@ export default function IntelligencePage() {
                         <p className="text-[9px] font-mono text-muted-foreground">RADAR</p>
                       </div>
                       <div className="text-center">
-                        <span className="text-[9px] font-mono px-1.5 py-0.5 border rounded-sm" style={{ borderColor: `${CONFIDENCE_COLORS[star.confidence]}40`, color: CONFIDENCE_COLORS[star.confidence], backgroundColor: `${CONFIDENCE_COLORS[star.confidence]}10` }}>
-                          {star.confidence} coverage
-                        </span>
-                        <p className="text-[9px] font-mono text-muted-foreground mt-0.5">{star.snapshotCount} snaps</p>
+                        <p className="text-[9px] font-mono text-muted-foreground">{star.snapshotCount} snapshots</p>
+                        <p className="text-[9px] font-mono text-muted-foreground mt-0.5">{star.daysSinceFirstSeen} days tracked</p>
                       </div>
                     </div>
 
@@ -642,8 +681,8 @@ export default function IntelligencePage() {
             <section data-testid="section-hidden">
               <SectionHeader
                 label="Unbacked Builders"
-                title="High Observed Score, No Token Listed"
-                sub="Builders with a recorded score and no matching token listing in this dataset. Scores are signals to inspect, not predictions."
+                title="Unbacked Builders to Explore"
+                sub="Profiles above the BQI threshold without a matching token or scout record in this dataset. BQI is a prioritization score, not a prediction."
               />
               <div className="space-y-2">
                 {topHidden.map((b, i) => (
@@ -665,10 +704,6 @@ export default function IntelligencePage() {
                     </div>
                     <div className="flex items-center gap-4 shrink-0">
                       <div className="text-right">
-                        <p className="font-mono text-sm font-bold text-foreground">{b.score}</p>
-                        <p className="text-[9px] font-mono text-muted-foreground">TP Score</p>
-                      </div>
-                      <div className="text-right">
                         <p className="font-mono text-sm font-bold text-blue-400">{b.builderQualityIndex}</p>
                         <p className="text-[9px] font-mono text-muted-foreground">BQI</p>
                       </div>
@@ -684,7 +719,7 @@ export default function IntelligencePage() {
             <SectionHeader
               label="Model Performance"
               title="Calibration & Signal Monitoring"
-              sub="Proxy-weight history, signal coverage, descriptive 90-day BQI follow-up, and differences between model scores and legacy Base market conviction. These diagnostics do not establish calibrated success probabilities."
+              sub="Proxy-weight history, data coverage, descriptive 90-day BQI follow-up, and differences between model scores and current Base market conviction. These diagnostics do not establish calibrated success probabilities."
             />
             {modelData?.generatedAt && (
               <p className="text-[9px] font-mono text-muted-foreground mb-4 -mt-2">
@@ -692,32 +727,31 @@ export default function IntelligencePage() {
               </p>
             )}
 
-            {/* Prediction Recall + Calibration History */}
+            {/* Descriptive follow-up + calibration history */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-              {/* Descriptive BQI follow-up — not a predictive recall metric */}
-              <div className={`${CHART_BG} p-4 flex flex-col`} data-testid="chart-prediction-recall">
+              <div className={`${CHART_BG} p-4 flex flex-col`} data-testid="chart-bqi-followup">
                 <p className={`${MONO} text-muted-foreground mb-1`}>90-Day BQI Follow-up</p>
-                {modelData?.predictionRecall?.lastUpdatedAt && (
+                {modelData?.bqiFollowup?.lastUpdatedAt && (
                   <p className="text-[9px] font-mono text-muted-foreground mb-3">
-                    Updated {new Date(modelData.predictionRecall.lastUpdatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    Updated {new Date(modelData.bqiFollowup.lastUpdatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                   </p>
                 )}
                 <p className="mb-3 text-[9px] leading-4 text-muted-foreground">
                   Share of observed high-Radar builders with follow-up whose BQI rose by at least 5 points; this is descriptive tracking, not model recall or a success probability.
                 </p>
-                {!modelData?.predictionRecall ? (
+                {!modelData?.bqiFollowup ? (
                   <div className="flex-1 flex items-center justify-center">
                     <p className="text-xs font-mono text-muted-foreground">Loading…</p>
                   </div>
                 ) : (() => {
-                  const pr = modelData.predictionRecall;
+                  const pr = modelData.bqiFollowup;
                   const latest = pr.cycles[0];
                   const noCohort = pr.cycles.every((c: any) => c.cohortSize === 0);
 
-                  const confPct: number = latest?.confidencePct ?? 0;
-                  const confLabel = `${confPct}% tracked`;
-                  const confColor = confPct >= 85 ? "text-emerald-400" : confPct >= 60 ? "text-blue-400" : confPct >= 30 ? "text-yellow-400" : "text-amber-500";
-                  const confBarColor = confPct >= 85 ? "#10b981" : confPct >= 60 ? "#3b82f6" : confPct >= 30 ? "#eab308" : "#f59e0b";
+                  const trackingPct: number = latest?.trackingProgressPct ?? 0;
+                  const trackingLabel = `${trackingPct}% tracked`;
+                  const trackingColor = trackingPct >= 85 ? "text-emerald-400" : trackingPct >= 60 ? "text-blue-400" : trackingPct >= 30 ? "text-yellow-400" : "text-amber-500";
+                  const trackingBarColor = trackingPct >= 85 ? "#10b981" : trackingPct >= 60 ? "#3b82f6" : trackingPct >= 30 ? "#eab308" : "#f59e0b";
 
                   if (noCohort) return (
                     <div className="flex-1 flex flex-col justify-center gap-2">
@@ -733,15 +767,15 @@ export default function IntelligencePage() {
                       {/* Headline descriptive follow-up rate + tracking status */}
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="text-4xl font-mono font-bold tabular-nums leading-none" data-testid="text-recall-pct">
-                            {pr.currentRecallPct !== null ? `${pr.currentRecallPct}%` : "—"}
+                          <p className="text-4xl font-mono font-bold tabular-nums leading-none" data-testid="text-observed-improvement-pct">
+                            {pr.currentObservedImprovementPct !== null ? `${pr.currentObservedImprovementPct}%` : "—"}
                           </p>
                           <p className="text-[10px] font-mono text-muted-foreground mt-1">
                             {pr.currentImproved} of {pr.currentCohortSize} with follow-up improved ≥5 BQI points
                           </p>
                         </div>
-                        <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border mt-0.5 shrink-0 ${confColor} border-current/30`}>
-                          {confLabel}
+                        <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border mt-0.5 shrink-0 ${trackingColor} border-current/30`}>
+                          {trackingLabel}
                         </span>
                       </div>
 
@@ -750,10 +784,10 @@ export default function IntelligencePage() {
                         <div>
                           <div className="flex items-center justify-between mb-0.5">
                             <span className="text-[8px] font-mono text-muted-foreground">Window × data tracked</span>
-                            <span className="text-[8px] font-mono text-muted-foreground">{confPct}%</span>
+                            <span className="text-[8px] font-mono text-muted-foreground">{trackingPct}%</span>
                           </div>
                           <div className="h-1 rounded-full bg-white/5 overflow-hidden">
-                            <div className="h-full rounded-full transition-all" style={{ width: `${confPct}%`, backgroundColor: confBarColor }} />
+                            <div className="h-full rounded-full transition-all" style={{ width: `${trackingPct}%`, backgroundColor: trackingBarColor }} />
                           </div>
                         </div>
                         <div className="grid grid-cols-2 gap-1">
@@ -785,7 +819,7 @@ export default function IntelligencePage() {
                       {(() => {
                         const sparkData = pr.cycles
                           .filter((c: any) => c.cohortSize > 0)
-                          .map((c: any, i: number) => ({ cycle: `C${i + 1}`, recall: c.recallPct ?? 0, confidence: c.confidencePct }));
+                          .map((c: any, i: number) => ({ cycle: `C${i + 1}`, improvement: c.observedImprovementPct ?? 0 }));
                         if (sparkData.length < 2) return (
                           <p className="text-[8px] font-mono text-muted-foreground mt-auto">
                             {pr.cycles.length} calibration cycle{pr.cycles.length !== 1 ? "s" : ""} · more cycles needed for trend
@@ -801,7 +835,7 @@ export default function IntelligencePage() {
                                   labelStyle={{ color: "#e2e8f0" }} itemStyle={{ color: "#94a3b8" }}
                                   formatter={(v: number) => [`${v}%`, "BQI follow-up rate"]}
                                 />
-                              <Line type="monotone" dataKey="recall" stroke="#10b981" strokeWidth={2} dot={{ r: 3, fill: "#10b981" }} />
+                              <Line type="monotone" dataKey="improvement" stroke="#10b981" strokeWidth={2} dot={{ r: 3, fill: "#10b981" }} />
                             </LineChart>
                           </ResponsiveContainer>
                           </div>
@@ -991,7 +1025,7 @@ export default function IntelligencePage() {
               return (
                 <div className={`${CHART_BG} p-4`} data-testid="chart-bis-conviction">
                   <div className="flex items-baseline justify-between mb-1">
-                    <p className={`${MONO} text-muted-foreground`}>Historical BIS vs Legacy Base Market Conviction</p>
+                    <p className={`${MONO} text-muted-foreground`}>Historical BIS vs Current Base Market Conviction</p>
                     {modelData?.generatedAt && (
                       <p className="text-[9px] font-mono text-muted-foreground">
                         {new Date(modelData.generatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}

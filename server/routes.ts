@@ -1,7 +1,7 @@
 import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema, builders as buildersTable, builderEmailLog as builderEmailLogTable, marketTransactions, scoutTransactions } from "@shared/schema";
+import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema, builders as buildersTable, builderEmailLog as builderEmailLogTable, marketTransactions, scoutTransactions, scorePublicationEntries } from "@shared/schema";
 import { users } from "@shared/models/auth";
 import { z } from "zod";
 import { db } from "./db";
@@ -25,7 +25,7 @@ import * as radarExplanation from "./services/radar-explanation";
 import * as onchainConfig from "./config/onchain";
 import { retryFailedWithdrawal } from "./services/withdrawal-worker";
 import {
-  computeBqi as sharedComputeBqi, buildPopulationArrays, buildPredictivePopulation,
+  computeBqi as sharedComputeBqi, computeBqiDimensionCoverage, buildPopulationArrays, buildPredictivePopulation,
   computePredictiveScore as sharedComputePredictiveScore, computeLiftMap,
   normalizeHandle as sharedNormalizeHandle, getCredNumZero as sharedGetCredNumZero,
   hasCredential as sharedHasCredential, ARCHETYPE_COLORS, DOMAIN_COLORS, CREDENTIAL_KEYS_FULL,
@@ -3023,46 +3023,38 @@ export async function registerRoutes(
       }
 
       // Use pre-stored bqiScore/archetype — avoids computeBqiBatch on 4k+ builders (too slow).
+      const scoredBuilders = allBuilders.filter((builder: any) =>
+        builder.bqiScore != null &&
+        Object.values(computeBqiDimensionCoverage(builder)).some(coverage => coverage > 0)
+      );
+      const buildersById = new Map(allBuilders.map((builder: any) => [builder.id, builder]));
       const builderBqiMap = new Map(
-        allBuilders.map((b: any) => [
+        scoredBuilders.map((b: any) => [
           b.id,
           {
             bqi: b.bqiScore ?? 0,
             archetype: b.archetype ?? "Emerging",
-            dimensions: { code: 0, social: 0, onchain: 0, verification: 0, ecosystem: 0 },
           },
         ])
       );
 
       const archetypeCounts: Record<string, number> = {};
-      const archetypeDimSums: Record<string, { code: number; social: number; onchain: number; verification: number; ecosystem: number; count: number }> = {};
       const domainCounts: Record<string, number> = {};
       let bqiSum = 0;
-      for (const [bid, v] of builderBqiMap) {
+      builderBqiMap.forEach((v, bid) => {
         bqiSum += v.bqi;
         archetypeCounts[v.archetype] = (archetypeCounts[v.archetype] || 0) + 1;
-        if (!archetypeDimSums[v.archetype]) {
-          archetypeDimSums[v.archetype] = { code: 0, social: 0, onchain: 0, verification: 0, ecosystem: 0, count: 0 };
-        }
-        const s = archetypeDimSums[v.archetype];
-        s.code += v.dimensions.code;
-        s.social += v.dimensions.social;
-        s.onchain += v.dimensions.onchain;
-        s.verification += v.dimensions.verification;
-        s.ecosystem += v.dimensions.ecosystem;
-        s.count++;
-        // Aggregate domain tag distribution from credentials
-        const builderForDomain = allBuilders.find(b => b.id === bid);
+        const builderForDomain = buildersById.get(bid);
         const domainTag = (builderForDomain?.credentials as Record<string, unknown> | null)?.githubDomainTag as string | null;
         if (domainTag) {
           domainCounts[domainTag] = (domainCounts[domainTag] || 0) + 1;
         }
-      }
+      });
 
       const archetypeDistribution = Object.entries(archetypeCounts).map(([name, count]) => ({
         name,
         count,
-        percent: allBuilders.length > 0 ? (count / allBuilders.length) * 100 : 0,
+        percent: scoredBuilders.length > 0 ? (count / scoredBuilders.length) * 100 : 0,
         color: ARCHETYPE_COLORS[name] || "#94a3b8",
       })).sort((a, b) => b.count - a.count);
 
@@ -3073,23 +3065,20 @@ export async function registerRoutes(
         color: DOMAIN_COLORS[name] || "#94a3b8",
       })).sort((a, b) => b.count - a.count);
 
-      const archetypeRadar = Object.entries(archetypeDimSums).map(([name, s]) => ({
-        archetype: name,
-        code: s.count > 0 ? Math.round(s.code / s.count * 100) : 0,
-        social: s.count > 0 ? Math.round(s.social / s.count * 100) : 0,
-        onchain: s.count > 0 ? Math.round(s.onchain / s.count * 100) : 0,
-        verification: s.count > 0 ? Math.round(s.verification / s.count * 100) : 0,
-        ecosystem: s.count > 0 ? Math.round(s.ecosystem / s.count * 100) : 0,
-        color: ARCHETYPE_COLORS[name] || "#94a3b8",
-      }));
+      // Per-dimension scores aren't persisted in current score publications.
+      // Do not turn absent values into a zero-filled comparison chart.
+      const archetypeRadar: Array<{ archetype: string; code: number; social: number; onchain: number; verification: number; ecosystem: number; color: string }> = [];
 
-      const avgBqi = allBuilders.length > 0 ? Math.round(bqiSum / allBuilders.length) : 0;
+      const avgBqi = scoredBuilders.length > 0 ? Math.round(bqiSum / scoredBuilders.length) : 0;
 
       const successHandles = new Set<string>();
       for (const b of allBuilders) {
         const handle = sharedNormalizeHandle(b.twitterHandle);
         if (winnerHandleSet.has(handle)) successHandles.add(handle);
       }
+      const successBuilderCount = allBuilders.filter(b =>
+        winnerHandleSet.has(sharedNormalizeHandle(b.twitterHandle))
+      ).length;
 
       const credentialSuccessCorrelation: Array<{
         credential: string;
@@ -3109,7 +3098,7 @@ export async function registerRoutes(
 
         for (const b of allBuilders) {
           const handle = sharedNormalizeHandle(b.twitterHandle);
-          const isSuccess = successHandles.has(handle);
+          const isSuccess = winnerHandleSet.has(handle);
 
           if (sharedHasCredential(b, credKey)) {
             totalWithCred++;
@@ -3119,10 +3108,10 @@ export async function registerRoutes(
         }
 
         const totalPercent = allBuilders.length > 0 ? (totalWithCred / allBuilders.length) * 100 : 0;
-        const successPercent = successHandles.size > 0 ? (successWithCred / successHandles.size) * 100 : 0;
-        const nonSuccessCount2 = allBuilders.length - successHandles.size;
+        const successPercent = successBuilderCount > 0 ? (successWithCred / successBuilderCount) * 100 : 0;
+        const nonSuccessCount2 = allBuilders.length - successBuilderCount;
         const nonSuccessPercent = nonSuccessCount2 > 0 ? (nonSuccessWithCred / nonSuccessCount2) * 100 : 0;
-        const baseRate = allBuilders.length > 0 ? successHandles.size / allBuilders.length : 0;
+        const baseRate = allBuilders.length > 0 ? successBuilderCount / allBuilders.length : 0;
         const credSuccessRate = totalWithCred > 0 ? successWithCred / totalWithCred : 0;
         const liftRatio = baseRate > 0 ? credSuccessRate / baseRate : null;
 
@@ -3165,8 +3154,8 @@ export async function registerRoutes(
         return sorted[Math.min(idx, sorted.length - 1)];
       };
 
-      const successBuilders = allBuilders.filter(b => successHandles.has(sharedNormalizeHandle(b.twitterHandle)));
-      const nonSuccessBuilders = allBuilders.filter(b => !successHandles.has(sharedNormalizeHandle(b.twitterHandle)));
+      const successBuilders = allBuilders.filter(b => winnerHandleSet.has(sharedNormalizeHandle(b.twitterHandle)));
+      const nonSuccessBuilders = allBuilders.filter(b => !winnerHandleSet.has(sharedNormalizeHandle(b.twitterHandle)));
 
       const credentialDepth = numericCredDefs.map(def => {
         const successVals = successBuilders.map(b => sharedGetCredNumZero(b, def.credField)).filter(v => v > 0);
@@ -3185,12 +3174,8 @@ export async function registerRoutes(
 
       const liftMap = computeLiftMap(allBuilders, successHandles, CREDENTIAL_KEYS_FULL);
 
-      // Skip predictive score computation (requires full population arrays — too slow at 4k+ builders).
-      // predictiveScore will be 0; avgPredictiveScore will be 0.
-      const builderPredictiveMap = new Map<number, number>(allBuilders.map((b: any) => [b.id, 0]));
-
       const scoreDistribution = allBuilders
-        .filter(b => b.score != null)
+        .filter(b => builderBqiMap.has(b.id))
         .map(b => {
           const handle = sharedNormalizeHandle(b.twitterHandle);
           const hasToken = winnerHandleSet.has(handle);
@@ -3199,7 +3184,8 @@ export async function registerRoutes(
           return {
             id: b.id,
             name: b.displayName,
-            score: b.score!,
+            providerScore: b.score ?? null,
+            radarScore: b.computedRadarScore ?? null,
             hasToken,
             tokenVolume24h: perf?.volume24h ?? null,
             tokenLiquidity: perf?.liquidity ?? null,
@@ -3210,10 +3196,6 @@ export async function registerRoutes(
             mainRole: b.mainRole || null,
             builderQualityIndex: bqiData?.bqi ?? 0,
             archetype: bqiData?.archetype ?? "Emerging",
-            predictiveScore: builderPredictiveMap.get(b.id) ?? 0,
-            codeScore: Math.round((bqiData?.dimensions?.code ?? 0) * 100),
-            socialScore: Math.round((bqiData?.dimensions?.social ?? 0) * 100),
-            onchainScore: Math.round((bqiData?.dimensions?.onchain ?? 0) * 100),
             twitterLikeVelocity: sharedGetCredNumZero(b, "twitterLikeVelocity"),
             twitterEngagementRate: sharedGetCredNumZero(b, "twitterEngagementRate"),
             github30dContributions: sharedGetCredNumZero(b, "github30dContributions"),
@@ -3293,38 +3275,33 @@ export async function registerRoutes(
       }
       const correlationLabels = corrCredDefs.map(d => d.label);
 
-      const hiddenPotential = allBuilders
+      const unbackedBuilders = allBuilders
         .filter(b => {
           const handle = sharedNormalizeHandle(b.twitterHandle);
-          return !winnerHandleSet.has(handle) && !scoutHandleSet.has(handle) && (b.score || 0) >= 50;
+          const bqi = builderBqiMap.get(b.id)?.bqi ?? 0;
+          return !winnerHandleSet.has(handle) && !scoutHandleSet.has(handle) && builderBqiMap.has(b.id) && bqi >= 50;
         })
         .map(b => {
-          const creds = b.credentials as Record<string, unknown> | null;
-          const numVal = (key: string): number | null => {
-            const v = creds ? creds[key] : undefined;
-            return typeof v === "number" ? v : null;
-          };
+          const metric = (key: string): number | null =>
+            sharedHasCredential(b, key) ? sharedGetCredNumZero(b, key) : null;
           const bqiData = builderBqiMap.get(b.id);
-          const predScore = builderPredictiveMap.get(b.id) ?? 0;
           return {
             id: b.id,
             name: b.displayName,
-            score: b.score || 0,
+            mainRole: b.mainRole ?? null,
+            humanVerified: b.humanCheckmark,
             twitterHandle: b.twitterHandle,
             githubHandle: b.githubHandle,
-            humanVerified: b.humanCheckmark,
-            mainRole: b.mainRole,
-            tags: b.tags || [],
-            githubContributions: numVal("githubTotalContributions"),
-            githubStars: numVal("githubStars"),
-            farcasterFollowers: numVal("farcasterFollowers"),
-            contractsDeployed: numVal("onchainMainnetContractsDeployed"),
+            githubContributions: metric("githubTotalContributions"),
+            githubStars: metric("githubStars"),
+            farcasterFollowers: metric("farcasterFollowers"),
+            contractsDeployed: metric("onchainMainnetContractsDeployed"),
+            tags: b.tags ?? [],
             builderQualityIndex: bqiData?.bqi ?? 0,
             archetype: bqiData?.archetype ?? "Emerging",
-            predictiveScore: predScore,
           };
         })
-        .sort((a, b) => b.predictiveScore - a.predictiveScore)
+        .sort((a, b) => b.builderQualityIndex - a.builderQualityIndex)
         .slice(0, 50);
 
       const highEngagementBelowThreshold = allScouts
@@ -3368,22 +3345,18 @@ export async function registerRoutes(
         if (bucket) bucket.count++;
       }
 
-      let predSum = 0;
-      for (const [, v] of builderPredictiveMap) predSum += v;
-      const avgPredictiveScore = allBuilders.length > 0 ? Math.round(predSum / allBuilders.length) : 0;
-
       const responseData = {
         totalBuilders: allBuilders.length,
         totalScouts: allScouts.length,
         totalWinners: allWinners.length,
+        scoredBuilderCount: scoredBuilders.length,
         scoreDistribution,
         credentialSuccessCorrelation,
-        hiddenPotential,
+        unbackedBuilders,
         highEngagementBelowThreshold,
         highCredentialMissing,
         scoutStatusCounts,
         scoreHistogram: scoreHistogram.map(h => ({ range: h.range, count: h.count })),
-        conversionRate: allScouts.length > 0 ? (allWinners.filter(w => scoutHandleSet.has(sharedNormalizeHandle(w.author))).length / allScouts.length) * 100 : 0,
         avgScore: allScouts.length > 0 ? allScouts.reduce((s, sc) => s + sc.score, 0) / allScouts.length : 0,
         avgBqi,
         archetypeDistribution,
@@ -3392,7 +3365,6 @@ export async function registerRoutes(
         credentialDepth,
         correlationMatrix,
         correlationLabels,
-        avgPredictiveScore,
         signalCoverage,
       };
 
@@ -3409,72 +3381,39 @@ export async function registerRoutes(
   let calibrationWeightsCache: { data: unknown; ts: number } | null = null;
   const CALIB_WEIGHTS_CACHE_TTL = 60 * 60 * 1000; // 1 hour
 
-  const DEFAULT_BQI_WEIGHTS = { code: 0.301, ecosystem: 0.281, social: 0.190, onchain: 0.155, verification: 0.074 };
-  const DEFAULT_RADAR_WEIGHTS = { currentStrength: 0.30, trajectoryMomentum: 0.30, earlySignalScore: 0.25, consistencyScore: 0.15 };
-
-  // Normalize a weight map from the DB (stored as 0-100 percentages) to fractions (0-1).
-  // Falls back to the provided defaults if the map is missing or all-zero.
-  function normalizeWeightMap(raw: unknown, defaults: Record<string, number>): Record<string, number> {
-    if (!raw || typeof raw !== "object") return defaults;
-    const map = raw as Record<string, number>;
-    const sum = Object.values(map).reduce((a, v) => a + (typeof v === "number" ? v : 0), 0);
-    if (sum === 0) return defaults;
-    // If sum > 2 the values are percentages (0-100), divide by sum to normalise to fractions.
-    const divisor = sum > 2 ? sum : 1;
-    const result: Record<string, number> = {};
-    for (const [k, v] of Object.entries(map)) {
-      result[k] = typeof v === "number" ? Math.round((v / divisor) * 1000) / 1000 : 0;
-    }
-    return result;
-  }
-
-  // Parse the maximum absolute BQI correlation from the calibration notes string.
-  // Notes format: "... | BQI correlations — code:0.000, social:0.031, onchain:0.000, ... | ..."
-  function parseMaxBqiCorrelation(notes: string | null | undefined): number {
-    if (!notes) return 0;
-    const section = notes.match(/BQI correlations[^|]*/)?.[0] ?? "";
-    const vals = [...section.matchAll(/([\w]+):([-\d.]+)/g)]
-      .map(m => Math.abs(parseFloat(m[2])))
-      .filter(v => !isNaN(v));
-    return vals.length > 0 ? Math.max(...vals) : 0;
-  }
-
-  // Minimum signal threshold: if the best BQI correlation is below this value the
-  // calibration run had no real predictive signal (flat proxy vector) and we should
-  // display the designed defaults rather than noise-amplified weights.
-  const MIN_CALIBRATION_SIGNAL = 0.05;
+  const asWeightFractions = (weights: Record<string, number>) =>
+    Object.fromEntries(Object.entries(weights).map(([key, value]) => [key, value / 100]));
 
   app.get("/api/public/calibration-weights", async (_req, res) => {
     try {
       if (calibrationWeightsCache && Date.now() - calibrationWeightsCache.ts < CALIB_WEIGHTS_CACHE_TTL) {
         return res.json(calibrationWeightsCache.data);
       }
-      const latest = await storage.getLatestCalibration();
-      const maxCorr = parseMaxBqiCorrelation(latest?.notes);
-      const hasSignal = maxCorr >= MIN_CALIBRATION_SIGNAL;
+      const [latest, active] = await Promise.all([
+        storage.getLatestCalibration(),
+        getCalibration(),
+      ]);
       const data = {
-        // Only use calibrated weights when there is real predictive signal.
-        // When maxCorr < 0.05 the target proxy was too flat (not enough snapshots)
-        // and the normalisation step amplifies noise into spurious weight shifts.
-        bqiWeights: hasSignal
-          ? normalizeWeightMap(latest?.bqiWeights, DEFAULT_BQI_WEIGHTS)
-          : DEFAULT_BQI_WEIGHTS,
-        radarWeights: hasSignal
-          ? normalizeWeightMap(latest?.radarWeights, DEFAULT_RADAR_WEIGHTS)
-          : DEFAULT_RADAR_WEIGHTS,
+        bqiWeights: asWeightFractions(active.bqiWeights as unknown as Record<string, number>),
+        radarWeights: asWeightFractions(active.radarWeights as unknown as Record<string, number>),
+        bqiIsDefault: !active.bqiCalibrationActive,
+        radarIsDefault: !active.radarCalibrationActive,
+        bqiMaxProxyCorrelation: active.bqiMaxProxyCorrelation ?? 0,
+        radarMaxProxyCorrelation: active.radarMaxProxyCorrelation ?? 0,
         runAt: latest?.runAt ?? null,
         populationSize: latest?.populationSize ?? null,
         notes: latest?.notes ?? null,
-        isDefault: !latest || !hasSignal,
-        signalQuality: maxCorr,  // expose so the UI can show confidence level
+        isDefault: !active.bqiCalibrationActive && !active.radarCalibrationActive,
       };
       calibrationWeightsCache = { data, ts: Date.now() };
       res.json(data);
     } catch (err) {
       res.json({
-        bqiWeights: DEFAULT_BQI_WEIGHTS,
-        radarWeights: DEFAULT_RADAR_WEIGHTS,
-        runAt: null, populationSize: null, notes: null, isDefault: true, signalQuality: 0,
+        bqiWeights: { code: 0.3, social: 0.25, onchain: 0.3, verification: 0.05, ecosystem: 0.1 },
+        radarWeights: { currentStrength: 0.3, trajectoryMomentum: 0.3, earlySignalScore: 0.25, consistencyScore: 0.15 },
+        bqiIsDefault: true, radarIsDefault: true,
+        bqiMaxProxyCorrelation: 0, radarMaxProxyCorrelation: 0,
+        runAt: null, populationSize: null, notes: null, isDefault: true,
       });
     }
   });
@@ -3563,7 +3502,6 @@ export async function registerRoutes(
             archetype,
             color: ARCHETYPE_COLORS[archetype] || "#94a3b8",
             highPotential: radarScore >= highPotentialThreshold,
-            confidence: "pre-computed" as const,
           };
         });
 
@@ -3629,7 +3567,7 @@ export async function registerRoutes(
       const dataCoverage = {
         total,
         signals: [
-          { key: "tp_score", label: "TP Score", count: hasTpScore, pct: pct(hasTpScore) },
+          { key: "tp_score", label: "Talent Protocol score", count: hasTpScore, pct: pct(hasTpScore) },
           { key: "github", label: "GitHub", count: hasGithub, pct: pct(hasGithub) },
           { key: "farcaster", label: "Farcaster", count: hasFarcaster, pct: pct(hasFarcaster) },
           { key: "onchain", label: "Onchain Contracts", count: hasOnchainContracts, pct: pct(hasOnchainContracts) },
@@ -3651,48 +3589,40 @@ export async function registerRoutes(
         archetype: r.archetype || "Emerging",
       }));
 
-      // Prediction Recall: time-normalized rolling recall with confidence scoring.
-      // Among builders flagged high-potential at each calibration run, what % improved
-      // their BQI score by ≥5 pts in the observation window so far (up to 90 days)?
-      // Confidence = f(timeElapsed, dataCoverage) — reported continuously, not binary.
-      const RECALL_WINDOW_DAYS = 90;
-      const recallCycles: Array<{
+      // Descriptive follow-up compares the cohort actually published at each run
+      // with later snapshots. It is not a forecast-accuracy or success metric.
+      const FOLLOWUP_WINDOW_DAYS = 90;
+      type BqiFollowupCycle = {
         runAt: string;
         cohortSize: number;
         withFollowup: number;
         improved: number;
-        recallPct: number | null;
+        observedImprovementPct: number | null;
         daysElapsed: number;
-        timeElapsedPct: number;  // 0-100: how far through the 90-day window
-        coverageScore: number;   // 0-100: % of cohort with follow-up data
-        confidencePct: number;   // 0-100: composite of time × coverage
-        isComplete: boolean;     // true once full 90-day window has elapsed
-      }> = [];
-
-      for (const run of [...calibrationHistory].slice(0, 4)) {
+        timeElapsedPct: number;
+        coverageScore: number;
+        trackingProgressPct: number;
+        isComplete: boolean;
+      };
+      const bqiFollowupCycles: BqiFollowupCycle[] = await Promise.all(
+        [...calibrationHistory].slice(0, 4).map(async run => {
         const runAt = run.runAt;
         const now = new Date();
-        const windowEndAt = new Date(runAt.getTime() + RECALL_WINDOW_DAYS * 86400000);
+        const windowEndAt = new Date(runAt.getTime() + FOLLOWUP_WINDOW_DAYS * 86400000);
         const observationEndAt = now < windowEndAt ? now : windowEndAt;
         const daysElapsed = Math.round((now.getTime() - runAt.getTime()) / 86400000);
-        const timeElapsedPct = Math.min(100, Math.round((daysElapsed / RECALL_WINDOW_DAYS) * 100));
+        const timeElapsedPct = Math.min(100, Math.max(0, Math.round((daysElapsed / FOLLOWUP_WINDOW_DAYS) * 100)));
         const isComplete = now >= windowEndAt;
 
-        // Cohort: builders with current radar score >= threshold AND a baseline
-        // snapshot within ±7 days of the calibration run date.
-        // Follow-up: their BEST snapshot between calibration date and observationEnd —
-        // time-normalized so partial windows still produce a meaningful recall.
-        const recallRows = await db.execute(sql`
+        // Use the published radar/BQI scores at this exact calibration run, not
+        // current scores, to avoid selecting the cohort with future information.
+        const followupRows = await db.execute(sql`
           WITH cohort AS (
-            SELECT DISTINCT ON (bs.builder_id)
-              bs.builder_id,
-              bs.bqi_score AS base_score
-            FROM builder_snapshots bs
-            JOIN builders b ON b.id = bs.builder_id
-            WHERE bs.snapshot_at BETWEEN ${new Date(runAt.getTime() - 7 * 86400000)} AND ${new Date(runAt.getTime() + 7 * 86400000)}
-              AND b.computed_radar_score >= ${highPotentialThreshold}
-              AND bs.bqi_score IS NOT NULL
-            ORDER BY bs.builder_id, ABS(EXTRACT(EPOCH FROM (bs.snapshot_at - ${runAt})))
+            SELECT e.builder_id, e.bqi_score AS base_score
+            FROM score_publication_entries e
+            WHERE e.calibration_id = ${run.id}
+              AND e.completed_at IS NOT NULL
+              AND e.radar_score >= ${highPotentialThreshold}
           ),
           followup AS (
             SELECT DISTINCT ON (bs.builder_id)
@@ -3713,44 +3643,42 @@ export async function registerRoutes(
           LEFT JOIN followup f ON f.builder_id = c.builder_id
         `);
 
-        const rr: any[] = Array.isArray(recallRows) ? recallRows : ((recallRows as any).rows ?? []);
+        const rr: any[] = Array.isArray(followupRows) ? followupRows : ((followupRows as any).rows ?? []);
         const rRow = rr[0] as any;
         const cohortSize = Number(rRow?.cohort_size) || 0;
         const withFollowup = Number(rRow?.with_followup) || 0;
         const improved = Number(rRow?.improved) || 0;
-        const recallPct = withFollowup > 0 ? Math.round((improved / withFollowup) * 100) : null;
+        const observedImprovementPct = withFollowup > 0 ? Math.round((improved / withFollowup) * 100) : null;
 
-        // Confidence: composite of time-in-window and data coverage.
-        // Both must be high for confidence to be high.
         const coverageScore = cohortSize > 0 ? Math.round((withFollowup / cohortSize) * 100) : 0;
-        const confidencePct = Math.round((timeElapsedPct / 100) * (coverageScore / 100) * 100);
+        const trackingProgressPct = Math.round((timeElapsedPct / 100) * (coverageScore / 100) * 100);
 
-        recallCycles.push({
+        return {
           runAt: runAt.toISOString(),
           cohortSize,
           withFollowup,
           improved,
-          recallPct,
+          observedImprovementPct,
           daysElapsed,
           timeElapsedPct,
           coverageScore,
-          confidencePct,
+          trackingProgressPct,
           isComplete,
-        });
-      }
+        };
+        })
+      );
 
-      // Latest cycle with any followup data for the headline stat
-      const latestWithData = recallCycles.find(c => c.recallPct !== null);
-      const hasEnoughData = recallCycles.some(c => c.recallPct !== null);
+      const latestWithData = bqiFollowupCycles.find(c => c.observedImprovementPct !== null);
+      const hasEnoughData = bqiFollowupCycles.some(c => c.observedImprovementPct !== null);
 
-      const predictionRecall = {
+      const bqiFollowup = {
         hasEnoughData,
         threshold: highPotentialThreshold,
-        cycles: recallCycles,
-        currentRecallPct: latestWithData?.recallPct ?? null,
+        cycles: bqiFollowupCycles,
+        currentObservedImprovementPct: latestWithData?.observedImprovementPct ?? null,
         currentCohortSize: latestWithData?.cohortSize ?? 0,
         currentImproved: latestWithData?.improved ?? 0,
-        sparkline: recallCycles.map(c => c.recallPct), // null = 90-day window not yet elapsed
+        sparkline: bqiFollowupCycles.map(c => c.observedImprovementPct),
         lastUpdatedAt: new Date().toISOString(),
       };
 
@@ -3766,7 +3694,7 @@ export async function registerRoutes(
         calibrationLastUpdatedAt: calibrationHistory.length > 0 ? calibrationHistory[0].runAt.toISOString() : null,
         dataCoverage,
         divergence,
-        predictionRecall,
+        bqiFollowup,
         generatedAt: new Date().toISOString(),
       };
 
@@ -3832,13 +3760,11 @@ export async function registerRoutes(
           builderName: builder.displayName,
           twitterHandle: builder.twitterHandle ?? null,
           radarScore: builder.computedRadarScore,
-          confidence: "high" as const,
-          confidencePercent: 90,
           highPotential: builder.computedRadarScore >= highPotentialThreshold,
           topFactors: [],
-          components: { currentStrength: 0, trajectoryMomentum: 0, earlySignalScore: 0, consistencyScore: 0 },
-          daysSinceFirstSeen: 0,
-          snapshotCount: 0,
+          components: null,
+          daysSinceFirstSeen: null,
+          snapshotCount: null,
         });
       }
 
@@ -4428,13 +4354,11 @@ export async function registerRoutes(
             builderName: builder.displayName,
             twitterHandle: builder.twitterHandle ?? null,
             radarScore: builder.computedRadarScore,
-            confidence: "high" as const,
-            confidencePercent: 90,
             highPotential: builder.computedRadarScore >= highPotentialThreshold,
             topFactors: [],
-            components: { currentStrength: 0, trajectoryMomentum: 0, earlySignalScore: 0, consistencyScore: 0 },
-            daysSinceFirstSeen: 0,
-            snapshotCount: 0,
+            components: null,
+            daysSinceFirstSeen: null,
+            snapshotCount: null,
           };
         } else {
           const recentSnapshots = snapshots.filter(
@@ -4446,7 +4370,7 @@ export async function registerRoutes(
 
         if (builder.bqiScore != null) {
           // Use stored BQI score; dimensions not stored separately so return zeroes.
-          bqiDimensions = { code: 0, social: 0, onchain: 0, verification: 0, ecosystem: 0 };
+          bqiDimensions = null;
         } else {
           const allBuilders = await storage.getBuilders({ limit: 9999 });
           const pop = buildPopulationArrays(allBuilders);
@@ -4502,6 +4426,7 @@ export async function registerRoutes(
         })),
         radar: radarAssessment,
         bqiDimensions,
+        bqiDimensionCoverage: computeBqiDimensionCoverage(builder),
         recentActivity: recentActivity.slice(0, 15),
         agents: storedAgents && storedAgents.agentCount > 0 ? storedAgents : null,
       });

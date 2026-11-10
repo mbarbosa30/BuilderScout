@@ -24,14 +24,14 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
         <a href="/" className="font-mono text-xs uppercase tracking-[0.2em] font-bold shrink-0" data-testid="link-nav-home">BuilderScout</a>
         <div className="hidden sm:flex items-center justify-center gap-4 flex-1 min-w-0">
-          {currentPage !== "Market" && (
-            <a href="/market" className={LINK_CLASS} data-testid="link-nav-market">Market</a>
+          {currentPage !== "Intelligence" && (
+            <a href="/intelligence" className={LINK_CLASS} data-testid="link-nav-intelligence">Intelligence</a>
           )}
           {currentPage !== "Market" && currentPage !== "Intelligence" && (
             <span className="text-foreground/20 select-none" aria-hidden="true">|</span>
           )}
-          {currentPage !== "Intelligence" && (
-            <a href="/intelligence" className={LINK_CLASS} data-testid="link-nav-intelligence">Intelligence</a>
+          {currentPage !== "Market" && (
+            <a href="/market" className={LINK_CLASS} data-testid="link-nav-market">Market</a>
           )}
           {currentPage !== "Developers" && (
             <>
@@ -101,11 +101,11 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
       </div>
       {mobileMenuOpen && (
         <div className="sm:hidden border-t border-foreground/5 bg-background px-4 py-3 space-y-3" data-testid="nav-mobile-menu">
-          {currentPage !== "Market" && (
-            <a href="/market" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-market">Market</a>
-          )}
           {currentPage !== "Intelligence" && (
             <a href="/intelligence" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-intelligence">Intelligence</a>
+          )}
+          {currentPage !== "Market" && (
+            <a href="/market" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-market">Market</a>
           )}
           {currentPage !== "Developers" && (
             <a href="/developers" onClick={() => setMobileMenuOpen(false)} className={`block ${LINK_CLASS} py-2`} data-testid="link-mobile-developers">Developers</a>
@@ -130,13 +130,12 @@ export function PublicFooter() {
     <footer className="border-t border-foreground/5 py-6" data-testid="footer-public">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
         <span className="text-foreground/40 normal-case tracking-normal text-[11px]" data-testid="text-footer-tagline">
-          Back builders. Earn from their growth.
+          Discover builders early. Follow their progress.
         </span>
         <span>
-          BuilderScout by{" "}
-          <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-zeno">Zeno</a>
-          {" "}&times;{" "}
-          <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-talent">Talent</a>
+          BuilderScout ·{" "}
+          <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-zeno">Zeno Vision ecosystem</a>
+          {" "}· Talent Protocol is an optional data source
           {" "}&mdash; {new Date().getFullYear()}
         </span>
         <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">

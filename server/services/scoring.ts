@@ -15,6 +15,8 @@ export interface BqiResult {
   archetype: string;
   domain: string | null;
   dimensions: BqiDimensions;
+  dimensionCoverage: BqiDimensions;
+  evidenceCoverage: number;
   cohortSize?: number;
   cohortPercentile?: number;
 }
@@ -52,6 +54,38 @@ export function getCredNumZero(builder: Builder, key: string): number {
   const creds = builder.credentials as Record<string, unknown> | null;
   if (!creds) return 0;
   return credentialNumber(creds, key) ?? 0;
+}
+
+function getCredNumObserved(builder: Builder, key: string): number | null {
+  if (key.startsWith("github") && !githubCredentialsAllowed(builder)) return null;
+  return credentialNumber(builder.credentials as Record<string, unknown> | null, key);
+}
+
+function observedTwitterMetric(builder: Builder, metric: "likes" | "engagement" | "tweetsPerWeek"): number | null {
+  const creds = builder.credentials as Record<string, unknown> | null;
+  if (!creds) return null;
+  const fieldByMetric = {
+    likes: ["twitterLikeVelocity", "twitterAvgLikes"],
+    engagement: ["twitterEngagementRate"],
+    tweetsPerWeek: ["twitterTweetsPerWeek"],
+  } as const;
+  for (const key of fieldByMetric[metric]) {
+    const value = credentialNumber(creds, key);
+    if (value !== null) return value;
+  }
+  if (metric === "engagement") {
+    const likes = credentialNumber(creds, "twitterAvgLikes");
+    const retweets = credentialNumber(creds, "twitterAvgRetweets");
+    const impressions = credentialNumber(creds, "twitterAvgImpressions");
+    if (impressions !== null && impressions > 0 && (likes !== null || retweets !== null)) {
+      return ((likes ?? 0) + (retweets ?? 0)) / impressions;
+    }
+  }
+  if (metric === "tweetsPerWeek") {
+    const recentCount = credentialNumber(creds, "twitterRecentTweetCount");
+    if (recentCount !== null) return recentCount / 4;
+  }
+  return null;
 }
 
 /**
@@ -139,32 +173,38 @@ export function computeCohortPercentile(
 }
 
 export function buildPopulationArrays(allBuilders: Builder[]): PopulationArrays {
+  const observed = (key: string) => allBuilders
+    .map(builder => getCredNumObserved(builder, key))
+    .filter((value): value is number => value !== null);
+  const observedTwitter = (metric: "likes" | "engagement" | "tweetsPerWeek") => allBuilders
+    .map(builder => observedTwitterMetric(builder, metric))
+    .filter((value): value is number => value !== null);
   return {
-    ghContribs: allBuilders.map(b => getCredNumZero(b, "githubTotalContributions")),
-    ghStars: allBuilders.map(b => getCredNumZero(b, "githubStars")),
-    ghRepos: allBuilders.map(b => getCredNumZero(b, "githubRepositories")),
-    ghForks: allBuilders.map(b => getCredNumZero(b, "githubForks")),
-    ghCrypto: allBuilders.map(b => getCredNumZero(b, "githubCryptoRepoCommits")),
-    gh7dContribs: allBuilders.map(b => getCredNumZero(b, "github7dContributions")),
-    ghBaseEco: allBuilders.map(b => getCredNumZero(b, "githubBaseEcoCommits")),
-    ghFollowers: allBuilders.map(b => getCredNumZero(b, "githubFollowers")),
-    fcFollowers: allBuilders.map(b => getCredNumZero(b, "farcasterFollowers")),
-    fcCasts: allBuilders.map(b => getCredNumZero(b, "farcasterCasts")),
-    twFollowers: allBuilders.map(b => getCredNumZero(b, "twitterFollowers")),
-    twLikeVelocity: allBuilders.map(b => deriveTwitterLikeVelocity(b)),
-    twEngagementRate: allBuilders.map(b => deriveTwitterEngagementRate(b)),
-    twTweetsPerWeek: allBuilders.map(b => deriveTwitterTweetsPerWeek(b)),
-    gh30dContribs: allBuilders.map(b => getCredNumZero(b, "github30dContributions")),
-    contracts: allBuilders.map(b => getCredNumZero(b, "onchainMainnetContractsDeployed")),
-    contractTx: allBuilders.map(b => getCredNumZero(b, "onchainTotalContractTx")),
-    activeContracts: allBuilders.map(b => getCredNumZero(b, "onchainActiveContracts")),
-    monthlyContractTx: allBuilders.map(b => getCredNumZero(b, "onchainMonthlyContractTx")),
-    baseContracts: allBuilders.map(b => getCredNumZero(b, "baseMainnetContractsDeployed")),
-    baseContractTx: allBuilders.map(b => getCredNumZero(b, "baseTotalContractTx")),
-    baseActiveContracts: allBuilders.map(b => getCredNumZero(b, "baseActiveContracts")),
-    walletBalance: allBuilders.map(b => getCredNumZero(b, "onchainWalletBalance")),
-    builderRewards: allBuilders.map(b => getCredNumZero(b, "talentBuilderRewardsUsd")),
-    ghDomainScore: allBuilders.map(b => getCredNumZero(b, "githubDomainScore")),
+    ghContribs: observed("githubTotalContributions"),
+    ghStars: observed("githubStars"),
+    ghRepos: observed("githubRepositories"),
+    ghForks: observed("githubForks"),
+    ghCrypto: observed("githubCryptoRepoCommits"),
+    gh7dContribs: observed("github7dContributions"),
+    ghBaseEco: observed("githubBaseEcoCommits"),
+    ghFollowers: observed("githubFollowers"),
+    fcFollowers: observed("farcasterFollowers"),
+    fcCasts: observed("farcasterCasts"),
+    twFollowers: observed("twitterFollowers"),
+    twLikeVelocity: observedTwitter("likes"),
+    twEngagementRate: observedTwitter("engagement"),
+    twTweetsPerWeek: observedTwitter("tweetsPerWeek"),
+    gh30dContribs: observed("github30dContributions"),
+    contracts: observed("onchainMainnetContractsDeployed"),
+    contractTx: observed("onchainTotalContractTx"),
+    activeContracts: observed("onchainActiveContracts"),
+    monthlyContractTx: observed("onchainMonthlyContractTx"),
+    baseContracts: observed("baseMainnetContractsDeployed"),
+    baseContractTx: observed("baseTotalContractTx"),
+    baseActiveContracts: observed("baseActiveContracts"),
+    walletBalance: observed("onchainWalletBalance"),
+    builderRewards: observed("talentBuilderRewardsUsd"),
+    ghDomainScore: observed("githubDomainScore"),
   };
 }
 
@@ -189,6 +229,79 @@ export const DEFAULT_BQI_WEIGHTS: BqiWeights = {
   verification: 5,
   ecosystem: 10,
 };
+const MIN_ARCHETYPE_DIMENSION_COVERAGE = 0.5;
+
+type WeightedObservation = { value: number | null; weight: number };
+
+function scoreAvailableObservations(observations: WeightedObservation[]) {
+  const totalWeight = observations.reduce((sum, item) => sum + item.weight, 0);
+  const available = observations.filter((item): item is { value: number; weight: number } => item.value !== null);
+  const availableWeight = available.reduce((sum, item) => sum + item.weight, 0);
+  return {
+    score: availableWeight > 0
+      ? available.reduce((sum, item) => sum + item.value * item.weight, 0) / availableWeight
+      : 0,
+    coverage: totalWeight > 0 ? availableWeight / totalWeight : 0,
+  };
+}
+
+export function computeBqiDimensionCoverage(builder: Builder): BqiDimensions {
+  const creds = builder.credentials as Record<string, unknown> | null;
+  const weightedCoverage = (features: Array<{ available: boolean; weight: number }>) => {
+    const total = features.reduce((sum, item) => sum + item.weight, 0);
+    return total > 0
+      ? features.reduce((sum, item) => sum + (item.available ? item.weight : 0), 0) / total
+      : 0;
+  };
+  const has = (key: string) => getCredNumObserved(builder, key) !== null;
+  const lastTweetAt = creds?.twitterLastTweetAt;
+  const twitterRecencyAvailable = typeof lastTweetAt === "string" &&
+    !!builder.twitterHandle && Number.isFinite(new Date(lastTweetAt).getTime());
+  const verificationObserved = builder.humanCheckmark || Array.isArray(creds?.humanVerificationMethods);
+
+  return {
+    code: weightedCoverage([
+      { available: has("githubTotalContributions"), weight: 0.20 },
+      { available: has("github30dContributions"), weight: 0.20 },
+      { available: has("githubStars"), weight: 0.15 },
+      { available: has("githubDomainScore"), weight: 0.05 },
+      { available: has("githubCryptoRepoCommits"), weight: 0.15 },
+      { available: has("githubBaseEcoCommits"), weight: 0.15 },
+      { available: has("githubForks"), weight: 0.05 },
+      { available: has("github7dContributions"), weight: 0.05 },
+    ]),
+    social: weightedCoverage([
+      { available: has("farcasterFollowers"), weight: 0.25 },
+      { available: has("farcasterCasts"), weight: 0.15 },
+      { available: has("githubFollowers"), weight: 0.10 },
+      { available: has("twitterFollowers"), weight: 0.10 },
+      { available: observedTwitterMetric(builder, "likes") !== null, weight: 0.15 },
+      { available: observedTwitterMetric(builder, "engagement") !== null, weight: 0.10 },
+      { available: observedTwitterMetric(builder, "tweetsPerWeek") !== null, weight: 0.05 },
+      { available: twitterRecencyAvailable, weight: 0.10 },
+    ]),
+    onchain: weightedCoverage([
+      { available: has("onchainMainnetContractsDeployed"), weight: 0.25 },
+      { available: has("onchainTotalContractTx"), weight: 0.15 },
+      { available: has("onchainActiveContracts"), weight: 0.10 },
+      { available: has("onchainMonthlyContractTx"), weight: 0.10 },
+      { available: has("baseMainnetContractsDeployed"), weight: 0.15 },
+      { available: has("baseTotalContractTx"), weight: 0.15 },
+      { available: has("baseActiveContracts"), weight: 0.10 },
+    ]),
+    verification: verificationObserved ? 1 : 0,
+    ecosystem: weightedCoverage([
+      { available: has("ensOwnership"), weight: 0.25 },
+      { available: has("linkedinVerified"), weight: 0.15 },
+      { available: has("talentBuilderRewardsUsd"), weight: 0.35 },
+    ]),
+  };
+}
+
+function observedRank(population: number[], builder: Builder, key: string): number | null {
+  const value = getCredNumObserved(builder, key);
+  return value === null ? null : percentileRank(population, value);
+}
 
 export function computeBqi(
   builder: Builder,
@@ -198,96 +311,108 @@ export function computeBqi(
 ): BqiResult {
   const w = weights ?? DEFAULT_BQI_WEIGHTS;
 
-  const codeScore = (
-    percentileRank(pop.ghContribs, getCredNumZero(builder, "githubTotalContributions")) * 0.20 +
-    percentileRank(pop.gh30dContribs, getCredNumZero(builder, "github30dContributions")) * 0.20 +
-    percentileRank(pop.ghStars, getCredNumZero(builder, "githubStars")) * 0.15 +
-    percentileRank(pop.ghDomainScore, getCredNumZero(builder, "githubDomainScore")) * 0.05 +
-    percentileRank(pop.ghCrypto, getCredNumZero(builder, "githubCryptoRepoCommits")) * 0.15 +
-    percentileRank(pop.ghBaseEco, getCredNumZero(builder, "githubBaseEcoCommits")) * 0.15 +
-    percentileRank(pop.ghForks, getCredNumZero(builder, "githubForks")) * 0.05 +
-    percentileRank(pop.gh7dContribs, getCredNumZero(builder, "github7dContributions")) * 0.05
-  );
+  const creds = builder.credentials as Record<string, unknown> | null;
+  const methods = (creds && Array.isArray(creds.humanVerificationMethods)) ? creds.humanVerificationMethods as string[] : [];
+  const rank = (population: number[], key: string) => observedRank(population, builder, key);
+  const code = scoreAvailableObservations([
+    { value: rank(pop.ghContribs, "githubTotalContributions"), weight: 0.20 },
+    { value: rank(pop.gh30dContribs, "github30dContributions"), weight: 0.20 },
+    { value: rank(pop.ghStars, "githubStars"), weight: 0.15 },
+    { value: rank(pop.ghDomainScore, "githubDomainScore"), weight: 0.05 },
+    { value: rank(pop.ghCrypto, "githubCryptoRepoCommits"), weight: 0.15 },
+    { value: rank(pop.ghBaseEco, "githubBaseEcoCommits"), weight: 0.15 },
+    { value: rank(pop.ghForks, "githubForks"), weight: 0.05 },
+    { value: rank(pop.gh7dContribs, "github7dContributions"), weight: 0.05 },
+  ]);
+  const codeScore = code.coverage > 0 ? 0.5 + (code.score - 0.5) * code.coverage : 0;
 
-  // Twitter recency: reward builders who tweet actively, penalise dormant accounts
   const twitterRecency = (() => {
-    const creds = builder.credentials as Record<string, unknown> | null;
-    const lastTweetAt = creds?.twitterLastTweetAt as string | undefined;
-    if (!lastTweetAt || !builder.twitterHandle) return 0;
-    const daysSince = (Date.now() - new Date(lastTweetAt).getTime()) / (1000 * 60 * 60 * 24);
+    const lastTweetAt = creds?.twitterLastTweetAt;
+    if (typeof lastTweetAt !== "string" || !builder.twitterHandle) return null;
+    const timestamp = new Date(lastTweetAt).getTime();
+    if (!Number.isFinite(timestamp)) return null;
+    const daysSince = (Date.now() - timestamp) / (1000 * 60 * 60 * 24);
     if (daysSince < 7) return 1.0;
     if (daysSince < 30) return 0.7;
     if (daysSince < 90) return 0.4;
     if (daysSince < 180) return 0.2;
     return 0;
   })();
+  const social = scoreAvailableObservations([
+    { value: rank(pop.fcFollowers, "farcasterFollowers"), weight: 0.25 },
+    { value: rank(pop.fcCasts, "farcasterCasts"), weight: 0.15 },
+    { value: rank(pop.ghFollowers, "githubFollowers"), weight: 0.10 },
+    { value: rank(pop.twFollowers, "twitterFollowers"), weight: 0.10 },
+    { value: observedTwitterMetric(builder, "likes") === null ? null : percentileRank(pop.twLikeVelocity, observedTwitterMetric(builder, "likes")!), weight: 0.15 },
+    { value: observedTwitterMetric(builder, "engagement") === null ? null : percentileRank(pop.twEngagementRate, observedTwitterMetric(builder, "engagement")!), weight: 0.10 },
+    { value: observedTwitterMetric(builder, "tweetsPerWeek") === null ? null : percentileRank(pop.twTweetsPerWeek, observedTwitterMetric(builder, "tweetsPerWeek")!), weight: 0.05 },
+    { value: twitterRecency, weight: 0.10 },
+  ]);
+  const socialScore = social.coverage > 0 ? 0.5 + (social.score - 0.5) * social.coverage : 0;
 
-  const socialScore = (
-    percentileRank(pop.fcFollowers, getCredNumZero(builder, "farcasterFollowers")) * 0.25 +
-    percentileRank(pop.fcCasts, getCredNumZero(builder, "farcasterCasts")) * 0.15 +
-    percentileRank(pop.ghFollowers, getCredNumZero(builder, "githubFollowers")) * 0.10 +
-    percentileRank(pop.twFollowers, getCredNumZero(builder, "twitterFollowers")) * 0.10 +
-    percentileRank(pop.twLikeVelocity, deriveTwitterLikeVelocity(builder)) * 0.15 +
-    percentileRank(pop.twEngagementRate, deriveTwitterEngagementRate(builder)) * 0.10 +
-    percentileRank(pop.twTweetsPerWeek, deriveTwitterTweetsPerWeek(builder)) * 0.05 +
-    twitterRecency * 0.10
-  );
+  const onchain = scoreAvailableObservations([
+    { value: rank(pop.contracts, "onchainMainnetContractsDeployed"), weight: 0.25 },
+    { value: rank(pop.contractTx, "onchainTotalContractTx"), weight: 0.15 },
+    { value: rank(pop.activeContracts, "onchainActiveContracts"), weight: 0.10 },
+    { value: rank(pop.monthlyContractTx, "onchainMonthlyContractTx"), weight: 0.10 },
+    { value: rank(pop.baseContracts, "baseMainnetContractsDeployed"), weight: 0.15 },
+    { value: rank(pop.baseContractTx, "baseTotalContractTx"), weight: 0.15 },
+    { value: rank(pop.baseActiveContracts, "baseActiveContracts"), weight: 0.10 },
+  ]);
+  const onchainScore = onchain.coverage > 0 ? 0.5 + (onchain.score - 0.5) * onchain.coverage : 0;
 
-  const onchainScore = (
-    percentileRank(pop.contracts, getCredNumZero(builder, "onchainMainnetContractsDeployed")) * 0.25 +
-    percentileRank(pop.contractTx, getCredNumZero(builder, "onchainTotalContractTx")) * 0.15 +
-    percentileRank(pop.activeContracts, getCredNumZero(builder, "onchainActiveContracts")) * 0.10 +
-    percentileRank(pop.monthlyContractTx, getCredNumZero(builder, "onchainMonthlyContractTx")) * 0.10 +
-    percentileRank(pop.baseContracts, getCredNumZero(builder, "baseMainnetContractsDeployed")) * 0.15 +
-    percentileRank(pop.baseContractTx, getCredNumZero(builder, "baseTotalContractTx")) * 0.15 +
-    percentileRank(pop.baseActiveContracts, getCredNumZero(builder, "baseActiveContracts")) * 0.10
-  );
+  const verificationObserved = builder.humanCheckmark || Array.isArray(creds?.humanVerificationMethods);
+  const verifyScore = verificationObserved
+    ? (builder.humanCheckmark ? 0.4 : 0) +
+      (methods.includes("coinbase_verified_account") ? 0.3 : 0) +
+      (methods.includes("world_id_human") ? 0.3 : 0)
+    : null;
+  const verification = scoreAvailableObservations([
+    { value: verifyScore, weight: 1 },
+  ]);
+  const verificationScore = verification.coverage > 0
+    ? 0.5 + (verification.score - 0.5) * verification.coverage
+    : 0;
 
-  const creds = builder.credentials as Record<string, unknown> | null;
-  const methods = (creds && Array.isArray(creds.humanVerificationMethods)) ? creds.humanVerificationMethods as string[] : [];
-  const verifyScore = (
-    (builder.humanCheckmark ? 0.4 : 0) +
-    (methods.includes("coinbase_verified_account") ? 0.3 : 0) +
-    (methods.includes("world_id_human") ? 0.3 : 0)
-  );
+  const ensValue = getCredNumObserved(builder, "ensOwnership");
+  const linkedinValue = getCredNumObserved(builder, "linkedinVerified");
+  const rewardsValue = getCredNumObserved(builder, "talentBuilderRewardsUsd");
+  const ecosystem = scoreAvailableObservations([
+    { value: ensValue === null ? null : Number(ensValue > 0), weight: 0.25 },
+    { value: linkedinValue === null ? null : Number(linkedinValue > 0), weight: 0.15 },
+    { value: rewardsValue === null ? null : percentileRank(pop.builderRewards, rewardsValue), weight: 0.35 },
+  ]);
+  const ecosystemScore = ecosystem.coverage > 0 ? 0.5 + (ecosystem.score - 0.5) * ecosystem.coverage : 0;
 
-  const ensOwned = getCredNumZero(builder, "ensOwnership") > 0 ? 1 : 0;
-  const linkedinOk = getCredNumZero(builder, "linkedinVerified") > 0 ? 1 : 0;
-  const rewardsRank = percentileRank(pop.builderRewards, getCredNumZero(builder, "talentBuilderRewardsUsd"));
-  const SIGNAL_COVERAGE_FIELDS = [
-    "githubTotalContributions", "githubStars", "githubRepositories",
-    "githubCryptoRepoCommits", "githubBaseEcoCommits",
-    "github30dContributions", "github7dContributions",
-    "farcasterFollowers", "farcasterCasts",
-    "twitterFollowers", "twitterLikeVelocity",
-    "onchainMainnetContractsDeployed", "onchainTotalContractTx",
-    "baseMainnetContractsDeployed", "talentBuilderRewardsUsd",
-  ];
-  const nonZeroCount = SIGNAL_COVERAGE_FIELDS.filter(f => getCredNumZero(builder, f) > 0).length;
-  const signalCoverageScore = nonZeroCount / SIGNAL_COVERAGE_FIELDS.length;
-  const ecosystemScore = (
-    ensOwned * 0.25 +
-    linkedinOk * 0.15 +
-    rewardsRank * 0.35 +
-    signalCoverageScore * 0.25
-  );
+  const dimScores: Record<keyof BqiDimensions, number> = {
+    code: codeScore,
+    social: socialScore,
+    onchain: onchainScore,
+    verification: verificationScore,
+    ecosystem: ecosystemScore,
+  };
+  const dimensionCoverage: BqiDimensions = {
+    code: code.coverage,
+    social: social.coverage,
+    onchain: onchain.coverage,
+    verification: verification.coverage,
+    ecosystem: ecosystem.coverage,
+  };
 
-  // Shape archetype classification from dimension scores (before BQI boost)
-  const dimScores: Record<string, number> = { code: codeScore, social: socialScore, onchain: onchainScore };
-  const maxDim = Math.max(codeScore, socialScore, onchainScore);
-  const aboveThreshold = [codeScore, socialScore, onchainScore].filter(d => d >= 0.4).length;
-  const aboveMinimal = [codeScore, socialScore, onchainScore].filter(d => d > 0.15).length;
+  // Classify only from dimensions with observations. Missing source families do
+  // not count as weak dimensions or silently force a generalist label.
+  const observedArchetypeScores = ARCHETYPE_PRIORITY
+    .filter(entry => dimensionCoverage[entry.key] >= MIN_ARCHETYPE_DIMENSION_COVERAGE)
+    .map(entry => ({ ...entry, score: dimScores[entry.key] }));
+  const maxDim = Math.max(0, ...observedArchetypeScores.map(entry => entry.score));
+  const aboveThreshold = observedArchetypeScores.filter(entry => entry.score >= 0.4).length;
+  const aboveMinimal = observedArchetypeScores.filter(entry => entry.score > 0.15).length;
 
   let archetype = "Emerging";
   if (aboveThreshold >= 3) {
     archetype = "Full Stack";
   } else if (maxDim >= 0.25 || aboveMinimal >= 2) {
-    for (const entry of ARCHETYPE_PRIORITY) {
-      if (dimScores[entry.key] === maxDim) {
-        archetype = entry.label;
-        break;
-      }
-    }
+    archetype = observedArchetypeScores.find(entry => entry.score === maxDim)?.label ?? "Emerging";
   }
 
   // Shape archetype overrides: check specific behavioral signals
@@ -302,18 +427,31 @@ export function computeBqi(
   // unavailable in the per-builder scoring context; detection deferred to snapshot refresh.
 
   // Shape boosts: +3/+2 points added to code percentile (capped at 1.0); rawBqi recomputed.
-  let boostedCodeScore = codeScore;
+  let boostedCodeScore = code.coverage > 0 ? codeScore : 0;
   if (archetype === "Open Source Maintainer") boostedCodeScore = Math.min(1, codeScore + 0.03);
   else if (archetype === "Consistent Shipper") boostedCodeScore = Math.min(1, codeScore + 0.02);
 
-  const rawBqi = Math.min(Math.round(
-    boostedCodeScore * w.code + socialScore * w.social + onchainScore * w.onchain + verifyScore * w.verification + ecosystemScore * w.ecosystem
-  ), 100);
+  const allDimensions: Array<{ key: keyof BqiDimensions; score: number }> = [
+    { key: "code", score: boostedCodeScore },
+    { key: "social", score: socialScore },
+    { key: "onchain", score: onchainScore },
+    { key: "verification", score: verificationScore },
+    { key: "ecosystem", score: ecosystemScore },
+  ];
+  const activeDimensions = allDimensions.filter(dimension => dimensionCoverage[dimension.key] > 0);
+  const activeWeight = activeDimensions.reduce((sum, dimension) => sum + w[dimension.key], 0);
+  const rawBqi = activeWeight > 0
+    ? Math.min(Math.round(activeDimensions.reduce((sum, dimension) => sum + dimension.score * w[dimension.key], 0) / activeWeight), 100)
+    : 0;
+  const totalConfiguredWeight = Object.values(w).reduce((sum, value) => sum + value, 0);
+  const evidenceCoverage = totalConfiguredWeight > 0
+    ? Object.entries(dimensionCoverage).reduce((sum, [key, coverage]) => sum + coverage * w[key as keyof BqiDimensions], 0) / totalConfiguredWeight
+    : 0;
 
   // Blend global percentile (70%) with cohort percentile (30%) when the cohort is
   // meaningful. cohortPercentile is a 0-1 fraction; -1 is the sentinel for "no usable
   // cohort" (missing discoveredAt or fewer than 2 peers) — fall back to global only.
-  const hasValidCohort = cohortInfo && cohortInfo.cohortPercentile >= 0;
+  const hasValidCohort = cohortInfo && cohortInfo.cohortPercentile >= 0 && evidenceCoverage > 0;
   const bqi = hasValidCohort
     ? Math.min(100, Math.round(rawBqi * 0.70 + cohortInfo!.cohortPercentile * 100 * 0.30))
     : rawBqi;
@@ -322,7 +460,7 @@ export function computeBqi(
     code: boostedCodeScore,
     social: socialScore,
     onchain: onchainScore,
-    verification: verifyScore,
+    verification: verificationScore,
     ecosystem: ecosystemScore,
   };
 
@@ -334,6 +472,8 @@ export function computeBqi(
     archetype,
     domain,
     dimensions,
+    dimensionCoverage,
+    evidenceCoverage,
     // Expose cohort fields only when the blend was actually applied; mask the sentinel.
     cohortSize: hasValidCohort ? cohortInfo!.cohortSize : undefined,
     cohortPercentile: hasValidCohort ? cohortInfo!.cohortPercentile : undefined,

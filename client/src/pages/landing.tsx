@@ -137,7 +137,7 @@ export function CampaignStrip() {
       queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
       queryClient.invalidateQueries({ queryKey: ["/api/campaign/config"] });
       queryClient.invalidateQueries({ queryKey: ["/api/campaign/eligibility"] });
-      toast({ title: "100K SCOUT credits claimed!", description: "Your BuilderScout market-credit budget is now active." });
+      toast({ title: "100K Base market credits claimed!", description: "Your BuilderScout in-app credit budget for the Base market is now active." });
     },
     onError: (err: unknown) => {
       const msg = err instanceof Error ? err.message : "Claim failed";
@@ -164,31 +164,31 @@ export function CampaignStrip() {
         <div className="sm:hidden flex items-center justify-center gap-2 font-mono text-[10px] text-muted-foreground/50" data-testid="text-campaign-mobile">
           {hasClaimed ? (
             <a href="/market" className="hover:text-muted-foreground/70 transition-colors">
-              {formatScoutAmount(balance?.vesting?.vestedAmount ?? 0)}/{formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT credits vested — <span className="underline">Back Builders</span>
+              {formatScoutAmount(balance?.vesting?.vestedAmount ?? 0)}/{formatScoutAmount(balance?.campaignBalance ?? 0)} Base market credits vested — <span className="underline">Back Builders</span>
             </a>
           ) : isAuthenticated && !user?.emailVerified ? (
             <a href="/portal" className="hover:text-muted-foreground/70 transition-colors">
-              Free 100K SCOUT market credits — <span className="underline">Verify email to claim</span>
+              Free 100K Base market credits — <span className="underline">Verify email to claim</span>
             </a>
           ) : isAuthenticated && eligibility?.reason === "no_ml_score" ? (
-              <span>SCOUT market credits — score not yet computed</span>
+              <span>Base market credits — eligibility score not yet computed</span>
           ) : isAuthenticated && (eligibility?.reason === "wallet_already_claimed") ? (
-              <span>SCOUT market credits — wallet already used for another account</span>
+              <span>Base market credits — wallet already used for another account</span>
           ) : isAuthenticated && (eligibility?.reason === "campaign_ended") ? (
-              <span>SCOUT market-credit allocation fully distributed</span>
+              <span>Base market-credit allocation fully distributed</span>
           ) : isAuthenticated && eligibility?.eligible ? (
             <button
               onClick={() => claimCampaignMutation.mutate()}
               disabled={claimCampaignMutation.isPending}
               className="hover:text-muted-foreground/70 transition-colors disabled:opacity-60"
             >
-              {claimCampaignMutation.isPending ? "Claiming 100K SCOUT credits..." : <>Free 100K SCOUT market credits — <span className="underline">Claim Now</span></>}
+              {claimCampaignMutation.isPending ? "Claiming 100K Base market credits..." : <>Free 100K Base market credits — <span className="underline">Claim Now</span></>}
             </button>
           ) : isAuthenticated && eligibilityLoading ? (
-              <span>SCOUT market credits — checking eligibility...</span>
+              <span>Base market credits — checking eligibility...</span>
           ) : (
             <a href="/market" className="hover:text-muted-foreground/70 transition-colors">
-              Free 100K SCOUT market credits — <span className="underline">Connect wallet to claim</span>
+              Free 100K Base market credits — <span className="underline">Connect wallet to claim</span>
             </a>
           )}
         </div>
@@ -197,20 +197,20 @@ export function CampaignStrip() {
             <div className="flex items-center gap-2 shrink-0">
               <Gift className={`h-3.5 w-3.5 ${hasClaimed ? "text-primary" : "text-emerald-500"}`} />
               <span className={`font-mono text-xs font-medium uppercase tracking-[0.1em] ${hasClaimed ? "text-primary" : "text-emerald-500"}`} data-testid="badge-campaign">
-                {hasClaimed ? "Market Credit Active" : "Free 100K SCOUT Credits"}
+                {hasClaimed ? "Base Market Credit Active" : "Free 100K Base Market Credits"}
               </span>
             </div>
             <span className="text-foreground/15">|</span>
             <div className="flex items-center gap-3 font-mono text-[11px] text-muted-foreground/70 min-w-0">
               {hasClaimed ? (
                 <span data-testid="text-campaign-balance">
-                  {formatScoutAmount(balance?.vesting?.vestedAmount ?? 0)} of {formatScoutAmount(balance?.campaignBalance ?? 0)} SCOUT market credits vested
+                  {formatScoutAmount(balance?.vesting?.vestedAmount ?? 0)} of {formatScoutAmount(balance?.campaignBalance ?? 0)} Base market credits vested
                   {balance?.vesting && !balance.vesting.fullyVested && (
                     <span className="text-muted-foreground/40 ml-1">({balance.vesting.monthsElapsed}/{balance.vesting.totalMonths} mo)</span>
                   )}
                 </span>
               ) : (
-                <span data-testid="text-campaign-description">BuilderScout account credits for Base market backing</span>
+                <span data-testid="text-campaign-description">BuilderScout in-app credits for backing builders in the Base market</span>
               )}
             </div>
           </div>
@@ -276,8 +276,8 @@ export function CampaignStrip() {
 
 export default function Landing() {
   usePageMeta({
-    title: "BuilderScout — Base Conviction Market | Back Builders with SCOUT",
-    description: "Explore builder intelligence and the Base conviction market. SCOUT has project-provided deployments on Solana, Base, and Celo; BuilderScout market actions remain Base-specific.",
+    title: "BuilderScout — Intelligence for discovering builder potential",
+    description: "Explore the work, progress, and public signals behind emerging builders. BQI and Talent Radar are discovery tools, not success probabilities.",
   });
 
   const { data: marketOverview } = useQuery<MarketOverview>({
@@ -288,7 +288,6 @@ export default function Landing() {
       return res.json();
     },
     staleTime: 60_000,
-    refetchInterval: 120000,
     refetchOnWindowFocus: false,
   });
 
@@ -303,7 +302,7 @@ export default function Landing() {
     refetchOnWindowFocus: false,
   });
 
-  const { data: calibrationWeights } = useQuery<{ bqiWeights: Record<string, number>; runAt: string | null; isDefault: boolean }>({
+  const { data: calibrationWeights } = useQuery<{ bqiWeights: Record<string, number>; runAt: string | null; isDefault: boolean; bqiIsDefault?: boolean }>({
     queryKey: ["/api/public/calibration-weights"],
     queryFn: async () => {
       const res = await fetch("/api/public/calibration-weights");
@@ -322,7 +321,6 @@ export default function Landing() {
       return res.json();
     },
     staleTime: 60_000,
-    refetchInterval: 120000,
     refetchOnWindowFocus: false,
   });
 
@@ -378,66 +376,47 @@ export default function Landing() {
       <PublicNav />
 
       <main className="pt-14">
-        <div className="border-b border-foreground/10 bg-emerald-500/[0.04]" data-testid="notice-scout-migration">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-muted-foreground">SCOUT is listed on Solana, Base, and Celo. BuilderScout's current conviction market and token actions use its existing Base market contract.</span>
-            <a href="/migration" className="font-medium text-emerald-400 hover:underline" data-testid="link-scout-migration">SCOUT network addresses →</a>
-          </div>
-        </div>
-
-        {/* SCOUT Backing Budget Campaign Strip */}
-        <CampaignStrip />
-
         {/* Hero Section */}
         <section className="relative" data-testid="section-hero">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-14 sm:py-20 md:py-28">
             <div className="max-w-4xl">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6 sm:mb-8" data-testid="text-badge">DeFi Primitive for Builder Capital Allocation</p>
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6 sm:mb-8" data-testid="text-badge">Intelligence for discovering builder potential</p>
               <h1 className="text-[clamp(1.75rem,6vw,4.25rem)] font-light tracking-[-0.04em] leading-[1.15] mb-6 sm:mb-8" data-testid="text-headline">
-                Back Builders,<br />
-                <span className="font-medium italic text-foreground/65">with Conviction.</span>
+                Discover talent<br />
+                <span className="font-medium italic text-foreground/65">before the world notices.</span>
               </h1>
               <p className="text-sm sm:text-lg text-muted-foreground max-w-2xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
-                A DeFi primitive to back builders with data. Use the Base conviction market to lock SCOUT on builders you believe in; your position can rise or fall as market scores change. BuilderScout combines community conviction with multi-signal research across code, onchain activity, social, and ecosystem signals.
+                Look beyond follower counts. Explore the work, progress, and public signals behind emerging builders—and understand why they deserve a closer look.
               </p>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-4 mb-10 sm:mb-14">
-                <button onClick={() => scrollTo("auth")} className="px-5 py-2.5 border border-emerald-500/50 text-emerald-400 hover:bg-emerald-500/8 transition-colors font-mono text-sm uppercase tracking-[0.1em] w-full sm:w-auto" data-testid="button-hero-cta">
-                  Get Started
-                </button>
-                <a href="/market" className="h-10 sm:h-12 px-4 font-mono text-sm uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors inline-flex items-center justify-center border border-foreground/5 sm:border-0" data-testid="button-hero-market">
-                  Enter Market
+                <a href="/intelligence" className="px-5 py-3 border border-emerald-500/50 text-emerald-400 hover:bg-emerald-500/8 transition-colors font-mono text-sm uppercase tracking-[0.1em] text-center" data-testid="button-hero-cta">
+                  Explore builders
+                </a>
+                <a href="/how-it-works" className="h-10 sm:h-12 px-4 font-mono text-sm uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors inline-flex items-center justify-center border border-foreground/5 sm:border-0" data-testid="button-hero-market">
+                  How the intelligence works
                 </a>
               </div>
 
-              <div className="flex flex-wrap items-baseline gap-6 sm:gap-0 font-mono border-t border-foreground/5 pt-5 sm:pt-6">
-                <div className="sm:pr-8" data-testid="stat-total-locked">
-                  <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground/80 mb-1">SCOUT Locked</p>
-                  <span className="text-lg sm:text-2xl font-bold text-foreground">{formatScoutAmount(marketOverview?.totalScoutLocked)}</span>
-                </div>
-                <span className="text-foreground/15 hidden sm:inline self-center">|</span>
-                <div className="sm:px-8" data-testid="stat-scout-burned">
-                  <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground/80 mb-1">SCOUT Burned</p>
-                  <span className="text-lg sm:text-2xl font-bold text-foreground">{formatScoutAmount(marketOverview?.totalBurned)}</span>
-                </div>
-                <span className="text-foreground/15 hidden sm:inline self-center">|</span>
-                <div className="sm:px-8" data-testid="stat-builders-tracked">
-                  <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground/80 mb-1">Builders Tracked</p>
-                  <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalBuildersTracked ?? "—"}</span>
-                </div>
-                <span className="text-foreground/15 hidden sm:inline self-center">|</span>
-                <div className="sm:px-8" data-testid="stat-active-builders">
-                  <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground/80 mb-1">In Market</p>
-                  <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalBuilders ?? "—"}</span>
-                </div>
-                <span className="text-foreground/15 hidden sm:inline self-center">|</span>
-                <div className="sm:pl-8" data-testid="stat-positions">
-                  <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground/80 mb-1">Positions</p>
-                  <span className="text-lg sm:text-2xl font-bold text-foreground">{marketOverview?.totalPositions ?? "—"}</span>
-                </div>
+              <div className="border-t border-foreground/5 pt-5 sm:pt-6 space-y-2">
+                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground/70">
+                  Part of Zeno Vision’s wider Surprise Intelligence ecosystem
+                </p>
+                <p className="text-[11px] text-muted-foreground/60 max-w-2xl">
+                  BuilderScout’s evidence and ranking tools are live; direct Zeno and Offdiagonal data integrations remain planned, not operational.
+                </p>
               </div>
             </div>
           </div>
         </section>
+
+        <div className="border-y border-foreground/10 bg-emerald-500/[0.04]" data-testid="notice-scout-migration">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-muted-foreground">SCOUT has project deployments on Solana, Base, and Celo. BuilderScout’s current market actions remain on its existing Base market contract.</span>
+            <a href="/migration" className="font-medium text-emerald-400 hover:underline" data-testid="link-scout-migration">SCOUT network details →</a>
+          </div>
+        </div>
+
+        <CampaignStrip />
 
         {/* Top Builders Leaderboard */}
         {(topBuilders.length > 0 || topBuildersError) && (
@@ -445,7 +424,7 @@ export default function Landing() {
             <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 md:py-14">
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
-                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-top-builders">Top Builders</p>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-top-builders">Base Market Leaders</p>
                 </div>
                 <a
                   href="/market"
@@ -507,7 +486,7 @@ export default function Landing() {
                     <tr className="border-b border-foreground/5">
                       <th className="text-left py-2 pr-2 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium w-8">#</th>
                       <th className="text-left py-2 pr-4 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Builder</th>
-                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Score</th>
+                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Market Score</th>
                       <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Price</th>
                       <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">24h</th>
                       <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden md:table-cell">Locked</th>
@@ -573,24 +552,26 @@ export default function Landing() {
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-intelligence">Intelligence Engine</p>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-intelligence-title">
-              How we score builders
+              Potential has signals. We’re learning to read them.
             </h2>
             <p className="text-muted-foreground max-w-xl mb-8" data-testid="text-intelligence-description">
-              Every builder is evaluated across five dimensions using available signals from code, onchain activity, social, ecosystem, and verification data. Coverage varies by builder.
+              A profile tells you where someone has been. Their work over time can reveal where they may be heading. BuilderScout brings available public evidence together to help communities discover builders and follow their progress.
             </p>
 
             {/* Live stats strip */}
             <div className="flex flex-wrap gap-x-6 gap-y-1.5 font-mono text-[11px] border border-foreground/5 bg-foreground/[0.02] px-4 py-3 mb-10" data-testid="bar-intelligence-stats">
-              <span className="text-muted-foreground/70">
-                <span className="text-foreground font-medium" data-testid="stat-intel-tracked">{marketOverview?.totalBuildersTracked ?? "—"}</span> builders tracked
-              </span>
+              <span className="text-muted-foreground/70">Public builder profiles</span>
               <span className="text-foreground/15 hidden sm:inline self-center">·</span>
-              <span className="text-muted-foreground/70"><span className="text-foreground font-medium">24+</span> signals per builder</span>
+              <span className="text-muted-foreground/70">Evidence and trajectory indicators</span>
               <span className="text-foreground/15 hidden sm:inline self-center">·</span>
-              <span className="text-muted-foreground/70">Updated daily</span>
+              <span className="text-muted-foreground/70">Updated as sources refresh</span>
               <span className="text-foreground/15 hidden sm:inline self-center">·</span>
-              <span className="text-muted-foreground/70">Public builder data + <span className="text-foreground/90">Talent Protocol</span></span>
+              <span className="text-muted-foreground/70">Talent Protocol is optional</span>
             </div>
+
+            <p className="text-[10px] font-mono text-muted-foreground/60 mb-4">
+              BQI weights use designed defaults unless source-activity proxy correlations clear the calibration gate. Proxy calibration is not future-outcome training; scores are not success probabilities. Missing signals are omitted, not scored as zero.
+            </p>
 
             {/* BQI dimension grid */}
             {(() => {
@@ -600,25 +581,25 @@ export default function Landing() {
                   name: "Code Output",
                   calibKey: "code",
                   weight: w?.code != null ? `${Math.round(w.code * 100)}%` : "30%",
-                  rawWeight: w?.code ?? 0.301,
+                  rawWeight: w?.code ?? 0.30,
                   icon: <Code2 className="h-4 w-4 text-blue-400" />,
                   color: "text-blue-400",
-                  signals: ["GitHub commits", "Crypto repo work", "30d contribution velocity"],
+                  signals: ["Contributions", "Repository work", "Recent activity"],
                 },
                 {
                   name: "Ecosystem",
                   calibKey: "ecosystem",
-                  weight: w?.ecosystem != null ? `${Math.round(w.ecosystem * 100)}%` : "28%",
-                  rawWeight: w?.ecosystem ?? 0.281,
+                  weight: w?.ecosystem != null ? `${Math.round(w.ecosystem * 100)}%` : "10%",
+                  rawWeight: w?.ecosystem ?? 0.10,
                   icon: <Globe className="h-4 w-4 text-teal-400" />,
                   color: "text-teal-400",
-                  signals: ["Builder rewards", "Protocol integrations", "Ecosystem contributions"],
+                  signals: ["ENS evidence", "LinkedIn verification", "Optional builder rewards"],
                 },
                 {
                   name: "Social Reach",
                   calibKey: "social",
-                  weight: w?.social != null ? `${Math.round(w.social * 100)}%` : "19%",
-                  rawWeight: w?.social ?? 0.190,
+                  weight: w?.social != null ? `${Math.round(w.social * 100)}%` : "25%",
+                  rawWeight: w?.social ?? 0.25,
                   icon: <Share2 className="h-4 w-4 text-amber-400" />,
                   color: "text-amber-400",
                   signals: ["Twitter followers", "Like velocity", "Farcaster activity"],
@@ -626,20 +607,20 @@ export default function Landing() {
                 {
                   name: "Onchain Activity",
                   calibKey: "onchain",
-                  weight: w?.onchain != null ? `${Math.round(w.onchain * 100)}%` : "16%",
-                  rawWeight: w?.onchain ?? 0.155,
+                  weight: w?.onchain != null ? `${Math.round(w.onchain * 100)}%` : "30%",
+                  rawWeight: w?.onchain ?? 0.30,
                   icon: <Layers className="h-4 w-4 text-violet-400" />,
                   color: "text-violet-400",
-                  signals: ["Contracts deployed", "Base deployments", "Contract transaction volume"],
+                  signals: ["Supported-chain contracts", "Transaction activity", "Active projects"],
                 },
                 {
                   name: "Verification",
                   calibKey: "verification",
-                  weight: w?.verification != null ? `${Math.round(w.verification * 100)}%` : "7%",
-                  rawWeight: w?.verification ?? 0.074,
+                  weight: w?.verification != null ? `${Math.round(w.verification * 100)}%` : "5%",
+                  rawWeight: w?.verification ?? 0.05,
                   icon: <ShieldCheck className="h-4 w-4 text-emerald-400" />,
                   color: "text-emerald-400",
-                  signals: ["Coinbase verified", "World ID", "Talent Passport"],
+                  signals: ["Human verification", "Coinbase verification", "World ID"],
                 },
               ].sort((a, b) => b.rawWeight - a.rawWeight);
               return (
@@ -670,7 +651,8 @@ export default function Landing() {
                   <Brain className="h-3.5 w-3.5 text-muted-foreground/50" />
                   <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60">Example profile</p>
                 </div>
-                <p className="font-mono text-xs font-medium mb-4 text-foreground/80">Alex.eth — Onchain Native</p>
+                <p className="font-mono text-xs font-medium mb-1 text-foreground/80">Illustrative profile — Onchain Native</p>
+                <p className="font-mono text-[9px] text-muted-foreground/50 mb-4">Example only; not a live builder record</p>
                 <div className="h-48 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <RadarChart data={[
@@ -687,7 +669,7 @@ export default function Landing() {
                     </RadarChart>
                   </ResponsiveContainer>
                 </div>
-                <p className="text-[10px] text-muted-foreground/40 font-mono mt-2 text-center">Real builder profiles show this breakdown in the Market</p>
+                <p className="text-[10px] text-muted-foreground/40 font-mono mt-2 text-center">Illustrative shape only; per-dimension values are not stored for every profile</p>
               </div>
 
               {/* Archetype pills */}
@@ -696,7 +678,7 @@ export default function Landing() {
                 <p className="text-xs text-muted-foreground/60 mb-4">Every builder is classified based on their signal profile.</p>
                 <div className="space-y-2">
                   {[
-                    { name: "Onchain Native", desc: "Contracts deployed, Base ecosystem activity, on-chain volume" },
+                    { name: "Onchain Native", desc: "Contracts deployed and supported-chain activity" },
                     { name: "Social Builder", desc: "High engagement rate, growing Twitter velocity, Farcaster presence" },
                     { name: "Emerging", desc: "Early-stage — signals accumulating, high upside potential" },
                     { name: "Code-First", desc: "Deep technical output, active GitHub, crypto repo commits" },
@@ -730,14 +712,14 @@ export default function Landing() {
                   <Zap className="h-3.5 w-3.5 text-emerald-400" />
                   <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-400">Not follower counts</p>
                 </div>
-                <p className="text-sm text-muted-foreground leading-relaxed">Actual builder output — GitHub commits, smart contract deployments, Base ecosystem contributions, and velocity signals updated every 24h.</p>
+                <p className="text-sm text-muted-foreground leading-relaxed">Inspect observed work and activity across supported public sources. Each signal has its own coverage and update schedule; missing information is not evidence of low potential.</p>
               </div>
               <div className="bg-background p-5">
                 <div className="flex items-center gap-2 mb-2">
                   <Brain className="h-3.5 w-3.5 text-blue-400" />
                   <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-blue-400">Not launchpad speculation</p>
                 </div>
-                <p className="text-sm text-muted-foreground leading-relaxed">Conviction backed by builder research — multi-signal BQI scoring, optional Talent Protocol credentials, and public evidence that helps scouts find builders to investigate.</p>
+                <p className="text-sm text-muted-foreground leading-relaxed">BQI summarizes available evidence and Talent Radar ranks relative trajectory. Both help prioritize research; neither predicts success or substitutes for reviewing the underlying evidence.</p>
               </div>
             </div>
 
@@ -758,10 +740,10 @@ export default function Landing() {
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4" data-testid="badge-how-it-works">How It Works</p>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-[-0.02em] mb-4" data-testid="text-how-title">
-              Back builders. Earn from their growth.
+              Discover promising builders early and follow their progress.
             </h2>
             <p className="text-muted-foreground max-w-lg mb-10 sm:mb-16" data-testid="text-how-description">
-              Find promising builders, back them with SCOUT in the Base market, and follow how market scores and positions change as they ship.
+              Explore public evidence, compare builder trajectories, and decide which people deserve a closer look. Market participation is a separate feature.
             </p>
 
             <div className="space-y-0">
@@ -769,7 +751,7 @@ export default function Landing() {
                 {
                   step: "01",
                   title: "Discover",
-                  description: "BuilderScout combines public activity and optional Talent Protocol profile data across GitHub, Base, Farcaster, and X. Archetypes such as Code-First, Onchain Native, and Social Builder help you find the right type of builder to research.",
+                  description: "Explore public activity across code, social, verification, ecosystem, and supported-chain sources. Talent Protocol is optional; archetypes are descriptive aids, not score weights or predictions.",
                 },
                 {
                   step: "02",
@@ -919,7 +901,7 @@ export default function Landing() {
                       Connect Wallet
                     </Button>
                     <p className="text-[11px] text-muted-foreground text-center leading-relaxed" data-testid="text-talent-recommendation">
-                    You can join without Talent Protocol. Connect a verified Talent profile later to add builder reputation and scoring.{" "}
+                    You can join without Talent Protocol. Connect optional public sources later to improve evidence coverage when attribution is supported.{" "}
                     </p>
                   </div>
                 ) : (

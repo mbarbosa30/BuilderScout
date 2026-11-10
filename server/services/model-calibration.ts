@@ -1,6 +1,4 @@
 import type { Builder, BuilderSnapshot, ModelCalibration } from "@shared/schema";
-import { builderMarketStats } from "@shared/schema";
-import { db } from "../db";
 import { storage } from "../storage";
 import { log } from "../logger";
 import {
@@ -38,6 +36,10 @@ export interface CalibrationRecord {
   correlationMatrix: Array<{ row: string; col: string; value: number }>;
   populationSize: number;
   runAt: Date;
+  bqiCalibrationActive?: boolean;
+  radarCalibrationActive?: boolean;
+  bqiMaxProxyCorrelation?: number;
+  radarMaxProxyCorrelation?: number;
 }
 
 export const DEFAULT_BQI_WEIGHTS: BqiCalibrationWeights = {
@@ -54,6 +56,39 @@ export const DEFAULT_RADAR_WEIGHTS: RadarCalibrationWeights = {
   earlySignalScore: 25,
   consistencyScore: 15,
 };
+
+export const MIN_ACTIVE_PROXY_CORRELATION = 0.05;
+
+function maxProxyCorrelation(notes: string | null | undefined, model: "BQI" | "Radar"): number {
+  if (!notes) return 0;
+  const section = notes.match(new RegExp(`${model} correlations[^|]*`))?.[0] ?? "";
+  const values: number[] = [];
+  const correlationPattern = /([\w]+):(-?[\d.]+)/g;
+  let match: RegExpExecArray | null;
+  while ((match = correlationPattern.exec(section)) !== null) {
+    const value = Math.abs(Number(match[2]));
+    if (Number.isFinite(value)) values.push(value);
+  }
+  return values.length ? Math.max(...values) : 0;
+}
+
+/** Keep active scoring weights aligned with the public calibration status. */
+export function resolveActiveCalibrationWeights(
+  record: Pick<ModelCalibration, "bqiWeights" | "radarWeights" | "notes">,
+) {
+  const bqiMaxProxyCorrelation = maxProxyCorrelation(record.notes, "BQI");
+  const radarMaxProxyCorrelation = maxProxyCorrelation(record.notes, "Radar");
+  const bqiCalibrationActive = bqiMaxProxyCorrelation >= MIN_ACTIVE_PROXY_CORRELATION;
+  const radarCalibrationActive = radarMaxProxyCorrelation >= MIN_ACTIVE_PROXY_CORRELATION;
+  return {
+    bqiWeights: bqiCalibrationActive ? record.bqiWeights as BqiCalibrationWeights : DEFAULT_BQI_WEIGHTS,
+    radarWeights: radarCalibrationActive ? record.radarWeights as RadarCalibrationWeights : DEFAULT_RADAR_WEIGHTS,
+    bqiCalibrationActive,
+    radarCalibrationActive,
+    bqiMaxProxyCorrelation,
+    radarMaxProxyCorrelation,
+  };
+}
 
 const CORR_CRED_DEFS: Array<{ label: string; credField: string }> = [
   { label: "GH Contribs", credField: "githubTotalContributions" },
@@ -79,28 +114,6 @@ function pearson(x: number[], y: number[]): number {
   const denom = Math.sqrt((n * sx2 - sx * sx) * (n * sy2 - sy * sy));
   if (denom === 0) return 0;
   return (n * sxy - sx * sy) / denom;
-}
-
-/**
- * Weighted Pearson correlation. Builders with more SCOUT locked count more.
- * Falls back to unweighted if all weights are equal (no SCOUT locked anywhere).
- */
-function weightedPearson(x: number[], y: number[], w: number[]): number {
-  const n = x.length;
-  if (n < 3) return 0;
-  const sw = w.reduce((s, v) => s + v, 0);
-  if (sw === 0) return pearson(x, y);
-  const mx = w.reduce((s, v, i) => s + v * x[i], 0) / sw;
-  const my = w.reduce((s, v, i) => s + v * y[i], 0) / sw;
-  let cov = 0, vx = 0, vy = 0;
-  for (let i = 0; i < n; i++) {
-    cov += w[i] * (x[i] - mx) * (y[i] - my);
-    vx  += w[i] * (x[i] - mx) ** 2;
-    vy  += w[i] * (y[i] - my) ** 2;
-  }
-  const denom = Math.sqrt(vx * vy);
-  if (denom === 0) return 0;
-  return cov / denom;
 }
 
 function normalizeWeightsTo100(raw: Record<string, number>): Record<string, number> {
@@ -213,95 +226,14 @@ function computeSustainedActivityProxy(
 }
 
 function computeBqiDimensionScores(builder: Builder, pop: PopulationArrays): Record<string, number> {
-  const g = (f: string) => getCredNumZero(builder, f);
-  const p = (arr: number[], val: number) => percentileRank(arr, val);
-
-  const codeScore = (
-    p(pop.ghContribs, g("githubTotalContributions")) * 0.20 +
-    p(pop.gh30dContribs, g("github30dContributions")) * 0.20 +
-    p(pop.ghStars, g("githubStars")) * 0.15 +
-    p(pop.ghDomainScore, g("githubDomainScore")) * 0.05 +
-    p(pop.ghCrypto, g("githubCryptoRepoCommits")) * 0.15 +
-    p(pop.ghBaseEco, g("githubBaseEcoCommits")) * 0.15 +
-    p(pop.ghForks, g("githubForks")) * 0.05 +
-    p(pop.gh7dContribs, g("github7dContributions")) * 0.05
-  );
-
-  const twitterRecency = (() => {
-    const creds = builder.credentials as Record<string, unknown> | null;
-    const lastTweetAt = creds?.twitterLastTweetAt as string | undefined;
-    if (!lastTweetAt || !builder.twitterHandle) return 0;
-    const daysSince = (Date.now() - new Date(lastTweetAt).getTime()) / (1000 * 60 * 60 * 24);
-    if (daysSince < 7) return 1.0;
-    if (daysSince < 30) return 0.7;
-    if (daysSince < 90) return 0.4;
-    if (daysSince < 180) return 0.2;
-    return 0;
-  })();
-
-  const socialScore = (
-    p(pop.fcFollowers, g("farcasterFollowers")) * 0.25 +
-    p(pop.fcCasts, g("farcasterCasts")) * 0.15 +
-    p(pop.ghFollowers, g("githubFollowers")) * 0.10 +
-    p(pop.twFollowers, g("twitterFollowers")) * 0.10 +
-    p(pop.twLikeVelocity, deriveTwitterLikeVelocity(builder)) * 0.15 +
-    p(pop.twEngagementRate, deriveTwitterEngagementRate(builder)) * 0.10 +
-    p(pop.twTweetsPerWeek, deriveTwitterTweetsPerWeek(builder)) * 0.05 +
-    twitterRecency * 0.10
-  );
-
-  const onchainScore = (
-    p(pop.contracts, g("onchainMainnetContractsDeployed")) * 0.25 +
-    p(pop.contractTx, g("onchainTotalContractTx")) * 0.15 +
-    p(pop.activeContracts, g("onchainActiveContracts")) * 0.10 +
-    p(pop.monthlyContractTx, g("onchainMonthlyContractTx")) * 0.10 +
-    p(pop.baseContracts, g("baseMainnetContractsDeployed")) * 0.15 +
-    p(pop.baseContractTx, g("baseTotalContractTx")) * 0.15 +
-    p(pop.baseActiveContracts, g("baseActiveContracts")) * 0.10
-  );
-
-  const creds = builder.credentials as Record<string, unknown> | null;
-  const methods = (creds && Array.isArray(creds.humanVerificationMethods)) ? creds.humanVerificationMethods as string[] : [];
-  const verifyScore = (
-    (builder.humanCheckmark ? 0.4 : 0) +
-    (methods.includes("coinbase_verified_account") ? 0.3 : 0) +
-    (methods.includes("world_id_human") ? 0.3 : 0)
-  );
-
-  const ensOwned = getCredNumZero(builder, "ensOwnership") > 0 ? 1 : 0;
-  const linkedinOk = getCredNumZero(builder, "linkedinVerified") > 0 ? 1 : 0;
-  const rewardsRank = percentileRank(pop.builderRewards, getCredNumZero(builder, "talentBuilderRewardsUsd"));
-  const SIGNAL_COVERAGE_FIELDS = [
-    "githubTotalContributions", "githubStars", "githubRepositories",
-    "githubCryptoRepoCommits", "githubBaseEcoCommits",
-    "github30dContributions", "github7dContributions",
-    "farcasterFollowers", "farcasterCasts",
-    "twitterFollowers", "twitterLikeVelocity",
-    "onchainMainnetContractsDeployed", "onchainTotalContractTx",
-    "baseMainnetContractsDeployed", "talentBuilderRewardsUsd",
-  ];
-  const nonZeroCount = SIGNAL_COVERAGE_FIELDS.filter(f => g(f) > 0).length;
-  const signalCoverageScore = nonZeroCount / SIGNAL_COVERAGE_FIELDS.length;
-
-  // Talent project richness — piggybacked from existing data_points fetch in talent.ts.
-  // talentProjectCount = count of non-standard credential slugs (projects, hackathons, work exp).
-  // talentRecentProjectDays = days since most recent bonus credential was recalculated.
-  const talentProjectCount = (creds?.talentProjectCount as number | null) ?? 0;
-  const talentRecentProjectDays = (creds?.talentRecentProjectDays as number | null) ?? null;
-  const projectRichnessScore = Math.min(1, talentProjectCount / 5);
-  const recentProjectBonus = (talentRecentProjectDays !== null && talentRecentProjectDays < 90) ? 0.15 : 0;
-
-  const ecosystemScore = Math.min(1, (
-    ensOwned * 0.18 +
-    linkedinOk * 0.09 +
-    rewardsRank * 0.24 +
-    signalCoverageScore * 0.20 +
-    projectRichnessScore * 0.10 +
-    recentProjectBonus * 0.10 +
-    (builder.walletVerified ? 0.09 : 0)
-  ));
-
-  return { code: codeScore, social: socialScore, onchain: onchainScore, verification: verifyScore, ecosystem: ecosystemScore };
+  const { dimensions } = computeBqi(builder, pop);
+  return {
+    code: dimensions.code,
+    social: dimensions.social,
+    onchain: dimensions.onchain,
+    verification: dimensions.verification,
+    ecosystem: dimensions.ecosystem,
+  };
 }
 
 export async function runModelCalibration(force = false): Promise<CalibrationRecord> {
@@ -325,8 +257,7 @@ async function calibrateWeights(force = false): Promise<CalibrationRecord> {
       log(`Model calibration: skipped — last run was ${Math.round(ageMs / (1000 * 60 * 60 * 24))}d ago (threshold: ${CALIBRATION_STALE_DAYS}d)`, "model-calibration");
       return {
         calibrationId: latest.id,
-        bqiWeights: latest.bqiWeights as BqiCalibrationWeights,
-        radarWeights: latest.radarWeights as RadarCalibrationWeights,
+        ...resolveActiveCalibrationWeights(latest),
         correlationMatrix: latest.correlationMatrix as Array<{ row: string; col: string; value: number }>,
         populationSize: latest.populationSize,
         runAt: new Date(latest.runAt),
@@ -344,18 +275,23 @@ async function calibrateWeights(force = false): Promise<CalibrationRecord> {
     offset += PAGE_SIZE;
   }
 
-  // Only train on builders with meaningful data:
-  // must have a GitHub handle (basis of most signals) and a non-zero score.
-  // Builders with no credentials are pure noise and skew the correlations.
+  // Include scored builders with evidence from any supported source family.
+  // Requiring a GitHub handle would exclude builders whose evidence is social,
+  // onchain, or aggregator-derived before the proxy comparison even begins.
   const allBuilders = rawBuilders.filter(b => {
-    if (!b.githubHandle) return false;
     if ((b.score ?? 0) <= 0) return false;
     const creds = b.credentials as Record<string, unknown> | null;
     if (!creds || Object.keys(creds).length === 0) return false;
-    return true;
+    return b.humanCheckmark || [
+      "githubTotalContributions", "githubStars", "githubRepositories",
+      "farcasterFollowers", "farcasterCasts", "twitterFollowers",
+      "twitterLikeVelocity", "onchainMainnetContractsDeployed",
+      "onchainTotalContractTx", "baseMainnetContractsDeployed",
+      "talentBuilderRewardsUsd",
+    ].some(key => getCredNumZero(b, key) > 0);
   });
 
-  log(`Model calibration: training population = ${allBuilders.length} / ${rawBuilders.length} builders (filtered to GitHub + scored + credentials)`, "model-calibration");
+  log(`Model calibration: proxy population = ${allBuilders.length} / ${rawBuilders.length} scored builders with observed evidence`, "model-calibration");
 
   if (allBuilders.length < 10) {
     throw new Error(`Model calibration: insufficient training population (${allBuilders.length} builders with good data)`);
@@ -373,16 +309,6 @@ async function calibrateWeights(force = false): Promise<CalibrationRecord> {
   }
 
   const pop = buildPopulationArrays(allBuilders);
-
-  // Fetch SCOUT locked per builder — more locked = higher training weight.
-  // Weight = 1 + log(1 + scoutLocked/1000) so unparticipated builders still count
-  // at weight 1, and committed builders scale up smoothly without one whale dominating.
-  const allMarketStats = await db.select({ builderId: builderMarketStats.builderId, totalScoutLocked: builderMarketStats.totalScoutLocked }).from(builderMarketStats);
-  const scoutLockedMap = new Map(allMarketStats.map(s => [s.builderId, s.totalScoutLocked ?? 0]));
-  const trainingWeights = allBuilders.map(b => {
-    const locked = scoutLockedMap.get(b.id) ?? 0;
-    return 1 + Math.log1p(locked / 1000);
-  });
 
   const activityProxies = allBuilders.map(b =>
     computeSustainedActivityProxy(b, snapshotsByBuilder.get(b.id) || [], pop)
@@ -402,7 +328,7 @@ async function calibrateWeights(force = false): Promise<CalibrationRecord> {
 
   const bqiCorrs: Record<string, number> = {};
   for (const [dim, vec] of Object.entries(bqiDimVectors)) {
-    bqiCorrs[dim] = weightedPearson(vec, activityProxies, trainingWeights);
+    bqiCorrs[dim] = pearson(vec, activityProxies);
   }
 
   const rawBqiWeights = normalizeWeightsTo100(
@@ -526,7 +452,7 @@ async function calibrateWeights(force = false): Promise<CalibrationRecord> {
 
   const radarCorrs: Record<string, number> = {};
   for (const [comp, vec] of Object.entries(radarVectors)) {
-    radarCorrs[comp] = weightedPearson(vec, activityProxies, trainingWeights);
+    radarCorrs[comp] = pearson(vec, activityProxies);
   }
 
   const rawRadarWeights = normalizeWeightsTo100(
@@ -569,6 +495,7 @@ async function calibrateWeights(force = false): Promise<CalibrationRecord> {
   const notes = [
     `Population: ${allBuilders.length} builders, ${allSnapshots.length} snapshots`,
     `BQI correlations — code:${bqiCorrs.code?.toFixed(3)}, social:${bqiCorrs.social?.toFixed(3)}, onchain:${bqiCorrs.onchain?.toFixed(3)}, verification:${bqiCorrs.verification?.toFixed(3)}, ecosystem:${bqiCorrs.ecosystem?.toFixed(3)}`,
+    `Radar correlations — currentStrength:${radarCorrs.currentStrength?.toFixed(3)}, trajectoryMomentum:${radarCorrs.trajectoryMomentum?.toFixed(3)}, earlySignalScore:${radarCorrs.earlySignalScore?.toFixed(3)}, consistencyScore:${radarCorrs.consistencyScore?.toFixed(3)}`,
     `Largest BQI weight change: ${largestBqiChange.dim} shifted by ${largestBqiChange.diff.toFixed(1)}pp`,
   ].join(" | ");
 
@@ -584,8 +511,7 @@ async function calibrateWeights(force = false): Promise<CalibrationRecord> {
 
   return {
     calibrationId: savedCalibration.id,
-    bqiWeights,
-    radarWeights,
+    ...resolveActiveCalibrationWeights(savedCalibration),
     correlationMatrix,
     populationSize: allBuilders.length,
     runAt: new Date(),
@@ -603,8 +529,7 @@ export async function getCalibration(): Promise<CalibrationRecord> {
   if (latest) {
     const record: CalibrationRecord = {
       calibrationId: latest.id,
-      bqiWeights: latest.bqiWeights as BqiCalibrationWeights,
-      radarWeights: latest.radarWeights as RadarCalibrationWeights,
+      ...resolveActiveCalibrationWeights(latest),
       correlationMatrix: latest.correlationMatrix as Array<{ row: string; col: string; value: number }>,
       populationSize: latest.populationSize,
       runAt: new Date(latest.runAt),
@@ -619,6 +544,10 @@ export async function getCalibration(): Promise<CalibrationRecord> {
     correlationMatrix: [],
     populationSize: 0,
     runAt: new Date(0),
+    bqiCalibrationActive: false,
+    radarCalibrationActive: false,
+    bqiMaxProxyCorrelation: 0,
+    radarMaxProxyCorrelation: 0,
   };
 }
 

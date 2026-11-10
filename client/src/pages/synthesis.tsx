@@ -84,12 +84,12 @@ function EconomicsEmbed({ stats }: { stats: SynthesisStats }) {
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         <div className="border border-foreground/10 p-3">
-          <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Revenue</p>
+          <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Logged Revenue Events</p>
           <p className="font-mono text-lg font-bold text-emerald-400 mt-0.5">${stats.totalRevenueUsd.toFixed(4)}</p>
           <p className="text-[10px] text-muted-foreground">{stats.revenueEventCount} events</p>
         </div>
         <div className="border border-foreground/10 p-3">
-          <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">AI Cost</p>
+          <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground">Logged AI Costs</p>
           <p className="font-mono text-lg font-bold text-rose-400 mt-0.5">${stats.totalCostUsd.toFixed(4)}</p>
           <p className="text-[10px] text-muted-foreground">{stats.inferenceCallCount} inferences</p>
         </div>
@@ -123,15 +123,14 @@ function EconomicsEmbed({ stats }: { stats: SynthesisStats }) {
       </div>
 
       <p className="text-[10px] text-muted-foreground font-mono">
-        Revenue accrues via Bankr partner fee splits on token swaps. Costs are real xAI API spend tracked per inference call.
-        Coverage ratio shows whether swap revenue covers AI inference costs.
+        These totals reflect records in the prototype database. They do not establish current service availability, realized recurring revenue, or a self-funding product.
       </p>
     </div>
   );
 }
 
 export default function SynthesisPage() {
-  usePageMeta({ title: "Synthesis Hackathon — BuilderScout", description: "BuilderScout hackathon submission for Synthesis 2026 — Bankr, Uniswap, and Base bounties." });
+  usePageMeta({ title: "Historical Synthesis Submission — BuilderScout", description: "Archived BuilderScout Synthesis 2026 prototype submission. Listed integrations and economics are historical implementation claims, not current service guarantees." });
 
   const { data: stats } = useQuery<SynthesisStats>({
     queryKey: ["/api/synthesis/stats"],
@@ -168,6 +167,9 @@ export default function SynthesisPage() {
       <PublicNav />
 
       <main className="max-w-4xl mx-auto px-4 pt-24 pb-20 space-y-16">
+        <div className="border border-amber-400/20 bg-amber-400/[0.04] p-4 text-sm text-amber-100/90" role="note">
+          Historical hackathon snapshot. This page preserves the 2026 prototype narrative and integration logs; it is not the current BuilderScout product description. Bankr, xAI, Uniswap, and revenue paths shown below are not asserted to be operational.
+        </div>
 
         {/* Header */}
         <section className="space-y-4">
@@ -181,9 +183,7 @@ export default function SynthesisPage() {
           </div>
           <h1 className="font-mono text-4xl font-bold tracking-tight">BuilderScout</h1>
           <p className="text-xl text-muted-foreground leading-relaxed max-w-2xl">
-            An autonomous AI agent that scouts builder talent on X/Twitter, launches tokens on Base via Bankr,
-            executes programmatic Uniswap swaps, and pays for its own inference — creating a self-sustaining
-            scout intelligence flywheel on Base.
+            An archived prototype concept exploring AI-assisted builder discovery and token-market integrations. The claims and metrics on this page describe the hackathon submission, not verified current functionality or a self-funding revenue loop.
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
             <a href="https://builderscout.ai" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 font-mono text-xs border border-foreground/20 px-3 py-1.5 hover:border-foreground/40 transition-colors">
@@ -202,10 +202,10 @@ export default function SynthesisPage() {
         <section>
           <h2 className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-4">Live Platform Metrics</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <StatCard label="Builders Indexed" value={builderCount.toLocaleString()} sub="with Talent Protocol scores" accent icon={<Database className="h-3.5 w-3.5" />} />
-            <StatCard label="Scouts Evaluated" value={scoutCount.toLocaleString()} sub="AI-scored tweets" icon={<Activity className="h-3.5 w-3.5" />} />
+            <StatCard label="Prototype Builder Records" value={builderCount.toLocaleString()} sub="Historical records; source mix varies" accent icon={<Database className="h-3.5 w-3.5" />} />
+            <StatCard label="Prototype Evaluations" value={scoutCount.toLocaleString()} sub="Recorded in the historical submission" icon={<Activity className="h-3.5 w-3.5" />} />
             <StatCard label="Tokens Launched" value={launchCount.toLocaleString()} sub="on Base via Bankr" icon={<TrendingUp className="h-3.5 w-3.5" />} />
-            <StatCard label="Inference Calls" value={(stats?.inferenceCallCount ?? 0).toLocaleString()} sub="xAI API requests tracked" icon={<Cpu className="h-3.5 w-3.5" />} />
+            <StatCard label="Logged Inference Events" value={(stats?.inferenceCallCount ?? 0).toLocaleString()} sub="Historical cost-log records" icon={<Cpu className="h-3.5 w-3.5" />} />
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mt-3">
             <StatCard
@@ -239,7 +239,7 @@ export default function SynthesisPage() {
               title="Bankr — Self-Funding Agent"
               prize="$7,590"
               status="live"
-              description="BuilderScout generates revenue through Bankr partner fee splits on every token launch — currently configured at a percentage of swap fees on Base. Every AI inference call (xAI Grok) is tracked with token usage and estimated USD cost. The self-funding dashboard shows real-time revenue vs. inference cost, demonstrating the economic loop: scout → launch → earn fees → fund more scouting."
+              description="The original submission described Bankr fee splits and xAI inference-cost tracking. The event records shown here are historical prototype data and do not establish current partner terms, realized revenue, service availability, or self-funding."
             >
               <div className="space-y-2 border border-foreground/10 p-3 bg-foreground/[0.02]">
                 <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">How it works</p>
@@ -258,7 +258,7 @@ export default function SynthesisPage() {
               title="Uniswap — Agentic Finance Integration"
               prize="$10,000"
               status="live"
-              description="Direct programmatic swap execution via the Uniswap Trading API (not just deep links). The trade dialog executes real swaps through the Universal Router on Base, captures transaction hashes displayed as clickable BaseScan links, and appends ERC-8021 builder code attribution data suffix to every transaction. Every swap is persisted server-side as an auditable receipt with tx hash, pair, amount, and wallet address."
+              description="Historical integration notes described programmatic Uniswap Trading API execution and Base receipts. This page does not verify that those transactions or attribution paths are currently enabled."
               proof="https://basescan.org"
             >
               <div className="space-y-2 border border-foreground/10 p-3 bg-foreground/[0.02]">
@@ -329,14 +329,14 @@ X-API-Key: bs_your_api_key_here
           <div className="border border-foreground/10 p-6 space-y-4">
             <p className="text-sm text-muted-foreground leading-relaxed">
               BuilderScout is a full-stack TypeScript application deployed on Replit. The backend is an Express server
-              connected to PostgreSQL (via Drizzle ORM) and integrates with xAI (Grok), Bankr, Uniswap, Talent Protocol,
+              connected to PostgreSQL (via Drizzle ORM); this archived implementation snapshot references xAI (Grok), Bankr, Uniswap, and Talent Protocol,
               and the X/Twitter API. The frontend is a React SPA with Wagmi/Viem for wallet connectivity.
             </p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[
-                { icon: <Cpu className="h-4 w-4" />, title: "AI Layer", desc: "xAI Grok for tweet scoring, builder evaluation, and chat. Inference costs tracked per call with model, token count, and USD estimate." },
-                { icon: <Wallet className="h-4 w-4" />, title: "Bankr Integration", desc: "Partner API for token launches. Revenue events logged on each deploy. Bankr wallet balance polled every 15min as P&L source of truth." },
-                { icon: <TrendingUp className="h-4 w-4" />, title: "Uniswap v4", desc: "Trading API for swap execution. Universal Router on Base. ERC-8021 builder code attribution on every tx. Receipts persisted server-side." },
+                { icon: <Cpu className="h-4 w-4" />, title: "Historical AI Layer", desc: "The prototype described xAI Grok for tweet scoring, builder evaluation, and chat. Current model status is documented on the API & Models page." },
+                { icon: <Wallet className="h-4 w-4" />, title: "Historical Bankr Integration", desc: "The submission described token launch and revenue event logging; ongoing partner availability is not verified here." },
+                { icon: <TrendingUp className="h-4 w-4" />, title: "Historical Uniswap Integration", desc: "The prototype notes describe swap execution and Base receipts; they are not a current service guarantee." },
               ].map((item, i) => (
                 <div key={i} className="space-y-2">
                   <div className="flex items-center gap-2 text-foreground">

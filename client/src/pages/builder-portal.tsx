@@ -203,8 +203,6 @@ interface FeeHistory {
 
 interface TalentRadarData {
   radarScore: number;
-  confidence: string;
-  confidencePercent: number;
   highPotential: boolean;
   topFactors: string[];
   components: {
@@ -212,7 +210,9 @@ interface TalentRadarData {
     trajectoryMomentum: number;
     earlySignalScore: number;
     consistencyScore: number;
-  };
+  } | null;
+  daysSinceFirstSeen: number | null;
+  snapshotCount: number | null;
 }
 
 interface BuilderSnapshot {
@@ -231,10 +231,10 @@ type TrendMetricKey = "bqiScore" | "score" | "githubContributions" | "githubStar
 
 interface BuilderStatusData {
   percentiles: Record<string, number>;
-  bqiDimensions: { code: number; social: number; onchain: number; verification: number; ecosystem: number };
+  bqiDimensions: { code: number; social: number; onchain: number; verification: number; ecosystem: number } | null;
+  bqiDimensionCoverage: { code: number; social: number; onchain: number; verification: number; ecosystem: number };
   bqiScore: number;
   archetype: string;
-  predictiveScore: number;
   totalBuilders: number;
   rankPosition: number | null;
 }
@@ -686,9 +686,9 @@ function PipelineIndicator({ status }: { status: PipelineStatus }) {
   const nextStep = !status.verified
     ? { icon: Wallet, title: "Verify your wallet", desc: "Connect your wallet and sign a message to verify ownership. This is the first step to unlocking your builder profile.", action: null }
     : !status.scored
-    ? { icon: Target, title: "Add an optional Talent profile", desc: "A linked Talent Protocol profile can add builder reputation and scoring. You can use BuilderScout without it.", action: { label: "Explore Talent Protocol", url: "https://www.talent.app" } }
+    ? { icon: Target, title: "Connect an optional source", desc: "Link public platforms to help attribute evidence to your profile. Talent Protocol is optional, and connecting an account does not automatically raise your score.", action: { label: "Review profile sources", url: "/profile" } }
     : !status.launched
-    ? { icon: Rocket, title: "Launch your token", desc: "Create a project and deploy your token via Bankr. Make sure your Bankr account uses the same X handle connected to your Talent profile for proper attribution.", action: { label: "Set up Bankr", url: "https://bankr.bot" } }
+    ? { icon: Rocket, title: "Launch your token", desc: "Optional Base token-launch feature via Bankr. Matching X handles support Bankr attribution; Talent Protocol is only the current way to sync that identity, not a BuilderScout access requirement.", action: { label: "Set up Bankr", url: "https://bankr.bot" } }
     : !status.graduated
     ? { icon: Award, title: "Grow to graduation", desc: "Your token is live! Now focus on building presence and community. Complete these post-launch steps:", action: null, postLaunchSteps: true }
     : { icon: Award, title: "You've graduated!", desc: "Your token is paired with $SCOUT. You're now earning swap fees from every trade. Keep building to grow your community and trading volume.", action: null, postLaunchSteps: false };
@@ -1041,6 +1041,11 @@ export default function BuilderPortal() {
     enabled: !!profileId,
     staleTime: 5 * 60 * 1000,
   });
+  const currentBqi = statusData
+    ? Object.values(statusData.bqiDimensionCoverage).some(value => value > 0)
+      ? statusData.bqiScore
+      : null
+    : latestSnapshot?.bqiScore ?? null;
 
   interface MarketLeaderboardEntry {
     stats: { id: number; builderId: number; totalScoutLocked: number; totalShares: number; sharePrice: number; normalizedScore: number; backersCount: number; updatedAt: string };
@@ -1838,9 +1843,9 @@ export default function BuilderPortal() {
             <div className="min-w-0">
               <p className="font-medium text-xs truncate">{profile.displayName}</p>
               <div className="flex items-center gap-2 font-mono text-[10px] text-foreground font-medium" data-testid="sidebar-score-primary">
-                {(marketStats?.backersCount ?? 0) === 0 && (statusData?.bqiScore ?? latestSnapshot?.bqiScore) != null ? (
+                {(marketStats?.backersCount ?? 0) === 0 && currentBqi != null ? (
                   <>
-                    <span>{statusData?.bqiScore ?? latestSnapshot?.bqiScore}</span>
+                    <span>{currentBqi}</span>
                     <span className="text-muted-foreground/40 font-normal">BQI</span>
                   </>
                 ) : (
@@ -1903,7 +1908,7 @@ export default function BuilderPortal() {
                 </div>
               )}
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/50">Zeno × Talent</span>
+                <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/50">Zeno Vision ecosystem</span>
                 <a href="/scout" className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/50 hover:text-foreground transition-colors" data-testid="link-scout-sidebar">$SCOUT</a>
               </div>
             </div>
@@ -1977,7 +1982,7 @@ export default function BuilderPortal() {
                         <div className="border border-foreground/5 p-4" data-testid="hero-stat-bqi">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">BQI Score</p>
                           <div className="flex items-baseline gap-2">
-                            <p className="font-mono text-2xl font-bold">{statusData?.bqiScore ?? latestSnapshot?.bqiScore ?? "—"}</p>
+                            <p className="font-mono text-2xl font-bold">{currentBqi ?? "—"}</p>
                             {latestSnapshot?.bqiScore != null && previousSnapshot?.bqiScore != null && (() => {
                               const delta = latestSnapshot.bqiScore! - previousSnapshot.bqiScore!;
                               if (delta === 0) return null;
@@ -1987,9 +1992,9 @@ export default function BuilderPortal() {
                           <p className="font-mono text-[10px] text-muted-foreground/60 mt-1">{statusData?.archetype ?? latestSnapshot?.archetype ?? "—"}</p>
                         </div>
                         <div className="border border-foreground/5 p-4" data-testid="hero-stat-intelligence">
-                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Intelligence</p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Legacy composite</p>
                           <p className="font-mono text-2xl font-bold">{compositeScore != null ? compositeScore.toFixed(1) : "—"}</p>
-                          {radarData?.confidence && <p className="font-mono text-[10px] text-muted-foreground/60 mt-1">{radarData.confidence} confidence</p>}
+                          <p className="font-mono text-[10px] text-muted-foreground/60 mt-1">Historical; not an active model output</p>
                         </div>
                       </section>
                     );
@@ -2014,7 +2019,7 @@ export default function BuilderPortal() {
                               </div>
                               <div className="flex items-start gap-2.5">
                                 <Award className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                                <p className="text-xs text-muted-foreground"><span className="text-foreground font-medium">100K SCOUT backing budget</span> — {campaignStatus?.eligible ? <span className="text-emerald-500">available to claim</span> : campaignStatus?.campaignBalance != null ? <span>{Math.round(campaignStatus.campaignBalance).toLocaleString()} SCOUT remaining</span> : <span className="text-amber-400">requires Talent Protocol profile</span>}.</p>
+                                <p className="text-xs text-muted-foreground"><span className="text-foreground font-medium">100K Base market-credit budget</span> — {campaignStatus?.eligible ? <span className="text-emerald-500">available to claim</span> : campaignStatus?.campaignBalance != null ? <span>{Math.round(campaignStatus.campaignBalance).toLocaleString()} Base market credits remaining</span> : <span className="text-amber-400">this campaign requires a linked Talent Protocol profile</span>}.</p>
                               </div>
                             </div>
                           </div>
@@ -2044,7 +2049,7 @@ export default function BuilderPortal() {
                       <div className="flex items-center gap-4">
                         <div className="shrink-0">
                           <div className="flex items-baseline gap-2">
-                            <span className="font-mono text-3xl font-bold">{latestSnapshot?.bqiScore ?? "—"}</span>
+                            <span className="font-mono text-3xl font-bold">{currentBqi ?? "—"}</span>
                             {latestSnapshot?.bqiScore != null && previousSnapshot?.bqiScore != null && (() => {
                               const delta = latestSnapshot.bqiScore! - previousSnapshot.bqiScore!;
                               if (delta === 0) return null;
@@ -2301,12 +2306,12 @@ export default function BuilderPortal() {
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 border-t border-foreground/5 pt-4">
                       <div data-testid="stat-score">
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">
-                          {marketStats?.normalizedScore && marketStats.normalizedScore > 0 ? "Market Score" : "Reputation"}
+                          Base Market Score
                         </p>
                         <p className="text-2xl font-bold font-mono">
                           {marketStats?.normalizedScore && marketStats.normalizedScore > 0
                             ? marketStats.normalizedScore.toFixed(1)
-                            : (statusData?.bqiScore ?? latestSnapshot?.bqiScore ?? radarData?.radarScore ?? profile?.score ?? "—")}
+                            : "—"}
                         </p>
                       </div>
                       <div data-testid="stat-rank">
@@ -2381,7 +2386,7 @@ export default function BuilderPortal() {
                         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                           <Code className="h-4 w-4 shrink-0" /> ERC-8021 Builder Code
                         </h2>
-                        <p className="text-xs text-muted-foreground mt-1">Your ERC-8021 builder code links every transaction to you onchain, enabling transparent fee attribution and trading analytics.</p>
+                        <p className="text-xs text-muted-foreground mt-1">An ERC-8021 identifier that participating apps can attach to supported transactions for attribution. Linking an address here records an association, not proof of wallet ownership; it is optional for your BuilderScout profile and intelligence scores.</p>
                       </div>
                       {profile.builderCode && (
                         <div className="flex items-center gap-3 sm:mt-0">
@@ -2454,10 +2459,10 @@ export default function BuilderPortal() {
                       <div className="mt-3 border border-amber-500/20 bg-amber-500/5 p-4 space-y-3" data-testid="info-no-builder-code">
                         <p className="text-xs text-amber-400 font-medium">Builder code required</p>
                         <p className="text-xs text-muted-foreground">
-                          A builder code is required to be listed as a builder and enables onchain fee attribution for every trade involving your tokens. Create one by entering your wallet address below.
+                          A builder code is required to be eligible for backing in the Base market and helps attribute supported token trades. It is not required for your BuilderScout account, intelligence profile, BQI, or Talent Radar. Enter only an address you control; this form records the association but does not verify ownership.
                         </p>
                         <div className="space-y-2">
-                          <p className="text-[10px] text-muted-foreground/60 uppercase tracking-[0.1em] font-mono">Enter wallet address to generate your code:</p>
+                          <p className="text-[10px] text-muted-foreground/60 uppercase tracking-[0.1em] font-mono">Enter an EVM address (ownership is not verified):</p>
                           <div className="flex items-center gap-2">
                             <input
                               type="text"
@@ -2500,12 +2505,12 @@ export default function BuilderPortal() {
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <div className="border border-foreground/5 bg-background/50 p-2" data-testid="score-summary-market">
                         <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">
-                          {marketStats?.normalizedScore && marketStats.normalizedScore > 0 ? "Market" : "Reputation"}
+                          Base Market
                         </p>
                         <p className="font-mono text-lg font-semibold">
                           {marketStats?.normalizedScore && marketStats.normalizedScore > 0
                             ? marketStats.normalizedScore.toFixed(1)
-                            : (statusData?.bqiScore ?? latestSnapshot?.bqiScore ?? radarData?.radarScore ?? profile?.score ?? "—")}
+                            : "—"}
                         </p>
                       </div>
                       <div className="border border-foreground/5 bg-background/50 p-2" data-testid="score-summary-bqi">
@@ -2513,7 +2518,7 @@ export default function BuilderPortal() {
                         {snapshotsLoading ? (
                           <div className="h-7 w-10 bg-muted animate-pulse mt-0.5" />
                         ) : (
-                          <p className="font-mono text-lg font-semibold">{latestSnapshot?.bqiScore ?? "—"}</p>
+                          <p className="font-mono text-lg font-semibold">{currentBqi ?? "—"}</p>
                         )}
                       </div>
                       <div className="border border-foreground/5 bg-background/50 p-2" data-testid="score-summary-radar">
@@ -2947,12 +2952,12 @@ export default function BuilderPortal() {
                         <div>
                           <p className="text-sm font-medium">No projects yet</p>
                           <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-                            Projects are how you launch tokens on Base. Create a project, add your details, then launch via Bankr.
+                            Projects are the optional Base token-launch flow. Create a project, add your details, then launch via Bankr; this is separate from BuilderScout discovery and scoring.
                           </p>
                           <p className="text-xs text-muted-foreground mt-2 max-w-sm mx-auto">
                             Tip: Set up your account at{" "}
                             <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 transition-colors">bankr.bot</a>
-                            {" "}first — use the same X account linked to your Talent profile for proper attribution.
+                            {" "}first — for Bankr attribution, use the same X handle connected through the optional Talent source.
                           </p>
                         </div>
                       </div>
@@ -3264,32 +3269,32 @@ export default function BuilderPortal() {
                         <div className="flex items-center gap-2 mb-1">
                           <TrendingUp className="h-3.5 w-3.5 text-emerald-500/70" />
                           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">
-                            {marketStats?.normalizedScore && marketStats.normalizedScore > 0 ? "Market Scr" : "Reputation"}
-                            <InfoTip text="Conviction market score based on SCOUT locked and normalized pool share." />
+                            Base Market Score
+                            <InfoTip text="Base-specific pricing input. It is separate from BQI, Talent Radar, and optional provider scores." />
                           </p>
                         </div>
                         <p className="font-mono text-lg font-semibold" data-testid="text-market-score">
                           {marketStats?.normalizedScore && marketStats.normalizedScore > 0
                             ? marketStats.normalizedScore.toFixed(1)
-                            : (statusData?.bqiScore ?? latestSnapshot?.bqiScore ?? radarData?.radarScore ?? profile?.score ?? "—")}
+                            : "—"}
                         </p>
                         <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
-                          {marketStats?.normalizedScore && marketStats.normalizedScore > 0 ? "Conviction Market" : "Based on BQI & credentials"}
+                          {marketStats?.normalizedScore && marketStats.normalizedScore > 0 ? "Active market participant" : "No active market position"}
                         </p>
                       </div>
                       <div className="border border-foreground/5 bg-background/50 p-3" data-testid="score-card-bqi">
                         <div className="flex items-center gap-2 mb-1">
                           <BarChart3 className="h-3.5 w-3.5 text-emerald-500/70" />
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">BQI <InfoTip text="Builder Quality Index — composite score measuring code, social, onchain, and community dimensions." /></p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">BQI <InfoTip text="Builder Quality Index — an evidence-weighted score across code, social, onchain, verification, and ecosystem dimensions. Missing metrics are not scored as zero." /></p>
                         </div>
                         <div className="flex items-center gap-2">
                           {snapshotsLoading && !statusData ? (
                             <div className="h-7 w-12 bg-muted animate-pulse mt-1" />
                           ) : (
-                            <p className="font-mono text-lg font-semibold" data-testid="text-bqi-score">{statusData?.bqiScore ?? latestSnapshot?.bqiScore ?? "—"}</p>
+                            <p className="font-mono text-lg font-semibold" data-testid="text-bqi-score">{currentBqi ?? "—"}</p>
                           )}
-                          {previousSnapshot && (statusData?.bqiScore ?? latestSnapshot?.bqiScore) != null && previousSnapshot.bqiScore != null && (() => {
-                            const current = statusData?.bqiScore ?? latestSnapshot?.bqiScore ?? 0;
+                          {previousSnapshot && currentBqi != null && previousSnapshot.bqiScore != null && (() => {
+                            const current = currentBqi;
                             const delta = current - previousSnapshot.bqiScore!;
                             return delta !== 0 ? (
                               <span className={`font-mono text-[10px] font-bold ${delta > 0 ? "text-green-500" : "text-red-500"}`} data-testid="delta-bqi">
@@ -3301,16 +3306,9 @@ export default function BuilderPortal() {
                         <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">{statusData?.archetype ?? latestSnapshot?.archetype ?? "Builder Quality Index"}</p>
                       </div>
                       <div className="border border-foreground/5 bg-background/50 p-3 relative" data-testid="score-card-radar">
-                        {radarData && (
-                          <span className={`absolute top-2 right-2 h-2 w-2 rounded-full ${
-                            radarData.confidence === "high" ? "bg-green-500" :
-                            radarData.confidence === "medium" ? "bg-yellow-500" :
-                            "bg-gray-500"
-                          }`} title={`${radarData.confidence.charAt(0).toUpperCase() + radarData.confidence.slice(1)} confidence`} />
-                        )}
                         <div className="flex items-center gap-2 mb-1">
                           <Target className="h-3.5 w-3.5 text-emerald-500/70" />
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">Radar <InfoTip text="Predictive assessment combining current strength, trajectory momentum, early signals, and consistency." /></p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">Radar <InfoTip text="Relative builder ranking from current strength, trajectory, early signals, and consistency. It is not a success probability." /></p>
                         </div>
                         {radarLoading ? (
                           <div className="h-7 w-12 bg-muted animate-pulse mt-1" />
@@ -3319,7 +3317,7 @@ export default function BuilderPortal() {
                             <p className="font-mono text-lg font-semibold" data-testid="text-radar-score">{radarData?.radarScore ?? "—"}</p>
                             {radarData && (
                               <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
-                                {radarData.highPotential ? "High Potential" : "Standard"}
+                                {radarData.highPotential ? "High Radar band" : "Standard band"}
                               </p>
                             )}
                           </>
@@ -3328,28 +3326,24 @@ export default function BuilderPortal() {
                       <div className="border border-foreground/5 bg-background/50 p-3" data-testid="score-card-talent">
                         <div className="flex items-center gap-2 mb-1">
                           <Star className="h-3.5 w-3.5 text-emerald-500/70" />
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">Builder Rank <InfoTip text="Global rank on Talent Protocol — based on onchain credentials, GitHub activity, and social presence. Lower rank = better." /></p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">Optional Talent Protocol rank <InfoTip text="An external provider rank shown only when available. It is not required for BuilderScout and is separate from BQI, Talent Radar, and the Base market score." /></p>
                         </div>
                         <div className="flex items-center gap-2">
                           <p className="font-mono text-lg font-semibold" data-testid="text-talent-score">
                             {profile.rankPosition != null ? `#${profile.rankPosition.toLocaleString()}` : profile.score ?? "—"}
                           </p>
-                          {previousSnapshot && profile.rankPosition != null && previousSnapshot.rankPosition != null && (
-                            <span className={`font-mono text-[10px] font-bold ${previousSnapshot.rankPosition - profile.rankPosition > 0 ? "text-green-500" : previousSnapshot.rankPosition - profile.rankPosition < 0 ? "text-red-500" : "text-muted-foreground"}`} data-testid="delta-talent">
-                              {previousSnapshot.rankPosition - profile.rankPosition > 0 ? "↑" : previousSnapshot.rankPosition - profile.rankPosition < 0 ? "↓" : ""}
-                              {Math.abs(previousSnapshot.rankPosition - profile.rankPosition) > 0 ? ` ${Math.abs(previousSnapshot.rankPosition - profile.rankPosition)}` : ""}
-                            </span>
-                          )}
                         </div>
-                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">15% of BIS</p>
+                          <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Optional external source</p>
                       </div>
-                      <div className="border border-foreground/5 bg-background/50 p-3" data-testid="score-card-predictive">
+                      <div className="border border-foreground/5 bg-background/50 p-3" data-testid="score-card-history-depth">
                         <div className="flex items-center gap-2 mb-1">
-                          <Sparkles className="h-3.5 w-3.5 text-emerald-500/70" />
-                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">Predictive <InfoTip text="AI-predicted success likelihood based on trajectory, momentum, and early signals." /></p>
+                          <BarChart3 className="h-3.5 w-3.5 text-emerald-500/70" />
+                          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1.5">History depth</p>
                         </div>
-                        <p className="font-mono text-lg font-semibold" data-testid="text-predictive-score">{statusData?.predictiveScore ?? "—"}</p>
-                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">Success likelihood</p>
+                        <p className="font-mono text-lg font-semibold" data-testid="text-history-depth">{radarData?.snapshotCount ?? "—"} snapshots</p>
+                        <p className="font-mono text-[10px] text-muted-foreground/40 mt-0.5">
+                          {radarData?.daysSinceFirstSeen != null ? `${radarData.daysSinceFirstSeen} days tracked` : "History not available"}
+                        </p>
                       </div>
                     </div>
                   </section>
@@ -3359,34 +3353,47 @@ export default function BuilderPortal() {
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-4 flex items-center gap-2">
                         <BarChart3 className="h-4 w-4" /> BQI Dimensions
                       </h2>
-                      <div className="space-y-3">
-                        {[
-                          { label: "Code", value: statusData.bqiDimensions.code, weight: "30%", color: "bg-blue-500" },
-                          { label: "Social", value: statusData.bqiDimensions.social, weight: "25%", color: "bg-amber-500" },
-                          { label: "Onchain", value: statusData.bqiDimensions.onchain, weight: "30%", color: "bg-purple-500" },
-                          { label: "Verification", value: statusData.bqiDimensions.verification, weight: "5%", color: "bg-emerald-500" },
-                          { label: "Ecosystem", value: statusData.bqiDimensions.ecosystem, weight: "10%", color: "bg-teal-500" },
-                        ].map((dim) => (
-                          <div key={dim.label} data-testid={`bqi-dim-${dim.label.toLowerCase()}`}>
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">{dim.label} <span className="text-muted-foreground/30">({dim.weight})</span></span>
-                              <span className="font-mono text-xs font-medium">{dim.value}%</span>
+                      {statusData.bqiDimensions ? (
+                        <div className="space-y-3">
+                          {[
+                            { label: "Code", value: statusData.bqiDimensions.code, color: "bg-blue-500" },
+                            { label: "Social", value: statusData.bqiDimensions.social, color: "bg-amber-500" },
+                            { label: "Onchain", value: statusData.bqiDimensions.onchain, color: "bg-purple-500" },
+                            { label: "Verification", value: statusData.bqiDimensions.verification, color: "bg-emerald-500" },
+                            { label: "Ecosystem", value: statusData.bqiDimensions.ecosystem, color: "bg-teal-500" },
+                          ].map((dim) => (
+                            <div key={dim.label} data-testid={`bqi-dim-${dim.label.toLowerCase()}`}>
+                              <div className="flex items-center justify-between mb-1">
+                                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">{dim.label}</span>
+                                <span className="font-mono text-xs font-medium">{dim.value}%</span>
+                              </div>
+                              <div className="h-2 bg-muted rounded-sm overflow-hidden">
+                                <div className={`h-full ${dim.color} transition-all duration-500 rounded-sm`} style={{ width: `${Math.min(100, dim.value)}%` }} />
+                              </div>
                             </div>
-                            <div className="h-2 bg-muted rounded-sm overflow-hidden">
-                              <div className={`h-full ${dim.color} transition-all duration-500 rounded-sm`} style={{ width: `${Math.min(100, dim.value)}%` }} />
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <p className="text-xs text-muted-foreground">Per-dimension scores are not stored. This shows signal availability, not performance.</p>
+                          {[
+                            { label: "Code", value: statusData.bqiDimensionCoverage.code },
+                            { label: "Social", value: statusData.bqiDimensionCoverage.social },
+                            { label: "Onchain", value: statusData.bqiDimensionCoverage.onchain },
+                            { label: "Verification", value: statusData.bqiDimensionCoverage.verification },
+                            { label: "Ecosystem", value: statusData.bqiDimensionCoverage.ecosystem },
+                          ].map((item) => (
+                            <div key={item.label} className="flex items-center justify-between font-mono text-[10px]">
+                              <span className="text-muted-foreground/60">{item.label}</span>
+                              <span>{Math.round(item.value * 100)}% available</span>
                             </div>
-                          </div>
-                        ))}
-                      </div>
+                          ))}
+                        </div>
+                      )}
+                      <p className="mt-3 text-[10px] text-muted-foreground/60">Archetypes are descriptive labels; they do not set your score weights or prescribe a path.</p>
                       <div className="mt-4 pt-3 border-t border-foreground/5" data-testid="archetype-context">
                         <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-1">Archetype: <span className="text-foreground font-medium">{statusData.archetype}</span></p>
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                          {statusData.archetype === "Full Stack" && "You excel across all dimensions. Your balanced profile gives equal scoring weight to Code, Social, and Onchain activity. Keep strengthening all areas to maintain your top ranking."}
-                          {statusData.archetype === "Code-First" && "Your strongest dimension is Code. Your BQI weighs code contributions and crypto commits most heavily. To shift archetype, focus on growing your Social presence (Farcaster followers) or deploying more onchain contracts."}
-                          {statusData.archetype === "Social Builder" && "Your strongest dimension is Social. Your BQI benefits most from follower growth and community presence. To shift archetype, increase your GitHub contributions or deploy smart contracts onchain."}
-                          {statusData.archetype === "Onchain Native" && "Your strongest dimension is Onchain. Contract deployments and transactions drive your BQI the most. To shift archetype, boost your GitHub activity or grow your social following."}
-                          {statusData.archetype === "Emerging" && "You're just getting started. No single dimension stands out yet. Focus on building GitHub contributions, growing social presence, or deploying contracts to develop your archetype."}
-                        </p>
+                        <p className="text-xs text-muted-foreground leading-relaxed">Use the source evidence and coverage shown on your profile to understand this classification. No single archetype guarantees a higher score.</p>
                       </div>
                     </section>
                   )}
@@ -3663,13 +3670,13 @@ export default function BuilderPortal() {
                       <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium mb-1 flex items-center gap-2">
                         <Target className="h-4 w-4" /> Talent Radar
                         {radarData.highPotential && (
-                          <span className="font-mono text-[9px] uppercase tracking-[0.1em] bg-green-500/10 text-green-500 px-1.5 py-0.5" data-testid="badge-high-potential">High Potential</span>
+                          <span className="font-mono text-[9px] uppercase tracking-[0.1em] bg-green-500/10 text-green-500 px-1.5 py-0.5" data-testid="badge-high-potential">High Radar band</span>
                         )}
                       </h2>
                       <div className="flex items-center gap-3 mb-4">
-                        <p className="font-mono text-2xl font-bold text-emerald-500" data-testid="text-radar-predictive-score">{radarData.radarScore}</p>
-                        <p className="text-[10px] text-muted-foreground/60 font-mono" data-testid="text-radar-confidence">
-                          Predictive model · {radarData.confidence ?? "unknown"} confidence ({radarData.confidencePercent ?? 0}%)
+                        <p className="font-mono text-2xl font-bold text-emerald-500" data-testid="text-radar-score">{radarData.radarScore}</p>
+                        <p className="text-[10px] text-muted-foreground/60 font-mono" data-testid="text-radar-score-description">
+                          Relative ranking; not a success probability
                         </p>
                       </div>
                       <div className="space-y-3">
@@ -3959,7 +3966,7 @@ export default function BuilderPortal() {
                         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2">
                           <Bot className="h-4 w-4 shrink-0" /> Bankr Agent
                         </h2>
-                        <p className="text-xs text-muted-foreground mt-1">Your connection to Bankr — launch tokens, manage fees, and interact with the agent.</p>
+                        <p className="text-xs text-muted-foreground mt-1">Optional Bankr connection for Base token launches, fee management, and the agent. It is separate from BuilderScout intelligence and not required for account access.</p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <span className={`h-2 w-2 rounded-full ${bankrStatus?.configured && bankrStatus?.hasXHandle ? "bg-green-500" : bankrStatus?.configured ? "bg-yellow-500" : "bg-red-500"}`} data-testid="bankr-status-indicator" />
@@ -4044,12 +4051,12 @@ export default function BuilderPortal() {
                           {!bankrStatus?.hasXHandle && (
                             <li className="flex items-start gap-2">
                               <span className="text-yellow-500 font-mono font-bold shrink-0">1.</span>
-                              <span>Link your X account to your <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">Talent Protocol</a> profile, then sync your profile here.</span>
+                              <span>For the optional Bankr connection, link the X handle you use with Bankr through <a href="https://talent.app" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">Talent Protocol</a> (the current sync source), then sync it here. This is not required for BuilderScout access.</span>
                             </li>
                           )}
                           <li className="flex items-start gap-2">
                             <span className="text-yellow-500 font-mono font-bold shrink-0">{!bankrStatus?.hasXHandle ? "2" : "1"}.</span>
-                            <span>Sign up at <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">bankr.bot</a> using the <strong>same X account</strong>{bankrStatus?.xHandle ? ` (@${bankrStatus.xHandle})` : ""} linked to your Talent profile.</span>
+                            <span>Sign up at <a href="https://bankr.bot" target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400">bankr.bot</a> using the <strong>same X account</strong>{bankrStatus?.xHandle ? ` (@${bankrStatus.xHandle})` : ""} connected through the optional Talent source.</span>
                           </li>
                           {!bankrStatus?.hasWallet && (
                             <li className="flex items-start gap-2">
@@ -4058,7 +4065,7 @@ export default function BuilderPortal() {
                             </li>
                           )}
                         </ol>
-                        <p className="text-[10px] text-muted-foreground">Your X handle is the shared identity between BuilderScout and Bankr. All commands and fee attribution use it.</p>
+                        <p className="text-[10px] text-muted-foreground">The matching X handle is used only for the optional Bankr connection and attribution; it does not gate BuilderScout access or intelligence scores.</p>
                       </div>
                     )}
                   </section>
@@ -4131,7 +4138,7 @@ export default function BuilderPortal() {
                     <p className="text-[10px] text-muted-foreground mt-3">
                       {bankrStatus?.builderCode
                         ? `Fees are attributed onchain via your builder code (${bankrStatus.builderCode}). The more your community trades, the more you earn.`
-                        : "Once your wallet is verified and linked to Talent Protocol, you'll receive a unique builder code for onchain fee attribution."}
+                      : "Link a compatible wallet in the Builder Code section to generate your attribution code. Talent Protocol is not required for the code or your BuilderScout account."}
                     </p>
                       </section>
                     </div>
@@ -4218,7 +4225,7 @@ export default function BuilderPortal() {
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-4">
                       <BookOpen className="h-4 w-4" /> How It Works
                     </h2>
-                    <p className="text-xs text-muted-foreground mb-6">BuilderScout is a conviction market where backers lock $SCOUT on builders they believe in. Early backers of improving builders profit as scores rise.</p>
+                    <p className="text-xs text-muted-foreground mb-6">BuilderScout’s core product is builder intelligence. This section explains the separate Base market; positions can lose value and are not forecasts of builder success.</p>
 
                     <div className="space-y-1 mb-6">
                       <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Conviction Market</p>
@@ -4253,7 +4260,7 @@ export default function BuilderPortal() {
                             <p className="text-xs font-medium">Intelligence Score</p>
                             <span className="font-mono text-sm font-bold text-green-500">45%</span>
                           </div>
-                          <p className="text-[10px] text-muted-foreground">Blends BQI (Builder Quality Index), Talent Radar prediction, Talent Protocol score, and snapshot growth metrics.</p>
+                          <p className="text-[10px] text-muted-foreground">Uses the market service’s relative Builder Intelligence Score component and a capped holdings boost. It is separate from BQI and Talent Radar, and it is not a prediction model.</p>
                         </div>
                       </div>
                     </div>
@@ -4301,7 +4308,7 @@ export default function BuilderPortal() {
                         <Sparkles className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
                           <p className="text-sm font-medium">SCOUT Backing Campaign</p>
-                          <p className="text-xs text-muted-foreground mt-1">Every active builder evaluated by our scoring pipeline receives 100K $SCOUT as a backing budget. These tokens vest linearly at 10K per month over 10 months. During vesting, SCOUT can be locked on builders but not withdrawn. After vesting, it becomes fully yours.</p>
+                          <p className="text-xs text-muted-foreground mt-1">Campaign credits are an account-level market feature, not SCOUT token holdings. Eligibility, balances, and vesting depend on the current campaign configuration; this is not a universal builder allocation.</p>
                         </div>
                       </div>
 
@@ -4309,7 +4316,7 @@ export default function BuilderPortal() {
                         <Award className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
                           <p className="text-sm font-medium">Builder Quality Index (BQI)</p>
-                          <p className="text-xs text-muted-foreground mt-1">An archetype-based scoring model that classifies builders into five types: Full Stack, Code-First, Social Builder, Onchain Native, and Emerging. Your archetype determines the scoring weights applied to your credentials.</p>
+                          <p className="text-xs text-muted-foreground mt-1">Archetypes summarize observed strengths such as code, social, or onchain activity. They are descriptive labels and do not determine BQI scoring weights.</p>
                         </div>
                       </div>
 
@@ -4325,7 +4332,7 @@ export default function BuilderPortal() {
                         <Shield className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
                         <div>
                           <p className="text-sm font-medium">Talent Protocol</p>
-                          <p className="text-xs text-muted-foreground mt-1">Your builder reputation is powered by Talent Protocol. Your score reflects onchain credentials, contributions, and community impact. It feeds into the Intelligence Score component of your composite ranking.</p>
+                          <p className="text-xs text-muted-foreground mt-1">Talent Protocol is an optional external source. Its profile or score may be shown when available, but it is not required for account access and does not by itself define BQI or Talent Radar.</p>
                         </div>
                       </div>
                     </div>
@@ -4336,7 +4343,7 @@ export default function BuilderPortal() {
                       <ol className="space-y-3 text-xs text-muted-foreground list-none">
                         <li className="flex items-start gap-2">
                           <span className="text-green-500 font-mono font-bold shrink-0">1.</span>
-                          <span><strong className="text-foreground">Build your Talent Protocol profile</strong> — Connect your GitHub, onchain wallets, and Farcaster to boost your Intelligence Score. The more credentials, the higher your composite ranking.</span>
+                          <span><strong className="text-foreground">Connect optional platforms</strong> — Link public accounts to help match evidence to your profile. Connections improve coverage only when evidence is valid; they do not automatically raise a score.</span>
                         </li>
                         <li className="flex items-start gap-2">
                           <span className="text-green-500 font-mono font-bold shrink-0">2.</span>
@@ -4348,7 +4355,7 @@ export default function BuilderPortal() {
                         </li>
                         <li className="flex items-start gap-2">
                           <span className="text-green-500 font-mono font-bold shrink-0">4.</span>
-                          <span><strong className="text-foreground">Engage the community</strong> — Post updates in the BuilderScout feed, reply to other builders, and grow your social presence. Activity fuels your Talent Radar prediction score.</span>
+                          <span><strong className="text-foreground">Keep building</strong> — Public work may become evidence when a supported source captures and attributes it. Social posting is not automatically rewarded, and Talent Radar is a relative ranking, not a prediction.</span>
                         </li>
                         <li className="flex items-start gap-2">
                           <span className="text-green-500 font-mono font-bold shrink-0">5.</span>
@@ -4384,11 +4391,11 @@ export default function BuilderPortal() {
                     <div className="space-y-1">
                       {[
                         { q: "What is the conviction market?", a: "The conviction market is a global pool where users lock $SCOUT tokens on builders they believe in. Each builder's conviction price is based on their normalized score — as their score improves, early backers profit. It's a zero-sum system: improving builders gain value, declining builders lose." },
-                        { q: "How does the scoring work?", a: "Your composite score is 55% conviction share (how much SCOUT is locked on you relative to others) and 45% intelligence score (a blend of BQI, Talent Radar prediction, Talent Protocol score, and snapshot growth). You can also earn bonus points: up to +10 from lock activity and up to +5 from SCOUT holdings." },
+                        { q: "How does the scoring work?", a: "BuilderScout exposes separate BQI evidence scores and Talent Radar relative rankings. The active Base market has its own 55% conviction and 45% relative Builder Intelligence Score formula with capped boosts; that market score does not train or define BQI or Talent Radar." },
                         { q: "What fees do I earn as a builder?", a: "Every time someone locks SCOUT on you, a 1% builder fee goes directly to you. When someone unlocks, 1% is burned — making $SCOUT deflationary. The more conviction you attract, the more you earn." },
                         { q: "What is the SCOUT Backing Campaign?", a: "Every active builder evaluated by our scoring pipeline receives 100,000 $SCOUT as a backing budget. These tokens vest linearly at 10,000 per month over 10 months. During vesting, they can be locked on builders but not withdrawn. After full vesting, the SCOUT becomes yours to withdraw." },
                         { q: "How are Builder Quality Index archetypes determined?", a: "The BQI model classifies builders into five archetypes: Full Stack, Code-First, Social Builder, Onchain Native, and Emerging. Your archetype is based on your credential distribution across GitHub, onchain activity, social presence, and verification status. Each archetype has different scoring weights." },
-                        { q: "How do I improve my score?", a: "Build in public — push to GitHub, ship onchain, grow your social presence. Get your Talent Protocol profile verified with credentials. Attract backers who lock SCOUT on you. Request an AI Deep Review in the Status tab for personalized feedback." },
+                        { q: "How do I improve my score?", a: "There is no guaranteed score increase from connecting more accounts or attracting market backers. Publish verifiable work; supported sources may add evidence when identity is matched. Review your evidence coverage and current model notes. BQI and Talent Radar are research aids, not success predictions." },
                         { q: "What is a builder code?", a: "Your builder code (ERC-8021) is a unique identifier embedded in swap transactions for your tokens. It enables onchain attribution so the protocol knows which builder benefits from each trade." },
                         { q: "Can I withdraw campaign SCOUT?", a: "Yes, as it vests. Campaign SCOUT vests at 10,000 per month over 10 months from your claim date. Vested SCOUT becomes part of your withdrawable balance. Unvested SCOUT can still be locked on builders but cannot be withdrawn yet." },
                       ].map((item, idx) => (
@@ -4480,7 +4487,7 @@ export default function BuilderPortal() {
                     <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium flex items-center gap-2 mb-1">
                       <Users className="h-4 w-4" /> Top Builders
                     </h2>
-                    <p className="text-xs text-muted-foreground mb-4">Ranked by BuilderScout composite score — combining Talent reputation, agent PoC, human verification, token activity, and community engagement.</p>
+                    <p className="text-xs text-muted-foreground mb-4">This list includes a historical composite score for reference. It is not the active BQI or Talent Radar output; review current evidence and model status separately.</p>
                     {leaderboardLoading ? (
                       <div className="space-y-3">
                         {[1, 2, 3].map(i => <div key={i} className="h-20 bg-muted/30 animate-pulse" />)}

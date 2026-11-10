@@ -59,7 +59,7 @@ function Endpoint({ method, path, detail }: { method: string; path: string; deta
 export default function DevelopersPage() {
   usePageMeta({
     title: "Developer API & Models | BuilderScout",
-    description: "Read BuilderScout's public corpus, model lineage, forecasts, outcomes, evaluation rules, and read-only MCP tools.",
+    description: "Inspect BuilderScout's public data API, read-only MCP, source lineage, active BQI and Talent Radar methods, research forecasts, and evaluation limits.",
   });
   const metaQuery = useQuery({ queryKey: ["developers-corpus-meta"], queryFn: () => fetchJson(`${API_ROOT}/meta`) });
   const manifestQuery = useQuery({ queryKey: ["developers-corpus-manifest"], queryFn: () => fetchJson(`${API_ROOT}/manifest`) });
@@ -79,8 +79,8 @@ export default function DevelopersPage() {
           </div>
           <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Build with the evidence.</h1>
           <p className="mt-5 max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base">
-            Read BuilderScout’s public builder-score history, BQI forecasts, observed outcomes, and model lineage.
-            The API and MCP tools are read-only. Model claims stay tied to what the recorded data can support.
+            Inspect public builder evidence, score history, model status, and research-only forecast records through the REST API or read-only MCP.
+            Model claims stay tied to what the recorded data can support.
           </p>
         </div>
 
@@ -96,13 +96,13 @@ export default function DevelopersPage() {
           </div>
           <div className="rounded-xl border border-foreground/10 bg-card/40 p-5">
             <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
-              <GitBranch className="h-3.5 w-3.5" /> Forecast records
+              <GitBranch className="h-3.5 w-3.5" /> Recorded point forecasts
             </div>
             <div className="mt-3 text-3xl font-semibold tabular-nums">
               {manifestQuery.isLoading ? "—" : (manifest?.corpus?.forecast_count ?? "Unavailable")}
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {manifest?.snapshot?.frozen ? "Frozen snapshot" : "Live corpus; no frozen export"}
+              <p className="mt-1 text-xs text-muted-foreground">
+              {manifest?.snapshot?.frozen ? "Frozen snapshot" : "Research records; live corpus is not a frozen release"}
             </p>
           </div>
           <div className="rounded-xl border border-foreground/10 bg-card/40 p-5">
@@ -131,17 +131,17 @@ export default function DevelopersPage() {
                 <Database className="h-4 w-4 text-emerald-300" />
                 <h2 className="text-lg font-semibold">Read-only REST API</h2>
               </div>
-              <p className="mb-4 text-xs leading-6 text-muted-foreground">
-                Base path <code className="rounded bg-foreground/5 px-1.5 py-0.5 text-foreground">{API_ROOT}</code>.
-                Public access; opaque cursors bind to the entity and time filters used to create them.
+            <p className="mb-4 text-xs leading-6 text-muted-foreground">
+              Base path <code className="rounded bg-foreground/5 px-1.5 py-0.5 text-foreground">{API_ROOT}</code>.
+              Public read access; opaque cursors bind to the entity and time filters used to create them.
               </p>
               <div className="rounded-xl border border-foreground/10 px-4">
                 <Endpoint method="GET" path={`${API_ROOT}/meta`} detail="Version, channels, units, availability rules, license, and readiness." />
                 <Endpoint method="GET" path={`${API_ROOT}/capabilities`} detail="Machine-readable access rules, cadence, pagination, and forecast contract." />
                 <Endpoint method="GET" path={`${API_ROOT}/entities?cursor=…&limit=100`} detail="Stable builder entities; use the returned next_cursor until terminal is true." />
                 <Endpoint method="GET" path={`${API_ROOT}/observations?entity=builder:123&since=2026-01-01T00:00:00Z`} detail="Append-only observations with sanitized public aggregate channels." />
-                <Endpoint method="GET" path={`${API_ROOT}/models`} detail="BQI and Talent Radar registry, current calibration, lineage coverage, methods, and limitations." />
-                <Endpoint method="GET" path={`${API_ROOT}/forecasts?entity=builder:123`} detail="P30D BQI point forecasts, model/calibration IDs when recorded, and linked outcomes." />
+                <Endpoint method="GET" path={`${API_ROOT}/models`} detail="Active BQI and Talent Radar status, calibration context, lineage coverage, methods, and limitations." />
+                <Endpoint method="GET" path={`${API_ROOT}/forecasts?entity=builder:123`} detail="Recorded P30D BQI point forecasts, including research candidates; inspect model status and evaluation before use." />
                 <Endpoint method="GET" path={`${API_ROOT}/outcomes?entity=builder:123`} detail="Observed BuilderScout score outcomes with event time, availability time, and revision." />
                 <Endpoint method="GET" path={`${API_ROOT}/evaluation`} detail="Chronological holdout report: current BQI, persistence baseline, and research-only ridge candidate." />
                 <Endpoint method="GET" path={`${API_ROOT}/manifest`} detail="Live counts, lineage coverage, data permissions, and snapshot-freeze status." />
@@ -188,8 +188,8 @@ export default function DevelopersPage() {
                 <h2 className="text-lg font-semibold">Model behaviour, not just model names</h2>
               </div>
               <p className="mb-4 text-xs leading-6 text-muted-foreground">
-                The current BQI is a weighted scoring system; calibration adjusts component weights using cross-sectional proxy correlations.
-                That is not the same as training against the future 30-day target. Talent Radar is a ranking assessment, not a probability.
+                Active BQI is an evidence-weighted scoring system; calibration adjusts component weights using cross-sectional activity-proxy correlations.
+                That is not training against future outcomes. Talent Radar is a relative ranking assessment, not a probability; forecast endpoints include research-only records.
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-foreground/10 p-4">
@@ -207,7 +207,7 @@ export default function DevelopersPage() {
                 <div className="rounded-xl border border-foreground/10 p-4">
                   <div className="text-xs font-semibold">No invented confidence</div>
                   <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                    Forecasts are point values only. No probability distribution or confidence interval is published until it is calibrated and independently evaluated.
+                    Research forecast records are point values only. No probability distribution or confidence interval is published until it is calibrated and independently evaluated.
                   </p>
                 </div>
                 <div className="rounded-xl border border-foreground/10 p-4">
@@ -220,6 +220,27 @@ export default function DevelopersPage() {
               <a href={`${API_ROOT}/evaluation`} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 text-xs text-emerald-300 hover:text-emerald-200">
                 Inspect current evaluation report <ArrowUpRight className="h-3 w-3" />
               </a>
+            </section>
+
+            <section>
+              <div className="mb-2 flex items-center gap-2">
+                <GitBranch className="h-4 w-4 text-emerald-300" />
+                <h2 className="text-lg font-semibold">Source data and interoperability status</h2>
+              </div>
+              <div className="space-y-3 text-xs leading-6 text-muted-foreground">
+                <p>
+                  Builder profiles can combine identity-matched public evidence from code activity, social and community activity, supported-chain activity, and human verification. Talent Protocol is an optional aggregator/source, not a signup requirement. Sources have different permissions, refresh schedules, and missingness; a missing field is not evidence of low potential.
+                </p>
+                <p>
+                  The active BQI still reads persisted builder credentials and snapshots. The append-only observation corpus is not yet the complete bitemporal feature ledger used by every model input; older availability times may use snapshot-capture time as a proxy. Inspect source and lineage fields before treating records as training-ready.
+                </p>
+                <div className="rounded-xl border border-amber-300/15 bg-amber-300/[0.03] p-4">
+                  <div className="font-semibold text-amber-100">Zeno Provider Kit v0.1 is proposed, not integrated</div>
+                  <p className="mt-1">
+                    The provider kit defines an interchange format only. It does not fetch data, run models, or authorize training; an adapter and review are still required. Its training eligibility defaults to false, and there is no operational Zeno/Offdiagonal ingestion or model-training connection.
+                  </p>
+                </div>
+              </div>
             </section>
           </div>
 

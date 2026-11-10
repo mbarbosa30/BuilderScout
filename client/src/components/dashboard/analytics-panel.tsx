@@ -47,10 +47,12 @@ interface AnalyticsIntelligenceData {
   totalBuilders: number;
   totalScouts: number;
   totalWinners: number;
+  scoredBuilderCount: number;
   scoreDistribution: Array<{
     id: number;
     name: string;
-    score: number;
+    providerScore: number | null;
+    radarScore: number | null;
     hasToken: boolean;
     tokenVolume24h: number | null;
     tokenLiquidity: number | null;
@@ -61,10 +63,6 @@ interface AnalyticsIntelligenceData {
     mainRole: string | null;
     builderQualityIndex: number;
     archetype: string;
-    predictiveScore: number;
-    codeScore: number;
-    socialScore: number;
-    onchainScore: number;
     twitterLikeVelocity: number;
     twitterEngagementRate: number;
     github30dContributions: number;
@@ -85,10 +83,9 @@ interface AnalyticsIntelligenceData {
     nonSuccessPercent: number;
     liftRatio: number | null;
   }>;
-  hiddenPotential: Array<{
+  unbackedBuilders: Array<{
     id: number;
     name: string;
-    score: number;
     twitterHandle: string | null;
     githubHandle: string | null;
     humanVerified: boolean;
@@ -100,7 +97,6 @@ interface AnalyticsIntelligenceData {
     contractsDeployed: number | null;
     builderQualityIndex: number;
     archetype: string;
-    predictiveScore: number;
   }>;
   highEngagementBelowThreshold: Array<{
     project: string;
@@ -117,7 +113,6 @@ interface AnalyticsIntelligenceData {
   }>;
   scoutStatusCounts: Record<string, number>;
   scoreHistogram: Array<{ range: string; count: number }>;
-  conversionRate: number;
   avgScore: number;
   avgBqi: number;
   archetypeDistribution: Array<{ name: string; count: number; percent: number; color: string }>;
@@ -135,7 +130,6 @@ interface AnalyticsIntelligenceData {
   }>;
   correlationMatrix: Array<{ row: string; col: string; value: number }>;
   correlationLabels: string[];
-  avgPredictiveScore: number;
 }
 
 interface TalentRadarStarItem {
@@ -143,8 +137,6 @@ interface TalentRadarStarItem {
   builderName: string;
   twitterHandle: string | null;
   radarScore: number;
-  confidence: "low" | "medium" | "high";
-  confidencePercent: number;
   highPotential: boolean;
   topFactors: string[];
   components: {
@@ -152,9 +144,9 @@ interface TalentRadarStarItem {
     trajectoryMomentum: number;
     earlySignalScore: number;
     consistencyScore: number;
-  };
-  daysSinceFirstSeen: number;
-  snapshotCount: number;
+  } | null;
+  daysSinceFirstSeen: number | null;
+  snapshotCount: number | null;
 }
 
 interface RadarExplanationData {
@@ -167,7 +159,7 @@ interface RadarExplanationData {
 }
 
 export function HiddenPotentialRow({ builder, isAdmin }: {
-  builder: { id: number; name: string; score: number; predictiveScore: number; builderQualityIndex: number; archetype: string; mainRole: string | null; humanVerified: boolean; githubContributions: number | null; githubStars: number | null; farcasterFollowers: number | null; contractsDeployed: number | null; twitterHandle: string | null; githubHandle: string | null };
+  builder: { id: number; name: string; builderQualityIndex: number; archetype: string; mainRole: string | null; humanVerified: boolean; githubContributions: number | null; githubStars: number | null; farcasterFollowers: number | null; contractsDeployed: number | null; twitterHandle: string | null; githubHandle: string | null };
   isAdmin: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -213,18 +205,8 @@ export function HiddenPotentialRow({ builder, isAdmin }: {
           )}
         </td>
         <td className="py-2 text-right">
-          <span className={`font-medium ${builder.predictiveScore >= 60 ? "text-green-500" : builder.predictiveScore >= 30 ? "text-amber-500" : "text-muted-foreground"}`}>
-            {builder.predictiveScore}
-          </span>
-        </td>
-        <td className="py-2 text-right">
           <span className={`font-medium ${builder.builderQualityIndex >= 60 ? "text-green-500" : builder.builderQualityIndex >= 30 ? "text-amber-500" : "text-muted-foreground"}`}>
             {builder.builderQualityIndex}
-          </span>
-        </td>
-        <td className="py-2 text-right">
-          <span className={`font-medium ${builder.score >= 80 ? "text-green-500" : builder.score >= 60 ? "text-amber-500" : "text-muted-foreground"}`}>
-            {builder.score}
           </span>
         </td>
         <td className="py-2">
@@ -242,7 +224,7 @@ export function HiddenPotentialRow({ builder, isAdmin }: {
       </tr>
       {expanded && (
         <tr data-testid={`row-explanation-${builder.id}`}>
-          <td colSpan={11} className="px-4 py-3 bg-foreground/[0.02]">
+          <td colSpan={9} className="px-4 py-3 bg-foreground/[0.02]">
             {(isLoading || isFetching) && !explanation ? (
               <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono py-4" data-testid={`loading-explanation-${builder.id}`}>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -395,7 +377,7 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
   const [internalSection, setInternalSection] = useState<AnalyticsSection>("builders");
   const activeSection = externalSection ?? internalSection;
   const setActiveSection = setInternalSection;
-  const [hiddenSortField, setHiddenSortField] = useState<"bqi" | "score" | "predictive">("predictive");
+  const [hiddenSortField, setHiddenSortField] = useState<"bqi">("bqi");
   const [hiddenSortAsc, setHiddenSortAsc] = useState(false);
   const [hiddenMinBqi, setHiddenMinBqi] = useState(0);
   const [hiddenArchetypeFilter, setHiddenArchetypeFilter] = useState<string>("all");
@@ -552,13 +534,12 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
 
   const builderScoreScatter = useMemo(() => {
     if (!intelligence?.scoreDistribution) return [];
-    return intelligence.scoreDistribution.map(b => ({
+    return intelligence.scoreDistribution.filter(b => b.providerScore != null).map(b => ({
       name: b.name,
-      score: b.score,
+      score: b.providerScore!,
       tokenVolume: b.tokenVolume24h ?? 0,
       hasToken: b.hasToken,
       bqi: b.builderQualityIndex,
-      predictive: b.predictiveScore,
       archetype: b.archetype,
       fill: ARCHETYPE_COLORS[b.archetype] || "#94a3b8",
       role: b.mainRole || "unknown",
@@ -589,19 +570,14 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
   }, [intelligence]);
 
   const filteredHiddenPotential = useMemo(() => {
-    if (!intelligence?.hiddenPotential) return [];
-    let filtered = intelligence.hiddenPotential.filter(b => b.builderQualityIndex >= hiddenMinBqi);
+    if (!intelligence?.unbackedBuilders) return [];
+    let filtered = intelligence.unbackedBuilders.filter(b => b.builderQualityIndex >= hiddenMinBqi);
     if (hiddenArchetypeFilter !== "all") {
       filtered = filtered.filter(b => b.archetype === hiddenArchetypeFilter);
     }
-    filtered.sort((a, b) => {
-      const getVal = (item: typeof filtered[0]) => {
-        if (hiddenSortField === "bqi") return item.builderQualityIndex;
-        if (hiddenSortField === "predictive") return item.predictiveScore;
-        return item.score;
-      };
-      return hiddenSortAsc ? getVal(a) - getVal(b) : getVal(b) - getVal(a);
-    });
+    filtered.sort((a, b) => hiddenSortAsc
+      ? a.builderQualityIndex - b.builderQualityIndex
+      : b.builderQualityIndex - a.builderQualityIndex);
     return filtered;
   }, [intelligence, hiddenMinBqi, hiddenArchetypeFilter, hiddenSortField, hiddenSortAsc]);
 
@@ -619,22 +595,21 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
       }));
   }, [builderRevenue]);
 
-  const [dimScatterX, setDimScatterX] = useState<"codeScore" | "socialScore">("codeScore");
   const [velocityMetric, setVelocityMetric] = useState<"velocity" | "engagement" | "github30d">("velocity");
   const dimScatterData = useMemo(() => {
     if (!intelligence?.scoreDistribution) return [];
     return intelligence.scoreDistribution
-      .filter(b => b.codeScore > 0 || b.onchainScore > 0 || b.socialScore > 0)
+      .filter(b => b.radarScore != null)
       .map(b => ({
         id: b.id,
         name: b.name,
-        x: b[dimScatterX],
-        y: b.onchainScore,
+        x: b.builderQualityIndex,
+        y: b.radarScore!,
         archetype: b.archetype,
         bqi: b.builderQualityIndex,
         fill: ARCHETYPE_COLORS[b.archetype] || "#94a3b8",
       }));
-  }, [intelligence, dimScatterX]);
+  }, [intelligence]);
 
   const sparklineMap = useMemo(() => {
     const map = new Map<number, number[]>();
@@ -695,7 +670,7 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-testid="panel-analytics-summary">
             <AnalyticsStatCard label="Total Builders" value={String(intelligence?.totalBuilders ?? 0)} testId="stat-analytics-builders" />
             <AnalyticsStatCard label="Avg BQI" value={intelligence ? String(intelligence.avgBqi) : "—"} testId="stat-analytics-bqi" />
-            <AnalyticsStatCard label="Conversion" value={intelligence ? `${intelligence.conversionRate.toFixed(1)}%` : "—"} testId="stat-analytics-conversion" />
+            <AnalyticsStatCard label="Profiles with BQI" value={String(intelligence?.scoredBuilderCount ?? 0)} sub="Stored scores, not forecast confidence" testId="stat-analytics-scored" />
             <AnalyticsStatCard label="Top Archetype" value={intelligence?.archetypeDistribution?.[0]?.name ?? "—"} sub={intelligence?.archetypeDistribution?.[0] ? `${intelligence.archetypeDistribution[0].percent.toFixed(0)}%` : undefined} testId="stat-analytics-archetype" />
           </div>
 
@@ -703,7 +678,7 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
             {sections.map(s => (
               <button
                 key={s.id}
-                onClick={() => setActiveSection(s.id)}
+                onClick={() => setActiveSection(s.id as typeof activeSection)}
                 className={`flex items-center gap-1.5 px-3 py-2.5 font-mono text-xs uppercase tracking-[0.1em] transition-colors border-b-2 whitespace-nowrap ${
                   activeSection === s.id
                     ? "border-primary text-foreground"
@@ -723,16 +698,17 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
         <div className="space-y-6" data-testid="section-analytics-builders">
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
             <AnalyticsStatCard label="Total Builders" value={String(intelligence?.totalBuilders ?? 0)} testId="stat-total-builders" />
-            <AnalyticsStatCard label="With Tokens" value={String(intelligence?.totalWinners ?? 0)} testId="stat-with-tokens" />
-            <AnalyticsStatCard label="Conversion" value={intelligence ? `${intelligence.conversionRate.toFixed(1)}%` : "—"} testId="stat-builder-conversion" />
-            <AnalyticsStatCard label="Avg Score" value={intelligence ? intelligence.avgScore.toFixed(0) : "—"} testId="stat-builder-avg" />
+            <AnalyticsStatCard label="Historical Launch Records" value={String(intelligence?.totalWinners ?? 0)} testId="stat-with-tokens" />
+            <AnalyticsStatCard label="BQI Score Coverage" value={intelligence?.totalBuilders ? `${Math.round((intelligence.scoredBuilderCount / intelligence.totalBuilders) * 100)}%` : "—"} sub={`${intelligence?.scoredBuilderCount ?? 0} profiles scored`} testId="stat-builder-coverage" />
+            <AnalyticsStatCard label="Avg Provider Score" value={intelligence ? intelligence.avgScore.toFixed(0) : "—"} testId="stat-builder-avg" />
             <AnalyticsStatCard label="Avg BQI" value={intelligence ? String(intelligence.avgBqi) : "—"} testId="stat-avg-bqi" />
-            <AnalyticsStatCard label="Avg Predictive" value={intelligence ? String(intelligence.avgPredictiveScore) : "—"} testId="stat-avg-predictive" />
+            <AnalyticsStatCard label="Unbacked BQI ≥ 50" value={String(intelligence?.unbackedBuilders?.length ?? 0)} sub="A research queue, not a prediction" testId="stat-unbacked-bqi" />
           </div>
 
           {builderScoreScatter.length > 0 && (
             <AnalyticsChartCard>
-              <AnalyticsChartLabel text="Builder Score vs Token Volume — scores drive conviction unit pricing in the global pool" />
+              <AnalyticsChartLabel text="Optional Talent Protocol Score vs Base Market Activity" />
+              <p className="text-[10px] text-muted-foreground mb-2 px-1">External provider scores are optional and are not BQI or model targets.</p>
               <div className="flex flex-wrap gap-3 mb-2 px-1">
                 {Object.entries(ARCHETYPE_COLORS).map(([name, color]) => (
                   <span key={name} className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
@@ -757,7 +733,7 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
                             <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: d?.fill }} />
                             <span className="text-muted-foreground">{d?.archetype}</span>
                           </div>
-                          <p className="text-muted-foreground">Score: <span className="text-foreground">{d?.score}</span> | BQI: <span className="text-foreground">{d?.bqi}</span> | Predictive: <span className="text-foreground">{d?.predictive}</span></p>
+                          <p className="text-muted-foreground">External provider score: <span className="text-foreground">{d?.score}</span> | BQI: <span className="text-foreground">{d?.bqi}</span></p>
                           <p className="text-muted-foreground">24h Volume: <span className="text-foreground">{d?.tokenVolume != null && d.tokenVolume > 0 ? `$${d.tokenVolume.toLocaleString()}` : "No token"}</span></p>
                         </div>
                       );
@@ -973,16 +949,15 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
       {activeSection === "radar" && (
         <div className="space-y-6" data-testid="section-analytics-radar">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <AnalyticsStatCard label="Rising Stars" value={String(talentRadar?.risingStars?.length ?? 0)} sub="Flagged as high potential" testId="stat-radar-count" />
+            <AnalyticsStatCard label="High Radar Band" value={String(talentRadar?.risingStars?.filter(r => r.highPotential).length ?? 0)} sub="Relative ranking threshold" testId="stat-radar-count" />
             <AnalyticsStatCard label="Avg Radar Score" value={talentRadar?.risingStars?.length ? (talentRadar.risingStars.reduce((s, r) => s + r.radarScore, 0) / talentRadar.risingStars.length).toFixed(0) : "—"} testId="stat-radar-avg" />
-            <AnalyticsStatCard label="High Confidence" value={String(talentRadar?.risingStars?.filter(r => r.confidence === "high").length ?? 0)} testId="stat-radar-high-conf" />
-            <AnalyticsStatCard label="New (<7 days)" value={String(talentRadar?.risingStars?.filter(r => r.daysSinceFirstSeen <= 7).length ?? 0)} testId="stat-radar-new" />
+            <AnalyticsStatCard label="History Under 7 Days" value={String(talentRadar?.risingStars?.filter(r => r.daysSinceFirstSeen != null && r.daysSinceFirstSeen <= 7).length ?? 0)} sub="Limited observation window" testId="stat-radar-new" />
           </div>
 
           {talentRadar?.risingStars && talentRadar.risingStars.length > 0 && (
             <>
               <AnalyticsChartCard>
-                <AnalyticsChartLabel text="Rising Stars — Radar Score Breakdown" />
+                <AnalyticsChartLabel text="Builders in the Higher Radar Band" />
                 <div className="h-80" data-testid="chart-radar-scores">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={talentRadar.risingStars.slice(0, 15)} layout="vertical" margin={{ top: 5, right: 20, bottom: 5, left: 5 }}>
@@ -996,8 +971,8 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
                           <div className="bg-background/95 border border-foreground/10 p-3 text-xs font-mono shadow-lg backdrop-blur-sm space-y-1">
                             <p className="font-medium text-sm">{d?.builderName}</p>
                             <p className="text-muted-foreground">Radar Score: <span className="text-emerald-500 font-medium">{d?.radarScore}</span></p>
-                            <p className="text-muted-foreground">Confidence: <span className="text-foreground">{d?.confidence} ({d?.confidencePercent}%)</span></p>
-                            <p className="text-muted-foreground">Strength: {d?.components.currentStrength} | Momentum: {d?.components.trajectoryMomentum}</p>
+                            <p className="text-muted-foreground">History: <span className="text-foreground">{d?.snapshotCount ?? "unknown"} snapshots / {d?.daysSinceFirstSeen ?? "unknown"} days</span></p>
+                            <p className="text-muted-foreground">Strength: {d?.components?.currentStrength ?? "—"} | Momentum: {d?.components?.trajectoryMomentum ?? "—"}</p>
                           </div>
                         );
                       }} />
@@ -1008,14 +983,14 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
               </AnalyticsChartCard>
 
               <AnalyticsChartCard>
-                <AnalyticsChartLabel text="Rising Stars Detail" />
+                <AnalyticsChartLabel text="Radar Ranking Detail" />
                 <div className="overflow-x-auto" data-testid="table-rising-stars">
                   <table className="w-full font-mono text-xs">
                     <thead>
                       <tr className="border-b border-foreground/10">
                         <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Builder</th>
                         <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Radar</th>
-                        <th className="text-center py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Confidence</th>
+                        <th className="text-center py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Radar Band</th>
                         <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Strength</th>
                         <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Momentum</th>
                         <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Signal</th>
@@ -1036,26 +1011,22 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
                             </span>
                           </td>
                           <td className="py-2 text-center">
-                            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded ${
-                              star.confidence === "high" ? "bg-green-500/15 text-green-400" :
-                              star.confidence === "medium" ? "bg-amber-500/15 text-amber-400" :
-                              "bg-muted-foreground/10 text-muted-foreground"
-                            }`}>
-                              {star.confidence} ({star.confidencePercent}%)
+                            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded ${star.highPotential ? "bg-green-500/15 text-green-400" : "bg-muted-foreground/10 text-muted-foreground"}`}>
+                              {star.highPotential ? "Upper band" : "Ranked"}
                             </span>
                           </td>
-                          <td className="py-2 text-right text-muted-foreground">{star.components.currentStrength}</td>
+                          <td className="py-2 text-right text-muted-foreground">{star.components?.currentStrength ?? "—"}</td>
                           <td className="py-2 text-right">
-                            <span className={star.components.trajectoryMomentum >= 50 ? "text-green-500" : "text-muted-foreground"}>
-                              {star.components.trajectoryMomentum}
+                            <span className={(star.components?.trajectoryMomentum ?? 0) >= 50 ? "text-green-500" : "text-muted-foreground"}>
+                              {star.components?.trajectoryMomentum ?? "—"}
                             </span>
                           </td>
                           <td className="py-2 text-right">
-                            <span className={star.components.earlySignalScore >= 50 ? "text-green-500" : "text-muted-foreground"}>
-                              {star.components.earlySignalScore}
+                            <span className={(star.components?.earlySignalScore ?? 0) >= 50 ? "text-green-500" : "text-muted-foreground"}>
+                              {star.components?.earlySignalScore ?? "—"}
                             </span>
                           </td>
-                          <td className="py-2 text-right text-muted-foreground">{star.daysSinceFirstSeen}d</td>
+                          <td className="py-2 text-right text-muted-foreground">{star.daysSinceFirstSeen == null ? "—" : `${star.daysSinceFirstSeen}d`}</td>
                           <td className="py-2 text-left max-w-[200px]">
                             <div className="flex flex-wrap gap-1">
                               {star.topFactors.slice(0, 2).map((f, fi) => (
@@ -1086,14 +1057,14 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
                         return (
                           <div className="bg-background/95 border border-foreground/10 p-2.5 text-xs font-mono shadow-lg backdrop-blur-sm">
                             <p className="font-medium">{d?.builderName}</p>
-                            <p className="text-muted-foreground">Radar: {d?.radarScore} | Confidence: {d?.confidence}</p>
-                            <p className="text-muted-foreground">Strength: {d?.components.currentStrength} | Momentum: {d?.components.trajectoryMomentum}</p>
+                            <p className="text-muted-foreground">Radar: {d?.radarScore} | History: {d?.snapshotCount ?? "unknown"} snapshots</p>
+                            <p className="text-muted-foreground">Strength: {d?.components?.currentStrength ?? "—"} | Momentum: {d?.components?.trajectoryMomentum ?? "—"}</p>
                           </div>
                         );
                       }} />
                       <Scatter data={talentRadar.risingStars} name="Rising Stars">
                         {talentRadar.risingStars.map((star, i) => (
-                          <Cell key={i} fill={star.confidence === "high" ? "#10b981" : star.confidence === "medium" ? "#f59e0b" : "#94a3b8"} />
+                          <Cell key={i} fill={star.highPotential ? "#10b981" : "#94a3b8"} />
                         ))}
                       </Scatter>
                     </ScatterChart>
@@ -1181,14 +1152,14 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
       {activeSection === "hidden" && (
         <div className="space-y-6" data-testid="section-analytics-hidden">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <AnalyticsStatCard label="High-Score No Token" value={String(intelligence?.hiddenPotential?.length ?? 0)} sub="Score ≥ 50, no token or scout" testId="stat-hidden-count" />
+            <AnalyticsStatCard label="Unbacked BQI ≥ 50" value={String(intelligence?.unbackedBuilders?.length ?? 0)} sub="Research queue, not a forecast" testId="stat-hidden-count" />
             <AnalyticsStatCard label="Below Threshold" value={String(intelligence?.highEngagementBelowThreshold?.length ?? 0)} sub="Score 40-69, still evaluating" testId="stat-below-threshold" />
             <AnalyticsStatCard label="Verified Not Scouted" value={String(intelligence?.highCredentialMissing?.length ?? 0)} sub="Human verified, not in pipeline" testId="stat-verified-missing" />
           </div>
 
-          {intelligence?.hiddenPotential && intelligence.hiddenPotential.length > 0 && (
+          {intelligence?.unbackedBuilders && intelligence.unbackedBuilders.length > 0 && (
             <AnalyticsChartCard>
-              <AnalyticsChartLabel text="High-Score Builders Without Tokens" />
+              <AnalyticsChartLabel text="Builders Without Market Positions" />
               <div className="flex flex-wrap items-center gap-3 mb-3 px-1">
                 <label className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
                   Min BQI:
@@ -1208,9 +1179,7 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
                   <thead>
                     <tr className="border-b border-foreground/10">
                       <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Builder</th>
-                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px] cursor-pointer select-none" onClick={() => { if (hiddenSortField === "predictive") setHiddenSortAsc(!hiddenSortAsc); else { setHiddenSortField("predictive"); setHiddenSortAsc(false); } }} data-testid="sort-predictive">Pred {hiddenSortField === "predictive" ? (hiddenSortAsc ? "\u25B2" : "\u25BC") : ""}</th>
-                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px] cursor-pointer select-none" onClick={() => { if (hiddenSortField === "bqi") setHiddenSortAsc(!hiddenSortAsc); else { setHiddenSortField("bqi"); setHiddenSortAsc(false); } }} data-testid="sort-bqi">BQI {hiddenSortField === "bqi" ? (hiddenSortAsc ? "\u25B2" : "\u25BC") : ""}</th>
-                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px] cursor-pointer select-none" onClick={() => { if (hiddenSortField === "score") setHiddenSortAsc(!hiddenSortAsc); else { setHiddenSortField("score"); setHiddenSortAsc(false); } }} data-testid="sort-score">Score {hiddenSortField === "score" ? (hiddenSortAsc ? "\u25B2" : "\u25BC") : ""}</th>
+                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px] cursor-pointer select-none" onClick={() => setHiddenSortAsc(!hiddenSortAsc)} data-testid="sort-bqi">BQI {hiddenSortAsc ? "\u25B2" : "\u25BC"}</th>
                       <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Archetype</th>
                       <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Role</th>
                       <th className="text-center py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Verified</th>
@@ -1430,21 +1399,8 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
 
           {dimScatterData.length > 0 && (
             <AnalyticsChartCard>
-              <div className="flex items-center justify-between mb-2">
-                <AnalyticsChartLabel text={`BQI Dimension Scatter — ${dimScatterX === "codeScore" ? "Code" : "Social"} vs Onchain`} />
-                <div className="flex gap-1">
-                  <button
-                    onClick={() => setDimScatterX("codeScore")}
-                    className={`px-2 py-1 font-mono text-[10px] rounded transition-colors ${dimScatterX === "codeScore" ? "bg-primary/20 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                    data-testid="btn-scatter-code"
-                  >Code</button>
-                  <button
-                    onClick={() => setDimScatterX("socialScore")}
-                    className={`px-2 py-1 font-mono text-[10px] rounded transition-colors ${dimScatterX === "socialScore" ? "bg-primary/20 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                    data-testid="btn-scatter-social"
-                  >Social</button>
-                </div>
-              </div>
+              <AnalyticsChartLabel text="Published BQI vs Talent Radar scores" />
+              <p className="text-[10px] text-muted-foreground mb-2 px-1">Stored model outputs only; Radar is a relative ranking, not a success probability.</p>
               <div className="flex flex-wrap gap-3 mb-2 px-1">
                 {Object.entries(ARCHETYPE_COLORS).map(([name, color]) => (
                   <span key={name} className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
@@ -1457,8 +1413,8 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
                 <ResponsiveContainer width="100%" height="100%">
                   <ScatterChart margin={{ top: 10, right: 20, bottom: 25, left: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.08} />
-                    <XAxis type="number" dataKey="x" name={dimScatterX === "codeScore" ? "Code Score" : "Social Score"} domain={[0, 100]} tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} label={{ value: dimScatterX === "codeScore" ? "Code Score" : "Social Score", position: "insideBottom", offset: -15, fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                    <YAxis type="number" dataKey="y" name="Onchain Score" domain={[0, 100]} tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} label={{ value: "Onchain Score", angle: -90, position: "insideLeft", fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                    <XAxis type="number" dataKey="x" name="BQI" domain={[0, 100]} tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} label={{ value: "BQI", position: "insideBottom", offset: -15, fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                    <YAxis type="number" dataKey="y" name="Talent Radar" domain={[0, 100]} tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} label={{ value: "Talent Radar", angle: -90, position: "insideLeft", fontSize: 10, fill: "var(--color-muted-foreground)" }} />
                     <ReferenceLine x={50} stroke="var(--color-muted-foreground)" strokeDasharray="4 4" opacity={0.3} />
                     <ReferenceLine y={50} stroke="var(--color-muted-foreground)" strokeDasharray="4 4" opacity={0.3} />
                     <Tooltip content={({ active, payload }) => {
@@ -1471,7 +1427,7 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
                             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: d?.fill }} />
                             <span className="text-muted-foreground">{d?.archetype}</span>
                           </div>
-                          <p className="text-muted-foreground">{dimScatterX === "codeScore" ? "Code" : "Social"}: <span className="text-foreground">{d?.x}</span> | Onchain: <span className="text-foreground">{d?.y}</span> | BQI: <span className="text-foreground">{d?.bqi}</span></p>
+                          <p className="text-muted-foreground">BQI: <span className="text-foreground">{d?.x}</span> | Radar: <span className="text-foreground">{d?.y}</span></p>
                         </div>
                       );
                     }} />

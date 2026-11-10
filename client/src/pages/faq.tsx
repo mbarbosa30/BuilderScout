@@ -5,6 +5,10 @@ import { PublicNav, PublicFooter } from "@/components/public-nav";
 
 const FAQ_ITEMS = [
   {
+    q: "What is BuilderScout?",
+    a: "BuilderScout is a chain-agnostic builder intelligence product that helps communities discover emerging builders by examining public work, progress, and available signals. BQI and Talent Radar support research; neither predicts success. Its active SCOUT conviction market is a separate Base-specific feature.",
+  },
+  {
     q: "What is $SCOUT?",
     a: "SCOUT has project-provided token addresses on Solana, Base, and Celo. BuilderScout's current conviction market and swap use a separate existing Base contract; the network page lists all three deployments and explains this distinction.",
   },
@@ -144,10 +148,10 @@ export default function FaqPage() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   usePageMeta({
-    title: "FAQ — BuilderScout Market and SCOUT Networks",
-    description: "How BuilderScout's current Base conviction market works, how builder scores differ from market activity, and where to find SCOUT across three chains.",
-    ogTitle: "FAQ — BuilderScout Market and SCOUT Networks",
-    ogDescription: "Base market mechanics, builder score limits, and project-provided SCOUT addresses on Solana, Base, and Celo.",
+    title: "FAQ — BuilderScout Intelligence and SCOUT",
+    description: "Answers about BuilderScout's chain-agnostic builder intelligence, evidence and model limitations, optional data sources, and its separate Base market.",
+    ogTitle: "FAQ — BuilderScout Intelligence and SCOUT",
+    ogDescription: "Builder discovery, model limits, optional sources, and the separate Base market.",
   });
 
   return (
@@ -164,11 +168,11 @@ export default function FaqPage() {
           <div className="mb-10 sm:mb-12">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-faq-badge">Frequently Asked Questions</p>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-faq-title">
-              Everything you need<br />
-              <span className="text-muted-foreground">to know about $SCOUT</span>
+              BuilderScout<br />
+              <span className="text-muted-foreground">intelligence and SCOUT</span>
             </h1>
             <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-faq-subtitle">
-              How the conviction market works, what the fees are, how builders earn, and what makes this different.
+              How public evidence, BQI, and Talent Radar work—and how the separate Base market differs from builder intelligence.
             </p>
           </div>
 
