@@ -19,10 +19,10 @@ function StepCard({ step, title, description, children }: { step: string; title:
 
 export default function HowItWorksPage() {
   usePageMeta({
-    title: "How BuilderScout Works — Intelligence and Legacy Base Market",
-    description: "See how BuilderScout presents builder evidence and scores, and how the separate legacy SCOUT conviction market works on Base.",
-    ogTitle: "How BuilderScout Works",
-    ogDescription: "Builder evidence and model limits come first. The existing conviction market is legacy SCOUT on Base.",
+    title: "How It Works — Legacy BuilderScout Conviction Market",
+    description: "See how the existing BuilderScout conviction market works with legacy SCOUT on Base, including pool pricing, builder fees, and unlock burns.",
+    ogTitle: "How the BuilderScout Conviction Market Works",
+    ogDescription: "One shared pool, conviction units, builder fees, and unlock burns for legacy SCOUT on Base.",
   });
 
   return (
@@ -39,29 +39,20 @@ export default function HowItWorksPage() {
           <div className="mb-10 sm:mb-16">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-hiw-badge">How It Works</p>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-hiw-title">
-              Builder intelligence,<br />
-              <span className="text-foreground/65">then participation</span>
+              The conviction market,<br />
+              <span className="text-foreground/65">step by step</span>
             </h1>
             <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-hiw-subtitle">
-              Inspect public evidence first. The existing Base conviction market is a separate participation feature, not a measure of builder potential.
+              One shared pool. Score-based pricing. Builder income. Unlock burns. Here is how the existing Base market works.
             </p>
           </div>
 
-          <section className="mb-16 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.03] p-5 sm:p-6" data-testid="section-hiw-intelligence">
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-300">Builder intelligence</p>
-            <h2 className="mt-2 text-xl font-semibold">Evidence, scores, and forecasts are different things</h2>
-            <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">
-              BuilderScout combines observed public activity and dated snapshots where available. BQI is a weighted score; Talent Radar is a relative trajectory ranking. Active weights are calibrated against cross-sectional proxies, not the future 30-day target. Neither score is a calibrated probability, and missing evidence is not a negative finding.
-            </p>
-            <a href="/developers" className="mt-4 inline-flex items-center gap-1 text-xs text-emerald-300 hover:underline">Read model status, API, MCP, and evaluation details <ArrowRight className="h-3 w-3" /></a>
-          </section>
-
           {/* The Global Pool Concept */}
           <section className="mb-20" data-testid="section-hiw-pool">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Legacy participation · Base</p>
-            <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em] mb-4">The legacy Base market, step by step</h2>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">The Core Concept · Legacy Base SCOUT</p>
+            <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em] mb-4">One pool, many builders</h2>
             <p className="text-muted-foreground max-w-xl mb-8">
-              This section describes the existing Base conviction market and its legacy SCOUT token. It is separate from the new Solana token and its migration process.
+              All locked legacy $SCOUT sits in one shared pool. Each builder has a share of that pool based on their market score; backing a builder gives you conviction units tied to that share.
             </p>
             <div className="border border-foreground/10 p-6" data-testid="diagram-hiw-pool">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Global Pool Structure</p>
@@ -88,9 +79,9 @@ export default function HowItWorksPage() {
           {/* Step-by-Step */}
           <section className="mb-20" data-testid="section-hiw-steps">
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Step by Step</p>
-            <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em] mb-2">Legacy Base market mechanics</h2>
+            <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em] mb-2">From locking to earning</h2>
 
-            <StepCard step="01" title="Inspect builder evidence" description="Public profiles show available work and activity records, along with dated snapshots when history exists. BQI is a weighted score and Talent Radar is a trajectory ranking; neither is a calibrated probability or a promise about future outcomes.">
+            <StepCard step="01" title="Discover builders" description="Explore builder profiles, recorded activity, and available score histories. BQI and Talent Radar can help you research builders, but neither guarantees market performance.">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 font-mono text-xs mb-4">
                 <div className="border border-foreground/10 p-3 text-center">
                   <BarChart3 className="h-4 w-4 mx-auto mb-1 text-primary" />
@@ -213,7 +204,7 @@ export default function HowItWorksPage() {
               </div>
             </StepCard>
 
-            <StepCard step="03" title="Scores change, value shifts" description="Builder scores update periodically based on new activity data. When scores change, the global pool automatically redistributes. Builders whose scores improve get a larger share of the pool — meaning your conviction units are worth more. Builders whose scores drop lose pool share.">
+            <StepCard step="03" title="Scores change, value shifts" description="Builder market scores update as activity and conviction data change. The global pool redistributes; a builder's share and your position value can rise or fall as market scores shift.">
               <div className="border border-foreground/10 p-5 font-mono text-sm space-y-4" data-testid="diagram-hiw-rebalance">
                 <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-2">Zero-Sum Rebalancing Example</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -301,7 +292,7 @@ export default function HowItWorksPage() {
                 </div>
                 <p className="text-3xl font-bold text-primary mb-2">Up to +5</p>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Builders who hold $SCOUT themselves get a logarithmic score boost (max 5 points). 10,000+ SCOUT gives max boost. Applied to the intelligence component (45% weight). Rewards skin-in-the-game alignment.
+                  Builders who hold legacy $SCOUT themselves can receive a logarithmic score boost (capped at 5 points). The boost scales with their holdings relative to the amount locked on that builder, subject to a minimum reference amount.
                 </p>
               </div>
             </div>
@@ -330,7 +321,7 @@ export default function HowItWorksPage() {
                 </div>
                 <p className="text-3xl font-bold text-orange-500 mb-2">Permanent Burn</p>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  1% of the $SCOUT returned on unlock is burned forever. No new $SCOUT is ever minted. Every exit reduces total supply, making remaining $SCOUT scarcer. Long-term holders benefit from natural deflation across every unlock in the system.
+                  In the legacy Base market, 1% of returned $SCOUT is burned on unlock. This reduces that token's supply but does not guarantee a higher market value.
                 </p>
               </div>
             </div>
@@ -341,7 +332,7 @@ export default function HowItWorksPage() {
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Worked Example</p>
             <h2 className="text-2xl md:text-3xl font-bold tracking-[-0.02em] mb-4">Early-bird advantage in action</h2>
             <p className="text-muted-foreground max-w-xl mb-8">
-              This example shows how two backers of the same builder get different outcomes based on when they lock.
+              This simplified example shows how two backers can receive different conviction units based on when they lock. Actual outcomes also depend on all builders' score changes, pool composition, fees, and burns; profit is not guaranteed.
             </p>
 
             <div className="border border-foreground/10 p-6 font-mono text-sm space-y-6" data-testid="diagram-hiw-example">

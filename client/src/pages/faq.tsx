@@ -5,120 +5,202 @@ import { PublicNav, PublicFooter } from "@/components/public-nav";
 
 const FAQ_ITEMS = [
   {
-    q: "What does BuilderScout do?",
-    a: "BuilderScout helps people discover builders earlier, examine public evidence of their work, and follow recorded progress over time. A score or ranking is one signal to inspect, not a guarantee of future success.",
+    q: "What is $SCOUT?",
+    a: "Legacy SCOUT on Base (ERC-20) powers the existing BuilderScout conviction market. A separate new SCOUT token is on Solana; the migration page explains the project-stated transition and which milestones remain unconfirmed.",
   },
   {
-    q: "What do BQI and Talent Radar mean?",
-    a: "BQI is a weighted multi-signal score. Talent Radar is a ranked assessment of current strength, trajectory momentum, early signals, and consistency. Neither is a calibrated probability of success; missing evidence is not automatically a negative signal.",
+    q: "How does the conviction market work?",
+    a: "In the legacy Base market, locked SCOUT backs positions in a shared pool. When you lock on a builder, you receive conviction units priced using that builder's market score ratio. As market scores and pool shares change, the value of a position can rise or fall. This is not a guaranteed return.",
   },
   {
-    q: "Are the current scores trained on future outcomes?",
-    a: "The active BQI uses weighted scoring with proxy-calibrated weights, not training on the prospective 30-day target. Talent Radar is a ranking, not a probability model. Any future-outcome model remains research-only until it passes the published evaluation gates. See API & Models for live status and limitations.",
+    q: "What are conviction units?",
+    a: "Conviction units represent your share of a builder's portion of the global pool. When you lock $SCOUT, you receive units calculated as: units = amountToPool / scoreRatio. The scoreRatio is the builder's normalized score divided by 100 (minimum 0.01). Builders with higher scores have higher score ratios, so you get fewer units per $SCOUT — but each unit represents a larger slice of the pool.",
   },
   {
-    q: "What is the new SCOUT token?",
-    a: "The new SCOUT token is on Solana. It is separate from legacy SCOUT on Base. The migration page shows the project-supplied mint, public explorer links, and which transition milestones are still unconfirmed.",
+    q: "How do I profit from locking $SCOUT?",
+    a: "There is no guaranteed profit. A position may gain or lose SCOUT as market scores and pool shares change; fees also apply. Builder evidence and scores can inform research, but they do not predict a market return.",
   },
   {
-    q: "What is legacy SCOUT on Base?",
-    a: "Legacy SCOUT is the existing Base ERC-20 used by the legacy market and its associated balance, deposit, withdrawal, and historical-record features. Those features remain on Base; the new Solana token is not wired into them.",
+    q: "Can I lose money?",
+    a: "Yes. Your position can be worth less SCOUT than you locked, and fees apply: a 1% builder fee on locks and a 1% burn on unlocks. Market prices and outcomes are not guaranteed.",
   },
   {
-    q: "What are the stated migration steps?",
-    a: "The project describes a snapshot, legacy deposits, the new Solana launch, graduation, Base/Celo bridging, and replacement-token distributions. The snapshot time and eligibility terms are project-supplied; graduation, bridge completion, and distributions are marked not yet confirmed unless verified status is published.",
+    q: "What happens when a builder's score changes?",
+    a: "When the legacy market score changes, pool shares and conviction-unit prices can change. Your unit count stays the same, but its market value may rise or fall. This market activity is distinct from current BQI and Talent Radar assessments.",
   },
   {
-    q: "Do locked positions need to be withdrawn?",
-    a: "According to the project-supplied migration terms, qualifying locked builder-market positions at the stated snapshot are included, and holders do not need to withdraw or send those positions separately. Check the migration page and current official instructions before acting.",
+    q: "What is the score ratio?",
+    a: "The legacy market uses a builder's normalized market score divided by 100, with a minimum of 0.01, to price conviction units. For example, a normalized market score of 80 gives a score ratio of 0.80. This is a market-pricing input, not a success probability.",
   },
   {
-    q: "Does one legacy SCOUT equal one new SCOUT?",
-    a: "The project states an intended one-for-one exchange by eligible token quantity. That ratio does not promise equal market value. A deposit registers a pending claim; it is not an instant swap. Distribution timing and the event that starts the announced period are not confirmed.",
+    q: "What are the fees?",
+    a: "In the existing Base market, a 1% fee on each lock goes to the builder and 1% of returned SCOUT is burned on each unlock. Market price changes also affect your outcome, so fees do not imply a fixed break-even threshold.",
   },
   {
-    q: "Are campaign credits included in migration claims?",
-    a: "Not automatically. Campaign credits, wallet balances, and locked positions are separate. The migration page does not classify the existing 100K-SCOUT campaign as eligible, and there is no personal claim checker on the site.",
+    q: "Is this a zero-sum game?",
+    a: "The legacy market redistributes pool share as market scores change, less fees and burns. A builder position can gain or lose value; past score movement does not guarantee future results.",
   },
   {
-    q: "Do I need a wallet or Talent Protocol account to browse?",
-    a: "No. Public builder intelligence and the API & Models page can be viewed without a wallet. Talent Protocol is optional for signup and login. Wallet access is used only for features that explicitly require it, such as existing Base market transactions.",
+    q: "What is the burn and why does it matter?",
+    a: "In the legacy Base market, 1% of returned SCOUT is burned on unlock. This describes the existing Base market mechanic only; it does not describe the new Solana token's supply or distribution.",
   },
   {
-    q: "How does BuilderScout connect to Zeno Vision?",
-    a: "BuilderScout focuses on builder discovery and domain-specific intelligence; its public data API and read-only MCP are live. The intended wider roles are Offdiagonal for structured evidence, Surprise Intelligence for learning from forecast histories, Zeno’s agent team for research perspectives, and ZENO / Zeno Paradox for the shared coordination layer being developed. These are not claims of live integrations. SCOUT and ZENO are different tokens.",
+    q: "How is a builder's score calculated?",
+    a: "BQI is a weighted score and Talent Radar is a relative trajectory ranking. The legacy market also has its own normalized score and conviction data for pricing positions. These are distinct measures; current builder assessments are not calibrated probabilities of success.",
+  },
+  {
+    q: "How often do scores update?",
+    a: "Builder assessments update as source data and scheduled scoring runs change. Legacy market prices update through their own scoring and market activity. Snapshot history can show recorded changes over time.",
+  },
+  {
+    q: "What is graduation?",
+    a: "Graduation has been described as a future builder-token launch path. Current graduation and liquidity milestones are not confirmed here. It is separate from the new Solana SCOUT migration; see the migration page for status.",
+  },
+  {
+    q: "What is the Builder Intelligence Score?",
+    a: "BIS is a historical composite described in earlier market materials. The current public model status, active BQI and Talent Radar methods, and evaluation limits are documented on the API & Models page.",
+  },
+  {
+    q: "How does the global pool differ from per-builder pools?",
+    a: "In the previous model, each builder had an isolated bonding curve pool. The global pool model puts all locked $SCOUT into one shared pool. This enables zero-sum dynamics where score changes redistribute value across all builders simultaneously. It also means the pool has deeper liquidity and more accurate price discovery, since all builders compete in the same market.",
+  },
+  {
+    q: "What is early-mover advantage?",
+    a: "A lower entry price may mean more conviction units, but outcomes depend on later market scores and pool shares. Positions can lose value; early participation does not guarantee profit.",
+  },
+  {
+    q: "How do builders earn income?",
+    a: "In the legacy Base market, the builder receives a 1% fee from each lock on them. Any additional revenue from future token launches or DEX fees depends on separate launches and is not guaranteed.",
+  },
+  {
+    q: "What is the Talent Radar?",
+    a: "Talent Radar is a relative ranking based on available strength, trajectory, early-signal, and consistency data. It is not a calibrated probability of success or a guarantee that a builder will outperform the market.",
+  },
+  {
+    q: "Do I need Talent Protocol to sign up or log in?",
+    a: "No. Talent Protocol is optional. Public pages and account access do not require a Talent Protocol account; a wallet is needed only for features that explicitly require one, such as existing Base market transactions.",
   },
   {
     q: "Where can developers inspect the data and models?",
-    a: "The Developers page documents the public corpus API, read-only MCP, model registry, evaluation reports, and data limitations. It distinguishes live records from research candidates and does not publish unsupported confidence estimates.",
+    a: "The Developers page documents the public data API, read-only MCP, model status, and evaluation limits. It distinguishes current BQI and Talent Radar outputs from research-only future-outcome candidates.",
+  },
+  {
+    q: "Does locking activity affect a builder's score?",
+    a: "Locking affects legacy Base market positions and conviction data. It does not directly change current BQI or Talent Radar scores; market popularity should not be read as builder quality.",
+  },
+  {
+    q: "Does holding $SCOUT help a builder's score?",
+    a: "No. Holding either token does not directly change current BQI or Talent Radar. Legacy market balances and current builder assessments are separate.",
+  },
+  {
+    q: "Was $SCOUT a fair launch?",
+    a: "The project has previously described legacy SCOUT as a fair launch. This FAQ does not independently verify historical allocations or current liquidity status. The new Solana token is separate; consult official project information before making a transaction.",
+  },
+  {
+    q: "How do I get started?",
+    a: "Public pages do not require a wallet. To use existing market features, connect a wallet on Base, review the legacy market terms, and explore builders. Any market position can lose value.",
+  },
+  {
+    q: "What wallet do I need?",
+    a: "A wallet that supports Base is needed only for features that require a wallet, such as legacy market transactions. The new SCOUT token is on Solana and is separate. Check the migration page and official instructions before transferring tokens.",
+  },
+  {
+    q: "Where can I see the new Solana SCOUT address?",
+    a: "The migration page lists the project-supplied Solana mint and public explorer links, separately from the legacy Base token contract and deposit wallet.",
+  },
+  {
+    q: "Are the migration snapshot and distributions complete?",
+    a: "The migration page distinguishes project-stated dates and terms from milestones that are not yet confirmed. It does not show a personal eligibility checker or claim status.",
+  },
+  {
+    q: "Does a 1:1 migration mean equal market value?",
+    a: "No. The project-stated ratio is by token quantity only; it does not guarantee equal market value. Check the current official instructions before taking action.",
+  },
+  {
+    q: "Are campaign credits automatically eligible for migration?",
+    a: "No eligibility is inferred here. Campaign credits, wallet balances, and locked market positions are distinct; consult the migration page and current official instructions.",
   },
 ];
 
 function FaqItem({ q, a, isOpen, onToggle }: { q: string; a: string; isOpen: boolean; onToggle: () => void }) {
-  const id = q.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return (
-    <div className="border-t border-foreground/10" data-testid={`faq-item-${id}`}>
+    <div className="border-t border-foreground/10" data-testid={`faq-item-${q.slice(0, 20).replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`}>
       <button
-        type="button"
         onClick={onToggle}
-        aria-expanded={isOpen}
-        className="group flex w-full items-start justify-between gap-4 py-5 text-left"
-        data-testid={`button-faq-toggle-${id}`}
+        className="w-full flex items-start justify-between gap-4 py-6 text-left group"
+        data-testid={`button-faq-toggle-${q.slice(0, 20).replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}`}
       >
-        <span className="text-sm font-medium text-foreground group-hover:text-primary">{q}</span>
-        <ChevronDown className={`mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
+        <span className="text-[15px] font-medium text-foreground group-hover:text-primary transition-colors">{q}</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 mt-1 text-muted-foreground transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
       </button>
-      {isOpen && <p className="whitespace-pre-line pb-5 pr-8 text-sm leading-6 text-muted-foreground">{a}</p>}
+      {isOpen && (
+        <p className="text-sm text-muted-foreground leading-relaxed pb-6 pr-8">{a}</p>
+      )}
     </div>
   );
 }
 
 export default function FaqPage() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+
   usePageMeta({
-    title: "FAQ — BuilderScout Intelligence and SCOUT Migration",
-    description: "Understand BuilderScout’s public builder evidence, scores and model limits, the new Solana SCOUT token, and the legacy Base transition.",
-    ogTitle: "BuilderScout FAQ — Intelligence and SCOUT Migration",
-    ogDescription: "Clear answers about builder evidence, model limits, new Solana SCOUT, and legacy Base migration milestones.",
+    title: "FAQ — BuilderScout Market and SCOUT Migration",
+    description: "How the legacy Base conviction market works, how current builder scores differ from market activity, and where to find new Solana SCOUT migration information.",
+    ogTitle: "FAQ — BuilderScout Market and SCOUT Migration",
+    ogDescription: "Market mechanics for legacy Base SCOUT, builder score limits, and the separate Solana SCOUT transition.",
   });
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
       <PublicNav currentPage="FAQ" />
-      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
-        <a href="/" className="mb-8 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-3 w-3" /> Back to BuilderScout
-        </a>
-        <div className="mb-9">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-primary">Frequently asked questions</p>
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-5xl">BuilderScout, clearly explained</h1>
-          <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Builder intelligence, the limits of today’s scores, and the separate paths for new Solana SCOUT and legacy Base SCOUT.
-          </p>
-        </div>
-        <div>
-          {FAQ_ITEMS.map((item, i) => (
-            <FaqItem
-              key={item.q}
-              q={item.q}
-              a={item.a}
-              isOpen={openIndex === i}
-              onToggle={() => setOpenIndex(openIndex === i ? null : i)}
-            />
-          ))}
-          <div className="border-t border-foreground/10" />
-        </div>
-        <div className="mt-9 rounded-xl border border-foreground/10 p-5">
-          <h2 className="text-base font-semibold">Explore the details</h2>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">Inspect the model evidence, read the migration instructions, or review legacy Base market mechanics.</p>
-          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs">
-            <a href="/migration" className="text-primary hover:underline" data-testid="link-faq-cta-migration">Migration details</a>
-            <a href="/developers" className="text-primary hover:underline" data-testid="link-faq-cta-developers">API &amp; Models</a>
-            <a href="/whitepaper" className="text-primary hover:underline" data-testid="link-faq-cta-whitepaper">Legacy Base whitepaper</a>
-            <a href="/market" className="text-primary hover:underline" data-testid="link-faq-cta-market">Legacy Base market</a>
+
+      <main className="pt-14">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-16 md:py-24">
+          <a href="/" className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors mb-8" data-testid="link-faq-back">
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to BuilderScout
+          </a>
+
+          <div className="mb-10 sm:mb-12">
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-primary mb-4" data-testid="text-faq-badge">Frequently Asked Questions</p>
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.1] mb-6" data-testid="text-faq-title">
+              Everything you need<br />
+              <span className="text-muted-foreground">to know about $SCOUT</span>
+            </h1>
+            <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-faq-subtitle">
+              How the conviction market works, what the fees are, how builders earn, and what makes this different.
+            </p>
+          </div>
+
+          <div className="mb-8">
+            {FAQ_ITEMS.map((item, i) => (
+              <FaqItem
+                key={i}
+                q={item.q}
+                a={item.a}
+                isOpen={openIndex === i}
+                onToggle={() => setOpenIndex(openIndex === i ? null : i)}
+              />
+            ))}
+            <div className="border-t border-foreground/10" />
+          </div>
+
+          <div className="border border-foreground/10 p-6 sm:p-8 text-center" data-testid="card-faq-cta">
+            <h3 className="text-lg font-semibold mb-2">Still have questions?</h3>
+            <p className="text-sm text-muted-foreground mb-6">Read the full whitepaper or explore the market to see it in action.</p>
+            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+              <a href="/whitepaper" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-whitepaper">Read Whitepaper</a>
+              <span className="text-foreground/20">|</span>
+              <a href="/how-it-works" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-hiw">How It Works</a>
+              <span className="text-foreground/20">|</span>
+              <a href="/migration" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-migration">SCOUT Migration</a>
+              <span className="text-foreground/20">|</span>
+              <a href="/market" className="font-mono text-[11px] uppercase tracking-[0.1em] text-primary hover:underline" data-testid="link-faq-cta-market">Enter Market</a>
+            </div>
           </div>
         </div>
       </main>
+
       <PublicFooter />
     </div>
   );

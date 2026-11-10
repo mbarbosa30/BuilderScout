@@ -160,7 +160,18 @@ interface ModelData {
   predictionRecall: {
     hasEnoughData: boolean;
     threshold: number;
-    cycles: Array<{ runAt: string; cohortSize: number; withFollowup: number; improved: number; recallPct: number | null }>;
+    cycles: Array<{
+      runAt: string;
+      cohortSize: number;
+      withFollowup: number;
+      improved: number;
+      recallPct: number | null;
+      daysElapsed: number;
+      timeElapsedPct: number;
+      coverageScore: number;
+      confidencePct: number;
+      isComplete: boolean;
+    }>;
     currentRecallPct: number | null;
     currentCohortSize: number;
     currentImproved: number;
@@ -877,8 +888,8 @@ export default function IntelligencePage() {
                     : Object.entries(rawMatrix as Record<string, Record<string, number>>).flatMap(([r, cols]) =>
                         Object.entries(cols).map(([c, v]) => ({ row: r, col: c, value: v }))
                       );
-                  const rowKeys = [...new Set(matrixArr.map(e => e.row))].slice(0, 6);
-                  const colKeys = [...new Set(matrixArr.map(e => e.col))].slice(0, 6);
+                  const rowKeys = Array.from(new Set(matrixArr.map(e => e.row))).slice(0, 6);
+                  const colKeys = Array.from(new Set(matrixArr.map(e => e.col))).slice(0, 6);
                   if (rowKeys.length === 0) return (
                     <div className="h-48 flex items-center justify-center">
                       <p className="text-xs font-mono text-muted-foreground">No correlation data in latest run.</p>
@@ -893,8 +904,9 @@ export default function IntelligencePage() {
                     return "#94a3b8";
                   };
                   return (
-                  <p className="mb-2 text-[9px] leading-4 text-muted-foreground">Pairwise signal correlations are descriptive diagnostics, not causal effects or predictive importance.</p>
-                  <div className="space-y-1">
+                    <>
+                      <p className="mb-2 text-[9px] leading-4 text-muted-foreground">Pairwise signal correlations are descriptive diagnostics, not causal effects or predictive importance.</p>
+                      <div className="space-y-1">
                       {rowKeys.map(rowKey => (
                         <div key={rowKey} className="flex items-center gap-1">
                           <span className="text-[9px] font-mono text-muted-foreground w-16 shrink-0 truncate" title={rowKey}>{shortLabel(rowKey)}</span>
@@ -922,6 +934,7 @@ export default function IntelligencePage() {
                         ))}
                       </div>
                     </div>
+                    </>
                   );
                 })()}
               </div>

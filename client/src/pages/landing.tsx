@@ -755,7 +755,7 @@ export default function Landing() {
               Back builders. Earn from their growth.
             </h2>
             <p className="text-muted-foreground max-w-lg mb-10 sm:mb-16" data-testid="text-how-description">
-              Find promising builders, lock $SCOUT on them, and watch your position grow as they ship and improve.
+              Find promising builders, back them with legacy SCOUT on Base, and follow how market scores and positions change as they ship.
             </p>
 
             <div className="space-y-0">
@@ -778,7 +778,7 @@ export default function Landing() {
                 {
                   step: "04",
                   title: "Grow Together",
-                  description: "As market scores and pool shares change, conviction unit prices can rise or fall. The pool redistributes value between builders; a position can lose value as well as gain it. Market activity is shown separately from builder evidence and intelligence scores.",
+                  description: "As market scores and pool shares change, conviction unit prices can rise or fall. The pool redistributes value between builders; a position can lose value as well as gain it. Market activity is separate from builder evidence and intelligence scores.",
                 },
                 {
                   step: "05",
@@ -811,7 +811,7 @@ export default function Landing() {
               Locking funds builders. Unlocking burns supply.
             </h2>
             <p className="text-muted-foreground max-w-2xl mb-10 sm:mb-16" data-testid="text-flywheel-description">
-              Every lock sends income directly to the builder. Every unlock permanently removes $SCOUT from supply. The more the ecosystem grows, the more builders earn and the scarcer $SCOUT becomes.
+              In the legacy Base market, each lock sends a fee to the builder and each unlock burns a portion of returned SCOUT. These mechanics do not guarantee token appreciation or market returns.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-0">
@@ -822,7 +822,7 @@ export default function Landing() {
                 </div>
                 <h3 className="text-sm font-semibold mb-2">Locking creates builder income</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Lock $SCOUT on a builder you believe in. 1% goes directly to them as income. The rest backs your position. When the builder improves, your position grows — early backers benefit the most.
+                  Lock legacy $SCOUT on a builder you believe in. 1% goes directly to them as income. The rest backs your position. Your position can gain or lose value as market scores and pool shares change.
                 </p>
                 <div className="mt-4 pt-4 border-t border-foreground/5 flex items-baseline gap-2 font-mono" data-testid="stat-fee-builder">
                   <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Builder Fee</span>
@@ -837,7 +837,7 @@ export default function Landing() {
                 </div>
                 <h3 className="text-sm font-semibold mb-2">Every unlock permanently reduces supply</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  When you unlock, you receive $SCOUT at the current value. 1% is permanently burned. No new $SCOUT is ever minted — supply only decreases. Long-term holders benefit from natural deflation.
+                  When you unlock, you receive legacy $SCOUT at the current market value. 1% is permanently burned under the existing Base market mechanic. A supply reduction does not guarantee higher market value.
                 </p>
                 <div className="mt-4 pt-4 border-t border-foreground/5 flex items-baseline gap-2 font-mono" data-testid="stat-fee-burn">
                   <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Burn Rate</span>
