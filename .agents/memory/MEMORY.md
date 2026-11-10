@@ -13,4 +13,4 @@
 - [Optional platform membership](optional-platform-membership.md) — Talent is not required for signup/login; optional network connections belong in the internal profile dashboard.
 - [GitHub attribution policy](github-attribution-policy.md) — member-declared handles need proof across legacy enrichment, persistence, and scoring, not just the source queue.
 - [Startup import boundary](startup-import-boundary.md) — server services must not import the entrypoint; keep shared helpers in leaf modules.
-- [SCOUT migration status](scout-migration-status.md) — distinguish new Solana SCOUT, legacy Base SCOUT, project-stated terms, and unverified milestones; never imply market-value parity.
+- [SCOUT and product identity](scout-migration-status.md) — keep BuilderScout chain-agnostic; separate product positioning from SCOUT deployments, legacy terms, and network-specific market features.
