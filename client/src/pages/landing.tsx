@@ -287,17 +287,20 @@ export default function Landing() {
       if (!res.ok) throw new Error("Failed");
       return res.json();
     },
+    staleTime: 60_000,
     refetchInterval: 120000,
+    refetchOnWindowFocus: false,
   });
 
   const { data: archetypeData } = useQuery<{ archetypeDistribution: Array<{ name: string; count: number; percent: number; color: string }> }>({
-    queryKey: ["/api/public/analytics-intelligence", "archetypes-landing"],
+    queryKey: ["/api/public/archetype-distribution"],
     queryFn: async () => {
-      const res = await fetch("/api/public/analytics-intelligence");
+      const res = await fetch("/api/public/archetype-distribution");
       if (!res.ok) throw new Error("Failed");
       return res.json();
     },
     staleTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 
   const { data: calibrationWeights } = useQuery<{ bqiWeights: Record<string, number>; runAt: string | null; isDefault: boolean }>({
@@ -308,6 +311,7 @@ export default function Landing() {
       return res.json();
     },
     staleTime: 60 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 
   const { data: topBuilders = [], isError: topBuildersError } = useQuery<LeaderboardEntry[]>({
@@ -317,7 +321,9 @@ export default function Landing() {
       if (!res.ok) throw new Error("Failed");
       return res.json();
     },
+    staleTime: 60_000,
     refetchInterval: 120000,
+    refetchOnWindowFocus: false,
   });
 
   const [mode, setMode] = useState<"login" | "register">("register");

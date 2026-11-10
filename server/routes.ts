@@ -2923,6 +2923,55 @@ export async function registerRoutes(
 
   let intelligenceCache: { data: Record<string, unknown>; ts: number } | null = null;
   const INTELLIGENCE_CACHE_TTL = 5 * 60 * 1000;
+  let archetypeDistributionCache: {
+    data: { archetypeDistribution: Array<{ name: string; count: number; percent: number; color: string }> };
+    ts: number;
+  } | null = null;
+  const ARCHETYPE_DISTRIBUTION_CACHE_TTL = 5 * 60 * 1000;
+
+  app.get("/api/public/archetype-distribution", async (_req, res) => {
+    const now = Date.now();
+    if (archetypeDistributionCache && now - archetypeDistributionCache.ts < ARCHETYPE_DISTRIBUTION_CACHE_TTL) {
+      return res
+        .set("Cache-Control", "public, max-age=60, stale-while-revalidate=300")
+        .json(archetypeDistributionCache.data);
+    }
+
+    try {
+      const rows = await db.select({
+        name: buildersTable.archetype,
+        count: sql<number>`count(*)::int`,
+      }).from(buildersTable).groupBy(buildersTable.archetype);
+      const total = rows.reduce((sum, row) => sum + Number(row.count), 0);
+      const counts = new Map<string, number>();
+      for (const row of rows) {
+        const name = row.name ?? "Emerging";
+        counts.set(name, (counts.get(name) ?? 0) + Number(row.count));
+      }
+
+      const data = {
+        archetypeDistribution: Array.from(counts, ([name, count]) => ({
+          name,
+          count,
+          percent: total > 0 ? (count / total) * 100 : 0,
+          color: ARCHETYPE_COLORS[name] || "#94a3b8",
+        })).sort((a, b) => b.count - a.count),
+      };
+      archetypeDistributionCache = { data, ts: now };
+      return res
+        .set("Cache-Control", "public, max-age=60, stale-while-revalidate=300")
+        .json(data);
+    } catch (error) {
+      if (archetypeDistributionCache) {
+        return res
+          .set("X-Data-Stale", "true")
+          .set("Cache-Control", "public, max-age=15, stale-while-revalidate=60")
+          .json(archetypeDistributionCache.data);
+      }
+      console.warn("[archetype-distribution] Database unavailable:", error instanceof Error ? error.message : String(error));
+      return res.status(503).set("Retry-After", "5").json({ error: "Archetype summary temporarily unavailable" });
+    }
+  });
 
   app.get("/api/public/analytics-intelligence", async (_req, res) => {
     try {
@@ -4016,12 +4065,64 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/market/overview", async (req, res) => {
+  type MarketOverviewPayload = Awaited<ReturnType<typeof talentMarket.getMarketOverview>>;
+  const MARKET_OVERVIEW_CACHE_TTL = 60_000;
+  const MARKET_OVERVIEW_STALE_TTL = 15 * 60_000;
+  let marketOverviewCache: { data: MarketOverviewPayload; ts: number } | null = null;
+  let marketOverviewRefresh: Promise<void> | null = null;
+  let marketOverviewRetryAt = 0;
+
+  function refreshMarketOverviewCache(): Promise<void> {
+    if (marketOverviewRefresh) return marketOverviewRefresh;
+    if (Date.now() < marketOverviewRetryAt) {
+      return Promise.reject(new Error("Market overview refresh is in backoff"));
+    }
+
+    marketOverviewRefresh = talentMarket.getMarketOverview()
+      .then((data) => {
+        marketOverviewCache = { data, ts: Date.now() };
+        marketOverviewRetryAt = 0;
+      })
+      .catch((error) => {
+        marketOverviewRetryAt = Date.now() + 15_000;
+        throw error;
+      })
+      .finally(() => {
+        marketOverviewRefresh = null;
+      });
+    return marketOverviewRefresh;
+  }
+
+  app.get("/api/market/overview", async (_req, res) => {
+    const now = Date.now();
+    const cacheAge = marketOverviewCache ? now - marketOverviewCache.ts : Infinity;
+    const cacheHeaders = (stale: boolean) => res
+      .set("Cache-Control", "public, max-age=15, stale-while-revalidate=60")
+      .set("X-Data-Stale", stale ? "true" : "false");
+
+    if (marketOverviewCache && cacheAge < MARKET_OVERVIEW_CACHE_TTL) {
+      return cacheHeaders(false).json(marketOverviewCache.data);
+    }
+
+    if (marketOverviewCache && cacheAge < MARKET_OVERVIEW_STALE_TTL) {
+      if (now >= marketOverviewRetryAt && !marketOverviewRefresh) {
+        void refreshMarketOverviewCache().catch((error) => {
+          console.warn("[market-overview] Background refresh failed:", error instanceof Error ? error.message : String(error));
+        });
+      }
+      return cacheHeaders(true).json(marketOverviewCache.data);
+    }
+
     try {
-      const overview = await talentMarket.getMarketOverview();
-      res.json(overview);
-    } catch (err: unknown) {
-      res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to get market overview") });
+      await refreshMarketOverviewCache();
+      if (!marketOverviewCache) throw new Error("Market overview cache was not populated");
+      return cacheHeaders(false).json(marketOverviewCache.data);
+    } catch (error) {
+      if (marketOverviewCache) {
+        return cacheHeaders(true).json(marketOverviewCache.data);
+      }
+      console.warn("[market-overview] Database unavailable:", error instanceof Error ? error.message : String(error));
+      return res.status(503).set("Retry-After", "5").json({ error: "Market overview temporarily unavailable" });
     }
   });
 

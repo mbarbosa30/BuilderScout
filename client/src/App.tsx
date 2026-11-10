@@ -1,18 +1,16 @@
-import { Switch, Route, Redirect } from "wouter";
+import { Switch, Route, Redirect, useLocation } from "wouter";
 import React, { useState, useEffect, useRef, Suspense, Component } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { WagmiProvider, useAccount } from "wagmi";
 import { wagmiConfig } from "./lib/web3";
-import { OnchainKitProvider } from "@coinbase/onchainkit";
-import { base } from "wagmi/chains";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/use-auth";
 import { useSiweSignIn } from "@/hooks/use-siwe-sign-in";
 import { useAppKit } from "@reown/appkit/react";
 import NotFound from "@/pages/not-found";
-import Landing from "@/pages/landing";
+const Landing = React.lazy(() => import("@/pages/landing"));
 
 const Dashboard = React.lazy(() => import("@/pages/dashboard"));
 const ScoutPage = React.lazy(() => import("@/pages/scout"));
@@ -264,6 +262,17 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
 function Router() {
   const { user, isAuthenticated, isLoading } = useAuth();
+  const [location] = useLocation();
+  const isAuthGatedRoute =
+    location === "/portal" || location.startsWith("/portal/") ||
+    location === "/admin" || location.startsWith("/admin/") ||
+    location === "/onboarding" || location.startsWith("/onboarding/");
+
+  const LazyLanding = () => (
+    <Suspense fallback={<LazyFallback />}>
+      <Landing />
+    </Suspense>
+  );
 
   const LazyScout = () => (
     <Suspense fallback={<LazyFallback />}>
@@ -331,7 +340,9 @@ function Router() {
     </Suspense>
   );
 
-  if (isLoading) {
+  // Public pages should not wait for the session-store lookup. If PostgreSQL
+  // is slow or reconnecting, keep the public site available while auth resolves.
+  if (isLoading && isAuthGatedRoute) {
     return (
       <Switch>
         <Route path="/migration" component={LazyMigration} />
@@ -404,7 +415,7 @@ function Router() {
             <BuilderPortal />
           </Suspense>
         </Route>
-        <Route path="/" component={Landing} />
+        <Route path="/" component={LazyLanding} />
         <Route component={NotFound} />
       </Switch>
     );
@@ -430,8 +441,8 @@ function Router() {
           </Suspense>
         </AuthGate>
       </Route>
-      <Route path="/admin" component={Landing} />
-      <Route path="/" component={Landing} />
+        <Route path="/admin" component={LazyLanding} />
+        <Route path="/" component={LazyLanding} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -441,15 +452,13 @@ function App() {
   return (
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
-        <OnchainKitProvider chain={base}>
-            <TooltipProvider>
-              <GridOverlay />
-              <Toaster />
-              <ErrorBoundary>
-                <Router />
-              </ErrorBoundary>
-            </TooltipProvider>
-        </OnchainKitProvider>
+        <TooltipProvider>
+          <GridOverlay />
+          <Toaster />
+          <ErrorBoundary>
+            <Router />
+          </ErrorBoundary>
+        </TooltipProvider>
       </QueryClientProvider>
     </WagmiProvider>
   );

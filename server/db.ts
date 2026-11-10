@@ -5,7 +5,7 @@ import * as schema from "@shared/schema";
 export const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
   max: 20,
-  connectionTimeoutMillis: 10000,
+  connectionTimeoutMillis: 3000,
   idleTimeoutMillis: 30000,
 });
 

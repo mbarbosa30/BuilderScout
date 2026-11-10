@@ -961,43 +961,49 @@ export async function getMarketOverview(): Promise<{
   topGainers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
   topLosers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
 }> {
-  const allStats = await db.select().from(builderMarketStats);
-  const totalScoutLocked = round4(allStats.reduce((s, stat) => s + stat.totalScoutLocked, 0));
-  const activeStats = allStats.filter(s => s.totalScoutLocked > 0);
-
-  const [posCount] = await db.select({ count: drizzleCount() }).from(marketPositions);
-  const [trackedRow] = await db.select({ count: drizzleCount() }).from(builders);
-
-  const [burnRow] = await db.select({
-    totalBurned: sql<number>`COALESCE(SUM(${marketTransactions.burnAmount}), 0)`,
-  }).from(marketTransactions);
-
-  const [feeRow] = await db.select({
-    totalFees: sql<number>`COALESCE(SUM(${marketTransactions.builderFee}), 0)`,
-  }).from(marketTransactions);
-
   const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const [volRow] = await db.select({
-    volume: sql<number>`COALESCE(SUM(${marketTransactions.scoutAmount}), 0)`,
-  }).from(marketTransactions).where(
-    and(
-      sql`${marketTransactions.createdAt} >= ${since24h}`,
-      sql`${marketTransactions.type} IN ('lock', 'unlock')`
-    )
-  );
+  const [allStats, posCountRows, trackedRows, burnRows, feeRows, volRows] = await Promise.all([
+    db.select({
+      builderId: builderMarketStats.builderId,
+      totalScoutLocked: builderMarketStats.totalScoutLocked,
+      normalizedScore: builderMarketStats.normalizedScore,
+      sharePrice: builderMarketStats.sharePrice,
+      displayName: builders.displayName,
+    }).from(builderMarketStats)
+      .leftJoin(builders, eq(builders.id, builderMarketStats.builderId)),
+    db.select({ count: drizzleCount() }).from(marketPositions),
+    db.select({ count: drizzleCount() }).from(builders),
+    db.select({
+      totalBurned: sql<number>`COALESCE(SUM(${marketTransactions.burnAmount}), 0)`,
+    }).from(marketTransactions),
+    db.select({
+      totalFees: sql<number>`COALESCE(SUM(${marketTransactions.builderFee}), 0)`,
+    }).from(marketTransactions),
+    db.select({
+      volume: sql<number>`COALESCE(SUM(${marketTransactions.scoutAmount}), 0)`,
+    }).from(marketTransactions).where(
+      and(
+        sql`${marketTransactions.createdAt} >= ${since24h}`,
+        sql`${marketTransactions.type} IN ('lock', 'unlock')`
+      )
+    ),
+  ]);
+  const posCount = posCountRows[0];
+  const trackedRow = trackedRows[0];
+  const burnRow = burnRows[0];
+  const feeRow = feeRows[0];
+  const volRow = volRows[0];
 
-  const withBuilders = [];
-  for (const stat of activeStats) {
-    const [builder] = await db.select().from(builders).where(eq(builders.id, stat.builderId));
-    if (builder) {
-      withBuilders.push({
-        builderId: builder.id,
-        displayName: builder.displayName,
-        normalizedScore: stat.normalizedScore,
-        sharePrice: stat.sharePrice,
-      });
-    }
-  }
+  const totalScoutLocked = round4(allStats.reduce((sum, stat) => sum + Number(stat.totalScoutLocked || 0), 0));
+  const activeStats = allStats.filter(stat => Number(stat.totalScoutLocked) > 0);
+  const withBuilders = activeStats
+    .filter(stat => stat.displayName != null)
+    .map(stat => ({
+      builderId: stat.builderId,
+      displayName: stat.displayName!,
+      normalizedScore: Number(stat.normalizedScore),
+      sharePrice: Number(stat.sharePrice),
+    }));
 
   withBuilders.sort((a, b) => b.normalizedScore - a.normalizedScore);
 

@@ -5,6 +5,8 @@ import { usePageMeta } from "@/hooks/use-page-meta";
 import { PublicNav, PublicFooter } from "@/components/public-nav";
 import { useAccount } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
+import { OnchainKitProvider } from "@coinbase/onchainkit";
+import { base } from "wagmi/chains";
 import {
   Swap,
   SwapAmountInput,
@@ -210,61 +212,63 @@ function ScoutSwapDialog({ open, onClose }: { open: boolean; onClose: () => void
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-swap-scout">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
-      <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/5 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
-          <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Buy SCOUT in BuilderScout's Base market</h3>
-          <button
-            onClick={onClose}
-            className="text-muted-foreground hover:text-foreground transition-colors"
-            data-testid="button-close-swap"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="p-4">
-          {!isConnected ? (
-            <div className="text-center py-8 space-y-4">
-              <p className="text-sm text-muted-foreground">Connect your wallet to swap tokens on Base.</p>
-              <button
-                onClick={() => openAppKit()}
-                className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-mono rounded transition-colors"
-                data-testid="button-connect-wallet-swap"
-              >
-                Connect Wallet
-              </button>
-            </div>
-          ) : (
-            <div>
-              <Swap>
-                <SwapAmountInput
-                  label="Sell"
-                  swappableTokens={SWAP_TOKENS}
-                  token={ETH_TOKEN}
-                  type="from"
-                />
-                <SwapToggleButton />
-                <SwapAmountInput
-                  label="Buy"
-                  swappableTokens={SWAP_TOKENS}
-                  token={SCOUT_TOKEN}
-                  type="to"
-                />
-                <SwapButton />
-                <SwapMessage />
-                <SwapToast />
-              </Swap>
-            </div>
-          )}
-        </div>
-        <div className="px-4 py-3 border-t border-foreground/5">
-          <p className="text-[11px] text-muted-foreground/60 font-mono text-center">
-            Powered by Uniswap on Base. Swap fees apply.
-          </p>
+    <OnchainKitProvider chain={base}>
+      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" data-testid="dialog-swap-scout">
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
+        <div className="relative w-full sm:max-w-md mx-0 sm:mx-4 bg-background border border-foreground/5 rounded-t-lg sm:rounded-lg shadow-xl max-h-[85vh] sm:max-h-none flex flex-col">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/5">
+            <h3 className="font-mono text-sm uppercase tracking-[0.15em] font-medium">Buy SCOUT in BuilderScout's Base market</h3>
+            <button
+              onClick={onClose}
+              className="text-muted-foreground hover:text-foreground transition-colors"
+              data-testid="button-close-swap"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="p-4">
+            {!isConnected ? (
+              <div className="text-center py-8 space-y-4">
+                <p className="text-sm text-muted-foreground">Connect your wallet to swap tokens on Base.</p>
+                <button
+                  onClick={() => openAppKit()}
+                  className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-mono rounded transition-colors"
+                  data-testid="button-connect-wallet-swap"
+                >
+                  Connect Wallet
+                </button>
+              </div>
+            ) : (
+              <div>
+                <Swap>
+                  <SwapAmountInput
+                    label="Sell"
+                    swappableTokens={SWAP_TOKENS}
+                    token={ETH_TOKEN}
+                    type="from"
+                  />
+                  <SwapToggleButton />
+                  <SwapAmountInput
+                    label="Buy"
+                    swappableTokens={SWAP_TOKENS}
+                    token={SCOUT_TOKEN}
+                    type="to"
+                  />
+                  <SwapButton />
+                  <SwapMessage />
+                  <SwapToast />
+                </Swap>
+              </div>
+            )}
+          </div>
+          <div className="px-4 py-3 border-t border-foreground/5">
+            <p className="text-[11px] text-muted-foreground/60 font-mono text-center">
+              Powered by Uniswap on Base. Swap fees apply.
+            </p>
+          </div>
         </div>
       </div>
-    </div>
+    </OnchainKitProvider>
   );
 }
 
