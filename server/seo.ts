@@ -7,7 +7,7 @@ import type { Builder } from "@shared/schema";
 const CRAWLER_UA_RE =
   /(twitterbot|facebookexternalhit|facebot|discordbot|telegrambot|slackbot|linkedinbot|whatsapp|skypeuripreview|googlebot|bingbot|duckduckbot|baiduspider|yandexbot|applebot|farcaster|warpcast|embedly|pinterestbot|redditbot|quora link preview|vkshare|w3c_validator|outbrain)/i;
 
-function isCrawler(req: Request): boolean {
+export function isSeoCrawler(req: Request): boolean {
   const ua = String(req.headers["user-agent"] || "");
   if (CRAWLER_UA_RE.test(ua)) return true;
   if (typeof req.query._escaped_fragment_ !== "undefined") return true;
@@ -25,6 +25,78 @@ function escapeHtml(s: string): string {
 }
 
 const SITE_ORIGIN = (process.env.PUBLIC_SITE_ORIGIN || "https://builderscout.ai").replace(/\/+$/, "");
+
+type PublicPageMetadata = {
+  title: string;
+  description: string;
+  ogTitle?: string;
+  ogDescription?: string;
+};
+
+const PUBLIC_PAGE_METADATA: Record<string, PublicPageMetadata> = {
+  "/": {
+    title: "BuilderScout — Intelligence for discovering builder potential",
+    description:
+      "Discover builders through public work, dated signals, and evidence-weighted scores. BQI and Talent Radar show trajectories, not calibrated success predictions.",
+  },
+  "/intelligence": {
+    title: "Builder Intelligence — BuilderScout",
+    description:
+      "Explore builder score distributions, archetypes, rankings, signal coverage, and historical market comparisons. Scores are not success probabilities.",
+  },
+  "/developers": {
+    title: "Developer API & Models | BuilderScout",
+    description:
+      "Inspect BuilderScout's public data API, read-only MCP, source lineage, active BQI and Talent Radar methods, research forecasts, and evaluation limits.",
+  },
+  "/market": {
+    title: "Conviction Market — BuilderScout | Lock $SCOUT on Builders",
+    description:
+      "Browse builder scores, lock SCOUT on builders you believe in, track positions, and inspect the live Base conviction market, leaderboard, and analytics.",
+    ogTitle: "BuilderScout Conviction Market — Lock $SCOUT on Builders",
+    ogDescription:
+      "Browse builders, lock $SCOUT, and profit from the zero-sum global pool. Score-based pricing, live leaderboard, and real-time market analytics on Base.",
+  },
+  "/scout": {
+    title: "SCOUT Analytics — BuilderScout Base Market",
+    description:
+      "Analytics for BuilderScout's current Base market contract. SCOUT is also listed on Solana and Celo, but app market and swap actions remain Base-specific.",
+    ogTitle: "SCOUT Analytics — Base Market",
+    ogDescription:
+      "Explore the current BuilderScout Base market and its token analytics. Solana and Celo deployments are listed separately from app market actions.",
+  },
+  "/whitepaper": {
+    title: "BuilderScout Whitepaper — Builder Intelligence and SCOUT",
+    description:
+      "BuilderScout is a chain-agnostic intelligence product for discovering builders through public evidence. Its active SCOUT conviction market is a separate Base-specific feature.",
+    ogTitle: "BuilderScout Whitepaper — Builder Intelligence and SCOUT",
+    ogDescription:
+      "BuilderScout's chain-agnostic intelligence product, with a separate active Base-specific SCOUT market.",
+  },
+  "/how-it-works": {
+    title: "How BuilderScout Works — Builder Intelligence and SCOUT",
+    description:
+      "Learn how BuilderScout organizes public builder evidence, BQI, and Talent Radar. Its active conviction market is a separate Base-specific feature.",
+    ogTitle: "How BuilderScout Works",
+    ogDescription:
+      "Builder discovery through public evidence, with a separate Base-specific SCOUT market.",
+  },
+  "/faq": {
+    title: "FAQ — BuilderScout Intelligence and SCOUT",
+    description:
+      "Answers about BuilderScout's chain-agnostic builder intelligence, evidence and model limitations, optional data sources, and its separate Base market.",
+    ogTitle: "FAQ — BuilderScout Intelligence and SCOUT",
+    ogDescription: "Builder discovery, model limits, optional sources, and the separate Base market.",
+  },
+  "/migration": {
+    title: "SCOUT Networks — Solana, Base, and Celo | BuilderScout",
+    description:
+      "Find the project-provided SCOUT token addresses on Solana, Base, and Celo. BuilderScout's current conviction market remains Base-specific.",
+    ogTitle: "SCOUT Networks — BuilderScout",
+    ogDescription:
+      "SCOUT contract references across Solana, Base, and Celo, with a clear distinction between token deployments and current BuilderScout features.",
+  },
+};
 
 let cachedTemplate: { path: string; html: string; mtimeMs: number } | null = null;
 function readIndexHtml(): string {
@@ -82,6 +154,11 @@ function injectBuilderMeta(template: string, builder: Builder): string {
   out = out.replace(/<meta\s+property="og:description"[^>]*>/i, `<meta property="og:description" content="${eDesc}" />`);
   out = out.replace(/<meta\s+property="og:url"[^>]*>/i, `<meta property="og:url" content="${eUrl}" />`);
   out = out.replace(/<meta\s+property="og:image"[^>]*>/i, `<meta property="og:image" content="${eImage}" />`);
+  out = replaceHeadMeta(out, "property", "og:image:alt", `Builder profile for ${name} on BuilderScout`);
+  out = replaceHeadMeta(out, "name", "twitter:image:alt", `Builder profile for ${name} on BuilderScout`);
+  if (builder.imageUrl) {
+    out = out.replace(/<meta\s+property="og:image:(?:width|height)"[^>]*>/gi, "");
+  }
 
   out = out.replace(/<meta\s+name="twitter:title"[^>]*>/i, `<meta name="twitter:title" content="${eTitle}" />`);
   out = out.replace(/<meta\s+name="twitter:description"[^>]*>/i, `<meta name="twitter:description" content="${eDesc}" />`);
@@ -90,6 +167,49 @@ function injectBuilderMeta(template: string, builder: Builder): string {
     out = out.replace(/<meta\s+name="twitter:creator"[^>]*>/i, `<meta name="twitter:creator" content="@${eHandle}" />`);
   }
 
+  return out;
+}
+
+function replaceHeadMeta(
+  html: string,
+  attribute: "name" | "property",
+  key: string,
+  content: string,
+): string {
+  const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`<meta\\s+${attribute}=["']${escapedKey}["'][^>]*>`, "i");
+  return html.replace(
+    pattern,
+    `<meta ${attribute}="${key}" content="${escapeHtml(content)}" />`,
+  );
+}
+
+function injectPublicPageMeta(
+  template: string,
+  routePath: string,
+  metadata: PublicPageMetadata,
+): string {
+  const canonicalUrl = `${SITE_ORIGIN}${routePath === "/" ? "" : routePath}`;
+  const imageUrl = `${SITE_ORIGIN}/opengraph.png`;
+  const imageAlt = "BuilderScout evidence, scores, and builder trajectories";
+  const ogTitle = metadata.ogTitle ?? metadata.title;
+  const ogDescription = metadata.ogDescription ?? metadata.description;
+  let out = template.replace(/<title>[^<]*<\/title>/i, `<title>${escapeHtml(metadata.title)}</title>`);
+  out = replaceHeadMeta(out, "name", "description", metadata.description);
+  out = out.replace(
+    /<link\s+rel="canonical"[^>]*>/i,
+    `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,
+  );
+  out = replaceHeadMeta(out, "property", "og:title", ogTitle);
+  out = replaceHeadMeta(out, "property", "og:description", ogDescription);
+  out = replaceHeadMeta(out, "property", "og:type", "website");
+  out = replaceHeadMeta(out, "property", "og:url", canonicalUrl);
+  out = replaceHeadMeta(out, "property", "og:image", imageUrl);
+  out = replaceHeadMeta(out, "property", "og:image:alt", imageAlt);
+  out = replaceHeadMeta(out, "name", "twitter:title", ogTitle);
+  out = replaceHeadMeta(out, "name", "twitter:description", ogDescription);
+  out = replaceHeadMeta(out, "name", "twitter:image", imageUrl);
+  out = replaceHeadMeta(out, "name", "twitter:image:alt", imageAlt);
   return out;
 }
 
@@ -149,7 +269,6 @@ export function registerSeoRoutes(app: Express): void {
         { loc: `${SITE_ORIGIN}/migration`, changefreq: "weekly", priority: "0.8" },
         { loc: `${SITE_ORIGIN}/market`, changefreq: "hourly", priority: "0.9" },
         { loc: `${SITE_ORIGIN}/whitepaper`, changefreq: "monthly", priority: "0.8" },
-        { loc: `${SITE_ORIGIN}/portal`, changefreq: "weekly", priority: "0.7" },
         { loc: `${SITE_ORIGIN}/how-it-works`, changefreq: "monthly", priority: "0.7" },
         { loc: `${SITE_ORIGIN}/faq`, changefreq: "monthly", priority: "0.7" },
         { loc: `${SITE_ORIGIN}/scout`, changefreq: "hourly", priority: "0.7" },
@@ -190,8 +309,34 @@ export function registerSeoRoutes(app: Express): void {
     }
   });
 
+  for (const [routePath, metadata] of Object.entries(PUBLIC_PAGE_METADATA)) {
+    app.get(routePath, (req, res, next) => {
+      if (process.env.NODE_ENV !== "production" && !isSeoCrawler(req)) return next();
+      if (!isSeoCrawler(req) && process.env.NODE_ENV === "production") {
+        res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+        res.setHeader("Surrogate-Control", "no-store");
+        res.setHeader("Pragma", "no-cache");
+      } else {
+        res.setHeader("Cache-Control", "public, max-age=300, s-maxage=300");
+      }
+      res.setHeader("Vary", "User-Agent");
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      try {
+        const template = readIndexHtml();
+        const html = isSeoCrawler(req)
+          ? injectPublicPageMeta(template, routePath, metadata)
+          : template;
+        res.status(200).send(html);
+      } catch (err) {
+        console.error("Public page SEO response error:", err);
+        next(err);
+      }
+    });
+  }
+
   const builderCrawlerHandler = async (req: Request, res: Response, next: NextFunction) => {
-    if (!isCrawler(req)) return next();
+    res.vary("User-Agent");
+    if (!isSeoCrawler(req)) return next();
     const idRaw = (req.params as { id?: string }).id;
     const id = idRaw ? parseInt(idRaw, 10) : NaN;
     if (!Number.isFinite(id) || id <= 0) return next();
@@ -231,7 +376,8 @@ export function registerSeoRoutes(app: Express): void {
   // 301-redirected to the SPA route /builder/:id so the existing client-side
   // router handles them.
   app.get("/builders/:id", async (req, res, next) => {
-    if (isCrawler(req)) return builderCrawlerHandler(req, res, next);
+    res.vary("User-Agent");
+    if (isSeoCrawler(req)) return builderCrawlerHandler(req, res, next);
     const idRaw = (req.params as { id?: string }).id;
     if (!idRaw || !/^\d+$/.test(idRaw)) return next();
     res.redirect(301, `/builder/${idRaw}`);

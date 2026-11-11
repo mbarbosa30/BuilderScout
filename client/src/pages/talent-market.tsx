@@ -1068,7 +1068,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 export default function TalentMarketPage() {
   usePageMeta({
     title: "Conviction Market — BuilderScout | Lock $SCOUT on Builders",
-    description: "The BuilderScout conviction market on Base. Browse builder scores, lock $SCOUT on builders you believe in, track your positions, and profit from zero-sum score redistribution. Live leaderboard, analytics, and market overview.",
+    description: "Browse builder scores, lock SCOUT on builders you believe in, track positions, and inspect the live Base conviction market, leaderboard, and analytics.",
     ogTitle: "BuilderScout Conviction Market — Lock $SCOUT on Builders",
     ogDescription: "Browse builders, lock $SCOUT, and profit from the zero-sum global pool. Score-based pricing, live leaderboard, and real-time market analytics on Base.",
   });

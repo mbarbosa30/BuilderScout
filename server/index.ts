@@ -1,6 +1,7 @@
 import express, { type Request, Response, NextFunction } from "express";
+import compression from "compression";
 import { registerRoutes } from "./routes";
-import { registerSeoRoutes } from "./seo";
+import { isSeoCrawler, registerSeoRoutes } from "./seo";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { setupAuth, registerAuthRoutes } from "./auth";
@@ -27,6 +28,7 @@ import { log } from "./logger";
 export { log } from "./logger";
 
 const app = express();
+app.use(compression({ threshold: 1024 }));
 const httpServer = createServer(app);
 
 const CORS_ORIGINS = (process.env.CORS_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
@@ -76,8 +78,12 @@ app.use((req, res, next) => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
+        if (
+          capturedJsonResponse &&
+          (process.env.NODE_ENV !== "production" || res.statusCode >= 400)
+        ) {
+          const serialized = JSON.stringify(capturedJsonResponse);
+          logLine += ` :: ${serialized.length > 2000 ? `${serialized.slice(0, 2000)}…` : serialized}`;
       }
 
       log(logLine);
@@ -101,7 +107,8 @@ app.use((_req, res, next) => {
 // so healthchecks always get a quick 200 without waiting on a DB session lookup.
 if (process.env.NODE_ENV === "production") {
   const indexHtmlPath = path.resolve(process.cwd(), "dist", "public", "index.html");
-  app.get("/", (_req, res, next) => {
+  app.get("/", (req, res, next) => {
+    if (isSeoCrawler(req)) return next();
     res.sendFile(indexHtmlPath, { maxAge: 0 }, (err) => {
       if (err) {
         if (!res.headersSent) res.status(200).send("OK");
@@ -179,10 +186,10 @@ if (process.env.NODE_ENV === "production") {
     log(`Corpus snapshot backfill warning: ${msg}`, "corpus");
   }
 
+  registerSeoRoutes(app);
   setupAuth(app);
   registerAuthRoutes(app);
   await registerRoutes(httpServer, app);
-  registerSeoRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

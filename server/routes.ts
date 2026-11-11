@@ -2976,6 +2976,7 @@ export async function registerRoutes(
   app.get("/api/public/analytics-intelligence", async (_req, res) => {
     try {
       if (intelligenceCache && Date.now() - intelligenceCache.ts < INTELLIGENCE_CACHE_TTL) {
+        res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
         return res.json(intelligenceCache.data);
       }
 
@@ -3369,6 +3370,7 @@ export async function registerRoutes(
       };
 
       intelligenceCache = { data: responseData, ts: Date.now() };
+      res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
       res.json(responseData);
     } catch (err: unknown) {
       res.status(500).json({ error: "Failed to compute analytics intelligence" });

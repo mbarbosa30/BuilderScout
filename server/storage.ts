@@ -1027,7 +1027,26 @@ export class DatabaseStorage implements IStorage {
     const map = new Map<number, Date>();
     // Aggregate all sources in one query. The previous N+1 query pattern was
     // slow enough for a sitemap crawl to time out on a large builder set.
+    const requestedIds = sql`ARRAY[${sql.join(
+      builderIds.map((builderId) => sql`${builderId}::int`),
+      sql`, `,
+    )}]::int[]`;
     const result = await db.execute(sql`
+      WITH requested_builder_ids AS (
+        SELECT unnest(${requestedIds}) AS id
+      ),
+      transaction_updates AS (
+        SELECT transaction.builder_id, MAX(transaction.created_at) AS latest
+        FROM market_transactions transaction
+        JOIN requested_builder_ids requested ON requested.id = transaction.builder_id
+        GROUP BY transaction.builder_id
+      ),
+      snapshot_updates AS (
+        SELECT snapshot.builder_id, MAX(snapshot.snapshot_at) AS latest
+        FROM builder_snapshots snapshot
+        JOIN requested_builder_ids requested ON requested.id = snapshot.builder_id
+        GROUP BY snapshot.builder_id
+      )
       SELECT
         b.id AS "builderId",
         GREATEST(
@@ -1036,19 +1055,9 @@ export class DatabaseStorage implements IStorage {
           COALESCE(snap.latest, '1970-01-01'::timestamptz)
         ) AS latest
       FROM builders b
-      LEFT JOIN (
-        SELECT builder_id, MAX(created_at) AS latest
-        FROM market_transactions
-        WHERE builder_id = ANY(${builderIds})
-        GROUP BY builder_id
-      ) tx ON tx.builder_id = b.id
-      LEFT JOIN (
-        SELECT builder_id, MAX(snapshot_at) AS latest
-        FROM builder_snapshots
-        WHERE builder_id = ANY(${builderIds})
-        GROUP BY builder_id
-      ) snap ON snap.builder_id = b.id
-      WHERE b.id = ANY(${builderIds})
+      JOIN requested_builder_ids requested ON requested.id = b.id
+      LEFT JOIN transaction_updates tx ON tx.builder_id = b.id
+      LEFT JOIN snapshot_updates snap ON snap.builder_id = b.id
     `);
     const rows = (result as unknown as {
       rows?: Array<{ builderId: number; latest: string | Date | null }>;

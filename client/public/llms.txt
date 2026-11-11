@@ -1,6 +1,6 @@
 # BuilderScout
 
-> Intelligence for discovering builder potential. Look beyond follower counts: explore the work, progress, and public signals behind emerging builders.
+> Evidence-led builder discovery. Explore public work, dated signals, and builder trajectories with transparent limits on scores and forecasts.
 
 BuilderScout presents public builder evidence, weighted scores, rankings, and AI-assisted explanations as distinct things. BQI is a weighted multi-signal score with proxy-calibrated weights; it is not trained on the prospective 30-day outcome target. Talent Radar is a relative ranking, not a calibrated success probability. A regularized temporal model is research-only. Check the live Developers page for current data readiness and model evaluation.
 

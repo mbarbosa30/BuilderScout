@@ -25,9 +25,9 @@ export const wagmiConfig = wagmiAdapter.wagmiConfig;
 
 const metadata = {
   name: "BuilderScout",
-  description: "Discover and trade builder tokens on Base",
-  url: typeof window !== "undefined" ? window.location.origin : "https://builderscout.replit.app",
-  icons: ["https://builderscout.replit.app/favicon.png"],
+  description: "Explore builders through public evidence, BQI, and Talent Radar.",
+  url: typeof window !== "undefined" ? window.location.origin : "https://builderscout.ai",
+  icons: ["https://builderscout.ai/favicon.png"],
 };
 
 createAppKit({

@@ -2,6 +2,8 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /dashboard
+Disallow: /portal
+Disallow: /onboarding
 Disallow: /api/
 
 Sitemap: https://builderscout.ai/sitemap.xml

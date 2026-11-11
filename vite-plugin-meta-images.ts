@@ -3,16 +3,17 @@ import fs from 'fs';
 import path from 'path';
 
 /**
- * Vite plugin that updates og:image and twitter:image meta tags
- * to point to the app's opengraph image with the correct Replit domain.
+ * Vite plugin that updates social image URLs only when the public site origin
+ * is explicitly configured. Internal and development domains are never public
+ * crawler URLs.
  */
 export function metaImagesPlugin(): Plugin {
   return {
     name: 'vite-plugin-meta-images',
     transformIndexHtml(html) {
-      const baseUrl = getDeploymentUrl();
+      const baseUrl = getPublicSiteOrigin();
       if (!baseUrl) {
-        log('[meta-images] no Replit deployment domain found, skipping meta tag updates');
+        log('[meta-images] PUBLIC_SITE_ORIGIN is not set; preserving the source social image URL');
         return html;
       }
 
@@ -55,20 +56,17 @@ export function metaImagesPlugin(): Plugin {
   };
 }
 
-function getDeploymentUrl(): string | null {
-  if (process.env.REPLIT_INTERNAL_APP_DOMAIN) {
-    const url = `https://${process.env.REPLIT_INTERNAL_APP_DOMAIN}`;
-    log('[meta-images] using internal app domain:', url);
-    return url;
-  }
+function getPublicSiteOrigin(): string | null {
+  const configuredOrigin = process.env.PUBLIC_SITE_ORIGIN?.trim();
+  if (!configuredOrigin) return null;
 
-  if (process.env.REPLIT_DEV_DOMAIN) {
-    const url = `https://${process.env.REPLIT_DEV_DOMAIN}`;
-    log('[meta-images] using dev domain:', url);
-    return url;
+  try {
+    const parsed = new URL(configuredOrigin);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) return null;
+    return parsed.origin;
+  } catch {
+    return null;
   }
-
-  return null;
 }
 
 function log(...args: any[]): void {

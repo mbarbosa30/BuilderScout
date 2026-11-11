@@ -17,7 +17,15 @@ export function serveStatic(app: Express) {
     res.sendFile(path.resolve(distPath, "index.html"));
   });
 
-  app.use(express.static(distPath, { dotfiles: "allow" }));
+  app.use(express.static(distPath, {
+    dotfiles: "allow",
+    setHeaders(res, filePath) {
+      const hashedAssetsPath = `${path.resolve(distPath, "assets")}${path.sep}`;
+      if (filePath.startsWith(hashedAssetsPath)) {
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      }
+    },
+  }));
 
   app.get("/.well-known/farcaster.json", (_req, res) => {
     const farcasterPath = path.resolve(distPath, ".well-known", "farcaster.json");

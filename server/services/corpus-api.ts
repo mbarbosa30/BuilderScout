@@ -402,6 +402,27 @@ export function getCorpusCapabilities() {
  * instances can perform the first backfill concurrently during a rollout.
  */
 export async function backfillCorpusFromSnapshots(): Promise<number> {
+  const missingCheck = await withDatabaseRetry(
+    () => db.execute(sql`
+      SELECT EXISTS (
+        SELECT 1
+        FROM ${builderSnapshots} source
+        WHERE NOT EXISTS (
+          SELECT 1
+          FROM ${corpusBuilderObservations} observation
+          WHERE observation.source_snapshot_id = source.id
+        )
+      ) AS has_missing
+    `),
+    { label: "corpus snapshot backfill completeness check" },
+  );
+  const missingRows = (missingCheck as unknown as {
+    rows?: Array<{ has_missing: boolean | string }>;
+  }).rows ?? [];
+  if (missingRows[0]?.has_missing === false || missingRows[0]?.has_missing === "false") {
+    return 0;
+  }
+
   const result = await withDatabaseRetry(
     () => db.execute(sql`
       WITH ranked AS (

@@ -277,7 +277,7 @@ export function CampaignStrip() {
 export default function Landing() {
   usePageMeta({
     title: "BuilderScout — Intelligence for discovering builder potential",
-    description: "Explore the work, progress, and public signals behind emerging builders. BQI and Talent Radar are discovery tools, not success probabilities.",
+    description: "Discover builders through public work, dated signals, and evidence-weighted scores. BQI and Talent Radar show trajectories, not calibrated success predictions.",
   });
 
   const { data: marketOverview } = useQuery<MarketOverview>({
