@@ -1195,7 +1195,7 @@ function registerBuilderRoutes(app: Express) {
     try {
       const parsed = profileUpdateSchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: parsed.error.errors[0]?.message || "Invalid input" });
+        return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid input" });
       }
 
       const userId = req.session.userId!;
@@ -1372,7 +1372,7 @@ function registerBuilderRoutes(app: Express) {
       }
       const parsed = createProjectSchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+        return res.status(400).json({ message: parsed.error.issues[0]?.message || "Invalid input" });
       }
       const { name, description, websiteUrl, githubUrl, tokenAddress, tokenSymbol } = parsed.data;
       const wsUrl = (websiteUrl && websiteUrl.trim()) || null;
@@ -1434,7 +1434,7 @@ function registerBuilderRoutes(app: Express) {
 
       const parsed = updateProjectSchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+        return res.status(400).json({ message: parsed.error.issues[0]?.message || "Invalid input" });
       }
 
       const updates: Record<string, any> = { updatedAt: new Date() };
@@ -1839,7 +1839,7 @@ Keep responses under 300 words. Focus on actionable next steps.`;
 
       const parsed = updateSettingsSchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+        return res.status(400).json({ message: parsed.error.issues[0]?.message || "Invalid input" });
       }
 
       const { emailNotificationsEnabled, ...settingsPatch } = parsed.data;

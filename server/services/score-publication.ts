@@ -1,4 +1,5 @@
 import { createHash } from "crypto";
+import type { PoolClient } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import {
@@ -39,7 +40,7 @@ export function publicationSnapshot(builder: Builder, calibrationId: number, bqi
   };
 }
 
-async function stageRoster(connection: ReturnType<typeof drizzle>, calibration: ModelCalibration, refreshCompleted = false) {
+async function stageRoster(connection: ReturnType<typeof drizzle<Record<string, never>, PoolClient>>, calibration: ModelCalibration, refreshCompleted = false) {
   // Requeue a stored score that was cleared or overwritten outside publication.
   // Version markers alone are not proof that the staged output is still present.
   await connection.execute(sql`

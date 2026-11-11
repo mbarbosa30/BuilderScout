@@ -39,7 +39,6 @@ createAppKit({
   allowUnsupportedChain: true,
   features: {
     analytics: false,
-    networkButton: true,
   },
   themeMode: "dark",
   themeVariables: {
