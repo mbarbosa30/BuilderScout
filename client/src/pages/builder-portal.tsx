@@ -1720,7 +1720,21 @@ export default function BuilderPortal() {
       setPortalLockAmount("");
       toast({ title: "SCOUT locked successfully" });
     },
-    onError: (err: Error) => toast({ title: "Lock failed", description: err.message, variant: "destructive" }),
+    onError: async (err: Error) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["/api/market/leaderboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] }),
+      ]);
+      const uncertain = /(?:\b5\d\d\b|timeout|timed out|network|failed to fetch|connection terminated)/i.test(err.message);
+      toast({
+        title: uncertain ? "Lock status not confirmed" : "Lock failed",
+        description: uncertain
+          ? `${err.message}. Your balance and positions were refreshed; check them before retrying.`
+          : err.message,
+        variant: "destructive",
+      });
+    },
   });
 
   const portalUnlockMutation = useMutation({
@@ -1734,7 +1748,21 @@ export default function BuilderPortal() {
       setPortalUnlockShares("");
       toast({ title: "Conviction units sold" });
     },
-    onError: (err: Error) => toast({ title: "Unlock failed", description: err.message, variant: "destructive" }),
+    onError: async (err: Error) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["/api/market/leaderboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] }),
+      ]);
+      const uncertain = /(?:\b5\d\d\b|timeout|timed out|network|failed to fetch|connection terminated)/i.test(err.message);
+      toast({
+        title: uncertain ? "Unlock status not confirmed" : "Unlock failed",
+        description: uncertain
+          ? `${err.message}. Your balance and positions were refreshed; check them before retrying.`
+          : err.message,
+        variant: "destructive",
+      });
+    },
   });
 
   const [aiHistoryLoaded, setAiHistoryLoaded] = useState(false);

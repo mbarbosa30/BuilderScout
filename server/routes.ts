@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema, builders as buildersTable, builderEmailLog as builderEmailLogTable, marketTransactions, scoutTransactions, scorePublicationEntries } from "@shared/schema";
 import { users } from "@shared/models/auth";
 import { z } from "zod";
-import { db } from "./db";
+import { db, isTransientDatabaseError } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
 import OpenAI from "openai";
 import { isAuthenticated, isAdmin, isBuilder } from "./auth";
@@ -3911,19 +3911,27 @@ export async function registerRoutes(
       const parsed = lockSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
       const userId = req.session.userId!;
-      console.log(`[lock-route] userId=${userId}, builderId=${parsed.data.builderId}, amount=${parsed.data.amount}`);
+      console.log(`[lock-route] builderId=${parsed.data.builderId}, amount=${parsed.data.amount}`);
       const result = await talentMarket.lockScout(userId, parsed.data.builderId, parsed.data.amount);
       res.json(result);
       import("./services/builder-notifications").then(async m => {
         await m.sendLockAlert(parsed.data.builderId, parsed.data.amount).catch(() => {});
         const feeAmount = Math.round(parsed.data.amount * 0.01 * 100) / 100;
         await m.sendFeeAlert(parsed.data.builderId, feeAmount).catch(() => {});
-        if (result?.totalScoutLocked > 0 && result?.prevTotalScoutLocked === 0) {
+        if (result.stats.totalScoutLocked > 0 && result.prevTotalScoutLocked === 0) {
           await m.sendMilestoneAlert(parsed.data.builderId, "First SCOUT conviction received!").catch(() => {});
         }
       }).catch(() => {});
     } catch (err: unknown) {
-      res.status(400).json({ error: (err instanceof Error ? err.message : "Failed to lock SCOUT") });
+      if (res.headersSent || res.destroyed) {
+        console.error("[lock-route] response closed before transaction outcome could be returned", err);
+        return;
+      }
+      const outcomeUnknown = isTransientDatabaseError(err);
+      return res.status(outcomeUnknown ? 503 : 400).json({
+        error: err instanceof Error ? err.message : "Failed to lock SCOUT",
+        ...(outcomeUnknown ? { outcome: "unknown", retryable: false } : {}),
+      });
     }
   });
 
@@ -3940,7 +3948,15 @@ export async function registerRoutes(
       const result = await talentMarket.unlockScout(userId, parsed.data.builderId, parsed.data.shares);
       res.json(result);
     } catch (err: unknown) {
-      res.status(400).json({ error: (err instanceof Error ? err.message : "Failed to unlock SCOUT") });
+      if (res.headersSent || res.destroyed) {
+        console.error("[unlock-route] response closed before transaction outcome could be returned", err);
+        return;
+      }
+      const outcomeUnknown = isTransientDatabaseError(err);
+      return res.status(outcomeUnknown ? 503 : 400).json({
+        error: err instanceof Error ? err.message : "Failed to unlock SCOUT",
+        ...(outcomeUnknown ? { outcome: "unknown", retryable: false } : {}),
+      });
     }
   });
 

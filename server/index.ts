@@ -93,16 +93,6 @@ app.use((req, res, next) => {
   next();
 });
 
-// Hard request timeout — prevents any request from hanging the healthcheck
-app.use((_req, res, next) => {
-  res.setTimeout(9000, () => {
-    if (!res.headersSent) {
-      res.status(503).json({ error: "Request timeout" });
-    }
-  });
-  next();
-});
-
 // Production fast-path: serve index.html for GET / BEFORE session middleware
 // so healthchecks always get a quick 200 without waiting on a DB session lookup.
 if (process.env.NODE_ENV === "production") {

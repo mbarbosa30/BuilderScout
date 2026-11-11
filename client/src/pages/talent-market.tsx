@@ -1257,9 +1257,24 @@ export default function TalentMarketPage() {
       ]);
       toast({ title: "Locked successfully", description: "Your SCOUT has been locked on this builder." });
     },
-    onError: (err: unknown) => {
+    onError: async (err: unknown) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/leaderboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/overview"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/builder-earnings"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/discover"] }),
+      ]);
       const msg = err instanceof Error ? err.message : "Lock failed";
-      toast({ title: "Lock failed", description: msg, variant: "destructive" });
+      const uncertain = /(?:\b5\d\d\b|timeout|timed out|network|failed to fetch|connection terminated)/i.test(msg);
+      toast({
+        title: uncertain ? "Lock status not confirmed" : "Lock failed",
+        description: uncertain
+          ? `${msg}. Your balance and positions were refreshed; check them before retrying.`
+          : msg,
+        variant: "destructive",
+      });
     },
   });
 
@@ -1275,9 +1290,22 @@ export default function TalentMarketPage() {
       ]);
       toast({ title: "Unlocked successfully", description: "Your conviction units have been sold." });
     },
-    onError: (err: unknown) => {
+    onError: async (err: unknown) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/leaderboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/positions"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/market/overview"] }),
+      ]);
       const msg = err instanceof Error ? err.message : "Unlock failed";
-      toast({ title: "Unlock failed", description: msg, variant: "destructive" });
+      const uncertain = /(?:\b5\d\d\b|timeout|timed out|network|failed to fetch|connection terminated)/i.test(msg);
+      toast({
+        title: uncertain ? "Unlock status not confirmed" : "Unlock failed",
+        description: uncertain
+          ? `${msg}. Your balance and positions were refreshed; check them before retrying.`
+          : msg,
+        variant: "destructive",
+      });
     },
   });
 

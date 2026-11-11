@@ -53,37 +53,45 @@ function computeConvictionUnitPrice(
   return round4(getScoreRatio(builderScore) * globalPool / totalConvictionValue);
 }
 
-function redistributePool(
+async function redistributePool(
   allStats: BuilderMarketStats[],
   globalPool: number,
   txDb: Parameters<Parameters<typeof db.transaction>[0]>[0],
 ): Promise<void> {
   const totalCV = computeTotalConvictionValue(allStats);
-  const updates: Promise<unknown>[] = [];
+  const updatedAt = new Date();
+  const updates: Array<{ id: number; totalScoutLocked: number; sharePrice: number }> = [];
   for (const stat of allStats) {
     if (stat.totalShares <= 0) {
-      updates.push(
-        txDb.update(builderMarketStats).set({
-          totalScoutLocked: 0,
-          sharePrice: getScoreRatio(stat.normalizedScore),
-          updatedAt: new Date(),
-        }).where(eq(builderMarketStats.id, stat.id))
-      );
+      updates.push({
+        id: stat.id,
+        totalScoutLocked: 0,
+        sharePrice: getScoreRatio(stat.normalizedScore),
+      });
       continue;
     }
     const builderPoolShare = totalCV > 0
       ? round4(stat.totalShares * getScoreRatio(stat.normalizedScore) / totalCV * globalPool)
       : 0;
     const newSharePrice = stat.totalShares > 0 ? round4(builderPoolShare / stat.totalShares) : getScoreRatio(stat.normalizedScore);
-    updates.push(
-      txDb.update(builderMarketStats).set({
-        totalScoutLocked: builderPoolShare,
-        sharePrice: newSharePrice,
-        updatedAt: new Date(),
-      }).where(eq(builderMarketStats.id, stat.id))
-    );
+    updates.push({ id: stat.id, totalScoutLocked: builderPoolShare, sharePrice: newSharePrice });
   }
-  return Promise.all(updates).then(() => {});
+
+  const batchSize = 500;
+  for (let offset = 0; offset < updates.length; offset += batchSize) {
+    const batch = updates.slice(offset, offset + batchSize);
+    const values = batch.map((row) =>
+      sql`(${row.id}::integer, ${row.totalScoutLocked}::real, ${row.sharePrice}::real)`
+    );
+    await txDb.execute(sql`
+      UPDATE ${builderMarketStats} AS stats
+      SET total_scout_locked = updates.total_scout_locked,
+          share_price = updates.share_price,
+          updated_at = ${updatedAt}
+      FROM (VALUES ${sql.join(values, sql`, `)}) AS updates(id, total_scout_locked, share_price)
+      WHERE stats.id = updates.id
+    `);
+  }
 }
 
 async function checkPoolInvariant(
@@ -93,10 +101,11 @@ async function checkPoolInvariant(
   const allStats = await txDb.select().from(builderMarketStats);
   const globalPool = allStats.reduce((s, stat) => s + stat.totalScoutLocked, 0);
   const allPositions = await txDb.select().from(marketPositions);
+  const statsByBuilder = new Map(allStats.map((stat) => [stat.builderId, stat]));
 
   let totalPositionValue = 0;
   for (const pos of allPositions) {
-    const stats = allStats.find(s => s.builderId === pos.builderId);
+    const stats = statsByBuilder.get(pos.builderId);
     if (!stats || stats.totalShares <= 0) continue;
     const posValue = pos.shares * stats.sharePrice;
     totalPositionValue += posValue;
@@ -247,8 +256,9 @@ async function computeBuilderIntelligenceScores(
   if (builderIds.length === 0) return bisMap;
 
   const allBuilderRows = await txDb.select().from(builders);
+  const builderIdSet = new Set(builderIds);
   const marketBuilderRows = allBuilderRows.filter(b =>
-    builderIds.includes(b.id)
+    builderIdSet.has(b.id)
   );
 
   if (marketBuilderRows.length === 0) return bisMap;
@@ -400,12 +410,24 @@ async function recalculateNormalizedScores(txDb: Parameters<Parameters<typeof db
   }
 
   const totalRaw = rawScores.reduce((s, r) => s + r.raw, 0);
-  for (const entry of rawScores) {
-    const normalized = totalRaw > 0 ? (entry.raw / totalRaw) * 100 : 0;
-    await txDb.update(builderMarketStats).set({
-      normalizedScore: round4(normalized),
-      updatedAt: new Date(),
-    }).where(eq(builderMarketStats.id, entry.id));
+  const updatedAt = new Date();
+  const normalizedUpdates = rawScores.map((entry) => ({
+    id: entry.id,
+    normalizedScore: round4(totalRaw > 0 ? (entry.raw / totalRaw) * 100 : 0),
+  }));
+  const batchSize = 500;
+  for (let offset = 0; offset < normalizedUpdates.length; offset += batchSize) {
+    const batch = normalizedUpdates.slice(offset, offset + batchSize);
+    const values = batch.map((row) =>
+      sql`(${row.id}::integer, ${row.normalizedScore}::real)`
+    );
+    await txDb.execute(sql`
+      UPDATE ${builderMarketStats} AS stats
+      SET normalized_score = updates.normalized_score,
+          updated_at = ${updatedAt}
+      FROM (VALUES ${sql.join(values, sql`, `)}) AS updates(id, normalized_score)
+      WHERE stats.id = updates.id
+    `);
   }
 
   const updatedStats = await txDb.select().from(builderMarketStats);
@@ -418,6 +440,7 @@ export async function lockScout(userId: string, builderId: number, amount: numbe
   stats: BuilderMarketStats;
   transaction: MarketTransaction;
   builderFee: number;
+  prevTotalScoutLocked: number;
 }> {
   if (amount <= 0) throw new Error("Amount must be positive");
   if (amount < 1) throw new Error("Minimum lock amount is 1 SCOUT");
@@ -459,6 +482,7 @@ export async function lockScout(userId: string, builderId: number, amount: numbe
       }
     }
 
+    const prevTotalScoutLocked = stats.totalScoutLocked;
     const globalPool = allStats.reduce((s, st) => s + st.totalScoutLocked, 0);
     const scoreRatio = getScoreRatio(stats.normalizedScore);
 
@@ -543,7 +567,7 @@ export async function lockScout(userId: string, builderId: number, amount: numbe
 
     const [updatedStats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId));
 
-    return { position, stats: updatedStats, transaction, builderFee };
+    return { position, stats: updatedStats, transaction, builderFee, prevTotalScoutLocked };
   });
 }
 
