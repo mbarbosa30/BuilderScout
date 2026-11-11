@@ -1,93 +1,0 @@
-Product Requirements Document (PRD) – Revised for Clarity ZenoScout – AI Token Scout & Growth Engine for Zeno Vision
-Version: 1.1 (Revised) Date: February 20, 2026 Product Owner: [Your Name / Zeno Vision] Audience: Replit Agent / Development Team
-1. Executive Summary
-ZenoScout is a helpful, autonomous AI agent that runs on its own verified X account (@ZenoScout or your chosen name).
-Every day it quietly scans your personal network, finds promising builder projects (AI apps, agents, tools), and launches a token for them using @bankrbot on Base.
-Public replies are always supportive and professional: a clean launch + a warm invitation to “chat and collaborate on reviewing fees allocation” in DMs only. No public talk about fees, splits, or money ever.
-A clean, simple web dashboard gives you full control: chat with the agent using natural language, see everything happening, mark winners, and instantly change how the agent works.
-The result: Zeno Vision becomes a self-funding studio that scales scouting, supports creators, and generates sustainable income — all while staying true to your collaborative style.
-2. Why This Product (Rationale)
-You already saw it work manually with SelfClaw.ai: one smart @bankrbot launch created real income and freed you to build full-time.
-Doing this by hand does not scale. You need the system to:
-	•	Automatically find the best projects in your network every day.
-	•	Launch tokens politely and consistently.
-	•	Learn from what works (and what doesn’t).
-	•	Let you guide it with simple instructions at any time.
-ZenoScout turns your proven manual process into an always-on, adaptive engine that feels like a trusted teammate.
-3. Product Vision
-A friendly AI scout that knows your taste, works 24/7, and is easy to steer. The dashboard is your calm command center — visual, chat-first, and instantly responsive. Everything stays classy in public and helpful in private.
-4. Core Features & Behaviour
-4.1 Autonomous Scouting
-	•	Runs automatically every 6–12 hours (you set the frequency).
-	•	Looks at your follows, mentions, and simple keywords (agent, builder, AI, zeno, selfclaw, etc.).
-	•	Scores each post internally for potential.
-4.2 Launch Behaviour (Public – Always the Same)
-	1	Direct reply to the original creator’s post: @bankrbot launch token $TICKER name "Project Name by @creatorhandle"
-	◦	short positive note: “This is pure agent-economy fire 🔥 Zeno Vision approved”
-	2	5–30 minutes later, a second public reply tagging the creator: “@creatorhandle $TICKER is live and trading! Super excited. Would be great to have a quick chat and collaborate on reviewing fees allocation — DM me whenever you’re free? Let’s make this a win together 🚀”
-→ Zero mention of fees, splits, percentages, or technical details in any public post. Ever.
-4.3 Private DM Help
-	•	In DMs only, the agent (or you) helps the creator connect to Bankr and review allocation.
-	•	Tone: warm, generous, supportive.
-4.4 Manual Triggers
-	•	Dashboard button: “Scout this post now” (paste any tweet URL).
-	•	Or simply reply to @ZenoScout on X saying “scout this”.
-4.5 The Dashboard (Main User Interface)
-Clean, modern, single-page web app. Mobile-friendly.
-Main Sections:
-	•	Live Feed – Real-time list of every scout decision, launch, X reply, and basic token performance (views, volume, link).
-	•	Chat with ZenoScout – Natural language chat (powered by xAI Grok API). You type plain English instructions.
-	•	Winners Gallery – Visual cards of past launches. You can add or mark winners here.
-	•	Quick Settings – Simple controls (sliders, text boxes, toggles).
-	•	History Log – Searchable table with the agent’s own explanation for every decision.
-	•	Analytics – Basic charts showing activity over time.
-4.6 Learning & Adaptation
-	•	The agent starts smart using your past winners (e.g., SelfClaw).
-	•	Every launch is automatically saved with outcome data.
-	•	You give feedback in two easy ways:
-	1	Mark cards in Winners Gallery as “great example”.
-	2	Type in the chat: “From now on, focus on projects like SelfClaw” or “Avoid low-engagement posts”.
-	•	The agent immediately updates its internal understanding and shows you a short confirmation.
-	•	Over time it naturally improves at spotting what you like.
-4.7 Quick Reconfigurations (Key Strength)
-You can change anything in under 30 seconds:
-	•	Type in chat or adjust settings:
-	◦	“Only scout Base AI agents with >400 likes”
-	◦	“Raise quality bar for next 48 hours”
-	◦	“Add open-source tools to my favorites”
-	◦	“Pause scouting” / “Run full scout now”
-	•	Changes take effect on the very next cycle (or instantly if you click “Run now”).
-	•	One-click export/import of entire configuration.
-5. Simple User Flows
-	1	Log in → type in chat: “Focus only on verified creators building AI agents”. Agent confirms and applies it.
-	2	Daily auto-scouting happens in background.
-	3	You open dashboard → see new launches, mark one as winner → agent learns.
-	4	Creator DMs you → you or agent helps privately.
-	5	You want to test something → paste a tweet URL and click “Scout now”.
-6. Data & Privacy
-	•	Only public X information + your private feedback is stored.
-	•	X API keys and Grok API key stay secure in Replit secrets.
-	•	All data visible only to you.
-	•	No sharing with anyone.
-7. Success Metrics (Simple)
-	•	8–15 quality launches per week from your network.
-	•	Creators feel supported (positive DM replies).
-	•	You spend less than 30 minutes per day managing it.
-	•	Growing fee income funds the studio.
-8. MVP Scope (What to Build First)
-Deliver a complete, working app that includes:
-	•	X integration (scan + post replies)
-	•	Grok API for all intelligence and chat
-	•	Full dashboard with all sections above
-	•	Automatic + manual scouting
-	•	Exact public behaviour specified
-	•	Basic learning via gallery + chat
-	•	Quick settings and reconfigurations
-9. Assumptions
-	•	You will provide: X API keys for the @ZenoScout account + your xAI Grok API key.
-	•	Replit will host the app with always-on scheduling.
-	•	Current @bankrbot behaviour (Feb 2026) is used for launches.
-
-How to use this PRD with Replit Copy the entire document and paste it into Replit with this prompt: “Build the complete ZenoScout web app exactly as described in this PRD. Use Python/FastAPI for backend, modern React for frontend. Make the dashboard clean and beautiful. Use xAI Grok API for the chat and agent brain. Prioritise simple, clear user experience and instant reconfigurations.”
-This revised version is shorter, uses simpler language, removes repetition, and makes every part crystal-clear while keeping all the important concepts, behaviour rules, learning system, and quick-reconfiguration power.
-Let me know if you want any section made even shorter or more detailed before sending to Replit. Ready to ship! 🚀
