@@ -88,7 +88,8 @@ function validateBuilderJsonb<T extends Partial<InsertBuilder>>(data: T): T {
 
 export { parseTractionSafe, parseCredentialsSafe, parseSettingsSafe, parseSelfclawAgentsSafe };
 
-export async function mirrorBuilderSnapshotToCorpus(tx: any, snapshotId: number): Promise<void> {
+export async function mirrorBuilderSnapshotsToCorpus(tx: any, snapshotIds: number[]): Promise<void> {
+  if (snapshotIds.length === 0) return;
   await tx.execute(sql`
     INSERT INTO ${corpusBuilderObservations} (
       builder_id,
@@ -122,9 +123,13 @@ export async function mirrorBuilderSnapshotToCorpus(tx: any, snapshotId: number)
       source.model_version,
       source.calibration_run_id
     FROM ${builderSnapshots} source
-    WHERE source.id = ${snapshotId}
+    WHERE source.id IN (${sql.join(snapshotIds.map(id => sql`${id}`), sql`, `)})
     ON CONFLICT (source_snapshot_id) DO NOTHING
   `);
+}
+
+export async function mirrorBuilderSnapshotToCorpus(tx: any, snapshotId: number): Promise<void> {
+  await mirrorBuilderSnapshotsToCorpus(tx, [snapshotId]);
 }
 
 export interface IStorage {

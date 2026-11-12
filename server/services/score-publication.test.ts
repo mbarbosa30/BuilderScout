@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { readFile } from "node:fs/promises";
 import { eq, sql } from "drizzle-orm";
 import { builders, builderSnapshots, corpusBuilderObservations, modelCalibration, scorePublicationRuns, scorePublicationEntries } from "@shared/schema";
+import { CURRENT_BQI_MODEL_VERSION } from "@shared/model-version";
 
 const fixture = vi.hoisted(() => ({
   schema: `publication_test_${process.pid}`, computeCount: 0, radarWeights: [] as unknown[],
@@ -83,7 +84,7 @@ describe("durable score publication (isolated PostgreSQL schema)", () => {
     const ledger = await db.select().from(corpusBuilderObservations);
     expect(snapshots).toHaveLength(2);
     expect(ledger).toHaveLength(2);
-    expect(snapshots.every(row => row.calibrationRunId === cal.id && row.modelVersion === "builderscout-bqi-v1" && row.bqiScore === 23)).toBe(true);
+    expect(snapshots.every(row => row.calibrationRunId === cal.id && row.modelVersion === CURRENT_BQI_MODEL_VERSION && row.bqiScore === 23)).toBe(true);
     expect(ledger.every(row => row.calibrationRunId === cal.id)).toBe(true);
     expect(fixture.radarWeights[0]).toEqual(cal.radarWeights);
     await resumeScorePublication();
@@ -92,6 +93,30 @@ describe("durable score publication (isolated PostgreSQL schema)", () => {
     await resumeScorePublication(cal.id, true); // daily refresh, same exact weights
     expect(await db.select().from(builderSnapshots)).toHaveLength(4);
     expect(fixture.computeCount).toBe(2);
+  });
+
+  it("recomputes a completed roster when its BQI model version is outdated", async () => {
+    const cal = await calibration();
+    await resumeScorePublication();
+    expect(fixture.computeCount).toBe(1);
+
+    const entries = await db.select().from(scorePublicationEntries);
+    for (const entry of entries) {
+      await db.update(scorePublicationEntries).set({
+        snapshot: { ...entry.snapshot, modelVersion: "builderscout-bqi-v1" },
+        completedAt: null,
+      }).where(eq(scorePublicationEntries.builderId, entry.builderId));
+    }
+    expect(await getScorePublicationStatus()).toMatchObject({ status: "pending_or_partial", covered: 0 });
+
+    const result = await resumeScorePublication();
+    const updatedEntries = await db.select().from(scorePublicationEntries);
+    const snapshots = await db.select().from(builderSnapshots);
+    expect(result.updated).toBe(2);
+    expect(fixture.computeCount).toBe(2);
+    expect(updatedEntries.every(entry => entry.snapshot.modelVersion === CURRENT_BQI_MODEL_VERSION)).toBe(true);
+    expect(snapshots.filter(snapshot => snapshot.calibrationRunId === cal.id)).toHaveLength(4);
+    expect(await getScorePublicationStatus()).toMatchObject({ status: "published", covered: 2 });
   });
 
   it("keeps partial failures visible, retries frozen outputs, and commits score + snapshot + ledger together", async () => {

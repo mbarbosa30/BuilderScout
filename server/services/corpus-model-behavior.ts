@@ -13,10 +13,11 @@ import {
 } from "./corpus-api";
 import { evaluateTemporalCandidates, type EvaluationSample } from "./corpus-model-evaluation";
 import { getScorePublicationStatus } from "./score-publication";
+import { CURRENT_BQI_MODEL_VERSION } from "@shared/model-version";
 
 const FORECAST_MODEL_ID = "builderscout.bqi";
 const RADAR_MODEL_ID = "builderscout.talent_radar";
-const MODEL_LINEAGE_VERSION = "builderscout-bqi-v1";
+const MODEL_LINEAGE_VERSION = CURRENT_BQI_MODEL_VERSION;
 const DEFAULT_SINCE = "1970-01-01T00:00:00.000Z";
 const MAX_CURSOR_LENGTH = 512;
 

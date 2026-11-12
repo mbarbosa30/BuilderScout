@@ -12,6 +12,7 @@ import { getUserWithEngagement } from "./twitter";
 import { scheduleDriver, runWithTracking, markDisabled } from "./system-health";
 import { analyzeBuilderTraction } from "./traction";
 import { getBuilderCredentials, isConfigured as isTalentConfigured } from "./talent";
+import { CURRENT_BQI_MODEL_VERSION } from "@shared/model-version";
 import { runModelCalibration, invalidateCalibrationCache, getCalibration } from "./model-calibration";
 import { computeBqiCalibrated, computeBqiBatch, computeRadarBatchCalibrated } from "./calibrated-scoring";
 
@@ -150,7 +151,7 @@ export async function captureBuilderSnapshot(
     farcasterCasts: getCredNum(builder, "farcasterCasts"),
     twitterFollowers: getCredNum(builder, "twitterFollowers"),
     bqiScore: bqiData.bqi,
-    modelVersion: hasComputedBqi ? "builderscout-bqi-v1" : null,
+    modelVersion: hasComputedBqi ? CURRENT_BQI_MODEL_VERSION : null,
     calibrationRunId: hasComputedBqi ? calibrationRunId : null,
     archetype: bqiData.archetype,
     tractionLevel: getTractionLevel(builder),

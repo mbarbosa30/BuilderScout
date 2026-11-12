@@ -293,6 +293,7 @@ describe("computeBqi", () => {
     const low = makeBuilder({ id: 2, credentials: { farcasterFollowers: 1 } });
     const pop = buildPopulationArrays([builder, low]);
     const result = computeBqi(builder, pop);
+    expect(result.bqi).toBeGreaterThan(0);
     expect(result.archetype).toBe("Social Builder");
   });
 
