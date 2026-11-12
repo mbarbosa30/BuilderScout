@@ -833,6 +833,7 @@ function EmailVerificationSection({
         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1">
           <Mail className="h-3 w-3" /> Email
         </p>
+        <p className="text-[10px] text-muted-foreground mb-2">Private account contact; never shown on your public builder profile.</p>
         <div className="border border-foreground/5 p-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Check className="h-3.5 w-3.5 text-emerald-500" />
@@ -862,6 +863,7 @@ function EmailVerificationSection({
       <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1">
           <Mail className="h-3 w-3" /> Email {!verified && <span className="text-amber-500">(optional)</span>}
       </p>
+      <p className="text-[10px] text-muted-foreground mb-2">Private account contact; never shown on your public builder profile. Verification can support backup login and campaign checks.</p>
       {forceVerify && verified && (
         <p className="text-xs text-muted-foreground mb-2">Send a fresh code to this same email and verify it. The code must be used within 10 minutes before setting your first email password.</p>
       )}
@@ -2714,6 +2716,7 @@ export default function BuilderPortal() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div data-testid="field-twitter">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1"><Twitter className="h-3 w-3" /> X / Twitter</p>
+                          <p className="text-[10px] text-muted-foreground mb-2">Public handle; adding it does not verify ownership.</p>
                           {profileEditing ? (
                             <div className="flex items-center border border-foreground/5 focus-within:ring-1 focus-within:ring-green-500/50 focus-within:border-green-500/50">
                               <span className="pl-3 text-sm text-muted-foreground font-mono">@</span>
@@ -2738,6 +2741,7 @@ export default function BuilderPortal() {
                         </div>
                         <div data-testid="field-github">
                           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1.5 flex items-center gap-1"><Github className="h-3 w-3" /> GitHub</p>
+                          <p className="text-[10px] text-muted-foreground mb-2">Public handle; verify ownership from Connected accounts.</p>
                           {profileEditing ? (
                             <div className="flex items-center border border-foreground/5 focus-within:ring-1 focus-within:ring-green-500/50 focus-within:border-green-500/50">
                               <span className="pl-3 text-sm text-muted-foreground font-mono">@</span>

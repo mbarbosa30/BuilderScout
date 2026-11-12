@@ -82,7 +82,14 @@ function safeUser(user: User) {
   return safe;
 }
 
-function builderNeedsOnboarding(builder: { displayName: string; mainWallet?: string | null; twitterHandle?: string | null; githubHandle?: string | null }): boolean {
+function builderNeedsOnboarding(builder: {
+  displayName: string;
+  mainWallet?: string | null;
+  settings?: Record<string, unknown> | null;
+  twitterHandle?: string | null;
+  githubHandle?: string | null;
+}): boolean {
+  if (builder.settings?.profileSetupDismissedAt) return false;
   const wallet = builder.mainWallet || "";
   const truncatedPattern = /^0x[a-f0-9]{4}\.\.\.[a-f0-9]{4}$/i;
   const shortHexPattern = /^0x[a-f0-9]{6,10}$/i;
@@ -1232,6 +1239,31 @@ function registerBuilderRoutes(app: Express) {
     } catch (err: unknown) {
       console.error("Profile update error:", err);
       res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to update profile") });
+    }
+  });
+
+  app.post("/api/builder/onboarding/dismiss", isAuthenticated, isBuilder, async (req, res) => {
+    try {
+      const [user] = await db.select({ builderId: users.builderId })
+        .from(users)
+        .where(eq(users.id, req.session.userId!));
+      if (!user?.builderId) return res.status(404).json({ message: "Builder profile not found" });
+
+      const dismissedAt = new Date().toISOString();
+      const [updated] = await db.update(builders).set({
+        settings: sql`jsonb_set(
+          COALESCE(${builders.settings}, '{}'::jsonb),
+          '{profileSetupDismissedAt}',
+          to_jsonb(${dismissedAt}::text),
+          true
+        )`,
+        updatedAt: new Date(),
+      }).where(eq(builders.id, user.builderId)).returning({ id: builders.id });
+      if (!updated) return res.status(404).json({ message: "Builder profile not found" });
+      res.json({ dismissed: true });
+    } catch (error) {
+      console.error("Profile setup dismissal error:", error);
+      res.status(500).json({ message: "Could not save this choice" });
     }
   });
 

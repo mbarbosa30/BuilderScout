@@ -4206,6 +4206,12 @@ export async function registerRoutes(
       }
 
       const storedAgents = builder.selfclawAgents as { agentCount: number; agents: Array<{ agentName: string; verified: boolean; poc: { totalScore: number; grade: string } | null }> } | null;
+      const profileConnections = (
+        (builder.settings as Record<string, unknown> | null)?.connections ?? {}
+      ) as Record<string, { status?: string; identity?: string | null }>;
+      const githubHandleVerified = !!builder.githubHandle &&
+        profileConnections.github?.status === "connected" &&
+        profileConnections.github.identity?.toLowerCase() === builder.githubHandle.toLowerCase();
 
       res.json({
         builder: {
@@ -4223,6 +4229,7 @@ export async function registerRoutes(
           score: builder.score,
           twitterHandle: builder.twitterHandle,
           githubHandle: builder.githubHandle,
+          githubHandleVerified,
           traction: isRequestAdmin ? builder.traction : null,
           credentials: isRequestAdmin ? builder.credentials : null,
           discoveredAt: builder.discoveredAt,

@@ -119,13 +119,17 @@ describe("optional-platform membership", () => {
     expect(response.status).toBe(201);
     createdUsers.push(response.data.id); createdBuilders.push(response.data.builderId);
     expect(response.data.isAdmin).toBe(false);
+    expect(response.data.needsOnboarding).toBe(true);
     expect(talentLookup).not.toHaveBeenCalled();
+    expect((await api("/api/builder/onboarding/dismiss", {})).status).toBe(200);
+    expect((await api("/api/auth/user")).data.needsOnboarding).toBe(false);
     expect((await api("/api/auth/wallet", body)).status).toBe(400);
     expect((await api("/api/builder/connections/wallet/disconnect", {})).status).toBe(409);
     const returning = client(), signed = await signWallet(returning, account);
     const login = await returning("/api/auth/wallet", signed.body);
     expect(login.status).toBe(200);
     expect(login.data.id).toBe(response.data.id);
+    expect(login.data.needsOnboarding).toBe(false);
   });
   it("explicitly links a wallet without switching app accounts and prevents conflicts", async () => {
     const api = client(), user = await member(api, "link");

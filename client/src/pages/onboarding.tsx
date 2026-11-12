@@ -25,20 +25,12 @@ export default function OnboardingPage() {
   const [email, setEmail] = useState(user?.email || "");
   const [verificationCode, setVerificationCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSkipping, setIsSkipping] = useState(false);
   const [isSendingCode, setIsSendingCode] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
   const [emailVerified, setEmailVerified] = useState(user?.emailVerified || false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-
-  function validate(): boolean {
-    const newErrors: Record<string, string> = {};
-    if (!displayName.trim()) {
-      newErrors.displayName = "Display name is required";
-    }
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  }
 
   async function handleSendCode() {
     if (!email.trim()) {
@@ -99,28 +91,35 @@ export default function OnboardingPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!validate()) return;
-
     setIsSubmitting(true);
     try {
-      const body: Record<string, string> = { displayName: displayName.trim() };
+      const body: Record<string, string> = {};
+      if (displayName.trim()) body.displayName = displayName.trim();
       if (twitterHandle.trim()) body.twitterHandle = twitterHandle.trim().replace(/^@/, "");
       if (githubHandle.trim()) body.githubHandle = githubHandle.trim().replace(/^@/, "");
 
-      const res = await fetch("/api/builder/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(body),
-      });
+      if (Object.keys(body).length > 0) {
+        const res = await fetch("/api/builder/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(body),
+        });
 
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Failed to update profile");
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.error || "Failed to update profile");
+        }
       }
 
-      await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
-      toast({ title: "Profile updated", description: "Welcome to BuilderScout!" });
+      const dismissalSaved = await saveDismissal();
+      await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] }).catch(() => {});
+      toast({
+        title: Object.keys(body).length ? "Profile details saved" : "Setup skipped",
+        description: dismissalSaved
+          ? "You can update your details later from your profile."
+          : "Your account is ready. Setup may appear again next time; you can finish it from your profile.",
+      });
       setLocation("/portal");
     } catch (err) {
       toast({
@@ -133,15 +132,52 @@ export default function OnboardingPage() {
     }
   }
 
+  async function saveDismissal(): Promise<boolean> {
+    try {
+      const response = await fetch("/api/builder/onboarding/dismiss", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: "{}",
+      });
+      if (!response.ok) return false;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function handleSkip() {
+    setIsSkipping(true);
+    try {
+      const saved = await saveDismissal();
+      await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] }).catch(() => {});
+      if (!saved) {
+        toast({
+          title: "Setup skipped",
+          description: "Your account is ready. You can edit your profile later; this invitation may appear again.",
+        });
+      }
+    } catch {
+      toast({
+        title: "Setup skipped",
+        description: "Your account is ready. You can edit your profile later; this invitation may appear again.",
+      });
+    } finally {
+      setLocation("/portal");
+      setIsSkipping(false);
+    }
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md bg-transparent border-foreground/5" data-testid="card-onboarding">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl font-bold" data-testid="text-onboarding-title">
-            Complete Your Profile
+            Add optional profile details
           </CardTitle>
           <CardDescription data-testid="text-onboarding-description">
-            Add a display name to save your profile. Social handles and email verification are optional; you can also skip this for now.
+            Add a private contact email, an X username, or a GitHub username if you want. Nothing here is required to use BuilderScout, and you can skip now and finish later from your profile.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -149,7 +185,7 @@ export default function OnboardingPage() {
             <div className="space-y-2">
               <Label htmlFor="displayName" className="flex items-center gap-2">
                 <User className="h-4 w-4" />
-                Display Name <span className="text-destructive">*</span>
+                Display Name <span className="text-xs text-muted-foreground font-normal">(optional)</span>
               </Label>
               <Input
                 id="displayName"
@@ -162,18 +198,19 @@ export default function OnboardingPage() {
                 }}
                 maxLength={100}
               />
-              {errors.displayName && (
-                <p className="text-sm text-destructive" data-testid="text-error-display-name">
-                  {errors.displayName}
-                </p>
-              )}
+              <p className="text-xs text-muted-foreground">
+                This is the public name on your builder profile. Leave it blank to keep your current name.
+              </p>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="email" className="flex items-center gap-2">
                 <Mail className="h-4 w-4" />
-                Email <span className="text-xs text-muted-foreground font-normal">(optional)</span>
+                Contact email <span className="text-xs text-muted-foreground font-normal">(optional and private)</span>
               </Label>
+              <p className="text-xs text-muted-foreground">
+                Never shown on your public profile. Verify it to use as a backup login or for campaign checks.
+              </p>
               {emailVerified ? (
                 <div className="flex items-center gap-2 px-3 py-2 bg-emerald-500/10 border border-emerald-500/20 rounded text-sm" data-testid="text-email-verified">
                   <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
@@ -254,14 +291,14 @@ export default function OnboardingPage() {
               <div>
                 <p className="text-sm font-medium mb-1">Social Handles</p>
                 <p className="text-xs text-muted-foreground">
-                    Optional self-declared handles. They are not verified by entering them here; you can verify GitHub later in Connected accounts.
+                    These usernames are public. X is self-declared; adding a GitHub username does not verify ownership. You can prove GitHub ownership later in Connected accounts.
                 </p>
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="twitterHandle" className="flex items-center gap-2">
                   <Twitter className="h-4 w-4" />
-                  X / Twitter
+                  X username <span className="text-xs text-muted-foreground font-normal">(self-declared)</span>
                 </Label>
                 <Input
                   id="twitterHandle"
@@ -279,7 +316,7 @@ export default function OnboardingPage() {
               <div className="space-y-2">
                 <Label htmlFor="githubHandle" className="flex items-center gap-2">
                   <Github className="h-4 w-4" />
-                  GitHub
+                  GitHub username <span className="text-xs text-muted-foreground font-normal">(verification available)</span>
                 </Label>
                 <Input
                   id="githubHandle"
@@ -299,7 +336,7 @@ export default function OnboardingPage() {
             <Button
               type="submit"
               className="w-full"
-              disabled={isSubmitting}
+                disabled={isSubmitting || isSkipping}
               data-testid="button-submit-onboarding"
             >
               {isSubmitting ? (
@@ -308,17 +345,18 @@ export default function OnboardingPage() {
                   Saving...
                 </>
               ) : (
-                "Continue to BuilderScout"
+                "Save details & continue"
               )}
             </Button>
             <Button
               type="button"
               variant="ghost"
               className="w-full text-muted-foreground"
-              onClick={() => setLocation("/portal")}
+              onClick={() => void handleSkip()}
+              disabled={isSubmitting || isSkipping}
               data-testid="button-skip-onboarding"
             >
-              Skip for now
+              {isSkipping ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Skipping...</> : "Skip — I’ll do this later"}
             </Button>
           </form>
         </CardContent>

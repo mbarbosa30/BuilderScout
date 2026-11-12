@@ -33,6 +33,7 @@ interface BuilderProfileData {
     score: number | null;
     twitterHandle: string | null;
     githubHandle: string | null;
+    githubHandleVerified: boolean;
     traction: Record<string, unknown> | null;
     credentials: Record<string, unknown> | null;
     discoveredAt: string;
@@ -577,6 +578,7 @@ export default function BuilderProfilePage() {
                     data-testid="link-twitter"
                   >
                     <ExternalLink className="h-3 w-3" /> @{builder.twitterHandle}
+                    <span className="text-[9px] text-muted-foreground/60 uppercase tracking-wide">Self-declared</span>
                   </a>
                 )}
                 {builder.githubHandle && (
@@ -588,6 +590,9 @@ export default function BuilderProfilePage() {
                     data-testid="link-github"
                   >
                     <Github className="h-3 w-3" /> {builder.githubHandle}
+                    <span className={`text-[9px] uppercase tracking-wide ${builder.githubHandleVerified ? "text-emerald-500" : "text-muted-foreground/60"}`}>
+                      {builder.githubHandleVerified ? "Verified" : "Unverified"}
+                    </span>
                   </a>
                 )}
                 {builder.builderCode && (

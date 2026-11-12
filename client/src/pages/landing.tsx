@@ -1039,7 +1039,7 @@ export default function Landing() {
                   Join as a Builder
                 </h2>
                 <p className="text-sm text-muted-foreground" data-testid="text-auth-subtitle">
-                  Create an account with email or connect a wallet. Talent Protocol is optional.
+                  Create an account with email or connect a wallet. Talent Protocol is optional; after signup, you can add private contact email and optional X or GitHub handles.
                 </p>
               </div>
 
@@ -1075,23 +1075,23 @@ export default function Landing() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div className="space-y-1.5">
                             <Label htmlFor="firstName" className="font-mono text-[10px] uppercase tracking-[0.1em]">First name</Label>
-                            <Input id="firstName" type="text" placeholder="John" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-first-name" />
+                            <Input id="firstName" type="text" autoComplete="given-name" placeholder="John" value={firstName} onChange={(e) => setFirstName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-first-name" />
                           </div>
                           <div className="space-y-1.5">
                             <Label htmlFor="lastName" className="font-mono text-[10px] uppercase tracking-[0.1em]">Last name</Label>
-                            <Input id="lastName" type="text" placeholder="Doe" value={lastName} onChange={(e) => setLastName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-last-name" />
+                            <Input id="lastName" type="text" autoComplete="family-name" placeholder="Doe" value={lastName} onChange={(e) => setLastName(e.target.value)} className="h-9 font-mono text-sm" data-testid="input-last-name" />
                           </div>
                         </div>
                       )}
 
                       <div className="space-y-1.5">
                         <Label htmlFor="email" className="font-mono text-[10px] uppercase tracking-[0.1em]">Email</Label>
-                        <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-9 font-mono text-sm" data-testid="input-email" />
+                        <Input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-9 font-mono text-sm" data-testid="input-email" />
                       </div>
 
                       <div className="space-y-1.5">
                         <Label htmlFor="password" className="font-mono text-[10px] uppercase tracking-[0.1em]">Password</Label>
-                        <Input id="password" type="password" placeholder={mode === "register" ? "12–72 characters; max 72 UTF-8 bytes" : "Enter your password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 12 : undefined} maxLength={72} className="h-9" data-testid="input-password" />
+                        <Input id="password" type="password" autoComplete={mode === "register" ? "new-password" : "current-password"} placeholder={mode === "register" ? "12–72 characters; max 72 UTF-8 bytes" : "Enter your password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 12 : undefined} maxLength={72} className="h-9" data-testid="input-password" />
                       </div>
 
                       <Button type="submit" disabled={isSubmitting} className="w-full h-10 font-mono text-xs uppercase tracking-[0.1em]" data-testid="button-submit-auth">
