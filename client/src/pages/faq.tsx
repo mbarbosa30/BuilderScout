@@ -6,7 +6,7 @@ import { PublicNav, PublicFooter } from "@/components/public-nav";
 const FAQ_ITEMS = [
   {
     q: "What is BuilderScout?",
-    a: "BuilderScout is a chain-agnostic builder intelligence product that helps communities discover emerging builders by examining public work, progress, and available signals. BQI and Talent Radar support research; neither predicts success. Its active SCOUT conviction market is a separate Base-specific feature.",
+    a: "BuilderScout is a chain-agnostic builder intelligence product that helps communities discover emerging builders by examining public work, progress, and available signals. BQI and Talent Radar support research; neither predicts success. Its optional SCOUT market is a separate feature.",
   },
   {
     q: "What is $SCOUT?",
@@ -14,7 +14,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "How does the conviction market work?",
-    a: "In BuilderScout's current Base market, locked SCOUT backs positions in a shared pool. When you lock on a builder, you receive conviction units priced using that builder's market score ratio. As market scores and pool shares change, the value of a position can rise or fall. This is not a guaranteed return.",
+    a: "In BuilderScout's current market, locked SCOUT backs positions in a shared pool. When you lock on a builder, you receive conviction units priced using that builder's market score ratio. As market scores and pool shares change, the value of a position can rise or fall. This is not a guaranteed return.",
   },
   {
     q: "What are conviction units?",
@@ -30,31 +30,31 @@ const FAQ_ITEMS = [
   },
   {
     q: "What happens when a builder's score changes?",
-    a: "When the Base market score changes, pool shares and conviction-unit prices can change. Your unit count stays the same, but its market value may rise or fall. This market activity is distinct from current BQI and Talent Radar assessments.",
+    a: "When the market score changes, pool shares and conviction-unit prices can change. Your unit count stays the same, but its market value may rise or fall. This market activity is distinct from current BQI and Talent Radar assessments.",
   },
   {
     q: "What is the score ratio?",
-    a: "BuilderScout's Base market uses a builder's normalized market score divided by 100, with a minimum of 0.01, to price conviction units. For example, a normalized market score of 80 gives a score ratio of 0.80. This is a market-pricing input, not a success probability.",
+    a: "BuilderScout's market uses a builder's normalized market score divided by 100, with a minimum of 0.01, to price conviction units. For example, a normalized market score of 80 gives a score ratio of 0.80. This is a market-pricing input, not a success probability.",
   },
   {
     q: "What are the fees?",
-    a: "In the existing Base market, a 1% fee on each lock goes to the builder and 1% of returned SCOUT is burned on each unlock. Market price changes also affect your outcome, so fees do not imply a fixed break-even threshold.",
+    a: "In the current market, a 1% fee on each lock goes to the builder and 1% of returned SCOUT is burned on each unlock. Market price changes also affect your outcome, so fees do not imply a fixed break-even threshold.",
   },
   {
     q: "Is this a zero-sum game?",
-    a: "The Base market redistributes pool share as market scores change, less fees and burns. A builder position can gain or lose value; past score movement does not guarantee future results.",
+    a: "The market redistributes pool share as market scores change, less fees and burns. A builder position can gain or lose value; past score movement does not guarantee future results.",
   },
   {
     q: "What is the burn and why does it matter?",
-    a: "BuilderScout's current Base market burns 1% of returned SCOUT on unlock. This describes that Base market contract only; it does not establish the supply, distribution, or behavior of the Solana or Celo deployments.",
+    a: "BuilderScout's current market burns 1% of returned SCOUT on unlock. This describes that market contract only; it does not establish the supply, distribution, or behavior of other token deployments.",
   },
   {
     q: "How is a builder's score calculated?",
-    a: "BQI is a weighted score and Talent Radar is a relative trajectory ranking. The Base market also has its own normalized score and conviction data for pricing positions. These are distinct measures; current builder assessments are not calibrated probabilities of success.",
+    a: "BQI is a weighted score and Talent Radar is a relative trajectory ranking. The market also has its own normalized score and conviction data for pricing positions. These are distinct measures; current builder assessments are not calibrated probabilities of success.",
   },
   {
     q: "How often do scores update?",
-    a: "Builder assessments update as source data and scheduled scoring runs change. Base market prices update through their own scoring and market activity. Snapshot history can show recorded changes over time.",
+    a: "Builder assessments update as source data and scheduled scoring runs change. Market prices update through their own scoring and activity. Snapshot history can show recorded changes over time.",
   },
   {
     q: "What is graduation?",
@@ -74,7 +74,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "How do builders earn income?",
-    a: "In BuilderScout's current Base market, the builder receives a 1% fee from each lock on them. Any additional revenue from future token launches or DEX fees depends on separate launches and is not guaranteed.",
+    a: "In BuilderScout's current market, the builder receives a 1% fee from each lock on them. Any additional revenue from future token launches or DEX fees depends on separate launches and is not guaranteed.",
   },
   {
     q: "What is the Talent Radar?",
@@ -82,7 +82,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Do I need Talent Protocol to sign up or log in?",
-    a: "No. Talent Protocol is optional. Public pages and account access do not require a Talent Protocol account; a wallet is needed only for features that explicitly require one, such as existing Base market transactions.",
+    a: "No. Talent Protocol is optional. Public pages and account access do not require a Talent Protocol account; a wallet is needed only for features that explicitly require one, such as market transactions.",
   },
   {
     q: "Where can developers inspect the data and models?",
@@ -90,11 +90,11 @@ const FAQ_ITEMS = [
   },
   {
     q: "Does locking activity affect a builder's score?",
-    a: "Locking affects Base market positions and conviction data. It does not directly change current BQI or Talent Radar scores; market popularity should not be read as builder quality.",
+    a: "Locking affects market positions and conviction data. It does not directly change current BQI or Talent Radar scores; market popularity should not be read as builder quality.",
   },
   {
     q: "Does holding $SCOUT help a builder's score?",
-    a: "No. Holding SCOUT on any listed chain does not directly change current BQI or Talent Radar. Base market balances and current builder assessments are separate.",
+    a: "No. Holding SCOUT on any listed chain does not directly change current BQI or Talent Radar. Market balances and current builder assessments are separate.",
   },
   {
     q: "Was $SCOUT a fair launch?",
@@ -102,7 +102,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "How do I get started?",
-    a: "Public pages do not require a wallet. To use BuilderScout's current market features, connect a wallet on Base and review the market terms. Any market position can lose value.",
+    a: "Public pages do not require a wallet. To use BuilderScout's current market features, connect a wallet on the supported network and review the market terms. Any market position can lose value.",
   },
   {
     q: "What wallet do I need?",
@@ -149,9 +149,9 @@ export default function FaqPage() {
 
   usePageMeta({
     title: "FAQ — BuilderScout Intelligence and SCOUT",
-    description: "Answers about BuilderScout's chain-agnostic builder intelligence, evidence and model limitations, optional data sources, and its separate Base market.",
+    description: "Answers about BuilderScout's chain-agnostic builder intelligence, evidence and model limitations, optional data sources, and separate market feature.",
     ogTitle: "FAQ — BuilderScout Intelligence and SCOUT",
-    ogDescription: "Builder discovery, model limits, optional sources, and the separate Base market.",
+    ogDescription: "Builder discovery, model limits, optional sources, and the separate market feature.",
   });
 
   return (
@@ -172,7 +172,7 @@ export default function FaqPage() {
               <span className="text-muted-foreground">intelligence and SCOUT</span>
             </h1>
             <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-faq-subtitle">
-              How public evidence, BQI, and Talent Radar work—and how the separate Base market differs from builder intelligence.
+              How public evidence, BQI, and Talent Radar work—and how the separate market differs from builder intelligence.
             </p>
           </div>
 

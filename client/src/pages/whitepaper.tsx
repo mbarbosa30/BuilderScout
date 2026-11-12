@@ -11,9 +11,9 @@ const SECTIONS = [
   { id: "problem", label: "The Problem" },
   { id: "discovery", label: "Builder Intelligence" },
   { id: "analytics", label: "Data, Models & Evaluation" },
-  { id: "mechanism", label: "Base Market Mechanics" },
+  { id: "mechanism", label: "Market Mechanics" },
   { id: "score-boosts", label: "Market Score Inputs" },
-  { id: "tokenomics", label: "Base Market Fees" },
+  { id: "tokenomics", label: "Market Fees" },
   { id: "flywheel", label: "Market Risks" },
   { id: "builder-alignment", label: "Builder & Backer Roles" },
   { id: "index", label: "SCOUT Networks" },
@@ -69,9 +69,9 @@ function SectionAnchor({ id, icon, title, children }: { id: string; icon: React.
 export default function WhitepaperPage() {
   usePageMeta({
     title: "BuilderScout Whitepaper — Builder Intelligence and SCOUT",
-      description: "BuilderScout discovers and measures builder progress using evidence from multiple public sources. Its SCOUT deployments span Solana, Base, and Celo; the current market is a separate Base feature.",
+      description: "BuilderScout discovers and measures builder progress using evidence from multiple public sources. SCOUT token deployments and the optional market are separate from the intelligence product.",
     ogTitle: "BuilderScout Whitepaper — Builder Intelligence and SCOUT",
-      ogDescription: "Builder discovery and progress intelligence across public data sources, with SCOUT deployments on Solana, Base, and Celo.",
+      ogDescription: "Builder discovery and progress intelligence across public data sources, with transparent model and evidence limitations.",
   });
 
   return (
@@ -95,7 +95,7 @@ export default function WhitepaperPage() {
               BuilderScout is a chain-agnostic builder intelligence product: it organizes public evidence to help people discover builders and understand progress over time.
             </p>
             <div className="mt-5 rounded-lg border border-sky-300/20 bg-sky-300/[0.03] p-4 text-xs leading-5 text-muted-foreground" data-testid="notice-legacy-whitepaper">
-              SCOUT has project deployments on Solana, Base, and Celo. BuilderScout's current lock/unlock market is a separate Base-only integration; it does not define the intelligence product or change its builder rankings.{" "}
+              SCOUT has separate project deployments on Solana, Base, and Celo. BuilderScout's optional market currently runs on Base through a separate contract; it does not define the intelligence product or change its builder rankings.{" "}
               <a href="/migration" className="font-medium text-sky-200 hover:underline">See network and contract references</a>.
             </div>
           </div>
@@ -126,7 +126,7 @@ export default function WhitepaperPage() {
                   The platform connects identity-linked public signals, normalizes evidence by source and coverage, and presents a Builder Quality Index (BQI), Talent Radar rankings, and experimental trajectory research. These are decision-support tools—not guarantees or probabilities of success.
                 </p>
                 <p>
-                  SCOUT is deployed on Solana, Base, and Celo. The current BuilderScout market operates on Base through a separate contract. Market participation is optional and does not affect signup, BQI, or Talent Radar.
+                  SCOUT token deployments and BuilderScout's optional market are separate from the intelligence product. Market participation does not affect signup, BQI, or Talent Radar.
                 </p>
                 <p>
                   Scores depend on the evidence available at a given time. Source gaps, identity-matching errors, collection cadence, and population changes can affect comparisons. Review source coverage and current model status alongside every ranking.
@@ -146,20 +146,20 @@ export default function WhitepaperPage() {
                   </div>
                   <div className="border border-foreground/10 p-4" data-testid="stat-wp-liquidity">
                     <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market</p>
-                    <p className="font-mono text-sm font-medium text-emerald-500">Base-only feature</p>
+                    <p className="font-mono text-sm font-medium text-emerald-500">Single-network feature</p>
                   </div>
                 </div>
               </SectionAnchor>
 
               <SectionAnchor id="fair-launch" icon={<Shield className="h-4 w-4" />} title="SCOUT Networks & Product Scope">
                 <p className="text-foreground font-medium">
-                  BuilderScout is not a chain-specific product. The SCOUT token has deployments on Solana, Base, and Celo; the intelligence system is designed around builder evidence, not one network.
+                  BuilderScout is not a chain-specific product. Its intelligence system is designed around builder evidence, not one network.
                 </p>
                 <p>
-                  The current BuilderScout lock/unlock market is a separate Base-specific feature. Its market contract is distinct from the project-provided Base token address, and it is not currently a Solana or Celo market. Do not assume that tokens on different networks are bridged, interchangeable, or governed by one contract.
+                  The current lock/unlock market is a separate, single-network feature. Its market contract is distinct from the project's SCOUT token deployments. Do not assume that tokens on different networks are bridged, interchangeable, or governed by one contract.
                 </p>
                 <p>
-                  The <a href="/migration" className="text-primary hover:underline">SCOUT Networks page</a> lists the project token references and the separate Base market contract. Those references identify deployments; they do not independently verify liquidity, market value, or current contract balances.
+                  The <a href="/migration" className="text-primary hover:underline">SCOUT Networks page</a> lists token deployments and the separate market contract. Those references identify deployments; they do not independently verify liquidity, market value, or current contract balances.
                 </p>
                 <div className="border border-foreground/10 p-6 space-y-4" data-testid="diagram-wp-fair-launch">
                   <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Product and Token Boundaries</p>
@@ -170,11 +170,11 @@ export default function WhitepaperPage() {
                     </div>
                     <div className="space-y-1">
                       <p className="text-emerald-500 font-medium">SCOUT deployments</p>
-                      <p className="text-muted-foreground text-xs">Solana, Base, and Celo token references are documented separately.</p>
+                      <p className="text-muted-foreground text-xs">Each deployment has separate network and contract references.</p>
                     </div>
                     <div className="space-y-1">
                       <p className="text-foreground font-medium">Current market</p>
-                      <p className="text-muted-foreground text-xs">A separate Base feature; market activity does not alter discovery scores.</p>
+                      <p className="text-muted-foreground text-xs">A separate feature; market activity does not alter discovery scores.</p>
                     </div>
                   </div>
                 </div>
@@ -218,12 +218,12 @@ export default function WhitepaperPage() {
                 </p>
               </SectionAnchor>
 
-              <SectionAnchor id="mechanism" icon={<TrendingUp className="h-4 w-4" />} title="Current Base Market Mechanics">
+              <SectionAnchor id="mechanism" icon={<TrendingUp className="h-4 w-4" />} title="Current Market Mechanics">
                 <p className="text-foreground font-medium">
-                  This section describes one optional feature, not BuilderScout's core intelligence product: the current Base market uses a shared pool and its own market score.
+                  This section describes one optional feature, not BuilderScout's core intelligence product: the current market uses a shared pool and its own market score.
                 </p>
                 <p>
-                  In that Base market, locking SCOUT on a builder creates conviction units according to the market score ratio. The formulas below describe the market contract's accounting model; they do not describe BQI or Talent Radar and do not predict returns:
+                  Locking SCOUT on a builder creates conviction units according to the market score ratio. The formulas below describe the market contract's accounting model; they do not describe BQI or Talent Radar and do not predict returns:
                 </p>
 
                 <Formula tex={"\\text{scoreRatio} = \\max\\!\\left(0.01,\\;\\frac{\\text{normalizedScore}}{100}\\right)"} />
@@ -245,7 +245,7 @@ export default function WhitepaperPage() {
                 </p>
 
                 <div className="border border-foreground/10 p-6 space-y-4 font-mono text-sm" data-testid="diagram-wp-global-pool">
-                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-2">Base Market Mechanics</p>
+                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-2">Market Mechanics</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="space-y-1">
                       <p className="text-emerald-500 font-medium">Lock $SCOUT</p>
@@ -268,7 +268,7 @@ export default function WhitepaperPage() {
                 <Formula tex={"\\text{netReturn} = \\text{grossReturn} \\times 0.99 \\quad \\text{(1\\% burned)}"} />
 
                 <p>
-                  All positions in this Base market share its pool mechanics. A formula does not remove contract, liquidity, market, or model risk. Past score changes do not guarantee gains, and users can lose SCOUT value.
+                  All positions in the current market share its pool mechanics. A formula does not remove contract, liquidity, market, or model risk. Past score changes do not guarantee gains, and users can lose SCOUT value.
                 </p>
 
                 <div className="border border-foreground/10 p-6 space-y-5 font-mono text-sm" data-testid="diagram-wp-worked-example">
@@ -337,12 +337,12 @@ export default function WhitepaperPage() {
                 </div>
               </SectionAnchor>
 
-              <SectionAnchor id="score-boosts" icon={<Zap className="h-4 w-4" />} title="Base Market Score Inputs">
+              <SectionAnchor id="score-boosts" icon={<Zap className="h-4 w-4" />} title="Market Score Inputs">
                 <p className="text-foreground font-medium">
                   Market participation and a builder's SCOUT holdings are not inputs to BQI or Talent Radar.
                 </p>
                 <p>
-                  The Base market maintains a separate market score for its own pool allocation. Its current calculation includes market activity and BuilderScout intelligence inputs, as documented in the live market interface. That market score does not feed back into discovery rankings.
+                  The market maintains a separate score for its own pool allocation. Its current calculation includes market activity and BuilderScout intelligence inputs, as documented in the live market interface. That market score does not feed back into discovery rankings.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" data-testid="diagram-wp-market-score-boundary">
                   <div className="border border-foreground/10 p-5">
@@ -350,7 +350,7 @@ export default function WhitepaperPage() {
                     <p className="text-sm text-muted-foreground">BQI and Talent Radar use builder evidence and measured progress. They do not reward token ownership or locking activity.</p>
                   </div>
                   <div className="border border-foreground/10 p-5">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-sky-300 mb-2">Base market</p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-sky-300 mb-2">Current market</p>
                     <p className="text-sm text-muted-foreground">The market score is an operational allocation input for that market only. It is not a forecast or a quality verdict.</p>
                   </div>
                 </div>
@@ -359,9 +359,9 @@ export default function WhitepaperPage() {
                 </p>
               </SectionAnchor>
 
-              <SectionAnchor id="tokenomics" icon={<BarChart3 className="h-4 w-4" />} title="Base Market Fees">
+              <SectionAnchor id="tokenomics" icon={<BarChart3 className="h-4 w-4" />} title="Market Fees">
                 <p className="text-foreground font-medium">
-                  These fee descriptions apply only to BuilderScout's current Base market implementation. They do not define total SCOUT supply across networks.
+                  These fee descriptions apply only to BuilderScout's current market implementation. They do not define total SCOUT supply across networks.
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-0 border border-foreground/10" data-testid="diagram-wp-fees">
@@ -372,7 +372,7 @@ export default function WhitepaperPage() {
                     </div>
                     <p className="text-3xl font-bold text-foreground mb-2">1%</p>
                     <p className="text-sm text-muted-foreground">
-                      The current Base market routes this fee to the builder wallet when a lock is completed. Actual builder income depends on market activity and transaction completion.
+                      The current market routes this fee to the builder wallet when a lock is completed. Actual builder income depends on market activity and transaction completion.
                     </p>
                   </div>
                   <div className="p-6">
@@ -382,7 +382,7 @@ export default function WhitepaperPage() {
                     </div>
                     <p className="text-3xl font-bold text-foreground mb-2">1%</p>
                     <p className="text-sm text-muted-foreground">
-                      The current Base market burns this portion on unlock. This statement is limited to that contract; it does not establish aggregate supply changes across Solana, Base, and Celo or guarantee any price effect.
+                      The current market burns this portion on unlock. This statement is limited to that contract; it does not establish aggregate supply changes across deployments or guarantee any price effect.
                     </p>
                   </div>
                 </div>
@@ -400,7 +400,7 @@ export default function WhitepaperPage() {
                       <span className="w-2 h-2 bg-orange-500 shrink-0" />
                       <span className="text-muted-foreground">Unlock shares</span>
                       <span className="text-foreground/20 flex-1 border-b border-dashed border-foreground/10" />
-                      <span className="text-orange-500">1% → Base market burn</span>
+                      <span className="text-orange-500">1% → market burn</span>
                     </div>
                   </div>
                 </div>
@@ -453,7 +453,7 @@ export default function WhitepaperPage() {
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-orange-500 font-mono mt-0.5">2.</span>
-                        <p className="text-muted-foreground">The Base market burns its stated unlock fee</p>
+                        <p className="text-muted-foreground">The market burns its stated unlock fee</p>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-orange-500 font-mono mt-0.5">3.</span>
@@ -474,20 +474,20 @@ export default function WhitepaperPage() {
                 <div className="border border-foreground/10 p-6" data-testid="card-wp-net-effect">
                   <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Net Effect</p>
                   <p className="text-sm text-muted-foreground">
-                    The Base market is optional and carries smart-contract, liquidity, market, and model risk. A fee paid to a builder is not guaranteed income; a burn does not guarantee appreciation. SCOUT deployments on different networks have separate contract state, and this market does not aggregate or bridge them.
+                    The market is optional and carries smart-contract, liquidity, market, and model risk. A fee paid to a builder is not guaranteed income; a burn does not guarantee appreciation. SCOUT deployments on different networks have separate contract state, and this market does not aggregate or bridge them.
                   </p>
                 </div>
               </SectionAnchor>
 
               <SectionAnchor id="builder-alignment" icon={<Users className="h-4 w-4" />} title="Builder & Backer Roles">
                 <p className="text-foreground font-medium">
-                  The intelligence product and the optional Base market serve different roles and carry different risks.
+                  The intelligence product and optional market serve different roles and carry different risks.
                 </p>
                 <p>
-                  BuilderScout's core value is evidence organization and builder discovery. A separate Base market lets participants express market conviction. That activity may generate a fee for a builder under the current market rules, but it is not a reliable or guaranteed source of income.
+                  BuilderScout's core value is evidence organization and builder discovery. A separate market lets participants express market conviction. That activity may generate a fee for a builder under the current market rules, but it is not a reliable or guaranteed source of income.
                 </p>
                 <p>
-                  Market participation is not a performance review. Builder progress is assessed through available public evidence, while the market score is used only by the Base market and should not be treated as a builder-quality signal.
+                  Market participation is not a performance review. Builder progress is assessed through available public evidence, while the market score is used only for market pricing and should not be treated as a builder-quality signal.
                 </p>
 
                 <div className="border border-foreground/10 p-6 space-y-4" data-testid="diagram-wp-income">
@@ -495,7 +495,7 @@ export default function WhitepaperPage() {
                   <div className="space-y-3 font-mono text-sm">
                     <div className="flex items-start gap-3">
                       <span className="text-emerald-500 font-medium shrink-0">Conviction Fees</span>
-                      <p className="text-muted-foreground">A fee may be routed on completed Base market locks under current market rules.</p>
+                      <p className="text-muted-foreground">A fee may be routed on completed market locks under current rules.</p>
                     </div>
                     <div className="flex items-start gap-3">
                       <span className="text-foreground font-medium shrink-0">Market allocation</span>
@@ -521,7 +521,7 @@ export default function WhitepaperPage() {
                     <div className="space-y-3">
                       <p className="text-emerald-500 font-medium">What builders get</p>
                       <div className="space-y-2 text-xs text-muted-foreground">
-                        <p>Possible Base market fee flow under current contract rules</p>
+                        <p>Possible market fee flow under current contract rules</p>
                         <p>Market allocation is separate from BQI and Talent Radar</p>
                         <p>No guaranteed income, price, or liquidity outcome</p>
                       </div>
@@ -544,14 +544,14 @@ export default function WhitepaperPage() {
 
               <SectionAnchor id="analytics" icon={<BarChart3 className="h-4 w-4" />} title="Data, Models & Evaluation">
                 <p className="text-foreground font-medium">
-                  BuilderScout's intelligence pipeline is separate from the Base market and is designed to make evidence, coverage, and model status inspectable.
+                  BuilderScout's intelligence pipeline is separate from the market and is designed to make evidence, coverage, and model status inspectable.
                 </p>
                 <p>
-                  The active Base market uses a distinct score for its own pricing and pool allocation. Its current formula blends 55% conviction share with 45% relative Builder Intelligence Score, applies bounded market-activity and builder-SCOUT-balance boosts, and normalizes across market participants. These market inputs do not alter BQI or Talent Radar.
+                  The active market uses a distinct score for its own pricing and pool allocation. Its current formula blends 55% conviction share with 45% relative Builder Intelligence Score, applies bounded market-activity and builder-SCOUT-balance boosts, and normalizes across market participants. These market inputs do not alter BQI or Talent Radar.
                 </p>
                 <div className="rounded border border-foreground/10 bg-foreground/[0.02] p-3 text-xs text-muted-foreground" data-testid="box-live-market-formula">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] mb-1 text-foreground/75">Active market formula · Base only</p>
-                  <p>Raw score = 0.55 × (conviction share + market lock-activity boost) + 0.45 × (relative BIS + Base-market builder SCOUT-balance boost). The raw scores are normalized across this market only.</p>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] mb-1 text-foreground/75">Active market formula</p>
+                  <p>Raw score = 0.55 × (conviction share + market lock-activity boost) + 0.45 × (relative BIS + builder SCOUT-balance boost). The raw scores are normalized across this market only.</p>
                 </div>
                 <p>
                   Builder Quality Index (BQI) summarizes available evidence with coverage-aware scoring. Talent Radar ranks builders relative to the observed population using strength and time-series signals. Neither is a probability of future success, and neither includes SCOUT balances or market activity.
@@ -647,7 +647,7 @@ export default function WhitepaperPage() {
                           <tr className="border-b border-foreground/5">
                             <td className="px-3 py-2 text-violet-400 font-medium">Onchain Activity</td>
                             <td className="px-3 py-2 text-right text-foreground font-bold">30%</td>
-                            <td className="px-3 py-2 text-muted-foreground/70 hidden sm:table-cell">Contracts deployed, tx volume, active contracts on Base &amp; mainnet</td>
+                            <td className="px-3 py-2 text-muted-foreground/70 hidden sm:table-cell">Contract deployments, transaction activity, active contracts</td>
                           </tr>
                           <tr className="border-b border-foreground/5">
                             <td className="px-3 py-2 text-emerald-400 font-medium">Verification</td>
@@ -692,9 +692,9 @@ export default function WhitepaperPage() {
                       <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 col-span-full mb-1">Shape Archetypes (BQI-derived)</p>
                       {[
                         { num: "01", color: "text-emerald-500", name: "Full Stack", desc: "Balanced across all dimensions — code, onchain, and social all above threshold." },
-                        { num: "02", color: "text-blue-500", name: "Code-First", desc: "Highest dimension is code output — GitHub contributions, repos, stars, Base commits." },
+                        { num: "02", color: "text-blue-500", name: "Code-First", desc: "Highest dimension is code output — GitHub contributions, repositories, stars, and commits." },
                         { num: "03", color: "text-amber-500", name: "Social Builder", desc: "Strongest in social metrics — Farcaster, GitHub followers, Twitter presence." },
-                        { num: "04", color: "text-violet-500", name: "Onchain Native", desc: "Leading dimension is onchain activity — contract deployments, Base tx volume." },
+                        { num: "04", color: "text-violet-500", name: "Onchain Native", desc: "Leading dimension is onchain activity — contract deployments and transaction volume." },
                         { num: "05", color: "text-teal-500", name: "Open Source Maintainer", desc: "High stars and repo count signal maintained, community-adopted open source work." },
                         { num: "06", color: "text-lime-500", name: "Consistent Shipper", desc: "Steady contribution cadence across all dimensions without a single dominant spike." },
                         { num: "07", color: "text-gray-400", name: "Emerging", desc: "New builders with developing profiles; graduate to a shape archetype as data accumulates." },
@@ -763,7 +763,7 @@ export default function WhitepaperPage() {
 
               <SectionAnchor id="index" icon={<Coins className="h-4 w-4" />} title="SCOUT Networks">
                 <p className="text-foreground font-medium">
-                  SCOUT is present on Solana, Base, and Celo. BuilderScout's current market uses a separate Base contract.
+                  SCOUT has separate project token deployments across multiple networks. BuilderScout's active market contract is a distinct deployment.
                 </p>
                 <p>
                   Do not treat SCOUT as an index of builders or assume that activity, liquidity, governance, or supply on one network automatically applies to another. No builder project token launch or revenue-sharing relationship is implied by a SCOUT address.
@@ -771,7 +771,7 @@ export default function WhitepaperPage() {
                 <div className="border border-primary/20 bg-primary/[0.03] p-5" data-testid="card-wp-scout-ca">
                   <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary mb-2">Verified address references</p>
                   <p className="text-sm text-muted-foreground">
-                    Use the <a href="/migration" className="text-primary hover:underline">SCOUT Networks page</a> for the current project token addresses and the distinct Base market contract. Verify network and address before any transaction.
+                    Use the <a href="/migration" className="text-primary hover:underline">SCOUT Networks page</a> for token addresses and the distinct market contract. Verify network and address before any transaction.
                   </p>
                 </div>
               </SectionAnchor>
@@ -818,7 +818,7 @@ export default function WhitepaperPage() {
                   Public platforms change their APIs, data can be incomplete or inaccurate, and identity matches can be wrong. Rankings depend on the observed population and available evidence, so scores are not directly comparable across every context or time period.
                 </p>
                 <p>
-                  Forecasts are limited to the explicit target and evaluation window shown in the model registry. They do not measure a builder's intrinsic worth, guarantee progress, or forecast market performance. The Base market is an optional, separate feature and carries independent contract and liquidity risk.
+                  Forecasts are limited to the explicit target and evaluation window shown in the model registry. They do not measure a builder's intrinsic worth, guarantee progress, or forecast market performance. The optional market carries separate contract and liquidity risk.
                 </p>
 
                 <div className="border border-dashed border-foreground/10 p-6" data-testid="card-wp-roadmap">
