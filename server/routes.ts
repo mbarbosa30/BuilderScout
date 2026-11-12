@@ -59,6 +59,7 @@ import * as uniswapSwap from "./services/uniswap-swap";
 import * as crypto from "crypto";
 import { githubSignalsAllowed } from "@shared/account-policy";
 import { CURRENT_BQI_MODEL_VERSION } from "@shared/model-version";
+import { registerScoutAssetRoutes } from "./services/scout-asset-routes";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -70,6 +71,7 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  registerScoutAssetRoutes(app);
 
   // --- Scouts / Feed ---
   app.get("/api/scouts", isAuthenticated, async (_req, res) => {

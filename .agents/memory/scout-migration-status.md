@@ -11,6 +11,8 @@ Treat snapshot timing, eligibility, deposit instructions, and exchange terms as 
 
 Proposed reserve uses and liquidity/fee mechanics remain plans unless deployed settings and operational paths are verified. Separate holder distributions from launchpad reserve unlocks and do not infer treasury revenue from total pool fees.
 
-**Why:** the user clarified that BuilderScout itself is not a chain project; its positioning must stay centered on builder intelligence while migration and economics details remain carefully distinguished and partly project-supplied.
+The user chose custodial deposits: reuse the existing EVM treasury for the new Base and Celo assets, and use a separate Solana treasury. Keep each asset balance and withdrawal on its own network; do not bridge or merge them with the legacy Base market ledger.
 
-**How to apply:** lead with chain-agnostic builder intelligence on product surfaces. When documenting token pages, market labels, FAQs, social previews, or migration tooling, preserve chain/version identity and source-status qualifiers; never invent a date, allocation, eligibility result, or operational integration.
+**Why:** the user clarified that BuilderScout itself is not a chain project and chose platform custody with chain-separated assets. The shared EVM address is a treasury choice, not evidence that balances are interchangeable.
+
+**How to apply:** lead with chain-agnostic builder intelligence on product surfaces. Keep the legacy Base market contract and ledger distinct from the newer token deployments. Require the matching treasury signer and each network's native transaction fees before enabling transfers; never bridge or silently combine balances.

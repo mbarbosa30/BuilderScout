@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, boolean, timestamp, jsonb, serial, real, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, jsonb, serial, real, numeric, uniqueIndex, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { users } from "./models/auth";
@@ -601,6 +601,64 @@ export const scoutTransactions = pgTable("scout_transactions", {
 export const insertScoutTransactionSchema = createInsertSchema(scoutTransactions).omit({ id: true, createdAt: true, processedAt: true });
 export type InsertScoutTransaction = z.infer<typeof insertScoutTransactionSchema>;
 export type ScoutTransaction = typeof scoutTransactions.$inferSelect;
+
+// Separate, chain-aware custody ledger for the newer 6-decimal SCOUT assets.
+// The legacy scout_balances/scout_transactions tables remain Base-market-only.
+export const scoutAssetBalances = pgTable("scout_asset_balances", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
+  assetId: text("asset_id").notNull(),
+  network: text("network").notNull(),
+  chainId: integer("chain_id"),
+  tokenAddress: text("token_address").notNull(),
+  balance: numeric("balance", { precision: 38, scale: 6 }).notNull().default("0"),
+  totalDeposited: numeric("total_deposited", { precision: 38, scale: 6 }).notNull().default("0"),
+  totalWithdrawn: numeric("total_withdrawn", { precision: 38, scale: 6 }).notNull().default("0"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("scout_asset_balances_user_asset_unique").on(table.userId, table.assetId),
+  index("scout_asset_balances_user_idx").on(table.userId),
+  index("scout_asset_balances_network_idx").on(table.network, table.assetId),
+]);
+
+export const scoutAssetWallets = pgTable("scout_asset_wallets", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  network: text("network").notNull(),
+  walletAddress: text("wallet_address").notNull(),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }).defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("scout_asset_wallets_user_network_unique").on(table.userId, table.network),
+  uniqueIndex("scout_asset_wallets_network_wallet_unique").on(table.network, table.walletAddress),
+]);
+
+export const scoutAssetTransactions = pgTable("scout_asset_transactions", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
+  assetId: text("asset_id").notNull(),
+  network: text("network").notNull(),
+  chainId: integer("chain_id"),
+  tokenAddress: text("token_address").notNull(),
+  type: text("type").notNull(),
+  amount: numeric("amount", { precision: 38, scale: 6 }).notNull(),
+  txHash: text("tx_hash"),
+  requestKey: text("request_key"),
+  status: text("status").notNull().default("pending"),
+  walletAddress: text("wallet_address").notNull(),
+  errorMessage: text("error_message"),
+  processedAt: timestamp("processed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  index("scout_asset_transactions_user_idx").on(table.userId, table.createdAt),
+  index("scout_asset_transactions_status_idx").on(table.status, table.createdAt),
+  uniqueIndex("scout_asset_transactions_asset_tx_unique")
+    .on(table.assetId, table.txHash)
+    .where(sql`${table.txHash} IS NOT NULL`),
+  uniqueIndex("scout_asset_transactions_user_request_unique")
+    .on(table.userId, table.requestKey)
+    .where(sql`${table.requestKey} IS NOT NULL`),
+]);
 
 export const campaignClaims = pgTable("campaign_claims", {
   id: serial("id").primaryKey(),

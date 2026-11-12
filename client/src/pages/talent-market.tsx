@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, lazy, Suspense } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { usePageMeta } from "@/hooks/use-page-meta";
@@ -33,6 +33,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
+const NetworkScoutAssets = lazy(() =>
+  import("@/components/market/network-scout-assets").then(module => ({ default: module.NetworkScoutAssets })),
+);
 
 interface BuilderMarketStats {
   id: number;
@@ -1103,6 +1107,7 @@ export default function TalentMarketPage() {
   const [selectedBuilder, setSelectedBuilder] = useState<number | null>(null);
   const [showDeposit, setShowDeposit] = useState(false);
   const [showWithdraw, setShowWithdraw] = useState(false);
+  const [showNetworkAssets, setShowNetworkAssets] = useState(false);
   const [showTxHistory, setShowTxHistory] = useState(false);
   const [sortField, setSortField] = useState<"score" | "bqi" | "radar" | "price" | "locked" | "volume" | "backers" | "change">("score");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
@@ -1563,6 +1568,33 @@ export default function TalentMarketPage() {
           <Info className="h-3 w-3 shrink-0" />
           Locked SCOUT is custodied in the platform pool wallet until you unlock and withdraw.
         </p>
+        {activeTab === "market" && (
+          <>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-foreground/10 bg-foreground/[0.02] px-3 py-2">
+              <p className="font-mono text-[10px] sm:text-xs text-muted-foreground/65">
+                Separate SCOUT balances on Base, Celo, and Solana · same-chain withdrawals
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowNetworkAssets(value => !value)}
+                aria-expanded={showNetworkAssets}
+                className="font-mono text-[10px] uppercase tracking-wide text-primary hover:underline"
+                data-testid="button-toggle-network-assets"
+              >
+                {showNetworkAssets ? "Hide network balances" : "Manage network balances"}
+              </button>
+            </div>
+            {showNetworkAssets && (
+              <Suspense fallback={<div className="mb-6 border border-foreground/10 p-4 font-mono text-xs text-muted-foreground/50">Loading network balances…</div>}>
+                <NetworkScoutAssets
+                  isAuthenticated={isAuthenticated}
+                  evmWalletAddress={user?.walletAddress ?? null}
+                  onRequireAuth={requireAuth}
+                />
+              </Suspense>
+            )}
+          </>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
           <StatCard label="24h Volume" value={`${formatNum(overview?.volume24h || 0)} SCOUT`} icon={BarChart3} />
           <StatCard label="Builder Fees" value={`${formatNum(overview?.totalBuilderFees || 0)} SCOUT`} icon={Wallet} />

@@ -13,7 +13,7 @@
 - [Optional platform membership](optional-platform-membership.md) — Talent is not required for signup/login; optional network connections belong in the internal profile dashboard.
 - [GitHub attribution policy](github-attribution-policy.md) — member-declared handles need proof across legacy enrichment, persistence, and scoring, not just the source queue.
 - [Startup import boundary](startup-import-boundary.md) — server services must not import the entrypoint; keep shared helpers in leaf modules.
-- [SCOUT and product identity](scout-migration-status.md) — keep BuilderScout chain-agnostic; separate product positioning from SCOUT deployments, legacy terms, and network-specific market features.
+- [SCOUT identity and custody](scout-migration-status.md) — keep BuilderScout chain-agnostic; the new Base/Celo assets share an EVM treasury but all chain balances stay separate.
 - [SCOUT backing eligibility](scout-backing-eligibility.md) — builder codes are optional for discovery, backing, and SCOUT locks; keep attribution separate.
 - [Trade timeout safety](trade-timeout-safety.md) — an HTTP timeout does not cancel a SCOUT database transaction; a 503 can hide a committed trade.
 - [Dependency compatibility](dependency-compatibility.md) — broad wallet peer ranges can select incompatible generations; verify real consumer APIs before cross-major overrides.

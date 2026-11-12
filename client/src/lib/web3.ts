@@ -2,18 +2,19 @@ import { http } from "wagmi";
 import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
 import { createAppKit } from "@reown/appkit/react";
 import {
-  base, mainnet, arbitrum, optimism, polygon,
+  base, celo, mainnet, arbitrum, optimism, polygon,
 } from "@reown/appkit/networks";
 
 const projectId = "6d70bc9b30f8b593153e2babae2f2cbf";
 
-const allNetworks = [base, mainnet, arbitrum, optimism, polygon] as const;
+const allNetworks = [base, celo, mainnet, arbitrum, optimism, polygon] as const;
 
 const wagmiAdapter = new WagmiAdapter({
   projectId,
   networks: [...allNetworks],
   transports: {
     [base.id]: http(),
+    [celo.id]: http(),
     [mainnet.id]: http(),
     [arbitrum.id]: http(),
     [optimism.id]: http(),

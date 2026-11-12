@@ -16,6 +16,7 @@ import { startRevenuePolling } from "./services/inference-tracker";
 import { startFeeDistributionScheduler } from "./services/fee-distribution";
 import { startScoutRewardsScheduler } from "./services/scout-rewards";
 import { startWithdrawalWorker } from "./services/withdrawal-worker";
+import { startScoutAssetWithdrawalWorker } from "./services/scout-asset-withdrawals";
 import { validateOnchainConfigOrThrow } from "./config/onchain";
 import { installProcessGuards, markDisabled } from "./services/system-health";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -220,6 +221,7 @@ if (process.env.NODE_ENV === "production") {
         log(`Failed to start notifications scheduler: ${err instanceof Error ? err.message : String(err)}`, "boot");
       });
       startWithdrawalWorker();
+      startScoutAssetWithdrawalWorker();
       startDepositVerifier();
 
       // Database backfills must not hold up the HTTP listener or deployment
