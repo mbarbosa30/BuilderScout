@@ -17,3 +17,4 @@
 - [Trade timeout safety](trade-timeout-safety.md) — an HTTP timeout does not cancel a SCOUT database transaction; a 503 can hide a committed trade.
 - [Dependency compatibility](dependency-compatibility.md) — broad wallet peer ranges can select incompatible generations; verify real consumer APIs before cross-major overrides.
 - [Publishing port limits](publishing-port-limits.md) — expose only the main app on 5000→80; keep mockup path services off external mappings.
+- [Builder-token tracking scope](builder-token-tracking.md) — keep builder-token price polling and Bankr balance polling off; preserve SCOUT market actions and explicit integrations.

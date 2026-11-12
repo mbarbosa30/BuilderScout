@@ -1376,43 +1376,11 @@ export async function registerRoutes(
   });
 
   app.post("/api/admin/builders/:id/link-token", isAuthenticated, isAdmin, async (req, res) => {
-    try {
-      const id = parseInt(req.params.id as string);
-      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
-      const builder = await storage.getBuilderById(id);
-      if (!builder) return res.status(404).json({ error: "Builder not found" });
-
-      const { tokenAddress, tokenSymbol, tokenName } = req.body;
-      if (!tokenAddress || typeof tokenAddress !== "string") {
-        return res.status(400).json({ error: "tokenAddress is required" });
-      }
-      if (!tokenSymbol || typeof tokenSymbol !== "string") {
-        return res.status(400).json({ error: "tokenSymbol is required" });
-      }
-
-      await storage.linkTokenToBuilder(id, tokenAddress, tokenSymbol, tokenName || tokenSymbol);
-      const tokens = await storage.getBuilderLinkedTokens(id);
-      res.json({ success: true, tokens });
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to link token";
-      res.status(500).json({ error: message });
-    }
+    res.status(410).json({ error: "Builder-token tracking is disabled; existing records are preserved." });
   });
 
   app.delete("/api/admin/builders/:id/unlink-token/:tokenAddress", isAuthenticated, isAdmin, async (req, res) => {
-    try {
-      const id = parseInt(req.params.id as string);
-      if (isNaN(id)) return res.status(400).json({ error: "Invalid builder ID" });
-      const tokenAddress = req.params.tokenAddress as string;
-      if (!tokenAddress) return res.status(400).json({ error: "Token address required" });
-
-      await storage.unlinkTokenFromBuilder(id, tokenAddress);
-      const tokens = await storage.getBuilderLinkedTokens(id);
-      res.json({ success: true, tokens });
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to unlink token";
-      res.status(500).json({ error: message });
-    }
+    res.status(410).json({ error: "Builder-token tracking is disabled; existing records are preserved." });
   });
 
   app.get("/api/token/:address/builder-code", async (req, res) => {
@@ -1576,34 +1544,14 @@ export async function registerRoutes(
       const allScouts = await storage.getScouts();
       const withTokens = allScouts.filter(s => s.tokenAddress);
       if (withTokens.length === 0) return res.json([]);
-
-      const results: Array<{ scoutId: number; project: string; ticker: string | null; tokenAddress: string; author: string; pair: any | null }> = [];
-
-      for (const s of withTokens) {
-        try {
-          const pairs = await dexscreener.getTokenPairs(s.tokenAddress!);
-          const basePair = pairs.find(p => p.chainId === "base") || pairs[0] || null;
-          results.push({
-            scoutId: s.id,
-            project: s.project,
-            ticker: s.ticker,
-            tokenAddress: s.tokenAddress!,
-            author: s.author,
-            pair: basePair,
-          });
-        } catch {
-          results.push({
-            scoutId: s.id,
-            project: s.project,
-            ticker: s.ticker,
-            tokenAddress: s.tokenAddress!,
-            author: s.author,
-            pair: null,
-          });
-        }
-      }
-
-      res.json(results);
+      res.set("Cache-Control", "private, max-age=60").json(withTokens.map(s => ({
+        scoutId: s.id,
+        project: s.project,
+        ticker: s.ticker,
+        tokenAddress: s.tokenAddress!,
+        author: s.author,
+        pair: null,
+      })));
     } catch (err: unknown) {
       res.status(500).json({ error: (err instanceof Error ? err.message : "Failed to fetch token data") });
     }
@@ -1878,45 +1826,6 @@ export async function registerRoutes(
       const currentPrice = snapshots.length > 0 ? parseFloat(snapshots[snapshots.length - 1].priceUsd || "0") : null;
       const priceVsVwap = vwap && currentPrice ? ((currentPrice - vwap) / vwap) * 100 : null;
 
-      const allWinners = await storage.getWinners();
-      const withTokens = allWinners.filter(w => w.tokenAddress);
-      const builderBetas: Array<{ name: string; ticker: string; beta: number | null; tokenAddress: string }> = [];
-
-      for (const winner of withTokens) {
-        const tokenSnapshots = await storage.getTokenSnapshots(winner.tokenAddress!, since);
-        if (tokenSnapshots.length >= 3 && snapshots.length >= 3) {
-          const scoutReturns: number[] = [];
-          const tokenReturns: number[] = [];
-          const minLen = Math.min(snapshots.length, tokenSnapshots.length);
-          for (let i = 1; i < minLen; i++) {
-            const sp = parseFloat(snapshots[i - 1].priceUsd || "0");
-            const sc = parseFloat(snapshots[i].priceUsd || "0");
-            const tp = parseFloat(tokenSnapshots[i - 1].priceUsd || "0");
-            const tc = parseFloat(tokenSnapshots[i].priceUsd || "0");
-            if (sp > 0 && sc > 0 && tp > 0 && tc > 0) {
-              scoutReturns.push((sc - sp) / sp);
-              tokenReturns.push((tc - tp) / tp);
-            }
-          }
-          if (scoutReturns.length >= 2) {
-            const meanS = scoutReturns.reduce((a, b) => a + b, 0) / scoutReturns.length;
-            const meanT = tokenReturns.reduce((a, b) => a + b, 0) / tokenReturns.length;
-            let covariance = 0;
-            let varianceS = 0;
-            for (let i = 0; i < scoutReturns.length; i++) {
-              covariance += (scoutReturns[i] - meanS) * (tokenReturns[i] - meanT);
-              varianceS += (scoutReturns[i] - meanS) ** 2;
-            }
-            const beta = varianceS > 0 ? covariance / varianceS : null;
-            builderBetas.push({ name: winner.name, ticker: winner.ticker, beta, tokenAddress: winner.tokenAddress! });
-          } else {
-            builderBetas.push({ name: winner.name, ticker: winner.ticker, beta: null, tokenAddress: winner.tokenAddress! });
-          }
-        } else {
-          builderBetas.push({ name: winner.name, ticker: winner.ticker, beta: null, tokenAddress: winner.tokenAddress! });
-        }
-      }
-
       let rsi: number | null = null;
       if (returns.length >= 14) {
         const period = 14;
@@ -2060,7 +1969,7 @@ export async function registerRoutes(
         priceVsVwap,
         currentPrice,
         snapshotCount: snapshots.length,
-        builderBetas,
+        builderBetas: [],
         rsi,
         maxDrawdown,
         sharpeRatio,
@@ -2087,24 +1996,11 @@ export async function registerRoutes(
       const withTokens = allWinners.filter(w => w.tokenAddress);
       const graduatedCount = withTokens.length;
 
-      let portfolioValue = 0;
+      // Keep the historical launch count, but do not fetch or value individual
+      // builder tokens. Their market data is no longer part of this product.
+      const portfolioValue = 0;
       const portfolioTokens: Array<{ name: string; ticker: string; marketCap: number | null; liquidityExposure: number | null }> = [];
-      for (const winner of withTokens) {
-        try {
-          const tokenPairs = await dexscreener.getTokenPairs(winner.tokenAddress!);
-          const basePair = tokenPairs.find(p => p.chainId === "base") || tokenPairs[0];
-          const mc = basePair?.marketCap || 0;
-          const liqExposure = basePair?.liquidity?.usd || 0;
-          portfolioValue += mc;
-          portfolioTokens.push({ name: winner.name, ticker: winner.ticker, marketCap: mc || null, liquidityExposure: liqExposure || null });
-        } catch {
-          portfolioTokens.push({ name: winner.name, ticker: winner.ticker, marketCap: null, liquidityExposure: null });
-        }
-      }
-
-      const navPremiumDiscount = portfolioValue > 0 && marketCap > 0
-        ? ((marketCap - portfolioValue) / portfolioValue) * 100
-        : null;
+      const navPremiumDiscount = null;
 
       const SWAP_FEE_RATE = 0.01;
       const totalAnnualizedFees = totalVolume24h * 365 * SWAP_FEE_RATE;
@@ -2367,46 +2263,7 @@ export async function registerRoutes(
   });
 
   app.get("/api/scout-token/portfolio", async (_req, res) => {
-    try {
-      const allWinners = await storage.getWinners();
-      const withTokens = allWinners.filter(w => w.tokenAddress);
-      const scoutPairs = await dexscreener.getTokenPairs(SCOUT_TOKEN_ADDRESS);
-      const scoutMainPair = scoutPairs.find(p => p.chainId === "base" && (p.liquidity?.usd || 0) > 0);
-      const scoutChange24h = scoutMainPair?.priceChange?.h24 ?? null;
-
-      const portfolio = [];
-      for (const winner of withTokens) {
-        try {
-          const pairs = await dexscreener.getTokenPairs(winner.tokenAddress!);
-          const basePair = pairs.find(p => p.chainId === "base") || pairs[0] || null;
-          portfolio.push({
-            id: winner.id,
-            name: winner.name,
-            ticker: winner.ticker,
-            tokenAddress: winner.tokenAddress,
-            author: winner.author,
-            graduatedAt: winner.graduatedAt,
-            pair: basePair,
-            scoutChange24h,
-          });
-        } catch {
-          portfolio.push({
-            id: winner.id,
-            name: winner.name,
-            ticker: winner.ticker,
-            tokenAddress: winner.tokenAddress,
-            author: winner.author,
-            graduatedAt: winner.graduatedAt,
-            pair: null,
-            scoutChange24h,
-          });
-        }
-      }
-
-      res.json(portfolio);
-    } catch (err: unknown) {
-      res.status(500).json({ error: "Failed to fetch portfolio data" });
-    }
+    res.set("Cache-Control", "public, max-age=300").json([]);
   });
 
   app.get("/api/scout-token/history", async (req, res) => {
@@ -2485,143 +2342,26 @@ export async function registerRoutes(
   });
 
   app.get("/api/scout-token/portfolio-history", async (req, res) => {
-    try {
-      const days = Math.min(Math.max(parseInt(req.query.days as string) || 7, 1), 90);
-      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-
-      const allWinners = await storage.getWinners();
-      const withTokens = allWinners.filter(w => w.tokenAddress);
-
-      const result: Record<string, any> = {};
-      for (const winner of withTokens) {
-        const snapshots = await storage.getTokenSnapshots(winner.tokenAddress!, since);
-        result[winner.tokenAddress!.toLowerCase()] = {
-          name: winner.name,
-          ticker: winner.ticker,
-          snapshots,
-        };
-      }
-
-      res.json(result);
-    } catch (err: unknown) {
-      res.status(500).json({ error: "Failed to fetch portfolio history" });
-    }
+    res.set("Cache-Control", "public, max-age=300").json({});
   });
 
   app.get("/api/scout-token/correlation-matrix", async (req, res) => {
-    try {
-      const days = Math.min(Math.max(parseInt(req.query.days as string) || 7, 1), 90);
-      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-      const scoutSnapshots = await storage.getTokenSnapshots(SCOUT_TOKEN_ADDRESS, since);
-      const allWinners = await storage.getWinners();
-      const withTokens = allWinners.filter(w => w.tokenAddress);
-
-      const tokenList = [{ name: "SCOUT", ticker: "SCOUT", address: SCOUT_TOKEN_ADDRESS }];
-      const allReturns: number[][] = [];
-
-      const scoutReturns: number[] = [];
-      for (let i = 1; i < scoutSnapshots.length; i++) {
-        const prev = parseFloat(scoutSnapshots[i - 1].priceUsd || "0");
-        const curr = parseFloat(scoutSnapshots[i].priceUsd || "0");
-        if (prev > 0 && curr > 0) scoutReturns.push((curr - prev) / prev);
-        else scoutReturns.push(0);
-      }
-      allReturns.push(scoutReturns);
-
-      for (const w of withTokens) {
-        tokenList.push({ name: w.name, ticker: w.ticker, address: w.tokenAddress! });
-        const snaps = await storage.getTokenSnapshots(w.tokenAddress!, since);
-        const rets: number[] = [];
-        for (let i = 1; i < snaps.length; i++) {
-          const prev = parseFloat(snaps[i - 1].priceUsd || "0");
-          const curr = parseFloat(snaps[i].priceUsd || "0");
-          if (prev > 0 && curr > 0) rets.push((curr - prev) / prev);
-          else rets.push(0);
-        }
-        allReturns.push(rets);
-      }
-
-      const n = tokenList.length;
-      const matrix: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));
-      for (let i = 0; i < n; i++) {
-        matrix[i][i] = 1;
-        for (let j = i + 1; j < n; j++) {
-          const a = allReturns[i];
-          const b = allReturns[j];
-          const len = Math.min(a.length, b.length);
-          if (len < 3) { matrix[i][j] = 0; matrix[j][i] = 0; continue; }
-          const meanA = a.slice(0, len).reduce((s, v) => s + v, 0) / len;
-          const meanB = b.slice(0, len).reduce((s, v) => s + v, 0) / len;
-          let cov = 0, varA = 0, varB = 0;
-          for (let k = 0; k < len; k++) {
-            cov += (a[k] - meanA) * (b[k] - meanB);
-            varA += (a[k] - meanA) ** 2;
-            varB += (b[k] - meanB) ** 2;
-          }
-          const corr = (varA > 0 && varB > 0) ? cov / Math.sqrt(varA * varB) : 0;
-          matrix[i][j] = corr;
-          matrix[j][i] = corr;
-        }
-      }
-
-      res.json({ tokens: tokenList.map(t => t.ticker), matrix });
-    } catch (err: unknown) {
-      res.status(500).json({ error: "Failed to compute correlation matrix" });
-    }
+    res.set("Cache-Control", "public, max-age=300").json({ tokens: [], matrix: [] });
   });
 
   app.get("/api/scout-token/builder-revenue", async (_req, res) => {
     try {
       const SWAP_FEE_RATE_BR = 0.01;
       const BUILDER_SHARE = 0.57;
-      const allWinners = await storage.getWinners();
-      const withTokens = allWinners.filter(w => w.tokenAddress);
-      const builders: Array<{
-        name: string; ticker: string; tokenAddress: string;
-        dailyRevenue: number; annualizedRevenue: number; volume24h: number;
-        liquidityUsd: number;
-      }> = [];
-
-      let totalDailyRevenue = 0;
-      let totalVolume = 0;
-
-      for (const w of withTokens) {
-        try {
-          const pairs = await dexscreener.getTokenPairs(w.tokenAddress!);
-          const basePair = pairs.find(p => p.chainId === "base") || pairs[0];
-          const vol = basePair?.volume?.h24 || 0;
-          const liq = basePair?.liquidity?.usd || 0;
-          const dailyFees = vol * SWAP_FEE_RATE_BR;
-          const builderDaily = dailyFees * BUILDER_SHARE;
-          totalDailyRevenue += builderDaily;
-          totalVolume += vol;
-          builders.push({
-            name: w.name,
-            ticker: w.ticker,
-            tokenAddress: w.tokenAddress!,
-            dailyRevenue: builderDaily,
-            annualizedRevenue: builderDaily * 365,
-            volume24h: vol,
-            liquidityUsd: liq,
-          });
-        } catch {
-          builders.push({
-            name: w.name, ticker: w.ticker, tokenAddress: w.tokenAddress!,
-            dailyRevenue: 0, annualizedRevenue: 0, volume24h: 0, liquidityUsd: 0,
-          });
-        }
-      }
-      builders.sort((a, b) => b.dailyRevenue - a.dailyRevenue);
-
       const scoutPairs = await dexscreener.getTokenPairs(SCOUT_TOKEN_ADDRESS);
       const { totalVolume24h: scoutVol } = getScoutBasePairs(scoutPairs);
       const scoutDailyFees = scoutVol * SWAP_FEE_RATE_BR;
 
       res.json({
-        builders,
-        totalDailyRevenue,
-        totalAnnualizedRevenue: totalDailyRevenue * 365,
-        totalBuilderVolume: totalVolume,
+        builders: [],
+        totalDailyRevenue: 0,
+        totalAnnualizedRevenue: 0,
+        totalBuilderVolume: 0,
         scoutEcosystemDailyFees: scoutDailyFees,
         scoutEcosystemAnnualFees: scoutDailyFees * 365,
         builderFeeShare: BUILDER_SHARE,
@@ -3014,26 +2754,6 @@ export async function registerRoutes(
 
       const winnerHandleSet = new Set(allWinners.map(w => sharedNormalizeHandle(w.author)));
       const scoutHandleSet = new Set(allScouts.map(s => sharedNormalizeHandle(s.author)));
-      const tokenPerformanceMap = new Map<string, { volume24h: number; liquidity: number; priceChange24h: number | null }>();
-      const winnersWithTokens = allWinners.filter(w => w.tokenAddress);
-      const perfResults = await Promise.allSettled(
-        winnersWithTokens.map(async (w) => {
-          const pairs = await dexscreener.getTokenPairs(w.tokenAddress!);
-          const basePair = pairs.find(p => p.chainId === "base") || pairs[0];
-          return { handle: sharedNormalizeHandle(w.author), basePair };
-        })
-      );
-      for (const result of perfResults) {
-        if (result.status === "fulfilled" && result.value.basePair) {
-          const { handle, basePair } = result.value;
-          tokenPerformanceMap.set(handle, {
-            volume24h: basePair.volume?.h24 || 0,
-            liquidity: basePair.liquidity?.usd || 0,
-            priceChange24h: basePair.priceChange?.h24 ?? null,
-          });
-        }
-      }
-
       // Use pre-stored bqiScore/archetype — avoids computeBqiBatch on 4k+ builders (too slow).
       const scoredBuilders = allBuilders.filter((builder: any) =>
         builder.bqiScore != null &&
@@ -3190,18 +2910,12 @@ export async function registerRoutes(
         .filter(b => builderBqiMap.has(b.id))
         .map(b => {
           const handle = sharedNormalizeHandle(b.twitterHandle);
-          const hasToken = winnerHandleSet.has(handle);
-          const perf = tokenPerformanceMap.get(handle);
           const bqiData = builderBqiMap.get(b.id);
           return {
             id: b.id,
             name: b.displayName,
             providerScore: b.score ?? null,
             radarScore: b.computedRadarScore ?? null,
-            hasToken,
-            tokenVolume24h: perf?.volume24h ?? null,
-            tokenLiquidity: perf?.liquidity ?? null,
-            tokenPriceChange24h: perf?.priceChange24h ?? null,
             twitterHandle: b.twitterHandle,
             humanVerified: b.humanCheckmark,
             tags: b.tags || [],
@@ -4261,10 +3975,7 @@ export async function registerRoutes(
 
       const handle = builder.twitterHandle?.replace(/^@/, "").toLowerCase() || "";
 
-      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-
-      const [tokens, snapshots, marketData, allScouts, allWinners] = await Promise.all([
-        storage.getBuilderLinkedTokens(builderId),
+      const [snapshots, marketData, allScouts, allWinners] = await Promise.all([
         storage.getBuilderSnapshots(builderId),
         talentMarket.getBuilderMarketData(builderId),
         storage.getScouts(),
@@ -4309,72 +4020,6 @@ export async function registerRoutes(
       }
 
       recentActivity.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
-      const tokenMarketData: Array<{
-        tokenAddress: string;
-        tokenSymbol: string | null;
-        name: string | null;
-        source: string;
-        priceUsd: string | null;
-        volume24h: number | null;
-        liquidity: number | null;
-        priceChange24h: number | null;
-        marketCap: number | null;
-      }> = [];
-
-      const tokenFetches = await Promise.allSettled(
-        tokens.map(async (t) => {
-          const pairs = await dexscreener.getTokenPairs(t.tokenAddress);
-          const basePair = pairs.find((p: { chainId: string }) => p.chainId === "base") || pairs[0];
-          return { ...t, pair: basePair || null };
-        })
-      );
-
-      for (const result of tokenFetches) {
-        if (result.status === "fulfilled") {
-          const { pair, ...token } = result.value;
-          tokenMarketData.push({
-            tokenAddress: token.tokenAddress,
-            tokenSymbol: token.tokenSymbol,
-            name: token.name,
-            source: token.source,
-            priceUsd: pair?.priceUsd ?? null,
-            volume24h: pair?.volume?.h24 ?? null,
-            liquidity: pair?.liquidity?.usd ?? null,
-            priceChange24h: pair?.priceChange?.h24 ?? null,
-            marketCap: pair?.marketCap ?? null,
-          });
-        }
-      }
-
-      const tokenSnapshotMap: Record<string, Array<{
-        snapshotAt: string;
-        priceUsd: string | null;
-        marketCap: number | null;
-        volume24h: number | null;
-        liquidity: number | null;
-        priceChange24h: number | null;
-      }>> = {};
-
-      const snapshotFetches = await Promise.allSettled(
-        tokens.map(async (t) => {
-          const snaps = await storage.getTokenSnapshots(t.tokenAddress, sevenDaysAgo);
-          return { tokenAddress: t.tokenAddress.toLowerCase(), snaps };
-        })
-      );
-
-      for (const result of snapshotFetches) {
-        if (result.status === "fulfilled") {
-          tokenSnapshotMap[result.value.tokenAddress] = result.value.snaps.map((s) => ({
-            snapshotAt: s.snapshotAt.toISOString(),
-            priceUsd: s.priceUsd,
-            marketCap: s.marketCap,
-            volume24h: s.volume24h,
-            liquidity: s.liquidity,
-            priceChange24h: s.priceChange24h,
-          }));
-        }
-      }
 
       let radarAssessment: TalentRadarAssessment | null = null;
       let bqiDimensions: { code: number; social: number; onchain: number; verification: number; ecosystem: number } | null = null;
@@ -4446,8 +4091,8 @@ export async function registerRoutes(
           updatedAt: builder.updatedAt,
           domainTag: ((builder.credentials as Record<string, unknown> | null)?.githubDomainTag as string | null) ?? null,
         },
-        tokens: tokenMarketData,
-        tokenSnapshots: tokenSnapshotMap,
+        tokens: [],
+        tokenSnapshots: {},
         marketStats: marketData?.stats ?? null,
         snapshots: snapshots.slice(-30).map((s) => ({
           snapshotAt: s.snapshotAt,

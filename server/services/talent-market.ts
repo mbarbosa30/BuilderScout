@@ -717,7 +717,7 @@ export async function getBuilderMarketData(builderId: number): Promise<{
 
 export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Array<{
   stats: BuilderMarketStats;
-  builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null; domainTag: string | null; archetype: string | null; rankPosition: number | null };
+  builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; bqiScore: number | null; radarScore: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null; domainTag: string | null; archetype: string | null; rankPosition: number | null };
   priceChange24h: number;
   sparkline7d: number[];
   scoreHistory7d: number[];
@@ -733,6 +733,8 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
       displayName: builders.displayName,
       imageUrl: builders.imageUrl,
       score: builders.score,
+      bqiScore: builders.bqiScore,
+      radarScore: builders.computedRadarScore,
       twitterHandle: builders.twitterHandle,
       mainRole: builders.mainRole,
       builderCode: builders.builderCode,
@@ -852,6 +854,8 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
         displayName: row.displayName,
         imageUrl: row.imageUrl,
         score: row.score,
+        bqiScore: row.bqiScore,
+        radarScore: row.radarScore,
         twitterHandle: row.twitterHandle,
         mainRole: row.mainRole,
         builderCode: row.builderCode,
@@ -873,8 +877,8 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
 export async function getDiscoverBuilders(limit = 30): Promise<Array<{
   builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null };
   bqiScore: number | null;
+  radarScore: number | null;
   archetype: string | null;
-  reputationScore: number;
 }>> {
   const latestSnapshotSq = db
     .select({
@@ -900,6 +904,7 @@ export async function getDiscoverBuilders(limit = 30): Promise<Array<{
       mainRole: builders.mainRole,
       builderCode: builders.builderCode,
       bqiScore: builderSnapshots.bqiScore,
+      radarScore: builders.computedRadarScore,
       archetype: builderSnapshots.archetype,
     })
     .from(builders)
@@ -926,8 +931,8 @@ export async function getDiscoverBuilders(limit = 30): Promise<Array<{
       builderCode: r.builderCode,
     },
     bqiScore: r.bqiScore,
+    radarScore: r.radarScore,
     archetype: r.archetype,
-    reputationScore: r.bqiScore ?? r.score ?? 0,
   }));
 }
 
@@ -973,15 +978,11 @@ export async function getMarketOverview(): Promise<{
   topLosers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
 }> {
   const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const [allStats, posCountRows, trackedRows, burnRows, feeRows, volRows] = await Promise.all([
+  const [marketTotals, posCountRows, trackedRows, burnRows, feeRows, volRows, topRows, bottomRows] = await Promise.all([
     db.select({
-      builderId: builderMarketStats.builderId,
-      totalScoutLocked: builderMarketStats.totalScoutLocked,
-      normalizedScore: builderMarketStats.normalizedScore,
-      sharePrice: builderMarketStats.sharePrice,
-      displayName: builders.displayName,
-    }).from(builderMarketStats)
-      .leftJoin(builders, eq(builders.id, builderMarketStats.builderId)),
+      totalScoutLocked: sql<number>`COALESCE(SUM(${builderMarketStats.totalScoutLocked}), 0)`,
+      activeBuilders: sql<number>`COUNT(*) FILTER (WHERE ${builderMarketStats.totalScoutLocked} > 0)::int`,
+    }).from(builderMarketStats),
     db.select({ count: drizzleCount() }).from(marketPositions),
     db.select({ count: drizzleCount() }).from(builders),
     db.select({
@@ -998,36 +999,51 @@ export async function getMarketOverview(): Promise<{
         sql`${marketTransactions.type} IN ('lock', 'unlock')`
       )
     ),
+    db.select({
+      builderId: builderMarketStats.builderId,
+      normalizedScore: builderMarketStats.normalizedScore,
+      sharePrice: builderMarketStats.sharePrice,
+      displayName: builders.displayName,
+    }).from(builderMarketStats)
+      .innerJoin(builders, eq(builders.id, builderMarketStats.builderId))
+      .where(sql`${builderMarketStats.totalScoutLocked} > 0`)
+      .orderBy(desc(builderMarketStats.normalizedScore))
+      .limit(5),
+    db.select({
+      builderId: builderMarketStats.builderId,
+      normalizedScore: builderMarketStats.normalizedScore,
+      sharePrice: builderMarketStats.sharePrice,
+      displayName: builders.displayName,
+    }).from(builderMarketStats)
+      .innerJoin(builders, eq(builders.id, builderMarketStats.builderId))
+      .where(sql`${builderMarketStats.totalScoutLocked} > 0`)
+      .orderBy(asc(builderMarketStats.normalizedScore))
+      .limit(5),
   ]);
+  const totalRow = marketTotals[0];
   const posCount = posCountRows[0];
   const trackedRow = trackedRows[0];
   const burnRow = burnRows[0];
   const feeRow = feeRows[0];
   const volRow = volRows[0];
 
-  const totalScoutLocked = round4(allStats.reduce((sum, stat) => sum + Number(stat.totalScoutLocked || 0), 0));
-  const activeStats = allStats.filter(stat => Number(stat.totalScoutLocked) > 0);
-  const withBuilders = activeStats
-    .filter(stat => stat.displayName != null)
-    .map(stat => ({
+  const toLeader = (stat: typeof topRows[number]) => ({
       builderId: stat.builderId,
-      displayName: stat.displayName!,
+      displayName: stat.displayName,
       normalizedScore: Number(stat.normalizedScore),
       sharePrice: Number(stat.sharePrice),
-    }));
-
-  withBuilders.sort((a, b) => b.normalizedScore - a.normalizedScore);
+    });
 
   return {
-    totalScoutLocked,
-    totalBuilders: activeStats.length,
+    totalScoutLocked: round4(Number(totalRow?.totalScoutLocked ?? 0)),
+    totalBuilders: Number(totalRow?.activeBuilders ?? 0),
     totalBuildersTracked: trackedRow?.count || 0,
     totalPositions: posCount?.count || 0,
     totalBurned: Number(burnRow?.totalBurned ?? 0),
     totalBuilderFees: Number(feeRow?.totalFees ?? 0),
     volume24h: Number(volRow?.volume ?? 0),
-    topGainers: withBuilders.slice(0, 5),
-    topLosers: withBuilders.slice(-5).reverse(),
+    topGainers: topRows.map(toLeader),
+    topLosers: bottomRows.map(toLeader),
   };
 }
 

@@ -1,33 +1,10 @@
 import { storage } from "../storage";
 import { getTokenPairs } from "./dexscreener";
 import { log } from "../logger";
-import { db } from "../db";
-import { builderProjects } from "@shared/schema";
-import { isNotNull } from "drizzle-orm";
 import { SCOUT_TOKEN_ADDRESS } from "../config/onchain";
 import { scheduleDriver } from "./system-health";
 
 const SNAPSHOT_INTERVAL_MS = 60 * 60 * 1000;
-
-async function captureTokenSnapshot(address: string, symbol: string | null): Promise<boolean> {
-  try {
-    const pairs = await getTokenPairs(address);
-    const basePair = pairs.find(p => p.chainId === "base") || pairs[0];
-    if (basePair) {
-      await storage.createTokenSnapshot({
-        tokenAddress: address.toLowerCase(),
-        symbol: symbol || basePair.baseToken?.symbol || null,
-        priceUsd: basePair.priceUsd,
-        marketCap: basePair.marketCap,
-        volume24h: basePair.volume?.h24 ?? null,
-        liquidity: basePair.liquidity?.usd ?? null,
-        priceChange24h: basePair.priceChange?.h24 ?? null,
-      });
-      return true;
-    }
-  } catch {}
-  return false;
-}
 
 async function captureSnapshots() {
   try {
@@ -51,30 +28,7 @@ async function captureSnapshots() {
       });
       log(`Captured SCOUT snapshot: $${mainPair.priceUsd}, vol=$${totalVolume.toFixed(0)}`, "snapshots");
     }
-
-    const captured = new Set<string>([SCOUT_TOKEN_ADDRESS.toLowerCase()]);
-
-    const allWinners = await storage.getWinners();
-    const withTokens = allWinners.filter(w => w.tokenAddress);
-    for (const winner of withTokens) {
-      const addr = winner.tokenAddress!.toLowerCase();
-      if (captured.has(addr)) continue;
-      await captureTokenSnapshot(addr, winner.ticker);
-      captured.add(addr);
-    }
-
-    const projects = await db.select().from(builderProjects)
-      .where(isNotNull(builderProjects.tokenAddress));
-    let projectCount = 0;
-    for (const project of projects) {
-      const addr = project.tokenAddress!.toLowerCase();
-      if (captured.has(addr)) continue;
-      const ok = await captureTokenSnapshot(addr, project.tokenSymbol);
-      if (ok) projectCount++;
-      captured.add(addr);
-    }
-
-    log(`Snapshot cycle complete: SCOUT + ${withTokens.length} portfolio tokens + ${projectCount} builder project tokens`, "snapshots");
+    log("Snapshot cycle complete: SCOUT only; builder-token price tracking is disabled", "snapshots");
   } catch (err) {
     console.error("Snapshot capture error:", err);
   }

@@ -521,7 +521,7 @@ export function TokenDashboard() {
   const queryClient = useQueryClient();
   const { data: tokens = [], isLoading } = useQuery<TokenData[]>({
     queryKey: ["/api/dex/tokens-bulk"],
-    refetchInterval: 60000,
+    staleTime: 10 * 60 * 1000,
   });
 
   const [editingTokenId, setEditingTokenId] = useState<number | null>(null);
@@ -579,7 +579,7 @@ export function TokenDashboard() {
       <div>
         <h2 className="font-mono text-xs uppercase tracking-[0.15em] font-medium">Token Dashboard</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Live price and volume data for all tracked tokens. Data from DexScreener, refreshes every 60s.
+          Builder-token market tracking is disabled. SCOUT market data remains available in SCOUT Analytics.
         </p>
       </div>
 
@@ -599,9 +599,14 @@ export function TokenDashboard() {
       ) : tokens.length === 0 ? (
         <div className="border-t border-foreground/10 py-16 text-center">
           <Coins className="h-8 w-8 text-muted-foreground/20 mx-auto mb-3" />
-          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">No Tokens Tracked</p>
-          <p className="text-sm text-muted-foreground mb-2">Add projects with token addresses to start tracking live market data.</p>
-          <p className="text-xs text-muted-foreground/60">Go to Scout Feed, add or edit a project, and enter its token address. Tokens with valid Base addresses will appear here with live DexScreener data.</p>
+          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">No Historical Token Records</p>
+          <p className="text-sm text-muted-foreground">Builder-token price tracking is disabled.</p>
+        </div>
+      ) : tokensWithPairs.length === 0 ? (
+        <div className="border-t border-foreground/10 py-16 text-center">
+          <Coins className="h-8 w-8 text-muted-foreground/20 mx-auto mb-3" />
+          <p className="font-mono text-xs uppercase tracking-[0.15em] text-muted-foreground mb-2">Live Tracking Disabled</p>
+          <p className="text-sm text-muted-foreground">{tokens.length} existing token records are preserved; their market prices are no longer polled.</p>
         </div>
       ) : (
         <>

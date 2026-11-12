@@ -200,7 +200,7 @@ export async function getScorePublicationStatus() {
         AND EXISTS (SELECT 1 FROM score_publication_entries e WHERE e.builder_id = b.id
           AND e.calibration_id = b.score_calibration_id AND e.completed_at IS NOT NULL
           AND e.bqi_score = b.bqi_score AND e.radar_score = b.computed_radar_score))::int AS covered,
-      count(*) FILTER (WHERE b.scored_at IS NULL OR b.scored_at < NOW() - INTERVAL '24 hours')::int AS stale_score_count,
+      count(*) FILTER (WHERE b.scored_at IS NULL OR b.scored_at < NOW() - INTERVAL '72 hours')::int AS stale_score_count,
       min(b.scored_at) AS oldest_score_at,
       (SELECT count(*)::int FROM score_publication_entries e WHERE e.calibration_id = (SELECT max(id) FROM model_calibration)
         AND e.completed_at IS NULL AND e.last_error IS NOT NULL) AS failed
@@ -233,7 +233,7 @@ export async function getScorePublicationStatus() {
     total, covered, pending: total - covered, failed: Number(row.failed),
     lastError: activeRun?.lastError ?? run?.lastError ?? null, startedAt: run?.startedAt ?? null, completedAt: run?.completedAt ?? null,
     activeCalibrationId: activeRun?.calibrationId ?? null,
-    failures, pendingBuilders, retryPolicy: "Pending publications resume every 60 seconds; scores older than 24h refresh during startup catch-up and daily snapshots.",
+    failures, pendingBuilders, retryPolicy: "Pending publications resume every 60 seconds; completed scores are not rewritten solely due to age.",
     proxyCalibration: "Cross-sectional activity proxy calibration, not future-outcome training.",
     prospectiveValidation: "Not established by calibration or score coverage; see prospective outcome evaluation.",
   };

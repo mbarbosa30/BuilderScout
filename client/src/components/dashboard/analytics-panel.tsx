@@ -53,10 +53,6 @@ interface AnalyticsIntelligenceData {
     name: string;
     providerScore: number | null;
     radarScore: number | null;
-    hasToken: boolean;
-    tokenVolume24h: number | null;
-    tokenLiquidity: number | null;
-    tokenPriceChange24h: number | null;
     twitterHandle: string | null;
     humanVerified: boolean;
     tags: string[];
@@ -458,23 +454,6 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
     staleTime: 10 * 60 * 1000,
   });
 
-  const { data: builderRevenue } = useQuery<{
-    builders: Array<{
-      name: string; ticker: string; tokenAddress: string;
-      dailyRevenue: number; annualizedRevenue: number; volume24h: number; liquidityUsd: number;
-    }>;
-    totalDailyRevenue: number;
-    totalAnnualizedRevenue: number;
-    totalBuilderVolume: number;
-    scoutEcosystemDailyFees: number;
-    scoutEcosystemAnnualFees: number;
-    builderFeeShare: number;
-    swapFeeRate: number;
-  }>({
-    queryKey: ["/api/scout-token/builder-revenue"],
-    refetchInterval: 300000,
-  });
-
   const { data: tokenHistory } = useQuery<{
     snapshots: Array<{ tokenAddress: string; symbol: string | null; priceUsd: string | null; marketCap: number | null; volume24h: number | null; liquidity: number | null; priceChange24h: number | null; snapshotAt: string }>;
     feeRevenue: Array<{ timestamp: string; hourlyFees: number; cumulativeFees: number }>;
@@ -537,8 +516,6 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
     return intelligence.scoreDistribution.filter(b => b.providerScore != null).map(b => ({
       name: b.name,
       score: b.providerScore!,
-      tokenVolume: b.tokenVolume24h ?? 0,
-      hasToken: b.hasToken,
       bqi: b.builderQualityIndex,
       archetype: b.archetype,
       fill: ARCHETYPE_COLORS[b.archetype] || "#94a3b8",
@@ -580,20 +557,6 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
       : b.builderQualityIndex - a.builderQualityIndex);
     return filtered;
   }, [intelligence, hiddenMinBqi, hiddenArchetypeFilter, hiddenSortField, hiddenSortAsc]);
-
-  const revenueBarData = useMemo(() => {
-    if (!builderRevenue?.builders) return [];
-    return builderRevenue.builders
-      .filter(b => b.dailyRevenue > 0)
-      .slice(0, 10)
-      .map(b => ({
-        name: `$${b.ticker}`,
-        daily: b.dailyRevenue,
-        annual: b.annualizedRevenue,
-        volume: b.volume24h,
-        liquidity: b.liquidityUsd,
-      }));
-  }, [builderRevenue]);
 
   const [velocityMetric, setVelocityMetric] = useState<"velocity" | "engagement" | "github30d">("velocity");
   const dimScatterData = useMemo(() => {
@@ -707,8 +670,8 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
 
           {builderScoreScatter.length > 0 && (
             <AnalyticsChartCard>
-              <AnalyticsChartLabel text="Optional Talent Protocol Score vs Base Market Activity" />
-              <p className="text-[10px] text-muted-foreground mb-2 px-1">External provider scores are optional and are not BQI or model targets.</p>
+              <AnalyticsChartLabel text="Optional Provider Score vs BQI" />
+              <p className="text-[10px] text-muted-foreground mb-2 px-1">Provider scores are optional; BQI is computed independently from normalized builder evidence.</p>
               <div className="flex flex-wrap gap-3 mb-2 px-1">
                 {Object.entries(ARCHETYPE_COLORS).map(([name, color]) => (
                   <span key={name} className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
@@ -721,8 +684,8 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
                 <ResponsiveContainer width="100%" height="100%">
                   <ScatterChart margin={{ top: 10, right: 20, bottom: 25, left: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.08} />
-                    <XAxis type="number" dataKey="score" name="Score" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} domain={[0, 100]} tickCount={6} label={{ value: "Builder Score", position: "insideBottom", offset: -15, fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                    <YAxis type="number" dataKey="tokenVolume" name="24h Volume" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={(v: number) => v >= 1_000_000 ? `$${(v / 1_000_000).toFixed(1)}M` : v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`} label={{ value: "Token 24h Volume", angle: -90, position: "insideLeft", offset: 5, fontSize: 10, fill: "var(--color-muted-foreground)" }} width={65} />
+                    <XAxis type="number" dataKey="score" name="Provider score" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} domain={[0, 100]} tickCount={6} label={{ value: "Optional Provider Score", position: "insideBottom", offset: -15, fontSize: 10, fill: "var(--color-muted-foreground)" }} />
+                    <YAxis type="number" dataKey="bqi" name="BQI" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} domain={[0, 100]} tickCount={6} label={{ value: "Builder Quality Index", angle: -90, position: "insideLeft", offset: 5, fontSize: 10, fill: "var(--color-muted-foreground)" }} width={65} />
                     <Tooltip content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;
                       const d = payload[0]?.payload as typeof builderScoreScatter[0];
@@ -733,8 +696,8 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
                             <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: d?.fill }} />
                             <span className="text-muted-foreground">{d?.archetype}</span>
                           </div>
-                          <p className="text-muted-foreground">External provider score: <span className="text-foreground">{d?.score}</span> | BQI: <span className="text-foreground">{d?.bqi}</span></p>
-                          <p className="text-muted-foreground">24h Volume: <span className="text-foreground">{d?.tokenVolume != null && d.tokenVolume > 0 ? `$${d.tokenVolume.toLocaleString()}` : "No token"}</span></p>
+                          <p className="text-muted-foreground">Optional provider score: <span className="text-foreground">{d?.score}</span></p>
+                          <p className="text-muted-foreground">BQI: <span className="text-foreground">{d?.bqi}</span></p>
                         </div>
                       );
                     }} />
@@ -1259,31 +1222,6 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
 
       {activeSection === "revenue" && (
         <div className="space-y-6" data-testid="section-analytics-revenue">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <AnalyticsStatCard label="Daily Builder Revenue" value={formatUsd(builderRevenue?.totalDailyRevenue)} testId="stat-daily-revenue" />
-            <AnalyticsStatCard label="Annualized Revenue" value={formatUsd(builderRevenue?.totalAnnualizedRevenue)} testId="stat-annual-revenue" />
-            <AnalyticsStatCard label="SCOUT Daily Fees" value={formatUsd(builderRevenue?.scoutEcosystemDailyFees)} testId="stat-scout-fees" />
-            <AnalyticsStatCard label="Builder Share" value={builderRevenue ? `${(builderRevenue.builderFeeShare * 100).toFixed(0)}%` : "—"} testId="stat-builder-share" />
-          </div>
-
-          {revenueBarData.length > 0 && (
-            <AnalyticsChartCard>
-              <AnalyticsChartLabel text="Daily Revenue by Builder Token — fees from global pool locks" />
-              <div className="h-64" data-testid="chart-revenue-bars">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={revenueBarData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-muted-foreground)" opacity={0.1} />
-                    <XAxis dataKey="name" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} />
-                    <YAxis tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }} tickFormatter={v => formatUsd(v)} />
-                    <Tooltip content={<AnalyticsTooltip />} />
-                    <Legend wrapperStyle={{ fontSize: 11, fontFamily: "monospace" }} />
-                    <Bar dataKey="daily" fill="#10b981" opacity={0.8} name="Daily Revenue" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </AnalyticsChartCard>
-          )}
-
           {feeChartData.length > 0 && (
             <AnalyticsChartCard>
               <AnalyticsChartLabel text="Cumulative Fee Revenue (SCOUT)" />
@@ -1301,35 +1239,6 @@ export function AnalyticsIntelligencePanel({ externalSection, hideNav }: { exter
             </AnalyticsChartCard>
           )}
 
-          {builderRevenue && builderRevenue.builders.length > 0 && (
-            <AnalyticsChartCard>
-              <AnalyticsChartLabel text="Builder Revenue Detail" />
-              <div className="overflow-x-auto" data-testid="table-builder-revenue">
-                <table className="w-full font-mono text-xs">
-                  <thead>
-                    <tr className="border-b border-foreground/10">
-                      <th className="text-left py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Builder Token</th>
-                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Vol 24h</th>
-                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Daily Rev</th>
-                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Annual Rev</th>
-                      <th className="text-right py-2 text-muted-foreground/60 uppercase tracking-wider text-[10px]">Liquidity</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {builderRevenue.builders.map((b, i) => (
-                      <tr key={b.tokenAddress} className="border-b border-foreground/5 hover:bg-foreground/[0.02]" data-testid={`row-revenue-${i}`}>
-                        <td className="py-2 font-medium">${b.ticker} <span className="text-muted-foreground/50 font-normal">{b.name}</span></td>
-                        <td className="py-2 text-right">{formatUsd(b.volume24h)}</td>
-                        <td className="py-2 text-right text-green-500">{formatUsd(b.dailyRevenue)}</td>
-                        <td className="py-2 text-right">{formatUsd(b.annualizedRevenue)}</td>
-                        <td className="py-2 text-right">{formatUsd(b.liquidityUsd)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </AnalyticsChartCard>
-          )}
         </div>
       )}
 

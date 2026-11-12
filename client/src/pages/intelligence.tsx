@@ -119,7 +119,7 @@ interface AnalyticsData {
   avgBqi: number;
   scoreDistribution: Array<{
     name: string; builderQualityIndex: number;
-    archetype: string; hasToken: boolean;
+    archetype: string;
   }>;
   archetypeDistribution: Array<{ name: string; count: number; percent: number; color: string }>;
   archetypeRadar: Array<{ archetype: string; code: number; social: number; onchain: number; verification: number; ecosystem: number; color: string }>;
@@ -365,7 +365,7 @@ export default function IntelligencePage() {
             </p>
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
               <StatCard label="Builders Tracked" value={intelligence?.totalBuilders?.toLocaleString() ?? "—"} icon={<Users className="h-4 w-4" />} />
-              <StatCard label="Live scoring models" value="2" sub="BQI + Talent Radar; not outcome forecasts" icon={<Brain className="h-4 w-4" />} />
+              <StatCard label="Active score and ranking models" value="2" sub="BQI + Radar; P30D outcomes are accumulating, not validated forecasts" icon={<Brain className="h-4 w-4" />} />
               <StatCard label="Avg stored BQI" value={intelligence?.avgBqi ?? "—"} sub={intelligence ? `${intelligence.scoredBuilderCount.toLocaleString()} stored scores` : undefined} icon={<Activity className="h-4 w-4" />} />
               <StatCard label="Rising Stars" value={scatterData?.highPotentialCount ?? radarData?.risingStars?.length ?? "—"} sub="high Radar band" icon={<Star className="h-4 w-4" />} />
               <StatCard label="SCOUT locked · Base market" value={marketOverview ? `${formatScoutAmount(marketOverview.totalScoutLocked)} SCOUT` : "—"} sub="Current BuilderScout market activity" icon={<Lock className="h-4 w-4" />} />
@@ -417,19 +417,21 @@ export default function IntelligencePage() {
                         <Pie
                           data={intelligence.archetypeDistribution}
                           dataKey="count" nameKey="name"
-                          cx="50%" cy="50%" innerRadius={40} outerRadius={75}
+                          cx="50%" cy="43%" innerRadius={38} outerRadius={68}
                           paddingAngle={2}
-                          label={({ name, x, y, textAnchor, payload }: any) => (
-                            <text x={x} y={y} fill="#94a3b8" textAnchor={textAnchor} fontSize={9} fontFamily="monospace">
-                              {name} {Number(payload?.percent ?? 0).toFixed(0)}%
-                            </text>
-                          )}
-                          labelLine={{ stroke: "#94a3b8", strokeOpacity: 0.5 }}
+                          label={false}
+                          labelLine={false}
                         >
                           {intelligence.archetypeDistribution.map((e, i) => (
                             <Cell key={i} fill={ARCHETYPE_COLORS[e.name] || e.color || "#94a3b8"} stroke="var(--background)" strokeWidth={2} />
                           ))}
                         </Pie>
+                        <Legend
+                          verticalAlign="bottom"
+                          align="center"
+                          iconSize={7}
+                          wrapperStyle={{ fontSize: 9, fontFamily: "monospace", color: "#94a3b8", lineHeight: "18px" }}
+                        />
                         <Tooltip
                           contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "#0f1117", border: "1px solid rgba(148,163,184,0.15)", color: "#e2e8f0" }}
                           labelStyle={{ color: "#e2e8f0" }} itemStyle={{ color: "#94a3b8" }}
@@ -561,11 +563,11 @@ export default function IntelligencePage() {
                       <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} />
                       <XAxis type="number" dataKey="bqi" name="BQI" domain={[0, 100]} tickCount={6}
                         tick={{ fontSize: 10, fill: "#94a3b8" }}
-                        label={{ value: "BQI Score (current quality)", position: "insideBottom", offset: -18, fontSize: 10, fill: "#94a3b8" }}
+                        label={{ value: "BQI · quality", position: "insideBottom", offset: -18, fontSize: 10, fill: "#94a3b8" }}
                       />
                       <YAxis type="number" dataKey="radarScore" name="Radar Score" domain={[0, 100]}
                         tick={{ fontSize: 10, fill: "#94a3b8" }}
-                        label={{ value: "Radar (trajectory)", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: "#94a3b8" }}
+                        label={{ value: "Radar · relative trajectory", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: "#94a3b8" }}
                         width={55}
                       />
                       <Tooltip
@@ -897,8 +899,8 @@ export default function IntelligencePage() {
                           margin={{ top: 5, right: 20, bottom: 5, left: -10 }}
                         >
                           <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} />
-                          <XAxis dataKey="date" tick={{ fontSize: 9, fill: "#94a3b8" }} />
-                          <YAxis tick={{ fontSize: 9, fill: "#94a3b8" }} tickFormatter={v => `${v}%`} />
+                          <XAxis dataKey="date" interval="preserveStartEnd" minTickGap={18} tick={{ fontSize: 9, fill: "#94a3b8" }} />
+                          <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 9, fill: "#94a3b8" }} tickFormatter={v => `${v}%`} />
                           <Tooltip
                             contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "#0f1117", border: "1px solid rgba(148,163,184,0.15)", color: "#e2e8f0" }}
                             labelStyle={{ color: "#e2e8f0" }} itemStyle={{ color: "#94a3b8" }}

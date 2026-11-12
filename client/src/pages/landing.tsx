@@ -43,6 +43,8 @@ interface LeaderboardEntry {
     displayName: string;
     imageUrl: string | null;
     score: number | null;
+    bqiScore?: number | null;
+    radarScore?: number | null;
     twitterHandle: string | null;
     mainRole: string | null;
     builderCode: string | null;
@@ -543,6 +545,8 @@ export default function Landing() {
                         <span className="text-emerald-500 font-mono font-semibold text-sm" data-testid={`text-top-score-mobile-${entry.builder.id}`}>{entry.stats.normalizedScore.toFixed(1)}</span>
                       </div>
                       <div className="flex items-center justify-between pl-8 font-mono text-[11px] flex-wrap gap-y-1 min-w-0">
+                        <span className="text-muted-foreground/60 whitespace-nowrap">BQI {entry.builder.bqiScore ?? "\u2014"}</span>
+                        <span className="text-muted-foreground/60 whitespace-nowrap">Radar {entry.builder.radarScore ?? "\u2014"}</span>
                         <span className="text-muted-foreground/60">Price: <span className="text-foreground" data-testid={`text-top-price-mobile-${entry.builder.id}`}>{entry.stats.sharePrice.toFixed(4)}</span></span>
                         <span className={`font-medium ${pc >= 0 ? "text-green-500" : "text-red-500"}`} data-testid={`text-top-change-mobile-${entry.builder.id}`}>
                           {pc >= 0 ? "+" : ""}{pc.toFixed(1)}%
@@ -556,17 +560,19 @@ export default function Landing() {
 
               {/* Desktop table layout */}
               <div className="hidden sm:block overflow-x-auto">
-                <table className="w-full font-mono text-sm" data-testid="table-top-builders">
+                <table className="w-full min-w-[900px] font-mono text-sm" data-testid="table-top-builders">
                   <thead>
                     <tr className="border-b border-foreground/5">
-                      <th className="text-left py-2 pr-2 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium w-8">#</th>
-                      <th className="text-left py-2 pr-4 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Builder</th>
-                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Market Score</th>
-                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">Price</th>
-                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium">24h</th>
-                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden md:table-cell">Locked</th>
-                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden md:table-cell">Backers</th>
-                      <th className="text-right py-2 pl-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium hidden lg:table-cell">7d</th>
+                      <th className="text-left py-2 pr-2 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium w-8 whitespace-nowrap">#</th>
+                      <th className="text-left py-2 pr-4 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium whitespace-nowrap">Builder</th>
+                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium whitespace-nowrap">Market Score</th>
+                      <th title="Builder Quality Index, a weighted evidence score—not a success probability." className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium whitespace-nowrap">BQI</th>
+                      <th title="Talent Radar, a relative strength-and-momentum ranking—not a success probability." className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium whitespace-nowrap">Radar</th>
+                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium whitespace-nowrap">Price</th>
+                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium whitespace-nowrap">24h</th>
+                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium whitespace-nowrap hidden md:table-cell">Locked</th>
+                      <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium whitespace-nowrap hidden md:table-cell">Backers</th>
+                      <th className="text-right py-2 pl-3 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium whitespace-nowrap hidden lg:table-cell">7d</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -599,6 +605,8 @@ export default function Landing() {
                           <td className="py-2.5 px-3 text-right">
                             <span className="text-emerald-500 font-semibold" data-testid={`text-top-score-${entry.builder.id}`}>{entry.stats.normalizedScore.toFixed(1)}</span>
                           </td>
+                          <td className="py-2.5 px-3 text-right text-xs text-blue-400 tabular-nums whitespace-nowrap">{entry.builder.bqiScore ?? "\u2014"}</td>
+                          <td className="py-2.5 px-3 text-right text-xs text-violet-400 tabular-nums whitespace-nowrap">{entry.builder.radarScore ?? "\u2014"}</td>
                           <td className="py-2.5 px-3 text-right text-xs" data-testid={`text-top-price-${entry.builder.id}`}>{entry.stats.sharePrice.toFixed(4)}</td>
                           <td className="py-2.5 px-3 text-right">
                             <span className={`text-xs font-medium ${pc >= 0 ? "text-green-500" : "text-red-500"}`} data-testid={`text-top-change-${entry.builder.id}`}>

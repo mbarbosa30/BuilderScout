@@ -77,23 +77,6 @@ interface ScoutTokenData {
   }>;
 }
 
-interface PortfolioItem {
-  id: number;
-  name: string;
-  ticker: string;
-  tokenAddress: string;
-  author: string;
-  graduatedAt: string | null;
-  pair: {
-    priceUsd: string | null;
-    volume: { h24: number | null };
-    priceChange: { h24: number | null };
-    liquidity: { usd: number | null };
-    url: string;
-  } | null;
-  scoutChange24h: number | null;
-}
-
 interface SnapshotPoint {
   id: number;
   tokenAddress: string;
@@ -137,15 +120,6 @@ interface AnalyticsData {
   mcLiquidityRatio: number | null;
   partnerAnalytics: Array<any>;
   aggregateByQuote: Array<any>;
-}
-
-interface BuilderRevenueData {
-  builders: Array<{ name: string; ticker: string; tokenAddress: string; dailyRevenue: number; annualizedRevenue: number; volume24h: number; liquidity: number }>;
-  totalDailyRevenue: number;
-  totalAnnualizedRevenue: number;
-  builderFeeShare: number;
-  swapFeeRate: number;
-  scoutEcosystemDailyFees: number;
 }
 
 interface HoldersData {
@@ -540,11 +514,6 @@ export default function ScoutPage() {
     refetchInterval: 60000,
   });
 
-  const { data: portfolio = [] } = useQuery<PortfolioItem[]>({
-    queryKey: ["/api/scout-token/portfolio"],
-    refetchInterval: 60000,
-  });
-
   const { data: historyData } = useQuery<HistoryResponse>({
     queryKey: ["/api/scout-token/history", historyDays],
     queryFn: async () => {
@@ -562,11 +531,6 @@ export default function ScoutPage() {
   const { data: analytics } = useQuery<AnalyticsData>({
     queryKey: ["/api/scout-token/analytics"],
     refetchInterval: 60000,
-  });
-
-  const { data: builderRevenue } = useQuery<BuilderRevenueData>({
-    queryKey: ["/api/scout-token/builder-revenue"],
-    refetchInterval: 300000,
   });
 
   const { data: holders } = useQuery<HoldersData>({
@@ -588,7 +552,6 @@ export default function ScoutPage() {
   };
 
   const sortedPairs = scoutData ? [...scoutData.pairs].sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0)) : [];
-  const portfolioWithPairs = portfolio.filter(p => p.pair);
 
   const bbBands: BandPoint[] | undefined = bbEnabled && bollingerBands.length > 0
     ? (() => {
@@ -607,7 +570,6 @@ export default function ScoutPage() {
       })()
     : undefined;
 
-  const showBuilderRevenue = builderRevenue && builderRevenue.totalDailyRevenue > 0.01;
   const showFeeRevenue = feeRevenue.length > 1 && feeRevenue[feeRevenue.length - 1].cumulativeFees > 0.01;
   const hasHealthData = analytics && (analytics.liquidityDepth != null || analytics.volumeLiquidityRatio != null || analytics.buyPressure.h24 != null);
 
@@ -908,90 +870,6 @@ export default function ScoutPage() {
               </div>
             )}
 
-            {/* Portfolio Exposure */}
-            {portfolio.length > 0 && (
-              <div className={CARD}>
-                <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-3">
-                  <SectionHeader title={`Portfolio Exposure (${portfolioWithPairs.length} tokens)`} description="Builder tokens paired with $SCOUT that have graduated from Bankr launches." />
-                </div>
-                <p className="text-xs text-muted-foreground/60 mb-3">
-                  Graduated builder tokens paired with $SCOUT in liquidity pools. Shows correlation between each token and SCOUT 24h performance.
-                </p>
-                <div className="space-y-0">
-                  {portfolioWithPairs.map((item) => {
-                    const itemChange = item.pair?.priceChange?.h24 ?? null;
-                    const scoutChange = item.scoutChange24h;
-                    const sameDirection = itemChange !== null && scoutChange !== null && ((itemChange >= 0 && scoutChange >= 0) || (itemChange < 0 && scoutChange < 0));
-
-                    return (
-                      <div
-                        key={item.id}
-                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3 border-t border-foreground/5 first:border-t-0 hover:bg-foreground/[0.03] transition-colors"
-                        data-testid={`row-portfolio-${item.id}`}
-                      >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-medium">{item.name}</span>
-                            <span className="font-mono text-xs text-primary">{item.ticker}</span>
-                          </div>
-                          <p className="font-mono text-xs text-muted-foreground mt-0.5">{item.author}</p>
-                        </div>
-                        <div className="flex items-center gap-4 sm:gap-6">
-                          <div className="text-right">
-                            <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Price</p>
-                            <p className="font-mono text-xs">{formatPrice(item.pair?.priceUsd)}</p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Vol 24h</p>
-                            <p className="font-mono text-xs">{formatUsd(item.pair?.volume?.h24)}</p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">24h</p>
-                            <PriceChange value={itemChange} />
-                          </div>
-                          <div className="text-right">
-                            <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground/60">Corr</p>
-                            {itemChange !== null && scoutChange !== null ? (
-                              <span className={`font-mono text-xs font-medium ${sameDirection ? "text-green-600" : "text-amber-500"}`}>
-                                {sameDirection ? "aligned" : "diverged"}
-                              </span>
-                            ) : (
-                              <span className="font-mono text-xs text-muted-foreground/60">{"\u2014"}</span>
-                            )}
-                          </div>
-                          <a
-                            href={`https://app.uniswap.org/swap?outputCurrency=${item.tokenAddress}&chain=base`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="font-mono text-[9px] uppercase tracking-[0.1em] px-1.5 py-0.5 border border-primary/30 text-primary hover:bg-primary/10 transition-colors"
-                            data-testid={`link-swap-portfolio-${item.id}`}
-                          >
-                            Swap
-                          </a>
-                          {item.pair?.url && (
-                            <a
-                              href={item.pair.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-muted-foreground/60 hover:text-foreground transition-colors"
-                              data-testid={`link-portfolio-${item.id}`}
-                            >
-                              <ExternalLink className="h-3 w-3" />
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                {portfolio.filter(p => !p.pair).length > 0 && (
-                  <p className="font-mono text-xs text-muted-foreground/60 mt-2">
-                    {portfolio.filter(p => !p.pair).length} token(s) without market data
-                  </p>
-                )}
-              </div>
-            )}
-
             {/* Health Metrics */}
             {hasHealthData && (
               <div className={CARD}>
@@ -1068,7 +946,7 @@ export default function ScoutPage() {
                 <div className={CARD} data-testid="section-fee-revenue">
                   <div className="flex items-baseline justify-between mb-3">
                     <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">
-                      <SectionHeader title="Fee Revenue" description="Cumulative swap fees generated by $SCOUT pools. Fees are split between builders (50%) and the platform via Bankr." />
+                  <SectionHeader title="Fee Revenue" description="Estimated cumulative fees from SCOUT pool trading activity; this is not a reconciled payout total." />
                     </div>
                     <span className="font-mono text-xs text-green-600 font-medium">{formatUsd(totalCumulative)} total</span>
                   </div>
@@ -1082,53 +960,6 @@ export default function ScoutPage() {
                     <path d={smoothFillPath(points, h)} fill={`url(#${feeGradientId})`} />
                     <path d={smoothPath(points)} fill="none" stroke="#16a34a" strokeWidth="1.5" strokeLinejoin="round" />
                   </svg>
-                </div>
-              );
-            })()}
-
-            {/* Builder Revenue */}
-            {showBuilderRevenue && (() => {
-              const br = builderRevenue!;
-              const maxRev = Math.max(...br.builders.map(b => b.dailyRevenue), 0.001);
-              const barChartW = 600;
-              const barChartH = Math.max(br.builders.length * 28 + 10, 60);
-              return (
-                <div className={CARD} data-testid="section-builder-revenue">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-3">
-                    <SectionHeader title={`Builder Revenue (${(br.builderFeeShare * 100).toFixed(0)}% Fee Share)`} description="Estimated revenue earned by builders from trading fees on their tokens." />
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
-                    <div className="bg-foreground/[0.03] border border-foreground/5 p-3" data-testid="stat-daily-revenue">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Daily Revenue</p>
-                      <p className="font-mono text-sm font-medium text-green-500">{formatUsd(br.totalDailyRevenue)}</p>
-                    </div>
-                    <div className="bg-foreground/[0.03] border border-foreground/5 p-3" data-testid="stat-annual-revenue">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Annualized</p>
-                      <p className="font-mono text-sm font-medium">{formatUsd(br.totalAnnualizedRevenue)}</p>
-                    </div>
-                    <div className="bg-foreground/[0.03] border border-foreground/5 p-3" data-testid="stat-ecosystem-fees">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground/60 mb-1">Ecosystem Fees/Day</p>
-                      <p className="font-mono text-sm font-medium">{formatUsd(br.scoutEcosystemDailyFees)}</p>
-                    </div>
-                  </div>
-                  {br.builders.length > 0 && (
-                    <div>
-                      <svg viewBox={`0 0 ${barChartW} ${barChartH}`} className="w-full" style={{ maxHeight: 300 }}>
-                        {br.builders.map((b, i) => {
-                          const y = i * 28 + 5;
-                          const barW = maxRev > 0 ? (b.dailyRevenue / maxRev) * (barChartW - 160) : 0;
-                          return (
-                            <g key={b.tokenAddress}>
-                              <text x={0} y={y + 12} className="fill-muted-foreground" fontSize="10" fontFamily="monospace">{b.name}</text>
-                              <text x={75} y={y + 12} className="fill-primary" fontSize="9" fontFamily="monospace">{b.ticker}</text>
-                              <rect x={110} y={y + 2} width={barW} height={16} fill="#16a34a" opacity={0.5} rx={1} />
-                              <text x={115 + barW} y={y + 13} className="fill-foreground" fontSize="9" fontFamily="monospace">{formatUsd(b.dailyRevenue)}/d</text>
-                            </g>
-                          );
-                        })}
-                      </svg>
-                    </div>
-                  )}
                 </div>
               );
             })()}

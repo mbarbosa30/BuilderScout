@@ -51,6 +51,8 @@ interface LeaderboardEntry {
     displayName: string;
     imageUrl: string | null;
     score: number | null;
+    bqiScore?: number | null;
+    radarScore?: number | null;
     twitterHandle: string | null;
     mainRole: string | null;
     builderCode: string | null;
@@ -140,8 +142,8 @@ interface DiscoverEntry {
     builderCode: string | null;
   };
   bqiScore: number | null;
+  radarScore: number | null;
   archetype: string | null;
-  reputationScore: number;
 }
 
 interface ScoreHistoryEntry {
@@ -1101,7 +1103,7 @@ export default function TalentMarketPage() {
   const [showDeposit, setShowDeposit] = useState(false);
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [showTxHistory, setShowTxHistory] = useState(false);
-  const [sortField, setSortField] = useState<"score" | "price" | "locked" | "volume" | "backers" | "change">("score");
+  const [sortField, setSortField] = useState<"score" | "bqi" | "radar" | "price" | "locked" | "volume" | "backers" | "change">("score");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   const { data: balance } = useQuery<ScoutBalance>({
@@ -1351,6 +1353,8 @@ export default function TalentMarketPage() {
       let av = 0, bv = 0;
       switch (sortField) {
         case "score": av = a.stats.normalizedScore ?? 0; bv = b.stats.normalizedScore ?? 0; break;
+        case "bqi": av = a.builder.bqiScore ?? -1; bv = b.builder.bqiScore ?? -1; break;
+        case "radar": av = a.builder.radarScore ?? -1; bv = b.builder.radarScore ?? -1; break;
         case "price": av = a.stats.sharePrice ?? 0; bv = b.stats.sharePrice ?? 0; break;
         case "locked": av = a.stats.totalScoutLocked ?? 0; bv = b.stats.totalScoutLocked ?? 0; break;
         case "volume": av = a.volume7d ?? 0; bv = b.volume7d ?? 0; break;
@@ -1403,11 +1407,11 @@ export default function TalentMarketPage() {
 
   const SortHeader = ({ field, label, className = "" }: { field: typeof sortField; label: string; className?: string }) => (
     <th
-      className={`py-2 px-2 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium cursor-pointer hover:text-muted-foreground transition-colors select-none ${className}`}
+      className={`py-2 px-2 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium cursor-pointer hover:text-muted-foreground transition-colors select-none whitespace-nowrap ${className}`}
       onClick={() => handleSort(field)}
       data-testid={`sort-${field}`}
     >
-      <span className="inline-flex items-center gap-0.5">
+      <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
         {label}
         {sortField === field ? (
           sortDir === "desc" ? <ChevronDown className="h-3 w-3" /> : <ChevronUp className="h-3 w-3" />
@@ -1623,9 +1627,10 @@ export default function TalentMarketPage() {
                           <button
                             onClick={() => requireAuth(() => setLockTarget({
                               stats: { id: 0, builderId: b.id, totalScoutLocked: 0, totalShares: 0, sharePrice: 1, normalizedScore: 0, backersCount: 0 },
-                              builder: { ...b, mainRole: b.mainRole, builderCode: b.builderCode },
+                              builder: { ...b, mainRole: b.mainRole, builderCode: b.builderCode, domainTag: null, archetype: null, rankPosition: null },
                               priceChange24h: 0,
                               sparkline7d: [],
+                              scoreHistory7d: [],
                               talentScore: b.score ?? 0,
                               marketCap: 0,
                               volume7d: 0,
@@ -1693,7 +1698,9 @@ export default function TalentMarketPage() {
                       {entry.sparkline7d && entry.sparkline7d.length > 1 && (
                         <MiniSparkline data={entry.sparkline7d} color={entry.sparkline7d[entry.sparkline7d.length - 1] >= entry.sparkline7d[0] ? "#22c55e" : "#ef4444"} />
                       )}
-                      <span className="text-muted-foreground/60">{formatNum(entry.stats.totalScoutLocked)} locked</span>
+                      <span className="text-muted-foreground/60 whitespace-nowrap">BQI {entry.builder.bqiScore ?? "\u2014"}</span>
+                      <span className="text-muted-foreground/60 whitespace-nowrap">Radar {entry.builder.radarScore ?? "\u2014"}</span>
+                      <span className="text-muted-foreground/60 whitespace-nowrap">{formatNum(entry.stats.totalScoutLocked)} locked</span>
                       <div className="inline-flex items-center gap-1">
                         <button
                           onClick={() => requireAuth(() => setLockTarget(entry))}
@@ -1719,19 +1726,21 @@ export default function TalentMarketPage() {
             </div>
 
             <div className="hidden sm:block overflow-x-auto">
-              <table className="w-full font-mono text-sm" data-testid="table-market-builders">
+              <table className="w-full min-w-[900px] font-mono text-sm" data-testid="table-market-builders">
                 <thead>
                   <tr className="border-b border-foreground/5">
-                    <th className="text-left py-2 pr-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium w-8">#</th>
-                    <th className="text-left py-2 pr-3 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium min-w-[140px]">Builder</th>
-                    <SortHeader field="score" label="Score" className="text-right" />
+                    <th className="text-left py-2 pr-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium w-8 whitespace-nowrap">#</th>
+                    <th className="text-left py-2 pr-3 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium min-w-[140px] whitespace-nowrap">Builder</th>
+                    <SortHeader field="bqi" label="BQI" className="text-right" />
+                    <SortHeader field="radar" label="Radar" className="text-right" />
+                    <SortHeader field="score" label="Market" className="text-right" />
                     <SortHeader field="price" label="Price" className="text-right" />
                     <SortHeader field="change" label="24h" className="text-right hidden sm:table-cell" />
                     <SortHeader field="locked" label="Locked" className="text-right hidden sm:table-cell" />
                     <SortHeader field="volume" label="7d Vol" className="text-right hidden md:table-cell" />
                     <SortHeader field="backers" label="Backers" className="text-right hidden lg:table-cell" />
-                    <th className="py-2 px-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium hidden lg:table-cell">7d</th>
-                    <th className="py-2 pl-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium w-32"></th>
+                    <th className="py-2 px-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium whitespace-nowrap hidden lg:table-cell">7d</th>
+                    <th className="py-2 pl-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium w-32 whitespace-nowrap"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1796,6 +1805,12 @@ export default function TalentMarketPage() {
                               </div>
                             </div>
                           </Link>
+                        </td>
+                        <td className="py-2.5 px-2 text-right text-xs text-blue-400 tabular-nums whitespace-nowrap" title="Builder Quality Index">
+                          {entry.builder.bqiScore ?? "\u2014"}
+                        </td>
+                        <td className="py-2.5 px-2 text-right text-xs text-violet-400 tabular-nums whitespace-nowrap" title="Talent Radar relative ranking">
+                          {entry.builder.radarScore ?? "\u2014"}
                         </td>
                         <td className="py-2.5 px-2 text-right">
                           <span className="text-primary font-semibold" data-testid={`text-market-score-${entry.builder.id}`}>
@@ -1902,20 +1917,25 @@ export default function TalentMarketPage() {
                       </div>
                       <div className="flex items-center gap-4 shrink-0">
                         <div className="text-right">
-                          <p className="font-mono text-xs text-muted-foreground/50">Reputation</p>
-                          <p className="font-mono text-sm font-semibold" data-testid={`text-discover-score-${entry.builder.id}`}>{entry.reputationScore}</p>
+                          <p className="font-mono text-xs text-muted-foreground/50">BQI</p>
+                          <p className="font-mono text-sm font-semibold text-blue-400" data-testid={`text-discover-bqi-${entry.builder.id}`}>{entry.bqiScore ?? "\u2014"}</p>
                         </div>
-                        {entry.bqiScore != null && (
-                          <div className="text-right">
-                            <p className="font-mono text-xs text-muted-foreground/50">BQI</p>
-                            <p className="font-mono text-sm font-semibold" data-testid={`text-discover-bqi-${entry.builder.id}`}>{entry.bqiScore}</p>
-                          </div>
-                        )}
+                        <div className="text-right">
+                          <p className="font-mono text-xs text-muted-foreground/50">Radar</p>
+                          <p className="font-mono text-sm font-semibold text-violet-400" data-testid={`text-discover-radar-${entry.builder.id}`}>{entry.radarScore ?? "\u2014"}</p>
+                        </div>
                         <button
                           onClick={() => requireAuth(() => {
                             const fakeEntry: LeaderboardEntry = {
                               stats: { id: 0, builderId: entry.builder.id, totalScoutLocked: 0, totalShares: 0, sharePrice: 1, normalizedScore: 0, backersCount: 0 },
-                              builder: entry.builder,
+                              builder: {
+                                ...entry.builder,
+                                bqiScore: entry.bqiScore,
+                                radarScore: entry.radarScore,
+                                domainTag: null,
+                                archetype: entry.archetype,
+                                rankPosition: null,
+                              },
                               priceChange24h: 0,
                               sparkline7d: [],
                               scoreHistory7d: [],
@@ -2313,40 +2333,76 @@ export default function TalentMarketPage() {
                   </div>
                 </div>
               ) : ecosystemSnapshots.length >= 2 ? (
-                <div className="h-56">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={ecosystemSnapshots.map(s => ({ ...s, date: s.date.slice(5) }))}>
-                      <defs>
-                        <linearGradient id="gradLocked" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor={PRIMARY_HEX} stopOpacity={0.3} />
-                          <stop offset="95%" stopColor={PRIMARY_HEX} stopOpacity={0} />
-                        </linearGradient>
-                        <linearGradient id="gradScore" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                        </linearGradient>
-                        <linearGradient id="gradBuilders" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                      <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: "monospace" }} />
-                      <YAxis yAxisId="left" tick={{ fontSize: 10, fontFamily: "monospace" }} />
-                      <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fontFamily: "monospace" }} />
-                      <Tooltip content={<CustomTooltip />} />
-                      <Legend wrapperStyle={{ fontSize: 10, fontFamily: "monospace" }} />
-                      <Area yAxisId="left" type="monotone" dataKey="totalLocked" name="Total Locked" stroke={PRIMARY_HEX} fill="url(#gradLocked)" />
-                      <Area yAxisId="right" type="monotone" dataKey="avgScore" name="Avg Score" stroke="#3b82f6" fill="url(#gradScore)" />
-                      <Area yAxisId="right" type="monotone" dataKey="activeBuilders" name="Active Builders" stroke="#f59e0b" fill="url(#gradBuilders)" />
-                    </AreaChart>
-                  </ResponsiveContainer>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="border border-foreground/5 p-3">
+                    <p className="font-mono text-[10px] uppercase tracking-wide text-primary whitespace-nowrap mb-2">SCOUT locked · √ scale</p>
+                    <div className="h-44">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={ecosystemSnapshots.map(s => ({ ...s, date: s.date.slice(5) }))} margin={{ top: 5, right: 8, bottom: 2, left: -12 }}>
+                          <defs>
+                            <linearGradient id="gradLocked" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor={PRIMARY_HEX} stopOpacity={0.3} />
+                              <stop offset="95%" stopColor={PRIMARY_HEX} stopOpacity={0} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                          <XAxis dataKey="date" interval="preserveStartEnd" minTickGap={18} tick={{ fontSize: 9, fontFamily: "monospace" }} />
+                          <YAxis scale="sqrt" domain={[0, "auto"]} tickFormatter={(value) => formatNum(Number(value))} width={48} tick={{ fontSize: 9, fontFamily: "monospace" }} />
+                          <Tooltip content={<CustomTooltip />} />
+                          <Area type="monotone" dataKey="totalLocked" name="SCOUT locked" stroke={PRIMARY_HEX} fill="url(#gradLocked)" />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                  <div className="border border-foreground/5 p-3">
+                    <p className="font-mono text-[10px] uppercase tracking-wide text-blue-400 whitespace-nowrap mb-2">Average BQI · 0–100</p>
+                    <div className="h-44">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={ecosystemSnapshots.map(s => ({ ...s, date: s.date.slice(5) }))} margin={{ top: 5, right: 8, bottom: 2, left: -12 }}>
+                          <defs>
+                            <linearGradient id="gradScore" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
+                              <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                          <XAxis dataKey="date" interval="preserveStartEnd" minTickGap={18} tick={{ fontSize: 9, fontFamily: "monospace" }} />
+                          <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} width={36} tick={{ fontSize: 9, fontFamily: "monospace" }} />
+                          <Tooltip content={<CustomTooltip />} />
+                          <Area type="monotone" dataKey="avgScore" name="Average BQI" stroke="#3b82f6" fill="url(#gradScore)" />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                  <div className="border border-foreground/5 p-3">
+                    <p className="font-mono text-[10px] uppercase tracking-wide text-amber-400 whitespace-nowrap mb-2">Builders tracked</p>
+                    <div className="h-44">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={ecosystemSnapshots.map(s => ({ ...s, date: s.date.slice(5) }))} margin={{ top: 5, right: 8, bottom: 2, left: -12 }}>
+                          <defs>
+                            <linearGradient id="gradBuilders" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3} />
+                              <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                          <XAxis dataKey="date" interval="preserveStartEnd" minTickGap={18} tick={{ fontSize: 9, fontFamily: "monospace" }} />
+                          <YAxis domain={[0, "auto"]} allowDecimals={false} width={36} tick={{ fontSize: 9, fontFamily: "monospace" }} />
+                          <Tooltip content={<CustomTooltip />} />
+                          <Area type="monotone" dataKey="activeBuilders" name="Builders tracked" stroke="#f59e0b" fill="url(#gradBuilders)" />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
                 </div>
               ) : (
                 <div className="py-8 text-center">
                   <TrendingUp className="h-8 w-8 mx-auto text-muted-foreground/20 mb-2" />
                   <p className="font-mono text-xs text-muted-foreground/40">Collecting ecosystem data — trends will appear after a few snapshots</p>
                 </div>
+              )}
+              {ecosystemSnapshots.length >= 2 && (
+                <p className="font-mono text-[9px] text-muted-foreground/40 mt-2">Locked SCOUT uses a square-root axis to keep large and small changes legible; hover for exact values. BQI remains on its fixed 0–100 scale.</p>
               )}
               {overview && (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
@@ -2549,8 +2605,8 @@ export default function TalentMarketPage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={scoreChartData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                      <XAxis dataKey="time" tick={{ fontSize: 10, fontFamily: "monospace" }} />
-                      <YAxis tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                      <XAxis dataKey="time" interval="preserveStartEnd" minTickGap={20} tick={{ fontSize: 9, fontFamily: "monospace" }} />
+                      <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 9, fontFamily: "monospace" }} />
                       <Tooltip content={<CustomTooltip />} />
                       <Area type="monotone" dataKey="score" stroke={PRIMARY_HEX} fill={PRIMARY_HEX} fillOpacity={0.1} name="Market Score" />
                     </AreaChart>

@@ -149,8 +149,6 @@ if (process.env.NODE_ENV === "production") {
     markDisabled("fee-distribution-scheduler", `${missing} missing`);
   }
   if (!process.env.BANKR_API_KEY) {
-    markDisabled("bankr-re-enrich", "BANKR_API_KEY missing");
-    markDisabled("inference-tracker", "BANKR_API_KEY missing");
     markDisabled("fee-distribution", "BANKR_API_KEY missing");
     log("Bankr-dependent drivers disabled (BANKR_API_KEY missing)", "boot");
   }

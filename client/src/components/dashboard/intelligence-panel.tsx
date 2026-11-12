@@ -1562,8 +1562,6 @@ export function BuilderCodeManageDialog({ builder, open, onOpenChange }: { build
             )}
           </div>
 
-          <BuilderTokenManagement builderId={builder.id} builderName={builder.displayName || builder.name || `Builder #${builder.id}`} />
-
           {(builder.rankPosition != null || builder.score != null) && (
             <div className="border-t border-foreground/10 pt-3">
               <div className="flex items-center gap-4">

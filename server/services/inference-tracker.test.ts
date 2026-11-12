@@ -6,23 +6,13 @@ const {
   getInferenceStatsMock,
   getRevenueStatsMock,
   logInferenceMock,
-  markDisabledMock,
-  MockBankrApiError,
 } = vi.hoisted(() => {
-  class MockBankrApiError extends Error {
-    constructor(public readonly status: number) {
-      super(`Bankr API request failed (${status})`);
-    }
-  }
-
   return {
     createRevenueEventMock: vi.fn(),
     getBalancesMock: vi.fn(),
     getInferenceStatsMock: vi.fn(),
     getRevenueStatsMock: vi.fn(),
     logInferenceMock: vi.fn(),
-    markDisabledMock: vi.fn(),
-    MockBankrApiError,
   };
 });
 
@@ -36,33 +26,27 @@ vi.mock("../storage", () => ({
 }));
 
 vi.mock("./system-health", () => ({
-  markDisabled: markDisabledMock,
+  markDisabled: vi.fn(),
   scheduleDriver: vi.fn(),
 }));
 
 vi.mock("./bankr", () => ({
-  BankrApiError: MockBankrApiError,
   getBalances: getBalancesMock,
   isConfigured: () => true,
 }));
 
-import { getEconomicsSummary, pollBankrBalanceForRevenue } from "./inference-tracker";
+import { getEconomicsSummary, pollBankrBalanceForRevenue, startRevenuePolling } from "./inference-tracker";
 
-describe("Bankr balance polling", () => {
-  it("pauses after an unauthorized response and preserves recorded economics", async () => {
-    getBalancesMock.mockRejectedValue(new MockBankrApiError(401));
+describe("Bankr balance monitoring", () => {
+  it("does not call Bankr and preserves recorded economics", async () => {
     getRevenueStatsMock.mockResolvedValue({ totalRevenueUsd: 12, eventCount: 2 });
     getInferenceStatsMock.mockResolvedValue({ totalCostUsd: 3, callCount: 4 });
 
+    startRevenuePolling();
     await expect(pollBankrBalanceForRevenue()).resolves.toBeUndefined();
     const summary = await getEconomicsSummary();
 
-    expect(markDisabledMock).toHaveBeenCalledTimes(1);
-    expect(markDisabledMock).toHaveBeenCalledWith(
-      "inference-tracker",
-      expect.stringContaining("HTTP 401"),
-    );
-    expect(getBalancesMock).toHaveBeenCalledTimes(1);
+    expect(getBalancesMock).not.toHaveBeenCalled();
     expect(summary).toMatchObject({
       totalRevenueUsd: 12,
       totalCostUsd: 3,

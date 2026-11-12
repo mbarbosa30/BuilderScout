@@ -9,7 +9,6 @@ import { builderMarketStats } from "@shared/schema";
 import { credentialNumber } from "@shared/source-features";
 import { buildPopulationArrays, deriveTwitterLikeVelocity, deriveTwitterEngagementRate, deriveTwitterTweetsPerWeek, type BqiWeights } from "./scoring";
 import { getUserWithEngagement } from "./twitter";
-import { reEnrichUnknownTokens } from "./bankr";
 import { scheduleDriver, runWithTracking, markDisabled } from "./system-health";
 import { analyzeBuilderTraction } from "./traction";
 import { getBuilderCredentials, isConfigured as isTalentConfigured } from "./talent";
@@ -23,7 +22,7 @@ const SNAPSHOT_HEARTBEAT_MS = SNAPSHOT_HEARTBEAT_DAYS * 24 * 60 * 60 * 1000;
 const SNAPSHOT_INITIAL_DELAY_MS = Math.min(SNAPSHOT_INTERVAL_MS, 10 * 60 * 1000);
 const PRODUCTION_CATCHUP_LOCK_ID = 1_425_711_903;
 const CALIBRATION_STALE_MS = 3 * 24 * 60 * 60 * 1000;
-const SCORE_PUBLICATION_STALE_MS = 24 * 60 * 60 * 1000;
+const SCORE_PUBLICATION_STALE_MS = 72 * 60 * 60 * 1000;
 const PAGE_SIZE = 500;
 
 const TRACTION_BATCH_SIZE = parseInt(process.env.TRACTION_BATCH_SIZE || "50") || 50;
@@ -235,11 +234,13 @@ async function getAllBuildersPaginated(): Promise<Builder[]> {
 
 const X_REFRESH_DELAY_MS = 300;
 
-async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
+type XRefreshSummary = { updated: number; failed: number; eligible: number };
+
+async function refreshXFollowers(allBuilders: Builder[]): Promise<XRefreshSummary> {
   if (!process.env.X_BEARER_TOKEN) {
     log("Skipping X follower refresh — X_BEARER_TOKEN not set", "builder-snapshots");
     markDisabled("x-follower-refresh", "X_BEARER_TOKEN missing");
-    return;
+    return { updated: 0, failed: 0, eligible: 0 };
   }
 
   // Fetch builders who either:
@@ -268,7 +269,7 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
   }).slice(0, X_BATCH_CAP);
   if (eligible.length === 0) {
     log("X follower refresh: all builders already have X data — nothing to fetch", "builder-snapshots");
-    return;
+    return { updated: 0, failed: 0, eligible: 0 };
   }
   log(`X follower refresh: fetching ${eligible.length} builders with no X data yet (${noData.length} total missing, cap=${X_BATCH_CAP})`, "builder-snapshots");
   let updated = 0;
@@ -306,7 +307,7 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
       if (err?.xBillingError) {
         log("X follower refresh disabled — account has no API credits (HTTP 402). Top up credits in the X Developer Portal to re-enable.", "builder-snapshots");
         markDisabled("x-follower-refresh", "X API billing error (HTTP 402) — no credits");
-        return;
+        return { updated, failed, eligible: eligible.length };
       }
       // 429 = rate limited — stop hitting the API for this cycle, try again next run.
       const code = err?.code ?? err?.status ?? err?.response?.status;
@@ -335,8 +336,8 @@ async function refreshXFollowers(allBuilders: Builder[]): Promise<void> {
   return { updated, failed, eligible: eligible.length };
 }
 
-export async function runXFollowerRefresh(): Promise<{ updated: number; failed: number; eligible: number }> {
-  const allBuilders = await fetchAllBuilders();
+export async function runXFollowerRefresh(): Promise<XRefreshSummary> {
+  const allBuilders = await getAllBuildersPaginated();
   return refreshXFollowers(allBuilders);
 }
 
@@ -802,25 +803,13 @@ export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<
   const { captured, unchanged } = await captureBuilderSnapshotBatch(buildersToCapture, allBuilders);
   log(`Builder snapshot cycle complete: ${captured} captured, ${unchanged} unchanged out of ${buildersToCapture.length} builders`, "builder-snapshots");
 
-  // Track sub-driver health independently so we can see in the UI when X
-  // throttling or Bankr re-enrichment is degraded without the parent
-  // builder-snapshots driver being marked unhealthy.
+  // Track data-source refresh health independently from the parent snapshot
+  // driver.
   const { runSourceRefreshPass } = await import("./source-refresh");
   await runWithTracking("source-refresh", () => runSourceRefreshPass());
   // The evidence ledger does not replace the existing display/activity analysis.
   await runWithTracking("traction-refresh", () => refreshTractionBatch(allBuilders));
   await runWithTracking("domain-enrichment", () => enrichMissingDomainScores(allBuilders));
-  await runWithTracking("bankr-re-enrich", async () => {
-    // reEnrichUnknownTokens returns counts instead of throwing on
-    // per-token failures. Convert "tried but enriched 0 of N" into
-    // a real failure signal so prolonged Bankr/DexScreener
-    // degradation surfaces in the system-health widget.
-    const result = await reEnrichUnknownTokens();
-    if (result.total > 0 && result.enriched === 0) {
-      throw new Error(`bankr-re-enrich: 0 enriched, ${result.failed} failed out of ${result.total}`);
-    }
-  });
-
   await runWithTracking("model-calibration", async () => {
     await runModelCalibration();
     invalidateCalibrationCache();
@@ -940,13 +929,21 @@ export async function runProductionDataPipelineCatchup(): Promise<{
       log("Production data catch-up: calibration is stale; recalibrating and publishing BQI/Radar", "builder-snapshots");
       bootstrap = await runBootstrapCycle();
     } else if (!snapshotsStale && scoresStale) {
-      log(`Production data catch-up: refreshing scores for ${staleScoreBuilders} stale or unscored builders using current calibration`, "builder-snapshots");
-      const refreshed = await runModelCalibration(false);
+      log(`Production data catch-up: checking publication gaps among ${staleScoreBuilders} stale or unscored builders`, "builder-snapshots");
+      const { resumeScorePublication } = await import("./score-publication");
+      const publication = await resumeScorePublication(latestCalibration?.id);
+      if (publication.busy) {
+        throw new Error("Score publication is already running; recovery will retry");
+      }
+      let marketScoresUpdated = 0;
+      if (publication.updated > 0) {
+        const { refreshAllNormalizedScores } = await import("./talent-market");
+        marketScoresUpdated = await refreshAllNormalizedScores({ rerunIfBusy: true });
+      }
       scoreRefresh = {
-        calibrationId: refreshed.calibrationId,
+        calibrationId: latestCalibration?.id ?? null,
         refreshedAt: new Date().toISOString(),
-        marketScoresUpdated: refreshed.marketScoresUpdated,
-        marketRefreshError: refreshed.marketRefreshError,
+        marketScoresUpdated,
       };
     }
     log("Production data catch-up: complete", "builder-snapshots");
@@ -1142,9 +1139,7 @@ export function startBuilderSnapshotService(options: { deferInitialRun?: boolean
     `Starting builder snapshot service (${SNAPSHOT_INTERVAL_MS / (60 * 60 * 1000)}h checks, ${SNAPSHOT_HEARTBEAT_DAYS}d full-roster heartbeat)`,
     "builder-snapshots",
   );
-  if (!process.env.BANKR_API_KEY) {
-    markDisabled("bankr-re-enrich", "BANKR_API_KEY missing");
-  }
+  markDisabled("bankr-re-enrich", "Background builder-token tracking is disabled");
   if (!process.env.ALCHEMY_API_KEY) {
     markDisabled("onchain-enrichment", "ALCHEMY_API_KEY missing");
   }

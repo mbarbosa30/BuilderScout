@@ -242,9 +242,10 @@ export async function runModelCalibration(force = false): Promise<CalibrationRec
   const calibration = await calibrateWeights(force);
   invalidateCalibrationCache();
   const { resumeScorePublication } = await import("./score-publication");
-  // Preserve daily score recomputation even when the calibration itself is fresh.
-  // Recovery ticks resume the frozen in-progress outputs instead of restaging.
-  const publication = await resumeScorePublication(calibration.calibrationId ?? undefined, true);
+  // A new calibration stages a full roster automatically. Reuse an already
+  // completed publication rather than forcing a full-roster rewrite on every
+  // daily snapshot or production restart.
+  const publication = await resumeScorePublication(calibration.calibrationId ?? undefined);
   if (publication.busy) throw new Error(`Calibration ${calibration.calibrationId} saved; score publication is running on another instance`);
 
   // Market conviction rankings consume the published BQI/Radar scores. Refresh

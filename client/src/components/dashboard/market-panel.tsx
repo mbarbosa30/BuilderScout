@@ -9,7 +9,7 @@ import { GraduatedCard, AddWinnerCard } from "@/components/dashboard/graduated-c
 import { useState } from "react";
 
 interface LeaderboardEntry {
-  builder: { id: number; displayName: string; imageUrl: string | null; builderCode: string | null };
+  builder: { id: number; displayName: string; imageUrl: string | null; builderCode: string | null; bqiScore: number | null; radarScore: number | null };
   stats: { builderId: number; totalScoutLocked: number; totalShares: number; sharePrice: number; normalizedScore: number; backersCount: number };
   compositeScore: number;
   priceChange24h: number | null;
@@ -196,16 +196,18 @@ function ConvictionMarketSection() {
         </div>
       ) : (
         <div className="overflow-x-auto border border-foreground/10">
-          <table className="w-full font-mono text-xs" data-testid="table-conviction-builders">
+          <table className="w-full min-w-[900px] font-mono text-xs" data-testid="table-conviction-builders">
             <thead>
               <tr className="border-b border-foreground/10 bg-foreground/[0.03]">
-                <th className="text-left py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">#</th>
-                <th className="text-left py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Builder</th>
-                <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Unit Price</th>
-                <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Pool Alloc.</th>
-                <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Score</th>
-                <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">Backers</th>
-                <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium">24h</th>
+                <th className="text-left py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium whitespace-nowrap">#</th>
+                <th className="text-left py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium whitespace-nowrap">Builder</th>
+                <th title="Builder Quality Index, not a success probability." className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium whitespace-nowrap">BQI</th>
+                <th title="Talent Radar relative trajectory ranking, not a success probability." className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium whitespace-nowrap">Radar</th>
+                <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium whitespace-nowrap">Unit Price</th>
+                <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium whitespace-nowrap">Pool Alloc.</th>
+                <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium whitespace-nowrap">Score</th>
+                <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium whitespace-nowrap">Backers</th>
+                <th className="text-right py-2 px-3 text-[10px] uppercase tracking-[0.1em] text-muted-foreground font-medium whitespace-nowrap">24h</th>
               </tr>
             </thead>
             <tbody>
@@ -228,6 +230,8 @@ function ConvictionMarketSection() {
                         </div>
                       </div>
                     </td>
+                    <td className="py-2 px-3 text-right text-blue-400 tabular-nums whitespace-nowrap">{entry.builder.bqiScore ?? "\u2014"}</td>
+                    <td className="py-2 px-3 text-right text-violet-400 tabular-nums whitespace-nowrap">{entry.builder.radarScore ?? "\u2014"}</td>
                     <td className={`py-2 px-3 text-right font-medium ${isUp ? "text-emerald-500" : "text-red-400"}`}>{entry.stats.sharePrice.toFixed(4)}</td>
                     <td className="py-2 px-3 text-right">{formatNum(entry.stats.totalScoutLocked)}</td>
                     <td className="py-2 px-3 text-right font-medium">{entry.stats.normalizedScore.toFixed(2)}</td>
