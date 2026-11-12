@@ -194,6 +194,21 @@ describe("computeBqi", () => {
     expect(result.dimensions.ecosystem).toBe(0);
   });
 
+  it("scales weighted dimension scores to 0-100 and preserves builder differences", () => {
+    const builders = [
+      makeBuilder({ id: 1, credentials: { githubTotalContributions: 1, farcasterFollowers: 1, onchainMainnetContractsDeployed: 1 } }),
+      makeBuilder({ id: 2, credentials: { githubTotalContributions: 50, farcasterFollowers: 50, onchainMainnetContractsDeployed: 50 } }),
+      makeBuilder({ id: 3, credentials: { githubTotalContributions: 1000, farcasterFollowers: 1000, onchainMainnetContractsDeployed: 1000 } }),
+    ];
+    const population = buildPopulationArrays(builders);
+    const scores = builders.map(builder => computeBqi(builder, population).bqi);
+
+    expect(new Set(scores).size).toBe(3);
+    expect(scores[2]).toBeGreaterThan(scores[0]);
+    expect(scores[2]).toBeGreaterThan(50);
+    expect(scores.every(score => score >= 0 && score <= 100)).toBe(true);
+  });
+
   it("does not award social points for a Twitter handle without activity evidence", () => {
     const builder = makeBuilder({ twitterHandle: "test" });
     const pop = zeroPop();

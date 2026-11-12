@@ -441,7 +441,10 @@ export function computeBqi(
   const activeDimensions = allDimensions.filter(dimension => dimensionCoverage[dimension.key] > 0);
   const activeWeight = activeDimensions.reduce((sum, dimension) => sum + w[dimension.key], 0);
   const rawBqi = activeWeight > 0
-    ? Math.min(Math.round(activeDimensions.reduce((sum, dimension) => sum + dimension.score * w[dimension.key], 0) / activeWeight), 100)
+    ? Math.max(0, Math.min(
+      Math.round(activeDimensions.reduce((sum, dimension) => sum + dimension.score * w[dimension.key], 0) / activeWeight * 100),
+      100,
+    ))
     : 0;
   const totalConfiguredWeight = Object.values(w).reduce((sum, value) => sum + value, 0);
   const evidenceCoverage = totalConfiguredWeight > 0

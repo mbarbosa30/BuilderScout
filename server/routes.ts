@@ -2741,8 +2741,11 @@ export async function registerRoutes(
           score: buildersTable.score,
           bqiScore: buildersTable.bqiScore,
           archetype: buildersTable.archetype,
+          talentId: buildersTable.talentId,
           twitterHandle: buildersTable.twitterHandle,
           githubHandle: buildersTable.githubHandle,
+          githubConnectionStatus: sql<string | null>`${buildersTable.settings}->'connections'->'github'->>'status'`,
+          githubConnectionIdentity: sql<string | null>`${buildersTable.settings}->'connections'->'github'->>'identity'`,
           humanCheckmark: buildersTable.humanCheckmark,
           tags: buildersTable.tags,
           mainRole: buildersTable.mainRole,
@@ -2751,7 +2754,19 @@ export async function registerRoutes(
         storage.getScouts(),
         storage.getWinners(),
       ]);
-      const allBuilders = builderRows as any[];
+      const allBuilders = builderRows.map(builder => ({
+        ...builder,
+        settings: builder.githubConnectionStatus || builder.githubConnectionIdentity
+          ? {
+            connections: {
+              github: {
+                status: builder.githubConnectionStatus,
+                identity: builder.githubConnectionIdentity,
+              },
+            },
+          }
+          : null,
+      })) as any[];
 
       const winnerHandleSet = new Set(allWinners.map(w => sharedNormalizeHandle(w.author)));
       const scoutHandleSet = new Set(allScouts.map(s => sharedNormalizeHandle(s.author)));

@@ -263,6 +263,7 @@ export default function IntelligencePage() {
     queryKey: ["/api/public/analytics-intelligence"],
     staleTime: 5 * 60 * 1000,
     refetchInterval: 5 * 60 * 1000,
+    refetchOnMount: "always",
   });
 
   const { data: calibration } = useQuery<CalibrationWeights>({
@@ -294,6 +295,10 @@ export default function IntelligencePage() {
     staleTime: 60 * 1000,
     refetchInterval: 60 * 1000,
   });
+
+  const hasActiveTrajectoryModel =
+    modelData?.trajectoryModel?.status === "active" &&
+    Boolean(modelData.trajectoryModel.activeModelVersion);
 
   // Build live BQI weight segments sorted by weight desc from calibration API
   const liveBqiSegments = useMemo(() => {
@@ -399,7 +404,14 @@ export default function IntelligencePage() {
             </p>
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
               <StatCard label="Builders Tracked" value={intelligence?.totalBuilders?.toLocaleString() ?? "—"} icon={<Users className="h-4 w-4" />} />
-              <StatCard label="Active score and ranking models" value="2" sub="BQI + Radar; P30D outcomes are accumulating, not validated forecasts" icon={<Brain className="h-4 w-4" />} />
+              <StatCard
+                label="Active score and ranking models"
+                value={hasActiveTrajectoryModel ? "3" : "2"}
+                sub={hasActiveTrajectoryModel
+                  ? "BQI + Radar + P30D forecaster; see validation status below"
+                  : "BQI + Radar; P30D outcomes are accumulating, not validated forecasts"}
+                icon={<Brain className="h-4 w-4" />}
+              />
               <StatCard label="Avg stored BQI" value={intelligence?.avgBqi ?? "—"} sub={intelligence ? `${intelligence.scoredBuilderCount.toLocaleString()} stored scores` : undefined} icon={<Activity className="h-4 w-4" />} />
               <StatCard label="Rising Stars" value={scatterData?.highPotentialCount ?? radarData?.risingStars?.length ?? "—"} sub="high Radar band" icon={<Star className="h-4 w-4" />} />
               <StatCard label="SCOUT Locked" value={marketOverview ? `${formatScoutAmount(marketOverview.totalScoutLocked)} SCOUT` : "—"} sub="Activity in BuilderScout's current market" icon={<Lock className="h-4 w-4" />} />
@@ -409,7 +421,7 @@ export default function IntelligencePage() {
           </div>
         </div>
 
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-16">
 
           {/* ── Population Overview ─────────────────────────── */}
           <section data-testid="section-population">
@@ -425,8 +437,8 @@ export default function IntelligencePage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={bqiHistogram} margin={{ top: 5, right: 5, bottom: 5, left: -20 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} />
-                      <XAxis dataKey="range" tick={{ fontSize: 9, fill: "#94a3b8" }} />
-                      <YAxis tick={{ fontSize: 9, fill: "#94a3b8" }} />
+                      <XAxis dataKey="range" tick={{ fontSize: 10, fill: "#94a3b8" }} tickMargin={8} />
+                      <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} width={38} />
                       <Tooltip
                         contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "#0f1117", border: "1px solid rgba(148,163,184,0.15)", color: "#e2e8f0" }}
                         labelStyle={{ color: "#e2e8f0" }} itemStyle={{ color: "#94a3b8" }}
@@ -499,7 +511,7 @@ export default function IntelligencePage() {
                     ]}>
                       <PolarGrid stroke="currentColor" opacity={0.1} />
                       <PolarAngleAxis dataKey="dim" tick={{ fontSize: 11, fill: "#94a3b8" }} />
-                      <PolarRadiusAxis tick={{ fontSize: 8, fill: "#94a3b8" }} domain={[0, 100]} />
+                          <PolarRadiusAxis tick={{ fontSize: 10, fill: "#94a3b8" }} domain={[0, 100]} />
                       {intelligence.archetypeRadar.map(a => (
                         <Radar key={a.archetype} name={a.archetype} dataKey={a.archetype}
                           stroke={ARCHETYPE_COLORS[a.archetype] || a.color}
@@ -1117,7 +1129,7 @@ export default function IntelligencePage() {
                       <BarChart data={modelData.dataCoverage.signals} layout="vertical" margin={{ top: 0, right: 40, bottom: 0, left: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.05} horizontal={false} />
                         <XAxis type="number" tick={{ fontSize: 9, fill: "#94a3b8" }} tickFormatter={v => `${v}%`} domain={[0, 100]} />
-                        <YAxis type="category" dataKey="label" tick={{ fontSize: 9, fill: "#94a3b8" }} width={110} />
+                        <YAxis type="category" dataKey="label" tick={{ fontSize: 10, fill: "#94a3b8" }} width={150} />
                         <Tooltip
                           contentStyle={{ fontSize: 11, fontFamily: "monospace", backgroundColor: "#0f1117", border: "1px solid rgba(148,163,184,0.15)", color: "#e2e8f0" }}
                           labelStyle={{ color: "#e2e8f0" }} itemStyle={{ color: "#94a3b8" }}

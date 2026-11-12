@@ -52,6 +52,7 @@ interface LeaderboardEntry {
     imageUrl: string | null;
     score: number | null;
     bqiScore?: number | null;
+    bqiEvidenceDimensions?: number;
     radarScore?: number | null;
     twitterHandle: string | null;
     mainRole: string | null;
@@ -233,7 +234,7 @@ function StatCard({ label, value, sub, icon: Icon, trend }: {
         {tip && <InfoTip text={tip} />}
       </div>
       <div className="flex items-baseline gap-2 min-w-0">
-        <p className="font-mono text-xl truncate">
+        <p className="font-mono text-base sm:text-xl whitespace-nowrap">
           {value.endsWith(" SCOUT") ? (
             <><span className="font-semibold">{value.slice(0, -6)}</span><span className="font-normal text-muted-foreground/70"> SCOUT</span></>
           ) : (
@@ -1407,7 +1408,7 @@ export default function TalentMarketPage() {
 
   const SortHeader = ({ field, label, className = "" }: { field: typeof sortField; label: string; className?: string }) => (
     <th
-      className={`py-2 px-2 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium cursor-pointer hover:text-muted-foreground transition-colors select-none whitespace-nowrap ${className}`}
+      className={`py-2 px-2 text-[11px] uppercase tracking-[0.08em] text-muted-foreground/60 font-medium cursor-pointer hover:text-muted-foreground transition-colors select-none whitespace-nowrap ${className}`}
       onClick={() => handleSort(field)}
       data-testid={`sort-${field}`}
     >
@@ -1432,19 +1433,19 @@ export default function TalentMarketPage() {
   return (
     <div className="min-h-screen bg-background relative z-10 flex flex-col pt-14 overflow-x-hidden">
       <PublicNav currentPage="Market" />
-      <div className="w-full max-w-5xl mx-auto px-4 py-6">
+      <div className="w-full max-w-7xl mx-auto px-4 py-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Flame className="h-5 w-5 text-primary" />
-            <h1 className="font-mono text-sm uppercase tracking-[0.2em] font-semibold">Conviction Market</h1>
+            <h1 className="shrink-0 whitespace-nowrap font-mono text-xs sm:text-sm uppercase tracking-[0.12em] sm:tracking-[0.2em] font-semibold">Conviction Market</h1>
             {scoutTokenData?.price && (
-              <div className="flex items-center gap-2 ml-1 pl-3 border-l border-foreground/5" data-testid="scout-usd-price">
-                <span className="font-mono text-sm font-semibold" data-testid="text-scout-price">
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 ml-1 pl-2 sm:pl-3 border-l border-foreground/5" data-testid="scout-usd-price">
+                <span className="whitespace-nowrap font-mono text-xs sm:text-sm font-semibold" data-testid="text-scout-price">
                   {formatPriceUsd(scoutTokenData.price)}
                 </span>
                 {scoutTokenData.priceChange?.h24 != null && (
                   <span
-                    className={`font-mono text-xs font-medium flex items-center gap-0.5 ${
+                    className={`whitespace-nowrap font-mono text-[10px] sm:text-xs font-medium flex items-center gap-0.5 ${
                       scoutTokenData.priceChange.h24 >= 0 ? "text-green-500" : "text-red-500"
                     }`}
                     data-testid="text-scout-price-change"
@@ -1692,16 +1693,28 @@ export default function TalentMarketPage() {
                       </Link>
                       <span className="text-primary font-mono font-semibold text-sm shrink-0">{entry.stats.normalizedScore.toFixed(1)}</span>
                     </div>
-                    <div className="flex items-center justify-between pl-[30px] font-mono text-[11px] flex-wrap gap-y-1 min-w-0">
-                      <span className="text-muted-foreground/60">{entry.stats.sharePrice.toFixed(3)}</span>
-                      <span className={`font-medium ${pc >= 0 ? "text-green-500" : "text-red-500"}`}>{pc >= 0 ? "+" : ""}{pc.toFixed(1)}%</span>
-                      {entry.sparkline7d && entry.sparkline7d.length > 1 && (
-                        <MiniSparkline data={entry.sparkline7d} color={entry.sparkline7d[entry.sparkline7d.length - 1] >= entry.sparkline7d[0] ? "#22c55e" : "#ef4444"} />
-                      )}
-                      <span className="text-muted-foreground/60 whitespace-nowrap">BQI {entry.builder.bqiScore ?? "\u2014"}</span>
-                      <span className="text-muted-foreground/60 whitespace-nowrap">Radar {entry.builder.radarScore ?? "\u2014"}</span>
-                      <span className="text-muted-foreground/60 whitespace-nowrap">{formatNum(entry.stats.totalScoutLocked)} locked</span>
-                      <div className="inline-flex items-center gap-1">
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 pl-[30px] font-mono text-[11px] min-w-0">
+                      <span className="flex items-center justify-between gap-2 whitespace-nowrap"><span className="text-muted-foreground/50">Price</span><span>{entry.stats.sharePrice.toFixed(4)}</span></span>
+                      <span className="flex items-center justify-between gap-2 whitespace-nowrap"><span className="text-muted-foreground/50">24h</span><span className={`font-medium ${pc >= 0 ? "text-green-500" : "text-red-500"}`}>{pc >= 0 ? "+" : ""}{pc.toFixed(1)}%</span></span>
+                      <span
+                        className="flex items-center justify-between gap-2 whitespace-nowrap text-muted-foreground/70"
+                        title={entry.builder.bqiEvidenceDimensions === 0 ? "BQI is withheld: no eligible source evidence is available." : `Evidence present in ${entry.builder.bqiEvidenceDimensions ?? "some"} of 5 BQI dimensions.`}
+                      >
+                        <span className="text-muted-foreground/50">BQI</span><span>{entry.builder.bqiEvidenceDimensions === 0 ? "\u2014" : entry.builder.bqiScore ?? "\u2014"}</span>
+                      </span>
+                      <span className="flex items-center justify-between gap-2 whitespace-nowrap text-muted-foreground/70"><span className="text-muted-foreground/50">Radar</span><span>{entry.builder.radarScore ?? "\u2014"}</span></span>
+                      <span className="col-span-2 flex items-center justify-between gap-3 whitespace-nowrap">
+                        <span className="text-muted-foreground/50">Locked</span>
+                        <span className="text-muted-foreground/70">{formatNum(entry.stats.totalScoutLocked)} SCOUT</span>
+                      </span>
+                      <div className="col-span-2 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-muted-foreground/50">7d</span>
+                          {entry.sparkline7d && entry.sparkline7d.length > 1 ? (
+                            <MiniSparkline data={entry.sparkline7d} color={entry.sparkline7d[entry.sparkline7d.length - 1] >= entry.sparkline7d[0] ? "#22c55e" : "#ef4444"} />
+                          ) : <span className="text-muted-foreground/40">Collecting</span>}
+                        </div>
+                        <div className="inline-flex items-center gap-1">
                         <button
                           onClick={() => requireAuth(() => setLockTarget(entry))}
                           className="px-1.5 py-0.5 border border-emerald-500/20 text-emerald-400/80 hover:bg-emerald-500/10 text-[10px] transition-colors inline-flex items-center gap-0.5 cursor-pointer"
@@ -1718,6 +1731,7 @@ export default function TalentMarketPage() {
                             Unlock
                           </button>
                         )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1726,11 +1740,11 @@ export default function TalentMarketPage() {
             </div>
 
             <div className="hidden sm:block overflow-x-auto">
-              <table className="w-full min-w-[900px] font-mono text-sm" data-testid="table-market-builders">
+              <table className="w-full min-w-[1120px] font-mono text-sm" data-testid="table-market-builders">
                 <thead>
                   <tr className="border-b border-foreground/5">
-                    <th className="text-left py-2 pr-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium w-8 whitespace-nowrap">#</th>
-                    <th className="text-left py-2 pr-3 text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium min-w-[140px] whitespace-nowrap">Builder</th>
+                    <th className="text-left py-2 pr-1 text-[11px] uppercase tracking-[0.08em] text-muted-foreground/60 font-medium w-8 whitespace-nowrap">#</th>
+                    <th className="text-left py-2 pr-3 text-[11px] uppercase tracking-[0.08em] text-muted-foreground/60 font-medium min-w-[180px] whitespace-nowrap">Builder</th>
                     <SortHeader field="bqi" label="BQI" className="text-right" />
                     <SortHeader field="radar" label="Radar" className="text-right" />
                     <SortHeader field="score" label="Market" className="text-right" />
@@ -1739,8 +1753,8 @@ export default function TalentMarketPage() {
                     <SortHeader field="locked" label="Locked" className="text-right hidden sm:table-cell" />
                     <SortHeader field="volume" label="7d Vol" className="text-right hidden md:table-cell" />
                     <SortHeader field="backers" label="Backers" className="text-right hidden lg:table-cell" />
-                    <th className="py-2 px-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium whitespace-nowrap hidden lg:table-cell">7d</th>
-                    <th className="py-2 pl-2 text-right text-[10px] uppercase tracking-[0.12em] text-muted-foreground/50 font-medium w-32 whitespace-nowrap"></th>
+                    <th className="py-2 px-2 text-right text-[11px] uppercase tracking-[0.08em] text-muted-foreground/60 font-medium whitespace-nowrap hidden lg:table-cell">7d</th>
+                    <th className="py-2 pl-2 text-right text-[11px] uppercase tracking-[0.08em] text-muted-foreground/60 font-medium w-32 whitespace-nowrap"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1806,8 +1820,11 @@ export default function TalentMarketPage() {
                             </div>
                           </Link>
                         </td>
-                        <td className="py-2.5 px-2 text-right text-xs text-blue-400 tabular-nums whitespace-nowrap" title="Builder Quality Index">
-                          {entry.builder.bqiScore ?? "\u2014"}
+                        <td
+                          className="py-2.5 px-2 text-right text-xs text-blue-400 tabular-nums whitespace-nowrap"
+                          title={entry.builder.bqiEvidenceDimensions === 0 ? "BQI is withheld: no eligible source evidence is available." : `Evidence present in ${entry.builder.bqiEvidenceDimensions ?? "some"} of 5 BQI dimensions.`}
+                        >
+                          {entry.builder.bqiEvidenceDimensions === 0 ? "\u2014" : entry.builder.bqiScore ?? "\u2014"}
                         </td>
                         <td className="py-2.5 px-2 text-right text-xs text-violet-400 tabular-nums whitespace-nowrap" title="Talent Radar relative ranking">
                           {entry.builder.radarScore ?? "\u2014"}
@@ -2346,8 +2363,8 @@ export default function TalentMarketPage() {
                             </linearGradient>
                           </defs>
                           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                          <XAxis dataKey="date" interval="preserveStartEnd" minTickGap={18} tick={{ fontSize: 9, fontFamily: "monospace" }} />
-                          <YAxis scale="sqrt" domain={[0, "auto"]} tickFormatter={(value) => formatNum(Number(value))} width={48} tick={{ fontSize: 9, fontFamily: "monospace" }} />
+                          <XAxis dataKey="date" interval="preserveStartEnd" minTickGap={18} tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                          <YAxis scale="sqrt" domain={[0, "auto"]} tickFormatter={(value) => formatNum(Number(value))} width={52} tick={{ fontSize: 10, fontFamily: "monospace" }} />
                           <Tooltip content={<CustomTooltip />} />
                           <Area type="monotone" dataKey="totalLocked" name="SCOUT locked" stroke={PRIMARY_HEX} fill="url(#gradLocked)" />
                         </AreaChart>
@@ -2366,8 +2383,8 @@ export default function TalentMarketPage() {
                             </linearGradient>
                           </defs>
                           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                          <XAxis dataKey="date" interval="preserveStartEnd" minTickGap={18} tick={{ fontSize: 9, fontFamily: "monospace" }} />
-                          <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} width={36} tick={{ fontSize: 9, fontFamily: "monospace" }} />
+                          <XAxis dataKey="date" interval="preserveStartEnd" minTickGap={18} tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                          <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} width={40} tick={{ fontSize: 10, fontFamily: "monospace" }} />
                           <Tooltip content={<CustomTooltip />} />
                           <Area type="monotone" dataKey="avgScore" name="Average BQI" stroke="#3b82f6" fill="url(#gradScore)" />
                         </AreaChart>
@@ -2386,8 +2403,8 @@ export default function TalentMarketPage() {
                             </linearGradient>
                           </defs>
                           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                          <XAxis dataKey="date" interval="preserveStartEnd" minTickGap={18} tick={{ fontSize: 9, fontFamily: "monospace" }} />
-                          <YAxis domain={[0, "auto"]} allowDecimals={false} width={36} tick={{ fontSize: 9, fontFamily: "monospace" }} />
+                          <XAxis dataKey="date" interval="preserveStartEnd" minTickGap={18} tick={{ fontSize: 10, fontFamily: "monospace" }} />
+                          <YAxis domain={[0, "auto"]} allowDecimals={false} width={40} tick={{ fontSize: 10, fontFamily: "monospace" }} />
                           <Tooltip content={<CustomTooltip />} />
                           <Area type="monotone" dataKey="activeBuilders" name="Builders tracked" stroke="#f59e0b" fill="url(#gradBuilders)" />
                         </AreaChart>

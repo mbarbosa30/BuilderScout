@@ -11,7 +11,7 @@ import {
 import { eq, desc, asc, and, gte, lt, sql, count as drizzleCount } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "@shared/schema";
-import { buildPopulationArrays } from "./scoring";
+import { buildPopulationArrays, computeBqiDimensionCoverage } from "./scoring";
 import { computeBqiBatch, computeRadarBatchCalibrated } from "./calibrated-scoring";
 import {
   SCOUT_TOKEN_ADDRESS,
@@ -717,7 +717,7 @@ export async function getBuilderMarketData(builderId: number): Promise<{
 
 export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Array<{
   stats: BuilderMarketStats;
-  builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; bqiScore: number | null; radarScore: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null; domainTag: string | null; archetype: string | null; rankPosition: number | null };
+  builder: { id: number; displayName: string; imageUrl: string | null; score: number | null; bqiScore: number | null; bqiEvidenceDimensions: number; radarScore: number | null; twitterHandle: string | null; mainRole: string | null; builderCode: string | null; domainTag: string | null; archetype: string | null; rankPosition: number | null };
   priceChange24h: number;
   sparkline7d: number[];
   scoreHistory7d: number[];
@@ -741,6 +741,10 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
       credentials: builders.credentials,
       archetype: builders.archetype,
       rankPosition: builders.rankPosition,
+      githubHandle: builders.githubHandle,
+      settings: builders.settings,
+      talentId: builders.talentId,
+      humanCheckmark: builders.humanCheckmark,
     })
     .from(builderMarketStats)
     .innerJoin(builders, and(
@@ -847,6 +851,14 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
       sparkline.push(currentPrice);
     }
     const domainTag = (row.credentials as Record<string, unknown> | null)?.githubDomainTag as string | null ?? null;
+    const bqiEvidenceDimensions = Object.values(computeBqiDimensionCoverage({
+      talentId: row.talentId,
+      githubHandle: row.githubHandle,
+      settings: row.settings,
+      credentials: row.credentials,
+      humanCheckmark: row.humanCheckmark,
+      twitterHandle: row.twitterHandle,
+    } as Builder)).filter(coverage => coverage > 0).length;
     return {
       stats: row.stats,
       builder: {
@@ -855,6 +867,7 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
         imageUrl: row.imageUrl,
         score: row.score,
         bqiScore: row.bqiScore,
+        bqiEvidenceDimensions,
         radarScore: row.radarScore,
         twitterHandle: row.twitterHandle,
         mainRole: row.mainRole,

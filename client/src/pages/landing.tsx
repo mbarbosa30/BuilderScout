@@ -42,6 +42,7 @@ interface LeaderboardEntry {
     imageUrl: string | null;
     score: number | null;
     bqiScore?: number | null;
+    bqiEvidenceDimensions?: number;
     radarScore?: number | null;
     twitterHandle: string | null;
     mainRole: string | null;
@@ -344,6 +345,23 @@ export default function Landing() {
     refetchOnWindowFocus: false,
   });
 
+  const { data: intelligenceModels } = useQuery<{
+    trajectoryModel?: { status: string; activeModelVersion: string | null };
+  }>({
+    queryKey: ["/api/public/intelligence-models"],
+    queryFn: async () => {
+      const res = await fetch("/api/public/intelligence-models");
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+  const hasActiveTrajectoryModel =
+    intelligenceModels?.trajectoryModel?.status === "active" &&
+    Boolean(intelligenceModels.trajectoryModel.activeModelVersion);
+
   const { data: topBuilders = [], isError: topBuildersError } = useQuery<LeaderboardEntry[]>({
     queryKey: ["/api/market/leaderboard", "landing"],
     queryFn: async () => {
@@ -428,7 +446,7 @@ export default function Landing() {
         </section>
 
         <section className="border-y border-foreground/10 bg-foreground/[0.015]" aria-label="Live BuilderScout metrics" data-testid="section-live-metrics">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
             <div className="flex items-center justify-between gap-3 mb-3">
               <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-400">BuilderScout at a glance</p>
               <span className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60">
@@ -446,8 +464,10 @@ export default function Landing() {
               />
               <LiveMetric
                 label="Scoring models"
-                value="2"
-                detail="BQI and Talent Radar; these rank evidence, not success probability"
+                value={intelligenceModels ? (hasActiveTrajectoryModel ? "3" : "2") : "—"}
+                detail={hasActiveTrajectoryModel
+                  ? "BQI, Talent Radar, and the active P30D forecaster"
+                  : "BQI and Talent Radar; evidence rankings, not success probabilities"}
                 icon={<Brain className="h-4 w-4" />}
                 accent="text-violet-400"
               />
@@ -486,7 +506,7 @@ export default function Landing() {
         {/* Top Builders Leaderboard */}
         {(topBuilders.length > 0 || topBuildersError) && (
           <section className="border-t border-foreground/5" data-testid="section-top-builders">
-            <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 md:py-14">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 md:py-14">
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
                   <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-top-builders">Market Leaders</p>
@@ -532,14 +552,29 @@ export default function Landing() {
                         </div>
                         <span className="text-emerald-500 font-mono font-semibold text-sm" data-testid={`text-top-score-mobile-${entry.builder.id}`}>{entry.stats.normalizedScore.toFixed(1)}</span>
                       </div>
-                      <div className="flex items-center justify-between pl-8 font-mono text-[11px] flex-wrap gap-y-1 min-w-0">
-                        <span className="text-muted-foreground/60 whitespace-nowrap">BQI {entry.builder.bqiScore ?? "\u2014"}</span>
-                        <span className="text-muted-foreground/60 whitespace-nowrap">Radar {entry.builder.radarScore ?? "\u2014"}</span>
-                        <span className="text-muted-foreground/60">Price: <span className="text-foreground" data-testid={`text-top-price-mobile-${entry.builder.id}`}>{entry.stats.sharePrice.toFixed(4)}</span></span>
-                        <span className={`font-medium ${pc >= 0 ? "text-green-500" : "text-red-500"}`} data-testid={`text-top-change-mobile-${entry.builder.id}`}>
-                          {pc >= 0 ? "+" : ""}{pc.toFixed(1)}%
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-2 pl-8 font-mono text-[11px] min-w-0">
+                        <span className="flex items-center justify-between gap-2 whitespace-nowrap">
+                          <span className="text-muted-foreground/50">Price</span>
+                          <span className="text-foreground" data-testid={`text-top-price-mobile-${entry.builder.id}`}>{entry.stats.sharePrice.toFixed(4)}</span>
                         </span>
-                        <span className="text-muted-foreground/60">{formatScoutAmount(entry.stats.totalScoutLocked)} locked</span>
+                        <span className="flex items-center justify-between gap-2 whitespace-nowrap">
+                          <span className="text-muted-foreground/50">24h</span>
+                          <span className={`font-medium ${pc >= 0 ? "text-green-500" : "text-red-500"}`} data-testid={`text-top-change-mobile-${entry.builder.id}`}>{pc >= 0 ? "+" : ""}{pc.toFixed(1)}%</span>
+                        </span>
+                        <span
+                          className="flex items-center justify-between gap-2 whitespace-nowrap text-muted-foreground/70"
+                          title={entry.builder.bqiEvidenceDimensions === 0 ? "BQI is withheld: no eligible source evidence is available." : `Evidence present in ${entry.builder.bqiEvidenceDimensions ?? "some"} of 5 BQI dimensions.`}
+                        >
+                          <span className="text-muted-foreground/50">BQI</span>
+                          <span>{entry.builder.bqiEvidenceDimensions === 0 ? "\u2014" : entry.builder.bqiScore ?? "\u2014"}</span>
+                        </span>
+                        <span className="flex items-center justify-between gap-2 whitespace-nowrap text-muted-foreground/70">
+                          <span className="text-muted-foreground/50">Radar</span><span>{entry.builder.radarScore ?? "\u2014"}</span>
+                        </span>
+                        <span className="col-span-2 flex items-center justify-between gap-3 whitespace-nowrap">
+                          <span className="text-muted-foreground/50">Locked</span>
+                          <span className="text-muted-foreground/70">{formatScoutAmount(entry.stats.totalScoutLocked)} SCOUT</span>
+                        </span>
                       </div>
                     </a>
                   );
@@ -548,7 +583,7 @@ export default function Landing() {
 
               {/* Desktop table layout */}
               <div className="hidden sm:block overflow-x-auto">
-                <table className="w-full min-w-[900px] font-mono text-sm" data-testid="table-top-builders">
+                <table className="w-full min-w-[1120px] font-mono text-sm" data-testid="table-top-builders">
                   <thead>
                     <tr className="border-b border-foreground/5">
                       <th className="text-left py-2 pr-2 text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 font-medium w-8 whitespace-nowrap">#</th>
@@ -593,7 +628,12 @@ export default function Landing() {
                           <td className="py-2.5 px-3 text-right">
                             <span className="text-emerald-500 font-semibold" data-testid={`text-top-score-${entry.builder.id}`}>{entry.stats.normalizedScore.toFixed(1)}</span>
                           </td>
-                          <td className="py-2.5 px-3 text-right text-xs text-blue-400 tabular-nums whitespace-nowrap">{entry.builder.bqiScore ?? "\u2014"}</td>
+                          <td
+                            className="py-2.5 px-3 text-right text-xs text-blue-400 tabular-nums whitespace-nowrap"
+                            title={entry.builder.bqiEvidenceDimensions === 0 ? "BQI is withheld: no eligible source evidence is available." : `Evidence present in ${entry.builder.bqiEvidenceDimensions ?? "some"} of 5 BQI dimensions.`}
+                          >
+                            {entry.builder.bqiEvidenceDimensions === 0 ? "\u2014" : entry.builder.bqiScore ?? "\u2014"}
+                          </td>
                           <td className="py-2.5 px-3 text-right text-xs text-violet-400 tabular-nums whitespace-nowrap">{entry.builder.radarScore ?? "\u2014"}</td>
                           <td className="py-2.5 px-3 text-right text-xs" data-testid={`text-top-price-${entry.builder.id}`}>{entry.stats.sharePrice.toFixed(4)}</td>
                           <td className="py-2.5 px-3 text-right">
@@ -620,7 +660,7 @@ export default function Landing() {
 
         {marketOverview && (
           <section className="border-t border-foreground/5" data-testid="section-market-pulse">
-            <div className="max-w-5xl mx-auto px-4 sm:px-6 py-9 sm:py-12">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-9 sm:py-12">
               <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
                 <div>
                   <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-400 mb-1">Live market pulse</p>
