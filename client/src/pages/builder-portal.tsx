@@ -204,12 +204,15 @@ interface FeeHistory {
 interface TalentRadarData {
   radarScore: number;
   highPotential: boolean;
+  trajectoryPotentialScore?: number | null;
+  trajectoryPotentialModelVersion?: string | null;
   topFactors: string[];
   components: {
     currentStrength: number;
     trajectoryMomentum: number;
     earlySignalScore: number;
     consistencyScore: number;
+    trajectoryPotential?: number;
   } | null;
   daysSinceFirstSeen: number | null;
   snapshotCount: number | null;
@@ -3678,6 +3681,9 @@ export default function BuilderPortal() {
                           { label: "Trajectory Momentum", value: radarData.components.trajectoryMomentum ?? 0 },
                           { label: "Early Signal", value: radarData.components.earlySignalScore ?? 0 },
                           { label: "Consistency", value: radarData.components.consistencyScore ?? 0 },
+                          ...(radarData.components.trajectoryPotential == null ? [] : [
+                            { label: "30d Growth", value: radarData.components.trajectoryPotential },
+                          ]),
                         ].map((item) => (
                           <div key={item.label} data-testid={`radar-component-${item.label.toLowerCase().replace(/\s+/g, "-")}`}>
                             <div className="flex items-center justify-between mb-1">
@@ -3693,6 +3699,12 @@ export default function BuilderPortal() {
                           </div>
                         ))}
                       </div>
+                      {radarData.trajectoryPotentialScore != null && (
+                        <p className="mt-3 text-xs text-muted-foreground">
+                          Forecast of observed cross-source activity growth over 30 days; not a success probability.
+                          {" "}Model {radarData.trajectoryPotentialModelVersion}.
+                        </p>
+                      )}
                       {Array.isArray(radarData.topFactors) && radarData.topFactors.length > 0 && (
                         <div className="mt-4 pt-3 border-t border-foreground/5">
                           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mb-2">Top Factors</p>

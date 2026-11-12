@@ -2,6 +2,8 @@ import type { Builder, BuilderSnapshot } from "@shared/schema";
 import { computeBqi, buildPopulationArrays, computeCohortPercentile, type BqiWeights, type PopulationArrays } from "./scoring";
 import { computeTalentRadar, computeTalentRadarBatch, type TalentRadarAssessment } from "./talentRadar";
 import { getCalibration, type RadarCalibrationWeights } from "./model-calibration";
+import { credentialNumber } from "@shared/source-features";
+import { getTrajectoryModelState, predictTrajectoryForBuilder } from "./trajectory-potential";
 
 export type { BqiWeights, PopulationArrays };
 export type { TalentRadarAssessment };
@@ -42,7 +44,23 @@ export async function computeRadarCalibrated(
   config?: { highPotentialThreshold?: number; radarWeights?: RadarCalibrationWeights }
 ): Promise<TalentRadarAssessment> {
   const radarWeights = config?.radarWeights ?? (await loadWeights()).radarWeights;
-  return computeTalentRadar(builder, snapshots, allBuilders, { ...config, radarWeights });
+  const assessment = await computeTalentRadar(builder, snapshots, allBuilders, { ...config, radarWeights });
+  const state = await getTrajectoryModelState();
+  const credentials = builder.credentials as Record<string, unknown> | null;
+  const forecast = predictTrajectoryForBuilder(state.activeModel, {
+    "obs.github_contributions": credentialNumber(credentials, "githubTotalContributions"),
+    "obs.github_stars": credentialNumber(credentials, "githubStars"),
+    "obs.github_repositories": credentialNumber(credentials, "githubRepositories"),
+    "obs.farcaster_followers": credentialNumber(credentials, "farcasterFollowers"),
+    "obs.onchain_contract_transactions": credentialNumber(credentials, "onchainTotalContractTx"),
+    "obs.onchain_contracts_deployed": credentialNumber(credentials, "onchainMainnetContractsDeployed"),
+  });
+  return blendTrajectoryForecast(
+    assessment,
+    forecast?.score ?? null,
+    config?.highPotentialThreshold,
+    forecast?.modelVersion ?? null,
+  );
 }
 
 export async function computeRadarBatchCalibrated(
@@ -51,7 +69,57 @@ export async function computeRadarBatchCalibrated(
   config?: { highPotentialThreshold?: number; universe?: Builder[]; radarWeights?: RadarCalibrationWeights }
 ): Promise<TalentRadarAssessment[]> {
   const radarWeights = config?.radarWeights ?? (await loadWeights()).radarWeights;
-  return computeTalentRadarBatch(allBuilders, allSnapshots, { ...config, radarWeights });
+  const assessments = await computeTalentRadarBatch(allBuilders, allSnapshots, { ...config, radarWeights });
+  const state = await getTrajectoryModelState();
+  if (!state.activeModel) return assessments.map((assessment) => blendTrajectoryForecast(
+    assessment,
+    null,
+    config?.highPotentialThreshold,
+    null,
+  ));
+  const buildersById = new Map(allBuilders.map((builder) => [builder.id, builder]));
+  return assessments.map((assessment) => {
+    const builder = buildersById.get(assessment.builderId);
+    const credentials = builder?.credentials as Record<string, unknown> | null | undefined;
+    const forecast = builder
+      ? predictTrajectoryForBuilder(state.activeModel, {
+        "obs.github_contributions": credentialNumber(credentials ?? null, "githubTotalContributions"),
+        "obs.github_stars": credentialNumber(credentials ?? null, "githubStars"),
+        "obs.github_repositories": credentialNumber(credentials ?? null, "githubRepositories"),
+        "obs.farcaster_followers": credentialNumber(credentials ?? null, "farcasterFollowers"),
+        "obs.onchain_contract_transactions": credentialNumber(credentials ?? null, "onchainTotalContractTx"),
+        "obs.onchain_contracts_deployed": credentialNumber(credentials ?? null, "onchainMainnetContractsDeployed"),
+      })
+      : null;
+    return blendTrajectoryForecast(
+      assessment,
+      forecast?.score ?? null,
+      config?.highPotentialThreshold,
+      forecast?.modelVersion ?? null,
+    );
+  });
+}
+
+function blendTrajectoryForecast(
+  assessment: TalentRadarAssessment,
+  trajectoryPotential: number | null,
+  threshold = 65,
+  modelVersion: string | null = null,
+): TalentRadarAssessment {
+  if (trajectoryPotential == null) {
+    return { ...assessment, trajectoryPotentialScore: null, trajectoryPotentialModelVersion: null };
+  }
+  const radarScore = Math.round(assessment.radarScore * 0.8 + trajectoryPotential * 0.2);
+  return {
+    ...assessment,
+    radarScore,
+    highPotential: radarScore >= threshold,
+    trajectoryPotentialScore: trajectoryPotential,
+    trajectoryPotentialModelVersion: modelVersion,
+    components: assessment.components
+      ? { ...assessment.components, trajectoryPotential }
+      : null,
+  };
 }
 
 export async function computeBqiBatch(

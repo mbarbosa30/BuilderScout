@@ -14,6 +14,7 @@ import {
 import { evaluateTemporalCandidates, type EvaluationSample } from "./corpus-model-evaluation";
 import { getScorePublicationStatus } from "./score-publication";
 import { CURRENT_BQI_MODEL_VERSION } from "@shared/model-version";
+import { getTrajectoryModelState, TRAJECTORY_MODEL_ID } from "./trajectory-potential";
 
 const FORECAST_MODEL_ID = "builderscout.bqi";
 const RADAR_MODEL_ID = "builderscout.talent_radar";
@@ -180,6 +181,7 @@ function issueAvailability(row: DbRow) {
 export async function getCorpusModelRegistry() {
   const latest = await storage.getLatestCalibration();
   const publication = await getScorePublicationStatus();
+  const trajectoryState = await getTrajectoryModelState();
   const calibration = latest
     ? {
       status: "available",
@@ -247,6 +249,29 @@ export async function getCorpusModelRegistry() {
           "No probability or confidence interval is emitted.",
         ],
       },
+      {
+        id: TRAJECTORY_MODEL_ID,
+        name: "Trajectory Potential",
+        version: trajectoryState.activeModel?.modelVersion ?? "not-promoted",
+        task: "30-day cross-source activity growth forecast",
+        output: {
+          channel: "forecast.potential_progress_score",
+          unit: "index_0_100",
+          interpretation: "50 means flat observed activity; higher values indicate predicted growth",
+          not_probability: true,
+        },
+        target: "Future change in available public GitHub, Farcaster, and onchain activity signals",
+        training_status: trajectoryState.activeModel ? "outcome_trained_candidate" : "awaiting_validation_gate",
+        trained_at: trajectoryState.activeModel?.trainedAt ?? null,
+        training_pairs: trajectoryState.activeModel?.trainingPairs ?? 0,
+        latest_evaluation: trajectoryState.latestEvaluation,
+        score_integration: "When a model passes the time-held-out promotion gate, its forecast contributes 20% to Talent Radar and is logged prospectively.",
+        limitations: [
+          "This forecasts observed activity growth, not builder quality or probability of success.",
+          "Historical clocks are BuilderScout capture times; prospective validation remains necessary.",
+          "Missing sources are treated as missing evidence, not zero activity.",
+        ],
+      },
     ],
     candidate_research: [
       {
@@ -256,16 +281,16 @@ export async function getCorpusModelRegistry() {
         promotion_policy: "Requires prospective output logging, verified availability clocks, minimum sample gates, and positive paired cluster-bootstrap improvement over baselines.",
       },
       {
-        id: "trajectory_state_model",
-        status: "not_implemented",
-        description: "Future candidate: state-space or sequence model for builder trajectory; only after sufficient regular, point-in-time feature history exists.",
-      },
-      {
         id: "survival_and_competing_outcomes",
         status: "not_implemented",
         description: "Future candidate: time-to-milestone model with competing outcomes; requires explicit, consistently recorded milestone events.",
       },
     ],
+    trajectory_learning: {
+      update_cadence: "daily after the builder snapshot cycle",
+      latest_evaluation: trajectoryState.latestEvaluation,
+      pending_score_publication_calibration_id: trajectoryState.pendingCalibrationId,
+    },
   };
 }
 
@@ -311,6 +336,8 @@ export async function getCorpusForecastsPage(
       )
       SELECT
         page.*,
+          page.values->>'forecast.potential_progress_score' AS potential_progress_score,
+          page.values->>'forecast.potential_model_version' AS potential_model_version,
         to_char((page.available_at + INTERVAL '30 days') AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS target_at,
         outcome.id AS outcome_id,
         outcome.observed_at AS outcome_at,
@@ -375,6 +402,14 @@ export async function getCorpusForecastsPage(
         channel: CORPUS_FORECAST_CHANNEL,
         value: observation.values[CORPUS_FORECAST_CHANNEL],
         unit: "points_0_100",
+      },
+      trajectory_potential_prediction: finite(row.potential_progress_score) == null ? null : {
+        channel: "forecast.potential_progress_score",
+        value: finite(row.potential_progress_score),
+        unit: "index_0_100",
+        model_version: row.potential_model_version ?? null,
+        target_at: targetAt,
+        interpretation: "50 means flat observed cross-source activity; not a success probability",
       },
       issued_at: observation.available_at,
       target_at: targetAt,

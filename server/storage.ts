@@ -88,8 +88,20 @@ function validateBuilderJsonb<T extends Partial<InsertBuilder>>(data: T): T {
 
 export { parseTractionSafe, parseCredentialsSafe, parseSettingsSafe, parseSelfclawAgentsSafe };
 
-export async function mirrorBuilderSnapshotsToCorpus(tx: any, snapshotIds: number[]): Promise<void> {
+export type CorpusTrajectoryForecast = { score: number; modelVersion: string };
+
+export async function mirrorBuilderSnapshotsToCorpus(
+  tx: any,
+  snapshotIds: number[],
+  forecastBySnapshotId: Map<number, CorpusTrajectoryForecast> = new Map(),
+): Promise<void> {
   if (snapshotIds.length === 0) return;
+  const forecastValues = JSON.stringify(Object.fromEntries(
+    [...forecastBySnapshotId].map(([id, forecast]) => [String(id), {
+      "forecast.potential_progress_score": forecast.score,
+      "forecast.potential_model_version": forecast.modelVersion,
+    }]),
+  ));
   await tx.execute(sql`
     INSERT INTO ${corpusBuilderObservations} (
       builder_id,
@@ -117,8 +129,10 @@ export async function mirrorBuilderSnapshotsToCorpus(tx: any, snapshotIds: numbe
         'obs.github_stars', source.github_stars,
         'obs.github_repositories', source.github_repos,
         'obs.farcaster_followers', source.farcaster_followers,
+        'obs.onchain_contract_transactions', source.onchain_contract_tx,
+        'obs.onchain_contracts_deployed', source.onchain_contracts_deployed,
         'model.bqi_score', source.bqi_score
-      ),
+      ) || COALESCE(${forecastValues}::jsonb -> source.id::text, '{}'::jsonb),
       source.id,
       source.model_version,
       source.calibration_run_id
@@ -128,8 +142,14 @@ export async function mirrorBuilderSnapshotsToCorpus(tx: any, snapshotIds: numbe
   `);
 }
 
-export async function mirrorBuilderSnapshotToCorpus(tx: any, snapshotId: number): Promise<void> {
-  await mirrorBuilderSnapshotsToCorpus(tx, [snapshotId]);
+export async function mirrorBuilderSnapshotToCorpus(
+  tx: any,
+  snapshotId: number,
+  forecast?: CorpusTrajectoryForecast | null,
+): Promise<void> {
+  await mirrorBuilderSnapshotsToCorpus(tx, [snapshotId], forecast
+    ? new Map([[snapshotId, forecast]])
+    : new Map());
 }
 
 export interface IStorage {
@@ -203,7 +223,7 @@ export interface IStorage {
   getAdvisorMessages(builderId: number): Promise<AdvisorMessage[]>;
   addAdvisorMessage(msg: InsertAdvisorMessage): Promise<AdvisorMessage>;
 
-  createBuilderSnapshot(snapshot: InsertBuilderSnapshot): Promise<BuilderSnapshot>;
+  createBuilderSnapshot(snapshot: InsertBuilderSnapshot, trajectoryForecast?: CorpusTrajectoryForecast | null): Promise<BuilderSnapshot>;
   getBuilderSnapshots(builderId: number, since?: Date): Promise<BuilderSnapshot[]>;
   getLatestBuilderSnapshot(builderId: number): Promise<BuilderSnapshot | undefined>;
   getBuilderSnapshotStats(): Promise<{ totalSnapshots: number; buildersTracked: number; earliestSnapshot: string | null; latestSnapshot: string | null }>;
@@ -743,10 +763,13 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async createBuilderSnapshot(snapshot: InsertBuilderSnapshot): Promise<BuilderSnapshot> {
+  async createBuilderSnapshot(
+    snapshot: InsertBuilderSnapshot,
+    trajectoryForecast?: CorpusTrajectoryForecast | null,
+  ): Promise<BuilderSnapshot> {
     return db.transaction(async (tx) => {
       const [created] = await tx.insert(builderSnapshots).values(snapshot).returning();
-      await mirrorBuilderSnapshotToCorpus(tx, created.id);
+      await mirrorBuilderSnapshotToCorpus(tx, created.id, trajectoryForecast);
       return created;
     });
   }

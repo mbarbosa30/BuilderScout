@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { Builder } from "@shared/schema";
 
 vi.mock("./model-calibration", () => ({ getCalibration: vi.fn() }));
+vi.mock("./trajectory-potential", () => ({
+  getTrajectoryModelState: vi.fn(async () => ({ activeModel: null })),
+  predictTrajectoryForBuilder: vi.fn(() => null),
+}));
 vi.mock("./talentRadar", () => ({
   computeTalentRadar: vi.fn(() => ({ radarScore: 50 })),
   computeTalentRadarBatch: vi.fn(() => []),

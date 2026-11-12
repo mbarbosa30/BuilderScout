@@ -4,11 +4,11 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   builders, builderSnapshots, modelCalibration, scorePublicationRuns, scorePublicationEntries,
-  type Builder, type InsertBuilderSnapshot, type ModelCalibration,
+  type Builder, type InsertBuilderSnapshot, type ModelCalibration, type ScorePublicationSnapshot,
 } from "@shared/schema";
 import { CURRENT_BQI_MODEL_VERSION } from "@shared/model-version";
 import { db, pool } from "../db";
-import { mirrorBuilderSnapshotsToCorpus, storage } from "../storage";
+import { mirrorBuilderSnapshotsToCorpus, storage, type CorpusTrajectoryForecast } from "../storage";
 import { log } from "../logger";
 import { buildPopulationArrays } from "./scoring";
 import { computeBqiBatch, computeRadarBatchCalibrated } from "./calibrated-scoring";
@@ -18,7 +18,13 @@ import { resolveActiveCalibrationWeights } from "./model-calibration";
 // that connection stops the writer, rather than leaving an unfenced old worker.
 const PUBLICATION_LOCK = 1_425_711_904;
 
-export function publicationSnapshot(builder: Builder, calibrationId: number, bqi: number, archetype: string): InsertBuilderSnapshot {
+export function publicationSnapshot(
+  builder: Builder,
+  calibrationId: number,
+  bqi: number,
+  archetype: string,
+  trajectoryForecast?: CorpusTrajectoryForecast | null,
+): ScorePublicationSnapshot {
   const creds = builder.credentials ?? {};
   const num = (key: string) => {
     const value = creds[key];
@@ -39,6 +45,7 @@ export function publicationSnapshot(builder: Builder, calibrationId: number, bqi
       score: builder.score, rankPosition: builder.rankPosition, humanCheckmark: builder.humanCheckmark,
       credentials: builder.credentials, traction: builder.traction,
     })).digest("hex").slice(0, 16),
+    trajectoryForecast: trajectoryForecast ?? null,
   };
 }
 
@@ -84,7 +91,7 @@ async function stageRoster(connection: ReturnType<typeof drizzle<Record<string, 
   const radar = await computeRadarBatchCalibrated(targets, snapshots, {
     universe: roster, radarWeights: activeWeights.radarWeights,
   });
-  const radarMap = new Map(radar.map(item => [item.builderId, item.radarScore]));
+  const radarMap = new Map(radar.map(item => [item.builderId, item]));
   // Freeze both outputs and source inputs together. A retry never reloads
   // "latest" weights or changes the percentile universe for an existing entry.
   await connection.transaction(async tx => {
@@ -98,14 +105,24 @@ async function stageRoster(connection: ReturnType<typeof drizzle<Record<string, 
     for (let i = 0; i < targets.length; i += 100) {
       await tx.insert(scorePublicationEntries).values(targets.slice(i, i + 100).map(builder => {
         const result = bqi.get(builder.id);
-        const radarScore = radarMap.get(builder.id);
+        const radarResult = radarMap.get(builder.id);
+        const radarScore = radarResult?.radarScore;
         if (!result || radarScore == null || !Number.isFinite(result.bqi) || !Number.isFinite(radarScore)) {
           throw new Error(`Missing/invalid calibrated output for builder ${builder.id}`);
         }
         return {
           calibrationId: calibration.id, builderId: builder.id, bqiScore: result.bqi,
           archetype: result.archetype, radarScore,
-          snapshot: publicationSnapshot(builder, calibration.id, result.bqi, result.archetype),
+          snapshot: publicationSnapshot(
+            builder,
+            calibration.id,
+            result.bqi,
+            result.archetype,
+            radarResult.trajectoryPotentialScore == null ? null : {
+              score: radarResult.trajectoryPotentialScore,
+              modelVersion: radarResult.trajectoryPotentialModelVersion ?? CURRENT_BQI_MODEL_VERSION,
+            },
+          ),
         };
       })).onConflictDoNothing();
     }
@@ -154,7 +171,10 @@ export async function resumeScorePublication(targetCalibrationId?: number, refre
             }).where(eq(builders.id, entry.builderId)).returning({ id: builders.id });
             if (!builder) return;
             const [snapshot] = await tx.insert(builderSnapshots).values(entry.snapshot).returning();
-            await mirrorBuilderSnapshotsToCorpus(tx, [snapshot.id]);
+            const forecast = entry.snapshot.trajectoryForecast;
+            await mirrorBuilderSnapshotsToCorpus(tx, [snapshot.id], forecast
+              ? new Map([[snapshot.id, forecast]])
+              : new Map());
             await tx.update(scorePublicationEntries).set({
               completedAt: new Date(), lastError: null, attempts: entry.attempts + 1,
             }).where(and(eq(scorePublicationEntries.calibrationId, calibration.id), eq(scorePublicationEntries.builderId, entry.builderId)));
@@ -192,8 +212,16 @@ export async function resumeScorePublication(targetCalibrationId?: number, refre
               if (snapshotsToInsert.length === 0) return;
               const snapshots = await tx.insert(builderSnapshots)
                 .values(snapshotsToInsert.map(entry => entry.snapshot))
-                .returning({ id: builderSnapshots.id });
-              await mirrorBuilderSnapshotsToCorpus(tx, snapshots.map(snapshot => snapshot.id));
+                .returning({ id: builderSnapshots.id, builderId: builderSnapshots.builderId });
+              const forecastsByBuilder = new Map(
+                snapshotsToInsert.map(entry => [entry.builderId, entry.snapshot.trajectoryForecast]),
+              );
+              const forecastBySnapshotId = new Map<number, CorpusTrajectoryForecast>();
+              snapshots.forEach((snapshot) => {
+                const forecast = forecastsByBuilder.get(snapshot.builderId);
+                if (forecast) forecastBySnapshotId.set(snapshot.id, forecast);
+              });
+              await mirrorBuilderSnapshotsToCorpus(tx, snapshots.map(snapshot => snapshot.id), forecastBySnapshotId);
               const completedIds = snapshotsToInsert.map(entry => entry.builderId);
               await tx.update(scorePublicationEntries).set({
                 completedAt: new Date(),

@@ -130,8 +130,10 @@ interface AnalyticsData {
 interface RadarStar {
   builderId: number; builderName: string; twitterHandle: string | null;
   radarScore: number;
+  trajectoryPotentialScore?: number | null;
+  trajectoryPotentialModelVersion?: string | null;
   highPotential: boolean; topFactors: string[];
-  components: { currentStrength: number; trajectoryMomentum: number; earlySignalScore: number; consistencyScore: number };
+  components: { currentStrength: number; trajectoryMomentum: number; earlySignalScore: number; consistencyScore: number; trajectoryPotential?: number };
   daysSinceFirstSeen: number; snapshotCount: number;
 }
 
@@ -646,6 +648,9 @@ export default function IntelligencePage() {
                       <MiniBar value={star.components.trajectoryMomentum} color="#8b5cf6" label="Momentum" />
                       <MiniBar value={star.components.earlySignalScore} color="#f59e0b" label="Early Signal" />
                       <MiniBar value={star.components.consistencyScore} color="#10b981" label="Consistency" />
+                      {star.trajectoryPotentialScore != null && (
+                        <MiniBar value={star.trajectoryPotentialScore} color="#06b6d4" label="30d Growth Forecast" />
+                      )}
                     </div>
 
                     {star.topFactors.length > 0 && (

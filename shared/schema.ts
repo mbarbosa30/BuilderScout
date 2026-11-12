@@ -349,8 +349,11 @@ export const builderSnapshots = pgTable("builder_snapshots", {
 export const insertBuilderSnapshotSchema = createInsertSchema(builderSnapshots).omit({ id: true, snapshotAt: true });
 export type InsertBuilderSnapshot = z.infer<typeof insertBuilderSnapshotSchema>;
 export type BuilderSnapshot = typeof builderSnapshots.$inferSelect;
+export type ScorePublicationSnapshot = InsertBuilderSnapshot & {
+  trajectoryForecast?: { score: number; modelVersion: string } | null;
+};
 
-export type CorpusObservationValues = Record<string, number | null>;
+export type CorpusObservationValues = Record<string, number | string | null>;
 
 export const corpusBuilderObservations = pgTable("corpus_builder_observations", {
   id: serial("id").primaryKey(),
@@ -820,7 +823,7 @@ export const scorePublicationEntries = pgTable("score_publication_entries", {
   bqiScore: integer("bqi_score").notNull(),
   archetype: text("archetype").notNull(),
   radarScore: integer("radar_score").notNull(),
-  snapshot: jsonb("snapshot").$type<InsertBuilderSnapshot>().notNull(),
+  snapshot: jsonb("snapshot").$type<ScorePublicationSnapshot>().notNull(),
   completedAt: timestamp("completed_at"),
   attempts: integer("attempts").default(0).notNull(),
   lastError: text("last_error"),

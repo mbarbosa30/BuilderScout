@@ -15,6 +15,7 @@ import { getBuilderCredentials, isConfigured as isTalentConfigured } from "./tal
 import { CURRENT_BQI_MODEL_VERSION } from "@shared/model-version";
 import { runModelCalibration, invalidateCalibrationCache, getCalibration } from "./model-calibration";
 import { computeBqiCalibrated, computeBqiBatch, computeRadarBatchCalibrated } from "./calibrated-scoring";
+import { getTrajectoryModelState, predictTrajectoryForBuilder, runTrajectoryModelUpdate, type TrajectoryForecast } from "./trajectory-potential";
 
 const DEFAULT_INTERVAL_HOURS = 24;
 const SNAPSHOT_INTERVAL_MS = (parseInt(process.env.BUILDER_SNAPSHOT_INTERVAL_HOURS || String(DEFAULT_INTERVAL_HOURS)) || DEFAULT_INTERVAL_HOURS) * 60 * 60 * 1000;
@@ -98,6 +99,7 @@ type SnapshotCaptureContext = {
   bqiData?: { bqi: number; archetype: string };
   calibrationRunId?: number | null;
   bqiWeights?: BqiWeights;
+  trajectoryForecast?: TrajectoryForecast;
 };
 
 export async function captureBuilderSnapshot(
@@ -158,7 +160,7 @@ export async function captureBuilderSnapshot(
     credentialsHash,
   };
 
-  await storage.createBuilderSnapshot(snapshot);
+  await storage.createBuilderSnapshot(snapshot, context?.trajectoryForecast);
 
   if (lastSnapshot && lastSnapshot.bqiScore != null && bqiData.bqi - lastSnapshot.bqiScore >= 5) {
     import("./builder-notifications").then(m =>
@@ -186,6 +188,7 @@ async function captureBuilderSnapshotBatch(
     computeBqiBatch(builders, population, allBuilders, calibration.bqiWeights),
     storage.getAllBuilderSnapshots(),
   ]);
+  const trajectoryState = await getTrajectoryModelState();
 
   const latestByBuilder = new Map<number, BuilderSnapshot>();
   for (const snapshot of existingSnapshots) {
@@ -201,11 +204,21 @@ async function captureBuilderSnapshotBatch(
     const builder = builders[i];
     try {
       const computed = bqiMap.get(builder.id);
+      const credentials = builder.credentials as Record<string, unknown> | null;
+      const trajectoryForecast = await predictTrajectoryForBuilder(trajectoryState.activeModel, {
+        "obs.github_contributions": credentialNumber(credentials, "githubTotalContributions"),
+        "obs.github_stars": credentialNumber(credentials, "githubStars"),
+        "obs.github_repositories": credentialNumber(credentials, "githubRepositories"),
+        "obs.farcaster_followers": credentialNumber(credentials, "farcasterFollowers"),
+        "obs.onchain_contract_transactions": credentialNumber(credentials, "onchainTotalContractTx"),
+        "obs.onchain_contracts_deployed": credentialNumber(credentials, "onchainMainnetContractsDeployed"),
+      });
       const changed = await captureBuilderSnapshot(builder, undefined, {
         lastSnapshot: latestByBuilder.get(builder.id) ?? null,
         bqiData: computed ? { bqi: computed.bqi, archetype: computed.archetype } : undefined,
         calibrationRunId: calibration.calibrationId,
         bqiWeights: calibration.bqiWeights,
+        trajectoryForecast,
       });
       if (changed) captured++;
       else unchanged++;
@@ -793,6 +806,9 @@ export async function enrichMissingDomainScores(allBuilders: Builder[]): Promise
 }
 
 export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<{ total: number; captured: number; unchanged: number }> {
+  await runWithTracking("trajectory-model", async () => {
+    await runTrajectoryModelUpdate();
+  });
   const allBuilders = await getAllBuildersPaginated();
   const buildersToCapture = filterIds
     ? allBuilders.filter(b => filterIds.includes(b.id))

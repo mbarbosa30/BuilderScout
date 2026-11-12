@@ -78,12 +78,15 @@ interface BuilderProfileData {
   radar: {
     radarScore: number;
     highPotential: boolean;
+    trajectoryPotentialScore?: number | null;
+    trajectoryPotentialModelVersion?: string | null;
     topFactors: string[];
     components: {
       currentStrength: number;
       trajectoryMomentum: number;
       earlySignalScore: number;
       consistencyScore: number;
+      trajectoryPotential?: number;
     } | null;
     daysSinceFirstSeen: number | null;
     snapshotCount: number | null;
@@ -801,6 +804,9 @@ export default function BuilderProfilePage() {
                       { label: "Momentum", value: radar.components.trajectoryMomentum },
                       { label: "Early Signal", value: radar.components.earlySignalScore },
                       { label: "Consistency", value: radar.components.consistencyScore },
+                      ...(radar.components.trajectoryPotential == null ? [] : [
+                        { label: "30d Growth Forecast", value: radar.components.trajectoryPotential },
+                      ]),
                     ].map(({ label, value }) => (
                       <div key={label}>
                         <div className="flex items-center justify-between mb-1">
@@ -816,6 +822,11 @@ export default function BuilderProfilePage() {
                 ) : (
                   <p className="text-[10px] text-muted-foreground/60">
                     Component breakdown is unavailable for this precomputed Radar score.
+                  </p>
+                )}
+                {radar.trajectoryPotentialScore != null && (
+                  <p className="text-[10px] text-muted-foreground/70">
+                    Cross-source activity growth forecast · 30 days · {radar.trajectoryPotentialModelVersion}
                   </p>
                 )}
                 {radar.topFactors.length > 0 && (

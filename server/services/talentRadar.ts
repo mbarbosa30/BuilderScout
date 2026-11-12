@@ -7,6 +7,8 @@ export interface TalentRadarAssessment {
   builderName: string;
   twitterHandle: string | null;
   radarScore: number;
+  trajectoryPotentialScore?: number | null;
+  trajectoryPotentialModelVersion?: string | null;
   highPotential: boolean;
   topFactors: string[];
   components: {
@@ -14,6 +16,7 @@ export interface TalentRadarAssessment {
     trajectoryMomentum: number;
     earlySignalScore: number;
     consistencyScore: number;
+    trajectoryPotential?: number;
   } | null;
   daysSinceFirstSeen: number | null;
   snapshotCount: number | null;
