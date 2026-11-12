@@ -38,7 +38,6 @@ async function createTestBuilder(): Promise<number> {
     .values({
       talentId: testTalentId,
       displayName: "Concurrency Test Builder",
-      builderCode: "0xTEST",
       tags: [],
     })
     .returning();
@@ -191,6 +190,17 @@ describe("Market concurrency integration tests", () => {
   });
 
   describe("lockScout concurrency", () => {
+    it("allows backing a builder without a builder code", async () => {
+      const userId = testUserId(23);
+      await seedClaimedBalance(userId, 100);
+
+      const result = await callLockScout(userId, builderId, 10);
+
+      expect(result.ok).toBe(true);
+      expect(await getBalance(userId)).toBeLessThan(100);
+      expect(await countTransactions(userId, "lock")).toBe(1);
+    });
+
     it("concurrent locks do not overspend balance", async () => {
       const userId = testUserId(2);
       const startingBalance = 100;

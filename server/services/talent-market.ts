@@ -159,7 +159,6 @@ export async function adminSeedBuilderPool(builderId: number, amount: number, ad
 
   const [builder] = await db.select().from(builders).where(eq(builders.id, builderId));
   if (!builder) throw new Error("Builder not found");
-  if (!builder.builderCode) throw new Error("Builder does not have a builder code");
 
   const result = await db.transaction(async (tx) => {
     await setMarketTransactionTimeouts(tx);
@@ -434,7 +433,6 @@ export async function lockScout(userId: string, builderId: number, amount: numbe
 
   const [builder] = await db.select().from(builders).where(eq(builders.id, builderId));
   if (!builder) throw new Error("Builder not found");
-  if (!builder.builderCode) throw new Error("Builder does not have a builder code. Only verified builders can be backed.");
 
   const builderFee = round4(amount * BUILDER_BUY_FEE_RATE);
   const amountToPool = round4(amount * (1 - BUILDER_BUY_FEE_RATE));
@@ -749,7 +747,6 @@ export async function getMarketLeaderboard(limit = 50, offset = 0): Promise<Arra
     .from(builderMarketStats)
     .innerJoin(builders, and(
       eq(builderMarketStats.builderId, builders.id),
-      sql`${builders.builderCode} IS NOT NULL`,
       sql`${builderMarketStats.totalScoutLocked} > 0`
     ))
     .orderBy(desc(builderMarketStats.normalizedScore))
@@ -926,7 +923,6 @@ export async function getDiscoverBuilders(limit = 30): Promise<Array<{
     .where(
       and(
         sql`${builders.id} NOT IN (${lockedBuilderIds})`,
-        sql`${builders.builderCode} IS NOT NULL`,
         sql`COALESCE(${builderSnapshots.bqiScore}, ${builders.score}, 0) > 0`
       )
     )

@@ -1624,7 +1624,7 @@ export default function TalentMarketPage() {
                             {b.twitterHandle && <p className="font-mono text-[10px] text-muted-foreground/50">@{b.twitterHandle}</p>}
                           </div>
                         </div>
-                        {!inMarket && b.builderCode && (
+                        {!inMarket && (
                           <button
                             onClick={() => requireAuth(() => setLockTarget({
                               stats: { id: 0, builderId: b.id, totalScoutLocked: 0, totalShares: 0, sharePrice: 1, normalizedScore: 0, backersCount: 0 },
@@ -1642,9 +1642,6 @@ export default function TalentMarketPage() {
                           >
                             Lock
                           </button>
-                        )}
-                        {!inMarket && !b.builderCode && (
-                          <span className="font-mono text-[10px] text-muted-foreground/40 px-2">No builder code</span>
                         )}
                       </div>
                     );

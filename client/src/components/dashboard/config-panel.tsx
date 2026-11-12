@@ -1755,7 +1755,7 @@ function SeedMarketSection() {
   });
 
   const builders = useMemo(() => {
-    return (buildersData || []).filter((b: SeedBuilder) => b.builderCode);
+    return buildersData || [];
   }, [buildersData]);
 
   const selectedBuilder = builders.find((b: SeedBuilder) => b.id === selectedBuilderId);
@@ -1820,7 +1820,7 @@ function SeedMarketSection() {
             <option value="">Select a builder...</option>
             {builders.map((b: SeedBuilder) => (
               <option key={b.id} value={b.id}>
-                {b.displayName} ({b.builderCode}) — Score: {b.score ?? "N/A"}
+                {b.displayName}{b.builderCode ? ` (${b.builderCode})` : " (no builder code)"} — Score: {b.score ?? "N/A"}
               </option>
             ))}
           </select>
@@ -1875,7 +1875,7 @@ function SeedMarketSection() {
                 </div>
                 <div className="flex justify-between font-mono text-xs">
                   <span className="text-muted-foreground">Builder Code</span>
-                  <span className="text-muted-foreground/70">{selectedBuilder.builderCode}</span>
+                  <span className="text-muted-foreground/70">{selectedBuilder.builderCode || "Not required"}</span>
                 </div>
                 <div className="flex justify-between font-mono text-xs">
                   <span className="text-muted-foreground">SCOUT Amount</span>
