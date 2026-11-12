@@ -13,7 +13,7 @@ import {
 import { db, pool } from "../db";
 import { mirrorBuilderSnapshotsToCorpus, storage, type CorpusTrajectoryForecast } from "../storage";
 import { log } from "../logger";
-import { buildPopulationArrays } from "./scoring";
+import { buildPopulationArrays, type BqiResult } from "./scoring";
 import {
   computeBqiBatch,
   computeRadarBatchCalibrated,
@@ -23,8 +23,8 @@ import { resolveActiveCalibrationWeights } from "./model-calibration";
 import { TRAJECTORY_FORECAST_HORIZON, type TrajectoryForecast } from "./trajectory-potential";
 
 type PublicationDetails = {
-  bqiDimensions: NonNullable<ReturnType<typeof computeBqiBatch> extends Promise<Map<number, infer R>> ? R : never>["dimensions"];
-  bqiDimensionCoverage: NonNullable<ReturnType<typeof computeBqiBatch> extends Promise<Map<number, infer R>> ? R : never>["dimensionCoverage"];
+  bqiDimensions: BqiResult["dimensions"];
+  bqiDimensionCoverage: BqiResult["dimensionCoverage"];
   radar: TalentRadarAssessment;
   scoreAsOf: string;
 };

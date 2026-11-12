@@ -19,7 +19,7 @@ import * as bankr from "./services/bankr";
 import * as bankrSignals from "./services/bankr-signals";
 import * as botchan from "./services/botchan";
 import { type TalentRadarAssessment } from "./services/talentRadar";
-import { captureBuilderSnapshot } from "./services/builder-snapshots";
+import { captureBuilderSnapshot, computeCredentialsHash } from "./services/builder-snapshots";
 import * as talentMarket from "./services/talent-market";
 import * as radarExplanation from "./services/radar-explanation";
 import * as onchainConfig from "./config/onchain";
@@ -58,7 +58,10 @@ import { handleCorpusMcpMessage } from "./services/corpus-mcp";
 import * as uniswapSwap from "./services/uniswap-swap";
 import * as crypto from "crypto";
 import { githubSignalsAllowed } from "@shared/account-policy";
-import { CURRENT_BQI_MODEL_VERSION } from "@shared/model-version";
+import {
+  CURRENT_BQI_MODEL_VERSION,
+  CURRENT_SCORE_PUBLICATION_OUTPUT_VERSION,
+} from "@shared/model-version";
 import { registerScoutAssetRoutes } from "./services/scout-asset-routes";
 
 async function isSystemPaused(): Promise<boolean> {
@@ -4113,11 +4116,18 @@ export async function registerRoutes(
 
       const handle = builder.twitterHandle?.replace(/^@/, "").toLowerCase() || "";
 
-      const [snapshots, marketData, allScouts, allWinners] = await Promise.all([
+      const publicationRowsPromise = builder.scoreCalibrationId == null
+        ? Promise.resolve([])
+        : db.select().from(scorePublicationEntries).where(and(
+          eq(scorePublicationEntries.builderId, builderId),
+          eq(scorePublicationEntries.calibrationId, builder.scoreCalibrationId),
+        )).limit(1);
+      const [snapshots, marketData, allScouts, allWinners, publicationRows] = await Promise.all([
         storage.getBuilderSnapshots(builderId),
         talentMarket.getBuilderMarketData(builderId),
         storage.getScouts(),
         storage.getWinners(),
+        publicationRowsPromise,
       ]);
 
       const recentActivity: Array<{ type: string; description: string; date: string }> = [];
@@ -4159,51 +4169,85 @@ export async function registerRoutes(
 
       recentActivity.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-      let radarAssessment: TalentRadarAssessment | null = null;
-      let bqiDimensions: { code: number; social: number; onchain: number; verification: number; ecosystem: number } | null = null;
-      try {
-        const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
-        const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
-
-        // Use stored pre-computed scores — avoids loading 4k+ builder universe on every profile view.
-        if (builder.computedRadarScore != null) {
-          radarAssessment = {
-            builderId: builder.id,
-            builderName: builder.displayName,
-            twitterHandle: builder.twitterHandle ?? null,
-            radarScore: builder.computedRadarScore,
-            highPotential: builder.computedRadarScore >= highPotentialThreshold,
-            topFactors: [],
-            components: null,
-            daysSinceFirstSeen: null,
-            snapshotCount: null,
-          };
-        } else {
-          const recentSnapshots = snapshots.filter(
-            (s) => s.snapshotAt.getTime() > Date.now() - 90 * 24 * 60 * 60 * 1000
-          );
-          const allBuilders = await storage.getBuilders({ limit: 9999 });
-          radarAssessment = await computeRadarCalibrated(builder, recentSnapshots, allBuilders, { highPotentialThreshold });
-        }
-
-        if (builder.bqiScore != null) {
-          // Use stored BQI score; dimensions not stored separately so return zeroes.
-          bqiDimensions = null;
-        } else {
-          const allBuilders = await storage.getBuilders({ limit: 9999 });
-          const pop = buildPopulationArrays(allBuilders);
-          const bqiResult = await computeBqiCalibrated(builder, pop, allBuilders);
-          bqiDimensions = {
-            code: Math.round(bqiResult.dimensions.code * 100),
-            social: Math.round(bqiResult.dimensions.social * 100),
-            onchain: Math.round(bqiResult.dimensions.onchain * 100),
-            verification: Math.round(bqiResult.dimensions.verification * 100),
-            ecosystem: Math.round(bqiResult.dimensions.ecosystem * 100),
-          };
-        }
-      } catch {
-        radarAssessment = null;
+      const publicationEntry = publicationRows[0];
+      const publishedSnapshot = publicationEntry?.snapshot;
+      const publicationMatchesBuilder = !!publicationEntry
+        && publicationEntry.completedAt != null
+        && builder.scoreCalibrationId === publicationEntry.calibrationId
+        && builder.bqiScore === publicationEntry.bqiScore
+        && builder.computedRadarScore === publicationEntry.radarScore
+        && publishedSnapshot.calibrationRunId === publicationEntry.calibrationId;
+      const outputVersion = Number(publishedSnapshot?.scoreOutputVersion);
+      const detailsAvailable = publicationMatchesBuilder
+        && outputVersion === CURRENT_SCORE_PUBLICATION_OUTPUT_VERSION
+        && publishedSnapshot?.bqiDimensions != null
+        && publishedSnapshot.bqiDimensionCoverage != null
+        && publishedSnapshot.radar != null
+        && publishedSnapshot.scoreAsOf != null;
+      const scoreAsOf = publishedSnapshot?.scoreAsOf
+        ?? publicationEntry?.completedAt?.toISOString()
+        ?? null;
+      const staleReasons: string[] = [];
+      if (publicationMatchesBuilder && publishedSnapshot?.credentialsHash
+        && publishedSnapshot.credentialsHash !== computeCredentialsHash(builder)) {
+        staleReasons.push("Builder evidence changed after this score was published.");
       }
+      if (publicationMatchesBuilder && scoreAsOf
+        && Date.now() - new Date(scoreAsOf).getTime() >= 72 * 60 * 60 * 1000) {
+        staleReasons.push("This score publication is more than 72 hours old.");
+      }
+      if (publicationMatchesBuilder && publishedSnapshot?.modelVersion !== CURRENT_BQI_MODEL_VERSION) {
+        staleReasons.push("This score was published with an older model version.");
+      }
+      const scorePublicationStatus = publicationMatchesBuilder
+        ? staleReasons.length > 0
+          ? "stale"
+          : detailsAvailable
+            ? "current"
+            : "legacy"
+        : builder.bqiScore != null || builder.computedRadarScore != null || builder.scoreCalibrationId != null
+          ? "pending"
+          : "unavailable";
+      const storedDimensions = detailsAvailable ? publishedSnapshot?.bqiDimensions : null;
+      const storedCoverage = detailsAvailable ? publishedSnapshot?.bqiDimensionCoverage : null;
+      const bqiDimensions = storedDimensions && storedCoverage ? {
+        code: storedCoverage.code > 0 ? Math.round(storedDimensions.code * 100) : null,
+        social: storedCoverage.social > 0 ? Math.round(storedDimensions.social * 100) : null,
+        onchain: storedCoverage.onchain > 0 ? Math.round(storedDimensions.onchain * 100) : null,
+        verification: storedCoverage.verification > 0 ? Math.round(storedDimensions.verification * 100) : null,
+        ecosystem: storedCoverage.ecosystem > 0 ? Math.round(storedDimensions.ecosystem * 100) : null,
+      } : null;
+      const bqiDimensionCoverage = storedCoverage ?? null;
+      const storedRadar = detailsAvailable ? publishedSnapshot?.radar : null;
+      const storedForecast = detailsAvailable ? publishedSnapshot?.trajectoryForecast : null;
+      const radarAssessment = publicationMatchesBuilder && publicationEntry ? {
+        builderId: builder.id,
+        builderName: builder.displayName,
+        twitterHandle: builder.twitterHandle ?? null,
+        radarScore: publicationEntry.radarScore,
+        highPotential: storedRadar?.highPotential ?? null,
+        trajectoryPotentialScore: storedForecast?.score ?? null,
+        trajectoryPotentialModelVersion: storedForecast?.modelVersion ?? null,
+        trajectoryPotentialStatus: detailsAvailable
+          ? publishedSnapshot?.trajectoryForecastStatus ?? "no_active_model"
+          : "not_recorded",
+        trajectoryPotentialHorizon: storedForecast?.horizon ?? null,
+        trajectoryPotentialAsOf: storedForecast?.asOf ?? null,
+        trajectoryPotentialSourceFamilyCoverage: storedForecast?.sourceFamilyCoverage ?? null,
+        topFactors: storedRadar?.topFactors ?? [],
+        components: storedRadar?.components ?? null,
+        daysSinceFirstSeen: storedRadar?.daysSinceFirstSeen ?? null,
+        snapshotCount: storedRadar?.snapshotCount ?? null,
+      } : null;
+      const scorePublication = {
+        status: scorePublicationStatus,
+        calibrationId: publicationMatchesBuilder ? publicationEntry?.calibrationId ?? null : null,
+        modelVersion: publicationMatchesBuilder ? publishedSnapshot?.modelVersion ?? null : null,
+        outputVersion: publicationMatchesBuilder ? outputVersion || null : null,
+        asOf: publicationMatchesBuilder ? scoreAsOf : null,
+        detailsAvailable: !!detailsAvailable,
+        staleReasons,
+      };
 
       const storedAgents = builder.selfclawAgents as { agentCount: number; agents: Array<{ agentName: string; verified: boolean; poc: { totalScore: number; grade: string } | null }> } | null;
       const profileConnections = (
@@ -4242,6 +4286,7 @@ export async function registerRoutes(
         snapshots: snapshots.slice(-30).map((s) => ({
           snapshotAt: s.snapshotAt,
           score: s.score,
+          rankPosition: s.rankPosition,
           bqiScore: s.bqiScore,
           archetype: s.archetype,
           githubContributions: s.githubContributions,
@@ -4250,8 +4295,14 @@ export async function registerRoutes(
           farcasterFollowers: s.farcasterFollowers,
         })),
         radar: radarAssessment,
+        scorePublication: {
+          ...scorePublication,
+          bqiScore: publicationMatchesBuilder ? publicationEntry?.bqiScore ?? null : null,
+          radarScore: publicationMatchesBuilder ? publicationEntry?.radarScore ?? null : null,
+          archetype: publicationMatchesBuilder ? publicationEntry?.archetype ?? null : null,
+        },
         bqiDimensions,
-        bqiDimensionCoverage: computeBqiDimensionCoverage(builder),
+        bqiDimensionCoverage,
         recentActivity: recentActivity.slice(0, 15),
         agents: storedAgents && storedAgents.agentCount > 0 ? storedAgents : null,
       });

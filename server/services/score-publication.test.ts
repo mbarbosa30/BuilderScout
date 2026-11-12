@@ -2,7 +2,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { readFile } from "node:fs/promises";
 import { eq, sql } from "drizzle-orm";
 import { builders, builderSnapshots, corpusBuilderObservations, modelCalibration, scorePublicationRuns, scorePublicationEntries } from "@shared/schema";
-import { CURRENT_BQI_MODEL_VERSION } from "@shared/model-version";
+import {
+  CURRENT_BQI_MODEL_VERSION,
+  CURRENT_SCORE_PUBLICATION_OUTPUT_VERSION,
+} from "@shared/model-version";
 
 const fixture = vi.hoisted(() => ({
   schema: `publication_test_${process.pid}`, computeCount: 0, radarWeights: [] as unknown[],
@@ -23,11 +26,36 @@ vi.mock("./calibrated-scoring", () => ({
     fixture.computeCount++;
     await fixture.waitForCompute?.();
     expect(universe.length).toBeGreaterThanOrEqual(targets.length);
-    return new Map(targets.map((builder: { id: number }) => [builder.id, { bqi: weights.code, archetype: "Emerging" }]));
+    return new Map(targets.map((builder: { id: number }) => [builder.id, {
+      bqi: weights.code,
+      archetype: "Emerging",
+      dimensions: { code: builder.id / 10, social: 0.2, onchain: 0.3, verification: 0.4, ecosystem: 0.5 },
+      dimensionCoverage: builder.id === 1
+        ? { code: 1, social: 0.5, onchain: 0, verification: 1, ecosystem: 0 }
+        : { code: 0, social: 0, onchain: 0, verification: 1, ecosystem: 0 },
+    }]));
   }),
   computeRadarBatchCalibrated: vi.fn(async (targets, _snapshots, config) => {
     fixture.radarWeights.push(config.radarWeights);
-    return targets.map((builder: { id: number }) => ({ builderId: builder.id, radarScore: config.radarWeights.currentStrength }));
+    return targets.map((builder: { id: number }) => ({
+      builderId: builder.id,
+      radarScore: config.radarWeights.currentStrength + builder.id,
+      highPotential: builder.id === 1,
+      components: {
+        currentStrength: builder.id * 10,
+        trajectoryMomentum: builder.id * 20,
+        earlySignalScore: 30,
+        consistencyScore: 40,
+        ...(builder.id === 1 ? { trajectoryPotential: 62 } : {}),
+      },
+      topFactors: [`builder-${builder.id}-factor`],
+      daysSinceFirstSeen: builder.id * 5,
+      snapshotCount: builder.id,
+      trajectoryPotentialScore: builder.id === 1 ? 62 : null,
+      trajectoryPotentialModelVersion: builder.id === 1 ? "trajectory-v2" : null,
+      trajectoryPotentialStatus: builder.id === 1 ? "available" : "insufficient_signal_coverage",
+      trajectoryPotentialSourceFamilyCoverage: builder.id === 1 ? 2 : 1,
+    }));
   }),
 }));
 
@@ -78,12 +106,45 @@ describe("durable score publication (isolated PostgreSQL schema)", () => {
     expect(await getScorePublicationStatus()).toMatchObject({ status: "pending_or_partial", covered: 0, pending: 2 });
     await resumeScorePublication();
     const rows = await db.select().from(builders);
-    expect(rows.every(row => row.scoreCalibrationId === cal.id && row.bqiScore === 23 && row.computedRadarScore === 44)).toBe(true);
+    expect(rows.every(row => row.scoreCalibrationId === cal.id && row.bqiScore === 23 && row.computedRadarScore === 44 + row.id)).toBe(true);
     expect(await getScorePublicationStatus()).toMatchObject({ status: "published", covered: 2, pending: 0, appliedCalibrationId: cal.id });
     const snapshots = await db.select().from(builderSnapshots);
+    const entries = await db.select().from(scorePublicationEntries);
     const ledger = await db.select().from(corpusBuilderObservations);
     expect(snapshots).toHaveLength(2);
     expect(ledger).toHaveLength(2);
+    expect(entries.map(entry => entry.snapshot.scoreOutputVersion)).toEqual([
+      CURRENT_SCORE_PUBLICATION_OUTPUT_VERSION,
+      CURRENT_SCORE_PUBLICATION_OUTPUT_VERSION,
+    ]);
+    const builderOneOutput = entries.find(entry => entry.builderId === 1)!.snapshot;
+    const builderTwoOutput = entries.find(entry => entry.builderId === 2)!.snapshot;
+    expect(builderOneOutput).toMatchObject({
+      scoreAsOf: expect.any(String),
+      bqiDimensions: { code: 0.1, social: 0.2, onchain: 0.3, verification: 0.4, ecosystem: 0.5 },
+      bqiDimensionCoverage: { code: 1, social: 0.5, onchain: 0, verification: 1, ecosystem: 0 },
+      radar: {
+        score: 45,
+        highPotential: true,
+        modelVersion: CURRENT_BQI_MODEL_VERSION,
+        components: { currentStrength: 10, trajectoryMomentum: 20, earlySignalScore: 30, consistencyScore: 40, trajectoryPotential: 62 },
+        topFactors: ["builder-1-factor"],
+        daysSinceFirstSeen: 5,
+        snapshotCount: 1,
+      },
+      trajectoryForecast: {
+        score: 62,
+        modelVersion: "trajectory-v2",
+        horizon: "P30D",
+        sourceFamilyCoverage: 2,
+        asOf: expect.any(String),
+      },
+      trajectoryForecastStatus: "available",
+    });
+    expect(builderTwoOutput.trajectoryForecast).toBeNull();
+    expect(builderTwoOutput.trajectoryForecastStatus).toBe("insufficient_signal_coverage");
+    expect(builderOneOutput.bqiDimensions?.code).not.toBe(builderTwoOutput.bqiDimensions?.code);
+    expect(builderOneOutput.radar?.components?.currentStrength).not.toBe(builderTwoOutput.radar?.components?.currentStrength);
     expect(snapshots.every(row => row.calibrationRunId === cal.id && row.modelVersion === CURRENT_BQI_MODEL_VERSION && row.bqiScore === 23)).toBe(true);
     expect(ledger.every(row => row.calibrationRunId === cal.id)).toBe(true);
     expect(fixture.radarWeights[0]).toEqual(cal.radarWeights);
@@ -119,6 +180,29 @@ describe("durable score publication (isolated PostgreSQL schema)", () => {
     expect(await getScorePublicationStatus()).toMatchObject({ status: "published", covered: 2 });
   });
 
+  it("restages existing scores when detailed publication outputs are missing", async () => {
+    const cal = await calibration();
+    await resumeScorePublication();
+    expect(fixture.computeCount).toBe(1);
+
+    const entries = await db.select().from(scorePublicationEntries);
+    for (const entry of entries) {
+      const { scoreOutputVersion: _oldVersion, bqiDimensions: _oldDimensions, ...legacySnapshot } = entry.snapshot;
+      await db.update(scorePublicationEntries).set({
+        snapshot: legacySnapshot,
+      }).where(eq(scorePublicationEntries.builderId, entry.builderId));
+    }
+
+    expect(await getScorePublicationStatus()).toMatchObject({ status: "pending_or_partial", covered: 0 });
+    const result = await resumeScorePublication(cal.id);
+    const refreshed = await db.select().from(scorePublicationEntries);
+    expect(result.updated).toBe(2);
+    expect(fixture.computeCount).toBe(2);
+    expect(refreshed.every(entry => entry.snapshot.scoreOutputVersion === CURRENT_SCORE_PUBLICATION_OUTPUT_VERSION)).toBe(true);
+    expect(await db.select().from(builderSnapshots)).toHaveLength(4);
+    expect(await getScorePublicationStatus()).toMatchObject({ status: "published", covered: 2 });
+  });
+
   it("keeps partial failures visible, retries frozen outputs, and commits score + snapshot + ledger together", async () => {
     const cal = await calibration();
     await pool.query(`CREATE OR REPLACE FUNCTION reject_score() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -144,7 +228,16 @@ describe("durable score publication (isolated PostgreSQL schema)", () => {
     const [builder] = await db.select().from(builders).where(eq(builders.id, 1));
     await db.insert(scorePublicationEntries).values({
       calibrationId: cal.id, builderId: 1, bqiScore: 17, archetype: "Emerging", radarScore: 18,
-      snapshot: publicationSnapshot(builder, cal.id, 17, "Emerging"),
+      snapshot: publicationSnapshot(builder, cal.id, 17, "Emerging", null, {
+        bqiDimensions: { code: 0.1, social: 0.2, onchain: 0.3, verification: 0.4, ecosystem: 0.5 },
+        bqiDimensionCoverage: { code: 1, social: 0.5, onchain: 0, verification: 1, ecosystem: 0 },
+        radar: {
+          builderId: builder.id, builderName: builder.displayName, twitterHandle: null,
+          radarScore: 18, highPotential: false, topFactors: [], components: null,
+          daysSinceFirstSeen: 1, snapshotCount: 0,
+        },
+        scoreAsOf: new Date().toISOString(),
+      }),
     });
     const lock = await pool.connect();
     await lock.query("SELECT pg_advisory_lock($1)", [1_425_711_904]);
@@ -164,7 +257,7 @@ describe("durable score publication (isolated PostgreSQL schema)", () => {
     const second = await calibration(40, 50);
     await resumeScorePublication(second.id);
     expect((await db.select().from(scorePublicationRuns)).every(run => run.completedAt != null)).toBe(true);
-    expect((await db.select().from(builders)).every(builder => builder.scoreCalibrationId === second.id && builder.bqiScore === 40 && builder.computedRadarScore === 50)).toBe(true);
+    expect((await db.select().from(builders)).every(builder => builder.scoreCalibrationId === second.id && builder.bqiScore === 40 && builder.computedRadarScore === 50 + builder.id)).toBe(true);
     expect(await db.select().from(builderSnapshots)).toHaveLength(4);
     await db.insert(builders).values({ id: 3, talentId: "new", displayName: "New" });
     expect(await getScorePublicationStatus()).toMatchObject({ status: "pending_or_partial", pending: 1 });

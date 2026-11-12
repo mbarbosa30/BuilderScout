@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   crossSourceGrowthScore,
   evaluateTrajectoryCandidate,
+  predictTrajectoryForBuilder,
+  TRAJECTORY_FORECAST_HORIZON,
+  trajectorySourceFamilyCoverage,
   type TrajectoryFeatureValues,
   type TrajectoryTrainingSample,
 } from "./trajectory-potential";
@@ -16,6 +19,45 @@ const emptyFeatures = (): TrajectoryFeatureValues => ({
 });
 
 describe("trajectory potential model", () => {
+  it("withholds a forecast unless at least two independent source families are present", () => {
+    const model = {
+      modelVersion: "trajectory-fixture-v1",
+      trainedAt: "2026-01-01T00:00:00.000Z",
+      cutoffAt: "2025-12-01T00:00:00.000Z",
+      featureNames: [
+        "obs.github_contributions",
+        "obs.github_stars",
+        "obs.github_repositories",
+        "obs.farcaster_followers",
+        "obs.onchain_contract_transactions",
+        "obs.onchain_contracts_deployed",
+        "source_family_coverage",
+      ],
+      means: [0, 0, 0, 0, 0, 0, 0],
+      scales: [1, 1, 1, 1, 1, 1, 1],
+      weights: [50, 0, 0, 0, 0, 0, 0, 0],
+      trainingPairs: 500,
+      trainingEntities: 200,
+      target: "30d_cross_source_activity_growth_index_0_100" as const,
+      limitations: [],
+    };
+    const githubOnly = { "obs.github_contributions": 10 };
+    expect(trajectorySourceFamilyCoverage(githubOnly)).toBe(1);
+    expect(predictTrajectoryForBuilder(model, githubOnly)).toBeNull();
+
+    const multipleFamilies = {
+      ...githubOnly,
+      "obs.farcaster_followers": 20,
+    };
+    expect(trajectorySourceFamilyCoverage(multipleFamilies)).toBe(2);
+    expect(predictTrajectoryForBuilder(model, multipleFamilies)).toMatchObject({
+      modelVersion: "trajectory-fixture-v1",
+      horizon: TRAJECTORY_FORECAST_HORIZON,
+      sourceFamilyCoverage: 2,
+      score: 50,
+    });
+  });
+
   it("measures growth across observed source families without treating missing data as zero", () => {
     const before = emptyFeatures();
     const after = emptyFeatures();
