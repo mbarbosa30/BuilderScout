@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, Lock, Flame, TrendingUp, Users, BarChart3, Coins, Shield, GitBranch, Vote, Zap } from "lucide-react";
+import { ArrowLeft, Lock, Flame, TrendingUp, Users, BarChart3, Coins, Shield, GitBranch, Vote, Zap, Radar } from "lucide-react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import { usePageMeta } from "@/hooks/use-page-meta";
@@ -7,17 +7,18 @@ import { PublicNav, PublicFooter } from "@/components/public-nav";
 
 const SECTIONS = [
   { id: "overview", label: "Overview" },
-  { id: "fair-launch", label: "Base Launch History" },
+  { id: "fair-launch", label: "Networks & Scope" },
   { id: "problem", label: "The Problem" },
-  { id: "mechanism", label: "The Mechanism" },
-  { id: "score-boosts", label: "Score Influence" },
-  { id: "tokenomics", label: "Tokenomics & Fees" },
-  { id: "flywheel", label: "Economic Flywheel" },
-  { id: "builder-alignment", label: "Builder & Backer Alignment" },
-  { id: "analytics", label: "Scoring Methodology · Legacy" },
-  { id: "index", label: "$SCOUT as Index" },
-  { id: "builder-codes", label: "Builder Codes" },
-  { id: "governance", label: "Governance & Future" },
+  { id: "discovery", label: "Builder Intelligence" },
+  { id: "analytics", label: "Data, Models & Evaluation" },
+  { id: "mechanism", label: "Base Market Mechanics" },
+  { id: "score-boosts", label: "Market Score Inputs" },
+  { id: "tokenomics", label: "Base Market Fees" },
+  { id: "flywheel", label: "Market Risks" },
+  { id: "builder-alignment", label: "Builder & Backer Roles" },
+  { id: "index", label: "SCOUT Networks" },
+  { id: "builder-codes", label: "Evidence Lineage" },
+  { id: "governance", label: "Scope & Limitations" },
 ] as const;
 
 function scrollToSection(id: string) {
@@ -68,9 +69,9 @@ function SectionAnchor({ id, icon, title, children }: { id: string; icon: React.
 export default function WhitepaperPage() {
   usePageMeta({
     title: "BuilderScout Whitepaper — Builder Intelligence and SCOUT",
-    description: "BuilderScout is a chain-agnostic intelligence product for discovering builders through public evidence. Its active SCOUT conviction market is a separate Base-specific feature.",
+      description: "BuilderScout discovers and measures builder progress using evidence from multiple public sources. Its SCOUT deployments span Solana, Base, and Celo; the current market is a separate Base feature.",
     ogTitle: "BuilderScout Whitepaper — Builder Intelligence and SCOUT",
-    ogDescription: "BuilderScout's chain-agnostic intelligence product, with a separate active Base-specific SCOUT market.",
+      ogDescription: "Builder discovery and progress intelligence across public data sources, with SCOUT deployments on Solana, Base, and Celo.",
   });
 
   return (
@@ -91,11 +92,11 @@ export default function WhitepaperPage() {
               <span className="text-foreground/65">Intelligence and SCOUT</span>
             </h1>
             <p className="text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed" data-testid="text-wp-subtitle">
-              This document describes BuilderScout's intelligence product and its separate current Base market mechanics. Project-provided SCOUT deployments on Solana, Base, and Celo are not all connected to the market actions described here.
+              BuilderScout is a chain-agnostic builder intelligence product: it organizes public evidence to help people discover builders and understand progress over time.
             </p>
-            <div className="mt-5 rounded-lg border border-amber-300/20 bg-amber-300/[0.03] p-4 text-xs leading-5 text-muted-foreground" data-testid="notice-legacy-whitepaper">
-              The current market uses a separate existing Base contract. Project-provided SCOUT addresses on Solana, Base, and Celo—and the distinction from this market contract—are listed on the{" "}
-              <a href="/migration" className="font-medium text-amber-200 hover:underline">SCOUT Networks page</a>.
+            <div className="mt-5 rounded-lg border border-sky-300/20 bg-sky-300/[0.03] p-4 text-xs leading-5 text-muted-foreground" data-testid="notice-legacy-whitepaper">
+              SCOUT has project deployments on Solana, Base, and Celo. BuilderScout's current lock/unlock market is a separate Base-only integration; it does not define the intelligence product or change its builder rankings.{" "}
+              <a href="/migration" className="font-medium text-sky-200 hover:underline">See network and contract references</a>.
             </div>
           </div>
 
@@ -119,100 +120,120 @@ export default function WhitepaperPage() {
             <div className="flex-1 min-w-0 space-y-16">
               <SectionAnchor id="overview" icon={<Coins className="h-4 w-4" />} title="Overview">
                 <p className="text-foreground font-medium">
-                  BuilderScout is a chain-agnostic intelligence product. SCOUT has project-provided token deployments on Solana, Base, and Celo; the current BuilderScout conviction market is a separate, Base-specific feature.
+                  BuilderScout is a chain-agnostic system for builder discovery, progress measurement, and evidence review.
                 </p>
                 <p>
-                  BuilderScout helps people discover emerging builders by examining available public evidence and progress over time. BQI summarizes available evidence and Talent Radar provides a relative ranking; neither is a probability of success.
+                  The platform connects identity-linked public signals, normalizes evidence by source and coverage, and presents a Builder Quality Index (BQI), Talent Radar rankings, and experimental trajectory research. These are decision-support tools—not guarantees or probabilities of success.
                 </p>
                 <p>
-                  Separately, the active Base market lets participants express community conviction by locking SCOUT. Its market score affects market pricing and pool allocation, not BQI or Talent Radar. Market positions can lose value; a token burn does not guarantee price appreciation or benefit any holder.
+                  SCOUT is deployed on Solana, Base, and Celo. The current BuilderScout market operates on Base through a separate contract. Market participation is optional and does not affect signup, BQI, or Talent Radar.
                 </p>
                 <p>
-                  Every lock expresses conviction and, in this Base market, sends a 1% fee to the builder. Market locks can influence the market score and pool allocation, but do not raise BQI or Talent Radar. Backers can lose value, and no market outcome is guaranteed.
+                  Scores depend on the evidence available at a given time. Source gaps, identity-matching errors, collection cadence, and population changes can affect comparisons. Review source coverage and current model status alongside every ranking.
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
                   <div className="border border-foreground/10 p-4" data-testid="stat-wp-chain">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Chain</p>
-                    <p className="font-mono text-sm font-medium text-foreground">Base-specific market</p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Product</p>
+                    <p className="font-mono text-sm font-medium text-foreground">Chain-agnostic</p>
                   </div>
                   <div className="border border-foreground/10 p-4" data-testid="stat-wp-standard">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Standard</p>
-                    <p className="font-mono text-sm font-medium text-foreground">ERC-20</p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Core outputs</p>
+                    <p className="font-mono text-sm font-medium text-foreground">BQI · Radar</p>
                   </div>
                   <div className="border border-foreground/10 p-4" data-testid="stat-wp-launch">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Launch</p>
-                    <p className="font-mono text-sm font-medium text-primary">Fair Launch</p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">SCOUT networks</p>
+                    <p className="font-mono text-sm font-medium text-primary">SOL · Base · Celo</p>
                   </div>
                   <div className="border border-foreground/10 p-4" data-testid="stat-wp-liquidity">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Liquidity</p>
-                    <p className="font-mono text-sm font-medium text-emerald-500">Locked</p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-1">Market</p>
+                    <p className="font-mono text-sm font-medium text-emerald-500">Base-only feature</p>
                   </div>
                 </div>
               </SectionAnchor>
 
-              <SectionAnchor id="fair-launch" icon={<Shield className="h-4 w-4" />} title="Base Launch History · Project-Stated">
+              <SectionAnchor id="fair-launch" icon={<Shield className="h-4 w-4" />} title="SCOUT Networks & Product Scope">
                 <p className="text-foreground font-medium">
-                  Earlier project materials described the Base market deployment as a Bankr fair launch with locked liquidity.
+                  BuilderScout is not a chain-specific product. The SCOUT token has deployments on Solana, Base, and Celo; the intelligence system is designed around builder evidence, not one network.
                 </p>
                 <p>
-                  This section records that historical description, not independent verification of allocations, participant access, or current liquidity status. It does not establish the launch terms or current state of the separately listed Solana and Celo deployments.
+                  The current BuilderScout lock/unlock market is a separate Base-specific feature. Its market contract is distinct from the project-provided Base token address, and it is not currently a Solana or Celo market. Do not assume that tokens on different networks are bridged, interchangeable, or governed by one contract.
                 </p>
                 <p>
-                  The prior launch description referenced Bankr as the distribution mechanism. A historical liquidity-lock claim does not prove current pool conditions or eliminate market risk.
+                  The <a href="/migration" className="text-primary hover:underline">SCOUT Networks page</a> lists the project token references and the separate Base market contract. Those references identify deployments; they do not independently verify liquidity, market value, or current contract balances.
                 </p>
                 <div className="border border-foreground/10 p-6 space-y-4" data-testid="diagram-wp-fair-launch">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Previously Stated Base Launch Properties</p>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Product and Token Boundaries</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono text-sm">
                     <div className="space-y-1">
-                      <p className="text-primary font-medium">Access</p>
-                      <p className="text-muted-foreground text-xs">Earlier materials described an open, community-driven launch; allocation details are not verified here.</p>
+                      <p className="text-primary font-medium">Builder intelligence</p>
+                      <p className="text-muted-foreground text-xs">Chain-agnostic product; public profiles do not require SCOUT or a wallet.</p>
                     </div>
                     <div className="space-y-1">
-                      <p className="text-emerald-500 font-medium">Liquidity</p>
-                      <p className="text-muted-foreground text-xs">Earlier materials described locked liquidity; current lock status is not verified here.</p>
+                      <p className="text-emerald-500 font-medium">SCOUT deployments</p>
+                      <p className="text-muted-foreground text-xs">Solana, Base, and Celo token references are documented separately.</p>
                     </div>
                     <div className="space-y-1">
-                      <p className="text-foreground font-medium">Distribution</p>
-                      <p className="text-muted-foreground text-xs">Launch and allocation claims apply only to the historical Base market deployment and are not independently verified here.</p>
+                      <p className="text-foreground font-medium">Current market</p>
+                      <p className="text-muted-foreground text-xs">A separate Base feature; market activity does not alter discovery scores.</p>
                     </div>
                   </div>
                 </div>
-                <p>
-                  These historical launch notes do not describe the Solana or Celo contracts and do not guarantee liquidity, equal access, or market outcomes.
-                </p>
               </SectionAnchor>
 
               <SectionAnchor id="problem" icon={<Users className="h-4 w-4" />} title="The Problem">
                 <p className="text-foreground font-medium">
-                  Builder sustainability is broken. Attention-based funding doesn't reward sustained effort.
+                  Builder discovery is fragmented. Useful evidence is spread across platforms, changes at different rates, and is difficult to compare fairly.
                 </p>
                 <p>
-                  The crypto ecosystem has a builder problem. Talented developers, designers, and founders launch projects, gain initial attention, and then face the same challenge: how to sustain their work beyond the hype cycle. Grants are one-time. Token launches often reward speculators over builders. Social attention is fleeting.
+                  A large audience or a single credential is not the same as durable progress. New builders can be overlooked, while stale or incomplete profiles can appear stronger or weaker than the evidence supports.
                 </p>
                 <p>
-                  The current model is backwards — builders create value, but the economic flows rarely reach them. Speculation captures the upside while builders bear the cost of sustained development. There's no mechanism that connects ongoing community conviction with ongoing builder income.
-                </p>
-                <p>
-                  What's missing is a market primitive that aligns incentives: where backing a builder generates their income, where exiting reduces supply rather than creating sell pressure, and where the quality of work — not the volume of speculation — determines outcomes.
+                  BuilderScout brings identity-linked public signals into one research surface, makes coverage and source lineage visible, and tracks how evidence changes over time. The goal is to help people form better shortlists—not to declare who will succeed.
                 </p>
               </SectionAnchor>
 
-              <SectionAnchor id="mechanism" icon={<TrendingUp className="h-4 w-4" />} title="The Mechanism: Global Pool Conviction Market">
+              <SectionAnchor id="discovery" icon={<Radar className="h-4 w-4" />} title="Builder Intelligence: Evidence to Discovery">
                 <p className="text-foreground font-medium">
-                  All locked $SCOUT sits in a single global pool. Conviction units are priced by builder score ratios. Score changes redistribute value — zero-sum.
+                  BuilderScout turns scattered public evidence into a transparent, time-aware research workflow.
                 </p>
                 <p>
-                  Unlike per-builder isolated pools, BuilderScout uses a single global pool. When you lock $SCOUT on a builder, you receive conviction units priced by the builder's score ratio. The core formulas:
+                  The platform links public identities to builder profiles, records source-level observations, and presents evidence coverage beside scores. It aims to reduce research friction while leaving interpretation and decisions with people.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" data-testid="diagram-wp-intelligence-pipeline">
+                  {[
+                    { step: "01", title: "Resolve identity", body: "Use declared or verified profile links to connect builders with public accounts. Uncertain matches should remain uncertain rather than being silently treated as fact." },
+                    { step: "02", title: "Gather varied evidence", body: "Organize available code, social, onchain, adoption, and optional reputation signals. No single provider is required for account access." },
+                    { step: "03", title: "Normalize with coverage", body: "Compare metrics with their source and availability context. Missing or stale evidence is not automatically a zero or a negative performance judgment." },
+                    { step: "04", title: "Track change over time", body: "Snapshots support progress analysis. Forecasts are experimental until they pass prospective, time-separated evaluation and promotion checks." },
+                  ].map(item => (
+                    <div key={item.step} className="border border-foreground/10 p-5">
+                      <p className="font-mono text-xs text-primary mb-2">{item.step}</p>
+                      <h3 className="font-medium text-foreground mb-2">{item.title}</h3>
+                      <p className="text-sm leading-relaxed text-muted-foreground">{item.body}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Current source coverage, model versions, and evaluation status are shown on the live <a href="/developers" className="text-primary hover:underline">API &amp; Models page</a>. A ranking is relative to the observed population and is not a probability of success.
+                </p>
+              </SectionAnchor>
+
+              <SectionAnchor id="mechanism" icon={<TrendingUp className="h-4 w-4" />} title="Current Base Market Mechanics">
+                <p className="text-foreground font-medium">
+                  This section describes one optional feature, not BuilderScout's core intelligence product: the current Base market uses a shared pool and its own market score.
+                </p>
+                <p>
+                  In that Base market, locking SCOUT on a builder creates conviction units according to the market score ratio. The formulas below describe the market contract's accounting model; they do not describe BQI or Talent Radar and do not predict returns:
                 </p>
 
                 <Formula tex={"\\text{scoreRatio} = \\max\\!\\left(0.01,\\;\\frac{\\text{normalizedScore}}{100}\\right)"} />
                 <Formula tex={"\\text{units} = \\frac{\\text{amountToPool}}{\\text{scoreRatio}}"} />
 
                 <p>
-                  Builders with higher scores have higher score ratios, so each unit costs more — but represents a proportionally larger claim on the pool.
+                  A higher market score ratio changes the unit calculation and pool allocation. This is a market mechanism, not a measure of a builder's worth or future success.
                 </p>
                 <p>
-                  When builder scores change, the entire pool is redistributed proportionally. Each builder's share of the pool is recalculated based on their score ratio relative to all other builders:
+                  When the market score changes, the pool allocation is recalculated across market participants:
                 </p>
 
                 <Formula tex={"\\text{totalCV} = \\sum_{i}\\;\\text{units}_i \\times \\text{scoreRatio}_i"} />
@@ -220,11 +241,11 @@ export default function WhitepaperPage() {
                 <Formula tex={"\\text{sharePrice}_i = \\frac{\\text{builderShare}_i}{\\text{totalShares}_i}"} />
 
                 <p>
-                  This creates zero-sum dynamics: improving builders gain pool share at the expense of declining builders. Your conviction units don't change in quantity, but their value (share price) shifts with every score update.
+                  The pool model reallocates value among market positions. Units and their displayed value can move differently; fees, score updates, and pool composition affect outcomes. Losses are possible.
                 </p>
 
                 <div className="border border-foreground/10 p-6 space-y-4 font-mono text-sm" data-testid="diagram-wp-global-pool">
-                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-2">Global Pool Mechanics</p>
+                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-2">Base Market Mechanics</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="space-y-1">
                       <p className="text-emerald-500 font-medium">Lock $SCOUT</p>
@@ -233,8 +254,8 @@ export default function WhitepaperPage() {
                     </div>
                     <div className="space-y-1">
                       <p className="text-foreground font-medium">Score Redistribution</p>
-                      <p className="text-muted-foreground text-xs">Zero-sum: total pool conserved</p>
-                      <p className="text-muted-foreground text-xs">Value flows to improving builders</p>
+                      <p className="text-muted-foreground text-xs">Allocation follows the market formula</p>
+                      <p className="text-muted-foreground text-xs">Not a builder-quality guarantee</p>
                     </div>
                     <div className="space-y-1">
                       <p className="text-orange-500 font-medium">Unlock Units</p>
@@ -247,11 +268,11 @@ export default function WhitepaperPage() {
                 <Formula tex={"\\text{netReturn} = \\text{grossReturn} \\times 0.99 \\quad \\text{(1\\% burned)}"} />
 
                 <p>
-                  The global pool model means every builder competes in the same market. There's no order book manipulation, no market makers — just a mathematical relationship between builder scores and pool distribution. Early backers of builders whose scores later improve profit from the zero-sum redistribution. Late backers or backers of declining builders lose proportionally.
+                  All positions in this Base market share its pool mechanics. A formula does not remove contract, liquidity, market, or model risk. Past score changes do not guarantee gains, and users can lose SCOUT value.
                 </p>
 
                 <div className="border border-foreground/10 p-6 space-y-5 font-mono text-sm" data-testid="diagram-wp-worked-example">
-                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Worked Example — Zero-Sum Value Transfer</p>
+                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Illustrative Example — Not a Return Forecast</p>
 
                   <div className="space-y-1 text-xs text-muted-foreground">
                     <p className="text-foreground font-medium mb-2">Setup: Two builders, two backers</p>
@@ -281,7 +302,7 @@ export default function WhitepaperPage() {
                     <Formula tex={"\\text{totalCV} = (165 \\times 0.60) + (247.50 \\times 0.40) = 99 + 99 = 198"} display={false} className="block" />
                     <Formula tex={"\\text{A share} = \\frac{99}{198} \\times 198 = 99\\;\\text{SCOUT} \\;\\;\\Rightarrow\\;\\; \\text{sharePrice} = \\frac{99}{165} = 0.60"} display={false} className="block mt-1" />
                     <Formula tex={"\\text{B share} = \\frac{99}{198} \\times 198 = 99\\;\\text{SCOUT} \\;\\;\\Rightarrow\\;\\; \\text{sharePrice} = \\frac{99}{247.50} = 0.40"} display={false} className="block mt-1" />
-                    <p className="italic mt-2">Both positions at breakeven (ignoring the 1% lock fee).</p>
+                    <p className="italic mt-2">Illustrative accounting only; fees and actual contract behavior affect realized results.</p>
                   </div>
 
                   <div className="border-t border-foreground/10 pt-4 space-y-2 text-xs text-muted-foreground">
@@ -310,109 +331,37 @@ export default function WhitepaperPage() {
                       </div>
                     </div>
                     <p className="text-xs text-muted-foreground mt-3 italic">
-                      Alice's gain equals Bob's loss — zero-sum. The total pool (198 SCOUT) is perfectly conserved. Value shifted from the declining builder to the improving one.
+                      This simplified example isolates a score-ratio change. It excludes fees, timing, all other contract conditions, and market risk; it is not a profit forecast.
                     </p>
                   </div>
                 </div>
               </SectionAnchor>
 
-              <SectionAnchor id="score-boosts" icon={<Zap className="h-4 w-4" />} title="Score Influence: Lock Activity & Holdings Boosts">
+              <SectionAnchor id="score-boosts" icon={<Zap className="h-4 w-4" />} title="Base Market Score Inputs">
                 <p className="text-foreground font-medium">
-                  Builder scores are influenced by two additional factors: the level of locking activity on a builder, and how much $SCOUT the builder themselves holds.
+                  Market participation and a builder's SCOUT holdings are not inputs to BQI or Talent Radar.
                 </p>
                 <p>
-                  Beyond the base composite score (conviction unit share + Builder Intelligence Score), two bounded boost factors reward alignment between builders, their backers, and the ecosystem.
+                  The Base market maintains a separate market score for its own pool allocation. Its current calculation includes market activity and BuilderScout intelligence inputs, as documented in the live market interface. That market score does not feed back into discovery rankings.
                 </p>
-
-                <div className="border border-foreground/10 p-6 space-y-6" data-testid="diagram-wp-lock-boost">
-                  <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-500 mb-3">Lock Activity Boost</p>
-                    <p className="text-sm text-muted-foreground mb-3">
-                      Builders who attract a larger share of the global pool receive a score boost, reflecting the community's collective conviction. The boost is proportional to the builder's share of the total pool, capped to prevent manipulation:
-                    </p>
-                    <Formula tex={"\\text{lockPct} = \\frac{\\text{builderScoutLocked}}{\\text{globalPool}} \\times 100"} />
-                    <Formula tex={"\\text{lockActivityBoost} = \\min\\!\\left(10,\\;\\text{lockPct} \\times 0.1\\right)"} />
-                    <p className="text-xs text-muted-foreground mt-2">
-                      Maximum boost: 10 points. Applied to the conviction component (55% weight side). A builder with 2% of the global pool receives approximately a 0.2-point boost. This automatically decreases when SCOUT is unlocked from the builder.
-                    </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" data-testid="diagram-wp-market-score-boundary">
+                  <div className="border border-foreground/10 p-5">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary mb-2">Builder intelligence</p>
+                    <p className="text-sm text-muted-foreground">BQI and Talent Radar use builder evidence and measured progress. They do not reward token ownership or locking activity.</p>
                   </div>
-
-                  <div className="border-t border-foreground/10 pt-6">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary mb-3">Builder SCOUT Holdings Boost</p>
-                    <p className="text-sm text-muted-foreground mb-3">
-                      Builders who hold $SCOUT themselves demonstrate skin-in-the-game alignment with the ecosystem. The boost uses a logarithmic scale with a <span className="text-foreground font-medium">dynamic reference amount</span> — the total SCOUT currently locked on that builder. This means the bar rises naturally as a builder attracts more backing, requiring proportionally larger personal holdings to reach maximum boost:
-                    </p>
-                    <Formula tex={"\\text{ref} = \\max\\!\\left(1{,}000,\\;\\text{totalScoutLocked}\\right)"} />
-                    <Formula tex={"\\text{holdingsBoost} = \\min\\!\\left(5,\\;\\log_2\\!\\left(1 + \\frac{\\text{holdings}}{\\text{ref}}\\right) \\times 5\\right)"} />
-                    <p className="text-sm text-muted-foreground mt-3 mb-3">
-                      The reference floor of 1,000 SCOUT ensures new builders with little backing can still earn a meaningful boost from modest holdings. As community conviction grows, the builder must maintain proportional skin-in-the-game.
-                    </p>
-                    <div className="mt-4 space-y-3">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60">Example: Builder with 50,000 SCOUT locked</p>
-                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs text-center">
-                        <div className="border border-foreground/10 p-2">
-                          <p className="text-muted-foreground/60">0 SCOUT</p>
-                          <p className="font-medium">+0.0</p>
-                        </div>
-                        <div className="border border-foreground/10 p-2">
-                          <p className="text-muted-foreground/60">5,000</p>
-                          <p className="font-medium">+0.7</p>
-                        </div>
-                        <div className="border border-foreground/10 p-2">
-                          <p className="text-muted-foreground/60">10,000</p>
-                          <p className="font-medium">+1.3</p>
-                        </div>
-                        <div className="border border-foreground/10 p-2">
-                          <p className="text-muted-foreground/60">25,000</p>
-                          <p className="font-medium">+3.0</p>
-                        </div>
-                        <div className="border border-foreground/10 p-2">
-                          <p className="text-muted-foreground/60">50,000+</p>
-                          <p className="font-medium text-primary">+5.0 max</p>
-                        </div>
-                      </div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60 mt-3">Example: Builder with 5,000 SCOUT locked</p>
-                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs text-center">
-                        <div className="border border-foreground/10 p-2">
-                          <p className="text-muted-foreground/60">0 SCOUT</p>
-                          <p className="font-medium">+0.0</p>
-                        </div>
-                        <div className="border border-foreground/10 p-2">
-                          <p className="text-muted-foreground/60">500</p>
-                          <p className="font-medium">+0.7</p>
-                        </div>
-                        <div className="border border-foreground/10 p-2">
-                          <p className="text-muted-foreground/60">1,000</p>
-                          <p className="font-medium">+1.3</p>
-                        </div>
-                        <div className="border border-foreground/10 p-2">
-                          <p className="text-muted-foreground/60">2,500</p>
-                          <p className="font-medium">+3.0</p>
-                        </div>
-                        <div className="border border-foreground/10 p-2">
-                          <p className="text-muted-foreground/60">5,000+</p>
-                          <p className="font-medium text-primary">+5.0 max</p>
-                        </div>
-                      </div>
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-3">
-                      Maximum boost: 5 points. Applied to the intelligence component (45% weight side). The dynamic reference ensures the boost scales proportionally — a builder with 500K SCOUT locked needs 500K in personal holdings to max out, while a new builder with 2K locked only needs 2K.
-                    </p>
+                  <div className="border border-foreground/10 p-5">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-sky-300 mb-2">Base market</p>
+                    <p className="text-sm text-muted-foreground">The market score is an operational allocation input for that market only. It is not a forecast or a quality verdict.</p>
                   </div>
                 </div>
-
-                <p>
-                  The final composite score formula, incorporating both boosts:
-                </p>
-                <Formula tex={"\\text{compositeScore} = (\\text{convictionPct} + \\text{lockActivityBoost}) \\times 0.55 + (\\text{bisPct} + \\text{holdingsBoost}) \\times 0.45"} />
-                <p>
-                  Both boosts are strictly bounded (10 and 5 points respectively) to ensure they influence — but never dominate — the overall scoring. The primary drivers remain conviction unit share and the Builder Intelligence Score.
+                <p className="text-xs text-muted-foreground">
+                  Market weighting and transaction behavior can change independently of the intelligence models. Consult the live market interface and contract references for current market details.
                 </p>
               </SectionAnchor>
 
-              <SectionAnchor id="tokenomics" icon={<BarChart3 className="h-4 w-4" />} title="Tokenomics & Fee Structure">
+              <SectionAnchor id="tokenomics" icon={<BarChart3 className="h-4 w-4" />} title="Base Market Fees">
                 <p className="text-foreground font-medium">
-                  Two fee mechanisms create a self-reinforcing economic loop within the conviction market.
+                  These fee descriptions apply only to BuilderScout's current Base market implementation. They do not define total SCOUT supply across networks.
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-0 border border-foreground/10" data-testid="diagram-wp-fees">
@@ -423,7 +372,7 @@ export default function WhitepaperPage() {
                     </div>
                     <p className="text-3xl font-bold text-foreground mb-2">1%</p>
                     <p className="text-sm text-muted-foreground">
-                      Applied on every lock (buy). Flows directly to the builder as income. Creates a sustainable revenue stream tied to community conviction.
+                      The current Base market routes this fee to the builder wallet when a lock is completed. Actual builder income depends on market activity and transaction completion.
                     </p>
                   </div>
                   <div className="p-6">
@@ -433,7 +382,7 @@ export default function WhitepaperPage() {
                     </div>
                     <p className="text-3xl font-bold text-foreground mb-2">1%</p>
                     <p className="text-sm text-muted-foreground">
-                      Applied on every unlock (sell). Permanently removes $SCOUT from circulation. Supply only ever decreases — no inflation, no emissions.
+                      The current Base market burns this portion on unlock. This statement is limited to that contract; it does not establish aggregate supply changes across Solana, Base, and Celo or guarantee any price effect.
                     </p>
                   </div>
                 </div>
@@ -451,15 +400,15 @@ export default function WhitepaperPage() {
                       <span className="w-2 h-2 bg-orange-500 shrink-0" />
                       <span className="text-muted-foreground">Unlock shares</span>
                       <span className="text-foreground/20 flex-1 border-b border-dashed border-foreground/10" />
-                      <span className="text-orange-500">1% → Burned forever</span>
+                      <span className="text-orange-500">1% → Base market burn</span>
                     </div>
                   </div>
                 </div>
               </SectionAnchor>
 
-              <SectionAnchor id="flywheel" icon={<TrendingUp className="h-4 w-4" />} title="Economic Flywheel">
+              <SectionAnchor id="flywheel" icon={<TrendingUp className="h-4 w-4" />} title="Market Risks & Limits">
                 <p className="text-foreground font-medium">
-                  A self-reinforcing loop where demand funds builders and supply reduction benefits holders.
+                  Market incentives can support builders, but they do not make the market self-correcting or guarantee that holders benefit.
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -479,15 +428,15 @@ export default function WhitepaperPage() {
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-emerald-500 font-mono mt-0.5">3.</span>
-                        <p className="text-muted-foreground">Builder is incentivized to keep shipping quality work</p>
+                        <p className="text-muted-foreground">Market activity may create a fee flow; it does not certify work quality</p>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-emerald-500 font-mono mt-0.5">4.</span>
-                        <p className="text-muted-foreground">Quality attracts more conviction — share price rises</p>
+                        <p className="text-muted-foreground">Market prices and allocations can move in either direction</p>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-emerald-500 font-mono mt-0.5">5.</span>
-                        <p className="text-muted-foreground">More locking increases builder income — virtuous cycle</p>
+                        <p className="text-muted-foreground">Builder fees vary with completed market activity</p>
                       </div>
                     </div>
                   </div>
@@ -504,19 +453,19 @@ export default function WhitepaperPage() {
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-orange-500 font-mono mt-0.5">2.</span>
-                        <p className="text-muted-foreground">1% of returned $SCOUT is permanently burned</p>
+                        <p className="text-muted-foreground">The Base market burns its stated unlock fee</p>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-orange-500 font-mono mt-0.5">3.</span>
-                        <p className="text-muted-foreground">Total $SCOUT supply decreases — never increases</p>
+                        <p className="text-muted-foreground">This does not define total supply across networks</p>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-orange-500 font-mono mt-0.5">4.</span>
-                        <p className="text-muted-foreground">Remaining holders benefit from reduced circulation</p>
+                        <p className="text-muted-foreground">A burn does not guarantee a higher price or holder benefit</p>
                       </div>
                       <div className="flex items-start gap-2">
                         <span className="text-orange-500 font-mono mt-0.5">5.</span>
-                        <p className="text-muted-foreground">Only genuine conviction stays — weak hands are naturally filtered</p>
+                        <p className="text-muted-foreground">Participants can still lose value or be unable to exit as expected</p>
                       </div>
                     </div>
                   </div>
@@ -525,20 +474,20 @@ export default function WhitepaperPage() {
                 <div className="border border-foreground/10 p-6" data-testid="card-wp-net-effect">
                   <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground mb-3">Net Effect</p>
                   <p className="text-sm text-muted-foreground">
-                    The flywheel creates an environment where the only way to support a builder is to add demand (locking), and the only way to exit reduces supply (burning). There are no emissions, no inflationary rewards, no yield farming. Every economic action either funds a builder or makes the token scarcer. The system converges toward genuine conviction — builders who ship consistently attract sustained backing, and holders who believe in the ecosystem benefit from natural deflation.
+                    The Base market is optional and carries smart-contract, liquidity, market, and model risk. A fee paid to a builder is not guaranteed income; a burn does not guarantee appreciation. SCOUT deployments on different networks have separate contract state, and this market does not aggregate or bridge them.
                   </p>
                 </div>
               </SectionAnchor>
 
-              <SectionAnchor id="builder-alignment" icon={<Users className="h-4 w-4" />} title="Builder & Backer Incentive Alignment">
+              <SectionAnchor id="builder-alignment" icon={<Users className="h-4 w-4" />} title="Builder & Backer Roles">
                 <p className="text-foreground font-medium">
-                  Locking $SCOUT creates a three-way benefit: builders earn income, backers gain upside exposure, and conviction directly shapes builder rankings.
+                  The intelligence product and the optional Base market serve different roles and carry different risks.
                 </p>
                 <p>
-                  Traditional token models pay builders through allocations that they sell into the market — misaligning incentives. BuilderScout flips this: builders earn income continuously from the conviction of their backers. The more people lock $SCOUT on a builder, the more income that builder generates.
+                  BuilderScout's core value is evidence organization and builder discovery. A separate Base market lets participants express market conviction. That activity may generate a fee for a builder under the current market rules, but it is not a reliable or guaranteed source of income.
                 </p>
                 <p>
-                  This means a builder's income is directly proportional to the community's sustained belief in their work. If a builder stops shipping, conviction drops, fewer people lock, and income decreases. If they ship consistently, conviction grows, more people lock, and income increases. The market becomes the performance review.
+                  Market participation is not a performance review. Builder progress is assessed through available public evidence, while the market score is used only by the Base market and should not be treated as a builder-quality signal.
                 </p>
 
                 <div className="border border-foreground/10 p-6 space-y-4" data-testid="diagram-wp-income">
@@ -546,24 +495,24 @@ export default function WhitepaperPage() {
                   <div className="space-y-3 font-mono text-sm">
                     <div className="flex items-start gap-3">
                       <span className="text-emerald-500 font-medium shrink-0">Conviction Fees</span>
-                      <p className="text-muted-foreground">1% of every $SCOUT locked on you goes directly to your wallet. Scales with community belief.</p>
+                      <p className="text-muted-foreground">A fee may be routed on completed Base market locks under current market rules.</p>
                     </div>
                     <div className="flex items-start gap-3">
-                      <span className="text-foreground font-medium shrink-0">Share Price</span>
-                      <p className="text-muted-foreground">As your share price rises, your pool's notional value increases — signaling market-recognized builder quality.</p>
+                      <span className="text-foreground font-medium shrink-0">Market allocation</span>
+                      <p className="text-muted-foreground">Market share changes reflect the separate market formula, not verified builder quality.</p>
                     </div>
                     <div className="flex items-start gap-3">
-                      <span className="text-muted-foreground/70 font-medium shrink-0">Token Fees</span>
-                      <p className="text-muted-foreground">Graduated builders earn additional income from DEX swap fees on their Bankr-launched token pairs.</p>
+                      <span className="text-muted-foreground/70 font-medium shrink-0">No guarantee</span>
+                      <p className="text-muted-foreground">Market activity, fees, liquidity, and user outcomes can vary; there is no promised income or return.</p>
                     </div>
                   </div>
                 </div>
 
                 <p className="text-foreground font-medium">
-                  Backers aren't passive — locking $SCOUT gives them direct support, upside exposure, and score influence.
+                  Market participation is optional and is not required to use BuilderScout's research features.
                 </p>
                 <p>
-                  Backing a builder isn't charity and it isn't speculation. It's an aligned economic action where the backer supports the builder's work, gains exposure to their improvement trajectory, and directly influences their market position. The system is designed so that when builders ship, both sides win.
+                  Anyone choosing to participate should assess the contract, fees, liquidity, and token-network distinction independently. A ranking, forecast, or market score cannot establish future results.
                 </p>
 
                 <div className="border border-foreground/10 p-6 space-y-4" data-testid="diagram-wp-backer-value">
@@ -572,46 +521,67 @@ export default function WhitepaperPage() {
                     <div className="space-y-3">
                       <p className="text-emerald-500 font-medium">What builders get</p>
                       <div className="space-y-2 text-xs text-muted-foreground">
-                        <p>1% fee income on every lock — scales with community belief</p>
-                        <p>Score boost from lock activity — up to +10 points</p>
-                        <p>Market signal of quality — sustained conviction validates their work</p>
+                        <p>Possible Base market fee flow under current contract rules</p>
+                        <p>Market allocation is separate from BQI and Talent Radar</p>
+                        <p>No guaranteed income, price, or liquidity outcome</p>
                       </div>
                     </div>
                     <div className="space-y-3">
                       <p className="text-primary font-medium">What backers get</p>
                       <div className="space-y-2 text-xs text-muted-foreground">
-                        <p>Upside exposure — if the builder improves, conviction units gain value through zero-sum redistribution</p>
-                        <p>Score influence — each lock raises the builder's score via Lock Activity Boost, improving their pool share</p>
-                        <p>Early-mover advantage — locking before scores rise means cheaper units and greater upside</p>
+                        <p>Optional exposure to a market position whose value can rise or fall</p>
+                        <p>Market activity can affect market allocation, not discovery rankings</p>
+                        <p>Fees, timing, pool changes, and contract behavior affect outcomes</p>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 <p>
-                  This creates a reinforcing loop: backers lock $SCOUT on builders they believe in, which boosts the builder's score, which increases their pool share, which makes the backer's position more valuable — all while the builder earns fee income to sustain their work. The only way to profit as a backer is to identify builders who will keep improving. The only way to earn as a builder is to keep shipping.
+                  BuilderScout does not promise that builder progress will translate into market gains, or that market demand reflects durable progress. Keep research outputs and market decisions separate.
                 </p>
               </SectionAnchor>
 
-              <SectionAnchor id="analytics" icon={<BarChart3 className="h-4 w-4" />} title="Intelligence Models and Market Scoring">
+              <SectionAnchor id="analytics" icon={<BarChart3 className="h-4 w-4" />} title="Data, Models & Evaluation">
                 <p className="text-foreground font-medium">
-                  BuilderScout intelligence and the Base conviction market are separate systems.
+                  BuilderScout's intelligence pipeline is separate from the Base market and is designed to make evidence, coverage, and model status inspectable.
                 </p>
                 <p>
-                  The active Base market score blends 55% conviction and 45% relative Builder Intelligence Score (BIS), adds capped lock-activity and holdings boosts, then normalizes across market participants. It is used for Base market pricing and pool allocation; it is not a training target, a forecast, or a score used by BQI/Talent Radar.
+                  The active Base market uses a distinct score for its own pricing and pool allocation. Its current formula blends 55% conviction share with 45% relative Builder Intelligence Score, applies bounded market-activity and builder-SCOUT-balance boosts, and normalizes across market participants. These market inputs do not alter BQI or Talent Radar.
                 </p>
                 <div className="rounded border border-foreground/10 bg-foreground/[0.02] p-3 text-xs text-muted-foreground" data-testid="box-live-market-formula">
                   <p className="font-mono text-[10px] uppercase tracking-[0.12em] mb-1 text-foreground/75">Active market formula · Base only</p>
-                  <p>Raw score = 0.55 × (conviction share + lock-activity boost) + 0.45 × (relative BIS + holdings boost). The raw scores are normalized across the market; score changes can affect market prices and pool allocation.</p>
+                  <p>Raw score = 0.55 × (conviction share + market lock-activity boost) + 0.45 × (relative BIS + Base-market builder SCOUT-balance boost). The raw scores are normalized across this market only.</p>
                 </div>
                 <p>
-                  Earlier materials described Talent Radar, BQI, provider data, and snapshot trajectories as one predictive stack. Today, BQI is an evidence-weighted score and its weights may be calibrated against a current-activity proxy; Talent Radar is a relative ranking. Neither is trained or evaluated as a future-success probability. See the <a href="/developers" className="text-primary hover:underline">API &amp; Models page</a> for current methods, data lineage, versions, and evaluation status.
+                  Builder Quality Index (BQI) summarizes available evidence with coverage-aware scoring. Talent Radar ranks builders relative to the observed population using strength and time-series signals. Neither is a probability of future success, and neither includes SCOUT balances or market activity.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4" data-testid="cards-wp-active-models">
+                  <div className="border border-foreground/10 p-4">
+                    <h3 className="font-mono text-xs uppercase tracking-wider text-emerald-300 mb-2">BQI</h3>
+                    <p className="text-sm text-muted-foreground">Evidence-weighted builder profile score. Missing signals and uneven source coverage should be read alongside the score.</p>
+                  </div>
+                  <div className="border border-foreground/10 p-4">
+                    <h3 className="font-mono text-xs uppercase tracking-wider text-sky-300 mb-2">Talent Radar</h3>
+                    <p className="text-sm text-muted-foreground">Relative discovery ranking across the observed builder population—not a success label or a market score.</p>
+                  </div>
+                  <div className="border border-foreground/10 p-4">
+                    <h3 className="font-mono text-xs uppercase tracking-wider text-violet-300 mb-2">Trajectory research</h3>
+                    <p className="text-sm text-muted-foreground">A separate 30-day activity-growth forecast is experimental and appears only when a candidate passes temporal validation and promotion gates.</p>
+                  </div>
+                </div>
+                <p>
+                  The forecast target is change in observable cross-source activity, not builder success, investment return, or token price. Evaluation uses time-separated data and should report sample size, coverage, and error. A forecast may be unavailable when evidence is insufficient. See the live <a href="/developers" className="text-primary hover:underline">API &amp; Models page</a> for active versions, lineage, and current evaluation status.
                 </p>
                 <p className="rounded border border-amber-300/15 bg-amber-300/[0.03] p-3 text-xs text-muted-foreground">
-                  The detailed component weights and formulas below describe earlier model designs. They are retained as historical documentation, not as production specifications or evidence of forecast confidence. The separate Base market formula above is active.
+                  Avoid relying on static weight tables: the live model registry is the source of truth for active versions and calibration. The historical design notes below are archived and are not production specifications.
                 </p>
 
-                <div className="space-y-6">
+                <details className="group rounded border border-foreground/10 p-4" data-testid="details-wp-legacy-models">
+                  <summary className="cursor-pointer font-mono text-xs uppercase tracking-wider text-muted-foreground hover:text-foreground">
+                    Show archived model designs (not current production weights)
+                  </summary>
+                  <div className="space-y-6 pt-5">
                   <div className="border border-foreground/10 p-5" data-testid="card-wp-talent-radar">
                     <h4 className="font-mono text-sm font-medium text-foreground mb-3">Talent Radar</h4>
                     <p className="text-sm text-muted-foreground mb-3">
@@ -619,19 +589,19 @@ export default function WhitepaperPage() {
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
                       <div className="border border-foreground/5 p-3" data-testid="card-wp-radar-strength">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500 mb-1">Current Strength (30%)</p>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-emerald-500 mb-1">Legacy Strength (30%)</p>
                         <p className="text-xs text-muted-foreground">
                           Raw capability right now — GitHub contributions, stars, onchain contracts deployed, contract transactions, and Farcaster followers. Each metric is measured against growth targets calibrated to the builder's age in the system. Exceeding 200% of target means maximum credit.
                         </p>
                       </div>
                       <div className="border border-foreground/5 p-3" data-testid="card-wp-radar-trajectory">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-blue-500 mb-1">Trajectory Momentum (30%)</p>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-blue-500 mb-1">Legacy Trajectory Momentum (30%)</p>
                         <p className="text-xs text-muted-foreground">
                           Rate of change across metrics over time — are they accelerating or plateauing? Computed as the daily growth rate normalized against expected velocity. A builder whose GitHub contributions are growing 3x faster than average gets a high trajectory score even if absolute numbers are still modest.
                         </p>
                       </div>
                       <div className="border border-foreground/5 p-3" data-testid="card-wp-radar-early">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500 mb-1">Early Signal Score (25%)</p>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-orange-500 mb-1">Legacy Early Signal Score (25%)</p>
                         <p className="text-xs text-muted-foreground">
                           Detects builders showing promise before they have a track record. Penalizes based on days since first seen — the earlier a builder shows strong metrics, the higher this score. A builder hitting milestones in their first week scores higher than one reaching the same milestones after a month.
                         </p>
@@ -788,106 +758,76 @@ export default function WhitepaperPage() {
                     </p>
                   </div>
                 </div>
+                </details>
               </SectionAnchor>
 
-              <SectionAnchor id="index" icon={<Coins className="h-4 w-4" />} title="$SCOUT as Builder Index">
+              <SectionAnchor id="index" icon={<Coins className="h-4 w-4" />} title="SCOUT Networks">
                 <p className="text-foreground font-medium">
-                  One token. Exposure to the entire builder ecosystem. Every graduated builder success flows back to $SCOUT.
+                  SCOUT is present on Solana, Base, and Celo. BuilderScout's current market uses a separate Base contract.
                 </p>
                 <p>
-                  $SCOUT functions as an index token for the builder ecosystem. When builders graduate from the conviction market and launch their own tokens via Bankr, those tokens are paired with $SCOUT in LP pools. This creates a direct economic link between every graduated builder's success and the $SCOUT token itself.
+                  Do not treat SCOUT as an index of builders or assume that activity, liquidity, governance, or supply on one network automatically applies to another. No builder project token launch or revenue-sharing relationship is implied by a SCOUT address.
                 </p>
-                <p>
-                  Holding $SCOUT gives you indirect exposure to the collective output of all builders in the ecosystem. As builders succeed and their tokens gain traction, trading volume generates fees that flow back through the $SCOUT economy. The more builders that graduate successfully, the more valuable the index becomes.
-                </p>
-
-                <div className="border border-foreground/10 p-6" data-testid="diagram-wp-index">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-4">Index Mechanism</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-mono text-sm">
-                    <div className="space-y-2">
-                      <p className="text-foreground font-medium">Builder Graduation</p>
-                      <p className="text-muted-foreground text-xs">Builder reaches conviction threshold → launches their own token via Bankr → paired with $SCOUT in LP pool</p>
-                    </div>
-                    <div className="space-y-2">
-                      <p className="text-foreground font-medium">Fee Feedback Loop</p>
-                      <p className="text-muted-foreground text-xs">Trading on builder token ↔ $SCOUT pair → Bankr swap fees → builder income + LP rewards → $SCOUT demand</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="border border-primary/20 bg-primary/5 p-5" data-testid="card-wp-scout-ca">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary mb-2">Existing BuilderScout Base Market Contract</p>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <code className="font-mono text-sm text-foreground break-all" data-testid="text-wp-scout-address">0x8fe435d4F6900BbBe6b48431B91833f69BeaCba3</code>
-                    <a
-                      href="https://basescan.org/token/0x8fe435d4F6900BbBe6b48431B91833f69BeaCba3"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary hover:text-primary/80 transition-colors shrink-0"
-                      data-testid="link-wp-scout-basescan"
-                    >
-                      View on BaseScan
-                    </a>
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-2">
-                    This is the separate 18-decimal contract currently used by BuilderScout's Base market. It differs from the project-provided Base SCOUT deployment listed on the SCOUT Networks page; market and account behavior have not been redirected.
+                <div className="border border-primary/20 bg-primary/[0.03] p-5" data-testid="card-wp-scout-ca">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary mb-2">Verified address references</p>
+                  <p className="text-sm text-muted-foreground">
+                    Use the <a href="/migration" className="text-primary hover:underline">SCOUT Networks page</a> for the current project token addresses and the distinct Base market contract. Verify network and address before any transaction.
                   </p>
                 </div>
               </SectionAnchor>
 
-              <SectionAnchor id="builder-codes" icon={<GitBranch className="h-4 w-4" />} title="Builder Codes (ERC-8021)">
+              <SectionAnchor id="builder-codes" icon={<GitBranch className="h-4 w-4" />} title="Evidence Lineage">
                 <p className="text-foreground font-medium">
-                  Onchain attribution that links every transaction to the builder who earns it.
+                  A score is only useful when people can understand which evidence supports it and where that evidence came from.
                 </p>
                 <p>
-                  Builder Codes are onchain identifiers following the ERC-8021 standard. Every builder in the ecosystem is assigned a unique Builder Code that is embedded in all transactions related to their work — conviction locks, fee distributions, and token launches.
+                  BuilderScout records source identity, collection status, observation times, and feature values for model analysis. Provider connections are optional, and a Talent Protocol account is not required to register or use the platform.
                 </p>
                 <p>
-                  This creates a transparent, verifiable record of builder contributions and earnings. Anyone can audit the flow of fees from conviction locks to builder wallets. Builder Codes also serve as portable reputation — a builder's onchain track record is permanent and composable with other protocols.
+                  Identity links are not all equally certain. Declared handles, verified links, source errors, stale observations, and missing values should be interpreted separately. The public API and read-only MCP expose only the records and fields documented on the developer page.
                 </p>
 
                 <div className="border border-foreground/10 p-6 space-y-3" data-testid="diagram-wp-codes">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">ERC-8021 Builder Code</p>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Evidence Record</p>
                   <div className="font-mono text-sm space-y-2">
                     <div className="flex items-center gap-3">
-                      <span className="text-primary">Unique ID</span>
-                      <span className="text-muted-foreground">→ Assigned per builder, recorded onchain</span>
+                      <span className="text-primary">Identity</span>
+                      <span className="text-muted-foreground">→ Which account or wallet was linked</span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="text-primary">Attribution</span>
-                      <span className="text-muted-foreground">→ Embedded in conviction & fee transactions</span>
+                      <span className="text-primary">Source</span>
+                      <span className="text-muted-foreground">→ Where the observation originated</span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="text-primary">Composable</span>
-                      <span className="text-muted-foreground">→ Portable reputation across protocols</span>
+                      <span className="text-primary">Time</span>
+                      <span className="text-muted-foreground">→ When it was observed and refreshed</span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="text-primary">Transparent</span>
-                      <span className="text-muted-foreground">→ Auditable fee flow from lock to builder</span>
+                      <span className="text-primary">Coverage</span>
+                      <span className="text-muted-foreground">→ What is available, missing, or stale</span>
                     </div>
                   </div>
                 </div>
               </SectionAnchor>
 
-              <SectionAnchor id="governance" icon={<Vote className="h-4 w-4" />} title="Governance & Future">
+              <SectionAnchor id="governance" icon={<Vote className="h-4 w-4" />} title="Scope & Limitations">
                 <p className="text-foreground font-medium">
-                  The path to community-driven governance and protocol evolution.
+                  BuilderScout is a research and discovery system; this document does not promise governance features, market returns, or universal data coverage.
                 </p>
                 <p>
-                  BuilderScout is designed to progressively decentralize. The current implementation establishes the core economic primitives — conviction locking, fee flows, and burn mechanics — with a centralized admin for bootstrapping and parameter tuning.
+                  Public platforms change their APIs, data can be incomplete or inaccurate, and identity matches can be wrong. Rankings depend on the observed population and available evidence, so scores are not directly comparable across every context or time period.
                 </p>
                 <p>
-                  Future governance mechanisms will enable $SCOUT holders and active backers to participate in protocol decisions: adjusting fee parameters, approving new builder eligibility criteria, modifying score calculation weights, and directing ecosystem development funding. The conviction market itself provides a natural governance signal — builders with the most locked conviction have the strongest community mandate.
+                  Forecasts are limited to the explicit target and evaluation window shown in the model registry. They do not measure a builder's intrinsic worth, guarantee progress, or forecast market performance. The Base market is an optional, separate feature and carries independent contract and liquidity risk.
                 </p>
 
                 <div className="border border-dashed border-foreground/10 p-6" data-testid="card-wp-roadmap">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-3">Future Development</p>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-3">What this paper does not claim</p>
                   <div className="space-y-2 text-sm text-muted-foreground">
-                    <p>• Onchain governance contracts for fee parameter voting</p>
-                    <p>• Builder eligibility DAO with conviction-weighted voting</p>
-                    <p>• Cross-chain expansion of the conviction market</p>
-                    <p>• Protocol revenue sharing with long-term $SCOUT stakers</p>
-                    <p>• Integration with additional builder reputation sources</p>
+                    <p>• A builder must hold SCOUT or connect a paid reputation provider</p>
+                    <p>• The current market operates on Solana or Celo</p>
+                    <p>• Rankings are success probabilities or investment advice</p>
+                    <p>• A burn, fee, or score increase guarantees appreciation or income</p>
                   </div>
                 </div>
               </SectionAnchor>

@@ -1,20 +1,13 @@
 import { useState } from "react";
 import { Sun, Moon, Menu, X, User } from "lucide-react";
-import { useAppKit } from "@reown/appkit/react";
-import { useAccount } from "wagmi";
 import { useAuth } from "@/hooks/use-auth";
+import WalletNavControl from "./wallet-nav-control";
 
 const LINK_CLASS = "font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors cursor-pointer";
 
-function truncateAddress(addr: string): string {
-  return `${addr.slice(0, 6)}...${addr.slice(-4)}`;
-}
-
 export function PublicNav({ currentPage }: { currentPage?: string }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { open: openAppKit } = useAppKit();
   const { user, isAuthenticated } = useAuth();
-  const { address, isConnected } = useAccount();
   const isBuilder = isAuthenticated && user?.role === "builder";
 
   const builderImage = user?.builder?.imageUrl || null;
@@ -72,22 +65,8 @@ export function PublicNav({ currentPage }: { currentPage?: string }) {
                 </div>
               )}
             </a>
-          ) : isConnected && address ? (
-            <button
-              onClick={() => openAppKit()}
-              className="font-mono text-[11px] uppercase tracking-[0.1em] text-foreground/70 hover:text-foreground transition-colors cursor-pointer"
-              data-testid="button-nav-wallet"
-            >
-              {truncateAddress(address)}
-            </button>
           ) : (
-            <button
-              onClick={() => openAppKit()}
-              className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              data-testid="button-nav-connect"
-            >
-              Connect
-            </button>
+            <WalletNavControl />
           )}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -135,19 +114,16 @@ export function PublicFooter() {
         <span>
           BuilderScout ·{" "}
           <a href="https://zeno.vision" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-zeno">Zeno Vision ecosystem</a>
-          {" "}· Talent Protocol is an optional data source
-          {" "}&mdash; {new Date().getFullYear()}
+          {" "}· {new Date().getFullYear()}
         </span>
         <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-          <a href="/how-it-works" className="hover:text-foreground transition-colors" data-testid="link-footer-how-it-works">How It Works</a>
-          <a href="/whitepaper" className="hover:text-foreground transition-colors" data-testid="link-footer-scout">$SCOUT</a>
+          <a href="/intelligence" className="hover:text-foreground transition-colors" data-testid="link-footer-intelligence">Intelligence</a>
+          <a href="/market" className="hover:text-foreground transition-colors" data-testid="link-footer-market">SCOUT Market</a>
           <a href="/faq" className="hover:text-foreground transition-colors" data-testid="link-footer-faq">FAQ</a>
           <a href="/developers" className="hover:text-foreground transition-colors" data-testid="link-footer-developers">API &amp; Models</a>
           <a href="/migration" className="hover:text-foreground transition-colors" data-testid="link-footer-migration">SCOUT Networks</a>
           <a href="/whitepaper" className="hover:text-foreground transition-colors" data-testid="link-footer-whitepaper">Whitepaper</a>
           <a href="https://x.com/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-x">X</a>
-          <a href="https://t.me/BuilderScout" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-telegram">Telegram</a>
-          <a href="https://dexscreener.com/base/0xd67ac74cf4cec1f54fb529c66a1be3ab97a00aa7727d7b56ac19834c1fecbb9f" target="_blank" rel="noopener noreferrer" className="hover:text-foreground transition-colors" data-testid="link-footer-dexscreener">DexScreener</a>
           <button
             onClick={() => {
               const isDark = document.documentElement.classList.toggle("dark");

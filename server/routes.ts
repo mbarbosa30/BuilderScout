@@ -371,7 +371,7 @@ export async function registerRoutes(
   });
 
   app.get("/api/admin/scout-rewards/runs/:id/entries", isAuthenticated, isAdmin, async (req, res) => {
-    const runId = parseInt(req.params.id, 10);
+    const runId = parseInt(String(req.params.id), 10);
     if (!Number.isFinite(runId)) return res.status(400).json({ error: "Invalid run id" });
     try {
       const { listRunEntries } = await import("./services/scout-rewards");
@@ -384,7 +384,7 @@ export async function registerRoutes(
   });
 
   app.post("/api/admin/scout-rewards/entries/:id/reset-broadcasting", isAuthenticated, isAdmin, async (req, res) => {
-    const entryId = parseInt(req.params.id, 10);
+    const entryId = parseInt(String(req.params.id), 10);
     if (!Number.isFinite(entryId)) return res.status(400).json({ error: "Invalid entry id" });
     try {
       const { resetBroadcastingEntry } = await import("./services/scout-rewards");
@@ -2484,7 +2484,7 @@ export async function registerRoutes(
   app.get("/api/bankr/job/:jobId", isAuthenticated, async (req, res) => {
     try {
       if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
-      const jobId = req.params.jobId;
+      const jobId = String(req.params.jobId);
       if (!/^[\w-]+$/.test(jobId)) return res.status(400).json({ error: "Invalid job ID" });
       const status = await bankr.getJobStatus(jobId);
       res.json(status);
@@ -3198,6 +3198,9 @@ export async function registerRoutes(
     try {
       return res.json(await radarRefresh);
     } catch (err: unknown) {
+      if (isTransientDatabaseError(err)) {
+        return res.status(503).set("Retry-After", "1").json({ error: "Talent Radar is temporarily unavailable" });
+      }
       res.status(500).json({ error: "Failed to compute talent radar batch" });
     }
   });
@@ -3253,13 +3256,23 @@ export async function registerRoutes(
   });
 
   let intelligenceModelsCache: { data: Record<string, unknown>; ts: number } | null = null;
+  let intelligenceModelsRefresh: Promise<void> | null = null;
   const MODELS_CACHE_TTL = 15 * 60 * 1000;
 
   app.get("/api/public/intelligence-models", async (_req, res) => {
-    try {
+    if (intelligenceModelsCache && Date.now() - intelligenceModelsCache.ts < MODELS_CACHE_TTL) {
+      return res.json(intelligenceModelsCache.data);
+    }
+    if (intelligenceModelsRefresh) {
+      await intelligenceModelsRefresh;
       if (intelligenceModelsCache && Date.now() - intelligenceModelsCache.ts < MODELS_CACHE_TTL) {
         return res.json(intelligenceModelsCache.data);
       }
+    }
+    let releaseRefresh!: () => void;
+    const requestLock = new Promise<void>(resolve => { releaseRefresh = resolve; });
+    intelligenceModelsRefresh = requestLock;
+    try {
 
       const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
       const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
@@ -3444,8 +3457,14 @@ export async function registerRoutes(
       intelligenceModelsCache = { data, ts: Date.now() };
       res.json(data);
     } catch (err: unknown) {
+      if (isTransientDatabaseError(err)) {
+        return res.status(503).set("Retry-After", "1").json({ error: "Intelligence data is temporarily unavailable" });
+      }
       const msg = err instanceof Error ? err.message : "Failed";
-      res.status(500).json({ error: msg });
+      return res.status(500).json({ error: msg });
+    } finally {
+      if (intelligenceModelsRefresh === requestLock) intelligenceModelsRefresh = null;
+      releaseRefresh();
     }
   });
 
@@ -3725,7 +3744,7 @@ export async function registerRoutes(
 
   app.get("/api/market/builder/:id", async (req, res) => {
     try {
-      const builderId = parseInt(req.params.id);
+      const builderId = parseInt(String(req.params.id), 10);
       if (isNaN(builderId)) return res.status(400).json({ error: "Invalid builder ID" });
       const data = await talentMarket.getBuilderMarketData(builderId);
       if (!data) return res.status(404).json({ error: "Builder not found" });
@@ -3978,7 +3997,7 @@ export async function registerRoutes(
 
   app.get(["/api/public/builders/:id/profile", "/api/builders/:id/profile"], async (req, res) => {
     try {
-      const builderId = parseInt(req.params.id);
+      const builderId = parseInt(String(req.params.id), 10);
       if (isNaN(builderId)) return res.status(400).json({ error: "Invalid builder ID" });
 
       const builder = await storage.getBuilderById(builderId);

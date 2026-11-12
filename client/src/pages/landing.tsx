@@ -4,16 +4,14 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import LandingWalletEntry from "@/components/landing-wallet-entry";
 import { useAuth } from "@/hooks/use-auth";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { smoothPath } from "@/lib/dashboard-utils";
-import { useSiweSignIn } from "@/hooks/use-siwe-sign-in";
 import { PublicNav, PublicFooter } from "@/components/public-nav";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, AlertCircle, Wallet, Flame, Lock, Gift, ArrowRight, Code2, Share2, Layers, ShieldCheck, Globe, Brain, Zap, Users, Activity, TrendingUp } from "lucide-react";
-import { useAccount, useDisconnect } from "wagmi";
-import { useAppKit } from "@reown/appkit/react";
+import { Loader2, AlertCircle, Flame, Lock, Gift, ArrowRight, Code2, Share2, Layers, ShieldCheck, Globe, Brain, Zap, Users, Activity, TrendingUp } from "lucide-react";
 
 interface MarketOverview {
   totalScoutLocked: number;
@@ -157,7 +155,7 @@ export function CampaignStrip() {
       queryClient.invalidateQueries({ queryKey: ["/api/market/balance"] });
       queryClient.invalidateQueries({ queryKey: ["/api/campaign/config"] });
       queryClient.invalidateQueries({ queryKey: ["/api/campaign/eligibility"] });
-      toast({ title: "100K Base market credits claimed!", description: "Your BuilderScout in-app credit budget for the Base market is now active." });
+      toast({ title: "100K BuilderScout credits claimed!", description: "Your in-app credit budget for backing builders is now active." });
     },
     onError: (err: unknown) => {
       const msg = err instanceof Error ? err.message : "Claim failed";
@@ -184,31 +182,31 @@ export function CampaignStrip() {
         <div className="sm:hidden flex items-center justify-center gap-2 font-mono text-[10px] text-muted-foreground/50" data-testid="text-campaign-mobile">
           {hasClaimed ? (
             <a href="/market" className="hover:text-muted-foreground/70 transition-colors">
-              {formatScoutAmount(balance?.vesting?.vestedAmount ?? 0)}/{formatScoutAmount(balance?.campaignBalance ?? 0)} Base market credits vested — <span className="underline">Back Builders</span>
+              {formatScoutAmount(balance?.vesting?.vestedAmount ?? 0)}/{formatScoutAmount(balance?.campaignBalance ?? 0)} market credits vested — <span className="underline">Back Builders</span>
             </a>
           ) : isAuthenticated && !user?.emailVerified ? (
             <a href="/portal" className="hover:text-muted-foreground/70 transition-colors">
-              Free 100K Base market credits — <span className="underline">Verify email to claim</span>
+              Free 100K market credits — <span className="underline">Verify email to claim</span>
             </a>
           ) : isAuthenticated && eligibility?.reason === "no_ml_score" ? (
-              <span>Base market credits — eligibility score not yet computed</span>
+              <span>Market credits — eligibility score not yet computed</span>
           ) : isAuthenticated && (eligibility?.reason === "wallet_already_claimed") ? (
-              <span>Base market credits — wallet already used for another account</span>
+              <span>Market credits — wallet already used for another account</span>
           ) : isAuthenticated && (eligibility?.reason === "campaign_ended") ? (
-              <span>Base market-credit allocation fully distributed</span>
+              <span>Market-credit allocation fully distributed</span>
           ) : isAuthenticated && eligibility?.eligible ? (
             <button
               onClick={() => claimCampaignMutation.mutate()}
               disabled={claimCampaignMutation.isPending}
               className="hover:text-muted-foreground/70 transition-colors disabled:opacity-60"
             >
-              {claimCampaignMutation.isPending ? "Claiming 100K Base market credits..." : <>Free 100K Base market credits — <span className="underline">Claim Now</span></>}
+              {claimCampaignMutation.isPending ? "Claiming 100K market credits..." : <>Free 100K market credits — <span className="underline">Claim Now</span></>}
             </button>
           ) : isAuthenticated && eligibilityLoading ? (
-              <span>Base market credits — checking eligibility...</span>
+              <span>Market credits — checking eligibility...</span>
           ) : (
             <a href="/market" className="hover:text-muted-foreground/70 transition-colors">
-              Free 100K Base market credits — <span className="underline">Connect wallet to claim</span>
+              Free 100K market credits — <span className="underline">Connect wallet to claim</span>
             </a>
           )}
         </div>
@@ -217,20 +215,20 @@ export function CampaignStrip() {
             <div className="flex items-center gap-2 shrink-0">
               <Gift className={`h-3.5 w-3.5 ${hasClaimed ? "text-primary" : "text-emerald-500"}`} />
               <span className={`font-mono text-xs font-medium uppercase tracking-[0.1em] ${hasClaimed ? "text-primary" : "text-emerald-500"}`} data-testid="badge-campaign">
-                {hasClaimed ? "Base Market Credit Active" : "Free 100K Base Market Credits"}
+                {hasClaimed ? "Market Credits Active" : "Free 100K Market Credits"}
               </span>
             </div>
             <span className="text-foreground/15">|</span>
             <div className="flex items-center gap-3 font-mono text-[11px] text-muted-foreground/70 min-w-0">
               {hasClaimed ? (
                 <span data-testid="text-campaign-balance">
-                  {formatScoutAmount(balance?.vesting?.vestedAmount ?? 0)} of {formatScoutAmount(balance?.campaignBalance ?? 0)} Base market credits vested
+                  {formatScoutAmount(balance?.vesting?.vestedAmount ?? 0)} of {formatScoutAmount(balance?.campaignBalance ?? 0)} market credits vested
                   {balance?.vesting && !balance.vesting.fullyVested && (
                     <span className="text-muted-foreground/40 ml-1">({balance.vesting.monthsElapsed}/{balance.vesting.totalMonths} mo)</span>
                   )}
                 </span>
               ) : (
-                <span data-testid="text-campaign-description">BuilderScout in-app credits for backing builders in the Base market</span>
+                <span data-testid="text-campaign-description">BuilderScout in-app credits for backing builders in the current market</span>
               )}
             </div>
           </div>
@@ -361,24 +359,10 @@ export default function Landing() {
   const [lastName, setLastName] = useState("");
   const [error, setError] = useState("");
   const [showEmailAuth, setShowEmailAuth] = useState(true);
-  const { login, register, isLoggingIn, isRegistering, user, isAuthenticated } = useAuth();
+  const { login, register, isLoggingIn, isRegistering, isAuthenticated } = useAuth();
   const isSubmitting = isLoggingIn || isRegistering;
-  const isAuthenticatedBuilder = isAuthenticated && user?.role === "builder";
 
   const [, navigate] = useLocation();
-  const { address, isConnected } = useAccount();
-  const { open: openAppKit } = useAppKit();
-  const { disconnect } = useDisconnect();
-
-  const { signIn: handleWalletSign, isSigning, error: walletError, clearError: clearWalletError } = useSiweSignIn({
-    onSuccess: (verifiedUser) => {
-      if (verifiedUser?.needsOnboarding) {
-        navigate("/onboarding");
-      } else {
-        navigate("/portal");
-      }
-    },
-  });
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -466,14 +450,14 @@ export default function Landing() {
               <LiveMetric
                 label="SCOUT locked"
                 value={marketOverview ? `${formatScoutAmount(marketOverview.totalScoutLocked)} SCOUT` : "—"}
-                detail="In BuilderScout’s current Base market"
+                detail="In BuilderScout’s current market"
                 icon={<Lock className="h-4 w-4" />}
                 accent="text-emerald-400"
               />
               <LiveMetric
                 label="SCOUT burned"
                 value={marketOverview ? `${formatScoutAmount(marketOverview.totalBurned)} SCOUT` : "—"}
-                detail="Cumulative burns from the current Base market"
+                detail="Cumulative burns from the current market"
                 icon={<Flame className="h-4 w-4" />}
                 accent="text-orange-400"
               />
@@ -501,7 +485,7 @@ export default function Landing() {
             <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 md:py-14">
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
-                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-top-builders">Base Market Leaders</p>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="badge-top-builders">Market Leaders</p>
                 </div>
                 <a
                   href="/market"
@@ -926,7 +910,7 @@ export default function Landing() {
                 {
                   step: "03",
                   title: "Lock $SCOUT",
-                  description: "Lock SCOUT in BuilderScout's Base market to back a builder. A 1% builder fee goes directly to the builder, and your remaining position is denominated in conviction units priced using the builder's market score ratio. Market backing changes market conviction; it does not increase a builder's weight in BQI or Talent Radar.",
+                  description: "Lock SCOUT in BuilderScout's market to back a builder. A 1% builder fee goes directly to the builder, and your remaining position is denominated in conviction units priced using the builder's market score ratio. Market backing changes market conviction; it does not increase a builder's weight in BQI or Talent Radar.",
                 },
                 {
                   step: "04",
@@ -936,7 +920,7 @@ export default function Landing() {
                 {
                   step: "05",
                   title: "Unlock & Burn",
-                  description: "Unlock anytime to receive SCOUT at the current Base market value. The Base market burns 1% of returned SCOUT on unlock; this reduces that contract's supply but does not guarantee price appreciation.",
+                  description: "Unlock anytime to receive SCOUT at the current market value. The market burns 1% of returned SCOUT on unlock; this reduces that contract's supply but does not guarantee price appreciation.",
                 },
               ].map((item) => (
                 <div key={item.step} className="border-t border-foreground/5 py-6 sm:py-8 flex items-start gap-4 sm:gap-8 md:gap-12" data-testid={`card-step-${item.step}`}>
@@ -964,7 +948,7 @@ export default function Landing() {
               Locking funds builders. Unlocking burns supply.
             </h2>
             <p className="text-muted-foreground max-w-2xl mb-10 sm:mb-16" data-testid="text-flywheel-description">
-              In BuilderScout's current Base market, each lock sends a fee to the builder and each unlock burns a portion of returned SCOUT. These Base-specific mechanics do not guarantee token appreciation or market returns on any chain.
+              In BuilderScout's current market, each lock sends a fee to the builder and each unlock burns a portion of returned SCOUT. These mechanics do not guarantee token appreciation or market returns.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-0">
@@ -975,7 +959,7 @@ export default function Landing() {
                 </div>
                 <h3 className="text-sm font-semibold mb-2">Locking creates builder income</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Lock SCOUT in the Base market on a builder you believe in. 1% goes directly to them as income. The rest backs your position. Your position can gain or lose value as market scores and pool shares change.
+                  Lock SCOUT in the market on a builder you believe in. 1% goes directly to them as income. The rest backs your position. Your position can gain or lose value as market scores and pool shares change.
                 </p>
                 <div className="mt-4 pt-4 border-t border-foreground/5 flex items-baseline gap-2 font-mono" data-testid="stat-fee-builder">
                   <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Builder Fee</span>
@@ -990,7 +974,7 @@ export default function Landing() {
                 </div>
                 <h3 className="text-sm font-semibold mb-2">Every unlock permanently reduces supply</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  When you unlock, you receive SCOUT at the current Base market value. 1% is permanently burned under the existing Base market mechanic. A supply reduction does not guarantee higher market value.
+                  When you unlock, you receive SCOUT at the current market value. 1% is permanently burned under the existing market mechanic. A supply reduction does not guarantee higher market value.
                 </p>
                 <div className="mt-4 pt-4 border-t border-foreground/5 flex items-baseline gap-2 font-mono" data-testid="stat-fee-burn">
                   <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Burn Rate</span>
@@ -1016,93 +1000,7 @@ export default function Landing() {
               </div>
 
               <div className="p-6 border border-border bg-card">
-                <h3 className="font-mono text-xs uppercase tracking-[0.1em] font-medium mb-4" data-testid="text-auth-title">
-                  Wallet Sign-In
-                </h3>
-
-                {walletError && (
-                  <div className="flex items-center gap-2 p-3 mb-4 bg-destructive/10 text-destructive text-sm border border-destructive/20" data-testid="text-wallet-error">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    {walletError}
-                  </div>
-                )}
-
-                {isAuthenticatedBuilder ? (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between p-3 border border-primary/30 bg-primary/5">
-                      <div className="flex items-center gap-2">
-                        <Wallet className="h-4 w-4 text-primary" />
-                        <span className="font-mono text-xs text-foreground" data-testid="text-wallet-address-authed">
-                          {user?.walletAddress?.slice(0, 6)}...{user?.walletAddress?.slice(-4)}
-                        </span>
-                      </div>
-                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary" data-testid="text-authenticated-badge">Connected</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <a
-                        href="/portal"
-                        className="h-12 font-mono text-xs uppercase tracking-[0.1em] bg-primary text-primary-foreground hover:bg-primary/90 rounded-md inline-flex items-center justify-center gap-2 transition-colors"
-                        data-testid="link-go-to-profile"
-                      >
-                        My Profile
-                      </a>
-                      <a
-                        href="/market"
-                        className="h-12 font-mono text-xs uppercase tracking-[0.1em] border border-border text-foreground hover:bg-muted rounded-md inline-flex items-center justify-center gap-2 transition-colors"
-                        data-testid="link-go-to-market"
-                      >
-                        Market
-                      </a>
-                    </div>
-                  </div>
-                ) : !isConnected ? (
-                  <div className="space-y-3">
-                    <Button
-                      onClick={() => openAppKit()}
-                      className="w-full h-12 font-mono text-xs uppercase tracking-[0.1em]"
-                      data-testid="button-connect-wallet"
-                    >
-                      <Wallet className="h-4 w-4 mr-2" />
-                      Connect Wallet
-                    </Button>
-                    <p className="text-[11px] text-muted-foreground text-center leading-relaxed" data-testid="text-talent-recommendation">
-                    You can join without Talent Protocol. Connect optional public sources later to improve evidence coverage when attribution is supported.{" "}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between p-3 border border-border bg-background">
-                      <div className="flex items-center gap-2">
-                        <Wallet className="h-4 w-4 text-primary" />
-                        <span className="font-mono text-xs text-foreground" data-testid="text-wallet-address">
-                          {address?.slice(0, 6)}...{address?.slice(-4)}
-                        </span>
-                      </div>
-                      <button
-                        onClick={() => { disconnect(); clearWalletError(); }}
-                        className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
-                        data-testid="button-disconnect-wallet"
-                      >
-                        Disconnect
-                      </button>
-                    </div>
-                    <Button
-                      onClick={() => handleWalletSign().catch(() => {})}
-                      disabled={isSigning}
-                      className="w-full h-12 font-mono text-xs uppercase tracking-[0.1em]"
-                      data-testid="button-sign-enter"
-                    >
-                      {isSigning ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                          Verifying...
-                        </>
-                      ) : (
-                        "Sign & Enter"
-                      )}
-                    </Button>
-                  </div>
-                )}
+                <LandingWalletEntry />
               </div>
 
               <div className="mt-6">

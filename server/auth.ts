@@ -156,6 +156,9 @@ export function setupAuth(app: Express) {
     }
     sessionSecret = require("crypto").randomBytes(32).toString("hex");
   }
+  if (!sessionSecret) {
+    throw new Error("[auth] SESSION_SECRET could not be initialized");
+  }
   app.use(
     session({
       secret: sessionSecret,
@@ -463,13 +466,14 @@ export function registerAuthRoutes(app: Express) {
   });
 
   app.get("/api/auth/user", async (req, res) => {
-    if (!req.session.userId) {
+    const userId = req.session.userId;
+    if (!userId) {
       return res.status(401).json({ message: "Not authenticated" });
     }
 
     try {
       const [user] = await withDatabaseRetry(
-        () => db.select().from(users).where(eq(users.id, req.session.userId)),
+        () => db.select().from(users).where(eq(users.id, userId)),
         { attempts: 2, baseDelayMs: 100, label: "authenticated user lookup" },
       );
       if (!user) {
@@ -479,9 +483,10 @@ export function registerAuthRoutes(app: Express) {
 
       const safe = safeUser(user);
 
-      if (user.builderId) {
+      const builderId = user.builderId;
+      if (builderId != null) {
         const [builder] = await withDatabaseRetry(
-          () => db.select().from(builders).where(eq(builders.id, user.builderId)),
+          () => db.select().from(builders).where(eq(builders.id, builderId)),
           { attempts: 2, baseDelayMs: 100, label: "authenticated builder lookup" },
         );
         if (builder) {
@@ -1029,7 +1034,7 @@ function registerBuilderRoutes(app: Express) {
         return res.status(403).json({ message: "Builder access required" });
       }
 
-      const postId = parseInt(req.params.postId);
+      const postId = parseInt(String(req.params.postId), 10);
       if (isNaN(postId)) return res.status(400).json({ message: "Invalid post ID" });
 
       const [existing] = await db
@@ -1069,7 +1074,7 @@ function registerBuilderRoutes(app: Express) {
         return res.status(403).json({ message: "Builder access required" });
       }
 
-      const postId = parseInt(req.params.postId);
+      const postId = parseInt(String(req.params.postId), 10);
       if (isNaN(postId)) return res.status(400).json({ message: "Invalid post ID" });
 
       const comments = await db
@@ -1100,7 +1105,7 @@ function registerBuilderRoutes(app: Express) {
         return res.status(403).json({ message: "Builder access required" });
       }
 
-      const postId = parseInt(req.params.postId);
+      const postId = parseInt(String(req.params.postId), 10);
       if (isNaN(postId)) return res.status(400).json({ message: "Invalid post ID" });
 
       const { content } = req.body;
@@ -1433,7 +1438,7 @@ function registerBuilderRoutes(app: Express) {
       if (!user || user.role !== "builder" || !user.builderId) {
         return res.status(403).json({ message: "Builder access required" });
       }
-      const projectId = parseInt(req.params.id);
+      const projectId = parseInt(String(req.params.id), 10);
       if (isNaN(projectId)) return res.status(400).json({ message: "Invalid project ID" });
 
       const [existing] = await db.select().from(builderProjects).where(eq(builderProjects.id, projectId));
@@ -1496,7 +1501,7 @@ function registerBuilderRoutes(app: Express) {
       if (!user || user.role !== "builder" || !user.builderId) {
         return res.status(403).json({ message: "Builder access required" });
       }
-      const projectId = parseInt(req.params.id);
+      const projectId = parseInt(String(req.params.id), 10);
       if (isNaN(projectId)) return res.status(400).json({ message: "Invalid project ID" });
 
       const [existing] = await db.select().from(builderProjects).where(eq(builderProjects.id, projectId));
@@ -1518,7 +1523,7 @@ function registerBuilderRoutes(app: Express) {
       if (!user || user.role !== "builder" || !user.builderId) {
         return res.status(403).json({ message: "Builder access required" });
       }
-      const projectId = parseInt(req.params.id);
+      const projectId = parseInt(String(req.params.id), 10);
       if (isNaN(projectId)) return res.status(400).json({ message: "Invalid project ID" });
 
       const [existing] = await db.select().from(builderProjects).where(eq(builderProjects.id, projectId));
@@ -1556,7 +1561,7 @@ function registerBuilderRoutes(app: Express) {
       }
       if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr Partner API not configured" });
 
-      const projectId = parseInt(req.params.id);
+      const projectId = parseInt(String(req.params.id), 10);
       if (isNaN(projectId)) return res.status(400).json({ message: "Invalid project ID" });
 
       const [project] = await db.select().from(builderProjects).where(eq(builderProjects.id, projectId));
@@ -1591,7 +1596,7 @@ function registerBuilderRoutes(app: Express) {
       }
       if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr Partner API not configured" });
 
-      const projectId = parseInt(req.params.id);
+      const projectId = parseInt(String(req.params.id), 10);
       if (isNaN(projectId)) return res.status(400).json({ message: "Invalid project ID" });
 
       if (launchingProjects.has(projectId)) {
@@ -1641,7 +1646,7 @@ function registerBuilderRoutes(app: Express) {
       console.error("Launch token error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : "Launch failed" });
     } finally {
-      const projectId = parseInt(req.params.id);
+      const projectId = parseInt(String(req.params.id), 10);
       if (!isNaN(projectId)) launchingProjects.delete(projectId);
     }
   });
@@ -1785,7 +1790,6 @@ Keep responses under 300 words. Focus on actionable next steps.`;
           model: "grok-3-mini-fast",
           promptTokens: completion.usage.prompt_tokens,
           completionTokens: completion.usage.completion_tokens,
-          totalTokens: completion.usage.total_tokens,
           purpose: "advisor-chat",
         }).catch(() => {});
       }
@@ -2601,7 +2605,7 @@ Keep responses under 300 words. Focus on actionable next steps.`;
   app.get("/api/builder/bankr/job/:jobId", isAuthenticated, isBuilder, async (req, res) => {
     try {
       if (!bankr.isConfigured()) return res.status(503).json({ error: "Bankr API key not configured" });
-      const jobId = req.params.jobId;
+      const jobId = String(req.params.jobId);
       if (!/^[\w-]+$/.test(jobId)) return res.status(400).json({ error: "Invalid job ID" });
       const status = await bankr.getJobStatus(jobId);
       res.json(status);

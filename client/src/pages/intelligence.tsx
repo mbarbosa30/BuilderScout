@@ -102,8 +102,8 @@ const MODEL_STACK = [
     ],
   },
   {
-    layer: "Layer 4", label: "Base Conviction Market", score: "active market score",
-    desc: "A separate, active Base market formula combines conviction (55%) and an intelligence component (45%) for SCOUT pricing. Market participation is not a model-training target.",
+    layer: "Layer 4", label: "Market Conviction", score: "active market score",
+    desc: "A separate market formula combines conviction (55%) and an intelligence component (45%) for SCOUT pricing. Market participation is not a model-training target.",
     color: "#f59e0b",
     segments: [
       { label: "Conviction Share", weight: 0.55, color: "#f59e0b" },
@@ -330,7 +330,7 @@ export default function IntelligencePage() {
       "github_contributions": "GH Contributions", "github_stars": "GH Stars",
       "farcaster_followers": "Farcaster Followers", "onchain_mainnet_contracts_deployed": "Contracts Deployed",
       "onchain_total_contract_tx": "Contract TXs", "github_repositories": "GH Repos",
-      "github_crypto_repo_commits": "Crypto Commits", "base_mainnet_contracts_deployed": "Base Contracts",
+      "github_crypto_repo_commits": "Crypto Commits", "base_mainnet_contracts_deployed": "Contract Deployments",
       "human_checkmark": "Human Verified", "linkedin_verification": "LinkedIn", "ens_ownership": "ENS Owner",
       "farcaster_casts": "FC Casts",
     };
@@ -370,8 +370,8 @@ export default function IntelligencePage() {
               <StatCard label="Active score and ranking models" value="2" sub="BQI + Radar; P30D outcomes are accumulating, not validated forecasts" icon={<Brain className="h-4 w-4" />} />
               <StatCard label="Avg stored BQI" value={intelligence?.avgBqi ?? "—"} sub={intelligence ? `${intelligence.scoredBuilderCount.toLocaleString()} stored scores` : undefined} icon={<Activity className="h-4 w-4" />} />
               <StatCard label="Rising Stars" value={scatterData?.highPotentialCount ?? radarData?.risingStars?.length ?? "—"} sub="high Radar band" icon={<Star className="h-4 w-4" />} />
-              <StatCard label="SCOUT locked · Base market" value={marketOverview ? `${formatScoutAmount(marketOverview.totalScoutLocked)} SCOUT` : "—"} sub="Current BuilderScout market activity" icon={<Lock className="h-4 w-4" />} />
-              <StatCard label="SCOUT burned · Base market" value={marketOverview ? `${formatScoutAmount(marketOverview.totalBurned)} SCOUT` : "—"} sub="Cumulative market unlock burns" icon={<Flame className="h-4 w-4" />} />
+              <StatCard label="SCOUT Locked" value={marketOverview ? `${formatScoutAmount(marketOverview.totalScoutLocked)} SCOUT` : "—"} sub="Activity in BuilderScout's current market" icon={<Lock className="h-4 w-4" />} />
+              <StatCard label="SCOUT Burned" value={marketOverview ? `${formatScoutAmount(marketOverview.totalBurned)} SCOUT` : "—"} sub="Cumulative unlock burns in this market" icon={<Flame className="h-4 w-4" />} />
               <StatCard label="Historical launch records" value={intelligence?.totalWinners ?? "—"} sub="dataset labels, not model outcomes" icon={<Zap className="h-4 w-4" />} />
             </div>
           </div>
@@ -498,7 +498,7 @@ export default function IntelligencePage() {
             <SectionHeader
               label="Scoring Architecture"
               title="Scoring and Market Signal Layers"
-              sub="BQI and Talent Radar are separate discovery outputs. The active Base market uses its own 55/45 formula; neither market participation nor proxy calibration is future-outcome training."
+              sub="BQI and Talent Radar are separate discovery outputs. The optional market uses its own 55/45 formula; participation and proxy calibration are not future-outcome training."
             />
             <div className="space-y-2">
               {MODEL_STACK.map((layer, i) => (
@@ -746,7 +746,7 @@ export default function IntelligencePage() {
             <SectionHeader
               label="Model Performance"
               title="Calibration & Signal Monitoring"
-              sub="Proxy-weight history, data coverage, descriptive 90-day BQI follow-up, and differences between model scores and current Base market conviction. These diagnostics do not establish calibrated success probabilities."
+              sub="Proxy-weight history, data coverage, descriptive 90-day BQI follow-up, and differences between model scores and market conviction. These diagnostics do not establish calibrated success probabilities."
             />
             {modelData?.generatedAt && (
               <p className="text-[9px] font-mono text-muted-foreground mb-4 -mt-2">
@@ -1052,14 +1052,14 @@ export default function IntelligencePage() {
               return (
                 <div className={`${CHART_BG} p-4`} data-testid="chart-bis-conviction">
                   <div className="flex items-baseline justify-between mb-1">
-                    <p className={`${MONO} text-muted-foreground`}>Historical BIS vs Current Base Market Conviction</p>
+                    <p className={`${MONO} text-muted-foreground`}>Historical BIS vs Market Conviction</p>
                     {modelData?.generatedAt && (
                       <p className="text-[9px] font-mono text-muted-foreground">
                         {new Date(modelData.generatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                       </p>
                     )}
                   </div>
-                  <p className="text-[10px] text-muted-foreground mb-3">Historical composite score (x) vs legacy Base market conviction share (y). Market activity is not a builder-quality measure.</p>
+                  <p className="text-[10px] text-muted-foreground mb-3">Historical composite score (x) vs legacy market conviction share (y). Market activity is not a builder-quality measure.</p>
                   <div className="h-72 relative">
                     {/* Quadrant labels rendered as absolutely-positioned text over the chart */}
                     <div className="absolute inset-0 pointer-events-none z-10" style={{ paddingLeft: 60, paddingBottom: 40, paddingTop: 10, paddingRight: 20 }}>

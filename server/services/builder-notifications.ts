@@ -306,6 +306,7 @@ export async function runDigestJob(): Promise<{ sent: number; skipped: number }>
 
   for (const row of eligible) {
     try {
+      if (!row.email) { skipped++; continue; }
       // Skip if already received any email in the last 24h (rolling window)
       const [recentRow] = await db
         .select({ count: sql<number>`count(*)::int` })

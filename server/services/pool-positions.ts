@@ -115,7 +115,7 @@ async function getTokenURI(tokenId: number): Promise<{ pairName: string; token0A
       const feeMatch = desc.match(/Fee Tier:\s*(\d+(?:\.\d+)?%)/);
       const feeTier = feeMatch ? feeMatch[1] : "1%";
 
-      const symbolsFromName = pairName.split("/").map(s => s.trim());
+      const symbolsFromName = pairName.split("/").map((s: string) => s.trim());
       const token0Symbol = symbolsFromName[0] || "TOKEN0";
       const token1Symbol = symbolsFromName[1] || "TOKEN1";
 
