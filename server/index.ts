@@ -164,16 +164,6 @@ if (process.env.NODE_ENV === "production") {
     }
   }
 
-  try {
-    const backfilled = await backfillCorpusFromSnapshots();
-    if (backfilled > 0) {
-      log(`Backfilled ${backfilled} builder snapshots into the public corpus ledger`, "corpus");
-    }
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    log(`Corpus snapshot backfill warning: ${msg}`, "corpus");
-  }
-
   registerSeoRoutes(app);
   setupAuth(app);
   registerAuthRoutes(app);
@@ -232,12 +222,26 @@ if (process.env.NODE_ENV === "production") {
       startWithdrawalWorker();
       startDepositVerifier();
 
+      // Database backfills must not hold up the HTTP listener or deployment
+      // healthcheck. Run after the app is accepting requests.
+      setTimeout(() => {
+        backfillCorpusFromSnapshots()
+          .then(backfilled => {
+            if (backfilled > 0) {
+              log(`Backfilled ${backfilled} builder snapshots into the public corpus ledger`, "corpus");
+            }
+          })
+          .catch(err => {
+            log(`Corpus snapshot backfill warning: ${err instanceof Error ? err.message : String(err)}`, "corpus");
+          });
+      }, process.env.NODE_ENV === "production" ? 30_000 : 0).unref();
+
       if (process.env.NODE_ENV === "production") {
         setTimeout(() => {
           runProductionDataPipelineCatchup().catch(err => {
             log(`Production data catch-up error: ${err instanceof Error ? err.message : String(err)}`, "boot");
           });
-        }, 15 * 1000);
+        }, 2 * 60 * 1000);
       }
     },
   );

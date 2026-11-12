@@ -96,12 +96,17 @@ export async function mirrorBuilderSnapshotsToCorpus(
   forecastBySnapshotId: Map<number, CorpusTrajectoryForecast> = new Map(),
 ): Promise<void> {
   if (snapshotIds.length === 0) return;
-  const forecastValues = JSON.stringify(Object.fromEntries(
-    [...forecastBySnapshotId].map(([id, forecast]) => [String(id), {
+  const forecastEntries: Record<string, {
+    "forecast.potential_progress_score": number;
+    "forecast.potential_model_version": string;
+  }> = {};
+  forecastBySnapshotId.forEach((forecast, id) => {
+    forecastEntries[String(id)] = {
       "forecast.potential_progress_score": forecast.score,
       "forecast.potential_model_version": forecast.modelVersion,
-    }]),
-  ));
+    };
+  });
+  const forecastValues = JSON.stringify(forecastEntries);
   await tx.execute(sql`
     INSERT INTO ${corpusBuilderObservations} (
       builder_id,

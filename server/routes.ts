@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema, builders as buildersTable, builderEmailLog as builderEmailLogTable, marketTransactions, scoutTransactions, scorePublicationEntries } from "@shared/schema";
 import { users } from "@shared/models/auth";
 import { z } from "zod";
-import { db, isDatabaseTransactionTimeout, isTransientDatabaseError } from "./db";
+import { db, isDatabaseTransactionTimeout, isTransientDatabaseError, withDatabaseRetry } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
 import OpenAI from "openai";
 import { isAuthenticated, isAdmin, isBuilder } from "./auth";
@@ -3146,44 +3146,57 @@ export async function registerRoutes(
   });
 
   let radarCache: { data: TalentRadarAssessment[]; ts: number } | null = null;
+  let radarRefresh: Promise<{ risingStars: TalentRadarAssessment[] }> | null = null;
   const RADAR_CACHE_TTL = 60 * 60 * 1000; // 1hr — data only changes on daily snapshot
 
   app.get("/api/talent-radar", async (_req, res) => {
+    if (radarCache && Date.now() - radarCache.ts < RADAR_CACHE_TTL) {
+      return res.json({
+        risingStars: radarCache.data.filter(a => a.highPotential)
+          .sort((a, b) => b.radarScore - a.radarScore).slice(0, 25),
+      });
+    }
+    if (!radarRefresh) {
+      radarRefresh = (async () => {
+        const [allBuilders, thresholdConfig] = await Promise.all([
+          withDatabaseRetry(() => storage.getBuilders({ limit: 9999 }), { label: "talent radar builder read" }),
+          withDatabaseRetry(() => storage.getConfigByKey("talentRadarThreshold"), { label: "talent radar settings read" }),
+        ]);
+        const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
+
+        const withScores = allBuilders.filter(b => b.computedRadarScore != null);
+        const withoutScores = allBuilders.filter(b => b.computedRadarScore == null);
+        const topCandidateIds = new Set(
+          withScores
+            .filter(b => (b.computedRadarScore ?? 0) >= highPotentialThreshold)
+            .sort((a, b) => (b.computedRadarScore ?? 0) - (a.computedRadarScore ?? 0))
+            .slice(0, 50)
+            .map(b => b.id)
+        );
+        for (const builder of withoutScores) topCandidateIds.add(builder.id);
+        const candidates = allBuilders.filter(builder => topCandidateIds.has(builder.id));
+
+        // Older snapshots contribute little to the recency-weighted trajectory,
+        // but loading them all on every cold-cache request is expensive.
+        const snapshots = await withDatabaseRetry(
+          () => storage.getAllBuilderSnapshots(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)),
+          { label: "talent radar snapshot read" },
+        );
+        const assessments = await computeRadarBatchCalibrated(candidates, snapshots, {
+          highPotentialThreshold,
+          universe: allBuilders,
+        });
+        radarCache = { data: assessments, ts: Date.now() };
+        return {
+          risingStars: assessments.filter(a => a.highPotential)
+            .sort((a, b) => b.radarScore - a.radarScore).slice(0, 25),
+        };
+      })().finally(() => {
+        radarRefresh = null;
+      });
+    }
     try {
-      if (radarCache && Date.now() - radarCache.ts < RADAR_CACHE_TTL) {
-        return res.json({ risingStars: radarCache.data.filter(a => a.highPotential).sort((a, b) => b.radarScore - a.radarScore).slice(0, 25) });
-      }
-
-      const [allBuilders, thresholdConfig] = await Promise.all([
-        storage.getBuilders({ limit: 9999 }),
-        storage.getConfigByKey("talentRadarThreshold"),
-      ]);
-
-      const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
-
-      // Use pre-computed radar scores to narrow candidates; full assessment only for top 50 + unscored
-      const withScores = allBuilders.filter(b => b.computedRadarScore != null);
-      const withoutScores = allBuilders.filter(b => b.computedRadarScore == null);
-      const topCandidateIds = new Set(
-        withScores
-          .filter(b => (b.computedRadarScore ?? 0) >= highPotentialThreshold)
-          .sort((a, b) => (b.computedRadarScore ?? 0) - (a.computedRadarScore ?? 0))
-          .slice(0, 50)
-          .map(b => b.id)
-      );
-      for (const b of withoutScores) topCandidateIds.add(b.id);
-      const candidates = allBuilders.filter(b => topCandidateIds.has(b.id));
-
-      const allSnapshots = await storage.getAllBuilderSnapshots();
-      const assessments = await computeRadarBatchCalibrated(candidates, allSnapshots, { highPotentialThreshold, universe: allBuilders });
-      radarCache = { data: assessments, ts: Date.now() };
-
-      const risingStars = assessments
-        .filter(a => a.highPotential)
-        .sort((a, b) => b.radarScore - a.radarScore)
-        .slice(0, 25);
-
-      res.json({ risingStars });
+      return res.json(await radarRefresh);
     } catch (err: unknown) {
       res.status(500).json({ error: "Failed to compute talent radar batch" });
     }
@@ -3252,8 +3265,8 @@ export async function registerRoutes(
       const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
 
       const [calibrationHistory, coverageRow, divergenceRows, allWinners, snapshotStats] = await Promise.all([
-        storage.getCalibrationHistory(10),
-        db.execute(sql`
+        withDatabaseRetry(() => storage.getCalibrationHistory(10), { label: "intelligence calibration history" }),
+        withDatabaseRetry(() => db.execute(sql`
           SELECT
             COUNT(*)::int AS total,
             COUNT(CASE WHEN credentials->>'builderScore' IS NOT NULL THEN 1 END)::int AS has_tp_score,
@@ -3264,8 +3277,8 @@ export async function registerRoutes(
             COUNT(CASE WHEN credentials->>'onchainMainnetContractsDeployed' IS NOT NULL
                        OR credentials->>'onchainTotalContractTx' IS NOT NULL THEN 1 END)::int AS has_onchain_contracts
           FROM builders
-        `),
-        db.execute(sql`
+        `), { label: "intelligence data coverage" }),
+        withDatabaseRetry(() => db.execute(sql`
           SELECT b.id, b.display_name AS name, b.twitter_handle, b.bqi_score,
                  b.computed_radar_score, b.archetype,
                  COALESCE(bms.normalized_score, 0) AS normalized_score
@@ -3274,9 +3287,9 @@ export async function registerRoutes(
           WHERE b.bqi_score IS NOT NULL
           ORDER BY b.bqi_score DESC
           LIMIT 1000
-        `),
-        storage.getWinners(),
-        storage.getBuilderSnapshotStats(),
+        `), { label: "intelligence score divergence" }),
+        withDatabaseRetry(() => storage.getWinners(), { label: "intelligence winners" }),
+        withDatabaseRetry(() => storage.getBuilderSnapshotStats(), { label: "intelligence snapshot coverage" }),
       ]);
 
       const coverageArr: any[] = Array.isArray(coverageRow) ? coverageRow : ((coverageRow as any).rows ?? []);
@@ -3331,55 +3344,59 @@ export async function registerRoutes(
         trackingProgressPct: number;
         isComplete: boolean;
       };
-      const bqiFollowupCycles: BqiFollowupCycle[] = await Promise.all(
-        [...calibrationHistory].slice(0, 4).map(async run => {
+      const followupResult = await withDatabaseRetry(() => db.execute(sql`
+        WITH recent_runs AS (
+          SELECT id, run_at, LEAST(now(), run_at + (${FOLLOWUP_WINDOW_DAYS} * INTERVAL '1 day')) AS observation_end
+          FROM model_calibration
+          ORDER BY run_at DESC
+          LIMIT 4
+        ),
+        cohort AS (
+          SELECT r.id AS calibration_id, r.run_at, r.observation_end,
+                 e.builder_id, e.bqi_score AS base_score
+          FROM recent_runs r
+          JOIN score_publication_entries e ON e.calibration_id = r.id
+          WHERE e.completed_at IS NOT NULL
+            AND e.radar_score >= ${highPotentialThreshold}
+        ),
+        followup AS (
+          SELECT DISTINCT ON (c.calibration_id, c.builder_id)
+            c.calibration_id, c.builder_id, c.base_score, bs.bqi_score AS followup_score
+          FROM cohort c
+          JOIN builder_snapshots bs ON bs.builder_id = c.builder_id
+          WHERE bs.snapshot_at > c.run_at
+            AND bs.snapshot_at <= c.observation_end
+            AND bs.bqi_score IS NOT NULL
+          ORDER BY c.calibration_id, c.builder_id, bs.snapshot_at DESC
+        )
+        SELECT
+          c.calibration_id,
+          COUNT(DISTINCT c.builder_id)::int AS cohort_size,
+          COUNT(DISTINCT f.builder_id)::int AS with_followup,
+          COUNT(DISTINCT CASE WHEN f.followup_score >= c.base_score + 5 THEN c.builder_id END)::int AS improved
+        FROM cohort c
+        LEFT JOIN followup f ON f.calibration_id = c.calibration_id AND f.builder_id = c.builder_id
+        GROUP BY c.calibration_id
+      `), { label: "intelligence model followup summary" });
+      const followupRows = Array.isArray(followupResult)
+        ? followupResult as Array<Record<string, unknown>>
+        : ((followupResult as { rows?: Array<Record<string, unknown>> }).rows ?? []);
+      const followupByCalibration = new Map(followupRows.map(row => [
+        Number(row.calibration_id),
+        row,
+      ]));
+      const now = new Date();
+      const bqiFollowupCycles: BqiFollowupCycle[] = [...calibrationHistory].slice(0, 4).map(run => {
         const runAt = run.runAt;
-        const now = new Date();
         const windowEndAt = new Date(runAt.getTime() + FOLLOWUP_WINDOW_DAYS * 86400000);
-        const observationEndAt = now < windowEndAt ? now : windowEndAt;
         const daysElapsed = Math.round((now.getTime() - runAt.getTime()) / 86400000);
         const timeElapsedPct = Math.min(100, Math.max(0, Math.round((daysElapsed / FOLLOWUP_WINDOW_DAYS) * 100)));
-        const isComplete = now >= windowEndAt;
-
-        // Use the published radar/BQI scores at this exact calibration run, not
-        // current scores, to avoid selecting the cohort with future information.
-        const followupRows = await db.execute(sql`
-          WITH cohort AS (
-            SELECT e.builder_id, e.bqi_score AS base_score
-            FROM score_publication_entries e
-            WHERE e.calibration_id = ${run.id}
-              AND e.completed_at IS NOT NULL
-              AND e.radar_score >= ${highPotentialThreshold}
-          ),
-          followup AS (
-            SELECT DISTINCT ON (bs.builder_id)
-              bs.builder_id,
-              bs.bqi_score AS followup_score
-            FROM builder_snapshots bs
-            JOIN cohort c ON c.builder_id = bs.builder_id
-            WHERE bs.snapshot_at > ${runAt}
-              AND bs.snapshot_at <= ${observationEndAt}
-              AND bs.bqi_score IS NOT NULL
-            ORDER BY bs.builder_id, bs.snapshot_at DESC
-          )
-          SELECT
-            COUNT(DISTINCT c.builder_id)::int AS cohort_size,
-            COUNT(DISTINCT f.builder_id)::int AS with_followup,
-            COUNT(DISTINCT CASE WHEN f.followup_score >= c.base_score + 5 THEN c.builder_id END)::int AS improved
-          FROM cohort c
-          LEFT JOIN followup f ON f.builder_id = c.builder_id
-        `);
-
-        const rr: any[] = Array.isArray(followupRows) ? followupRows : ((followupRows as any).rows ?? []);
-        const rRow = rr[0] as any;
+        const rRow = followupByCalibration.get(run.id);
         const cohortSize = Number(rRow?.cohort_size) || 0;
         const withFollowup = Number(rRow?.with_followup) || 0;
         const improved = Number(rRow?.improved) || 0;
         const observedImprovementPct = withFollowup > 0 ? Math.round((improved / withFollowup) * 100) : null;
-
         const coverageScore = cohortSize > 0 ? Math.round((withFollowup / cohortSize) * 100) : 0;
-        const trackingProgressPct = Math.round((timeElapsedPct / 100) * (coverageScore / 100) * 100);
-
         return {
           runAt: runAt.toISOString(),
           cohortSize,
@@ -3389,11 +3406,10 @@ export async function registerRoutes(
           daysElapsed,
           timeElapsedPct,
           coverageScore,
-          trackingProgressPct,
-          isComplete,
+          trackingProgressPct: Math.round((timeElapsedPct / 100) * (coverageScore / 100) * 100),
+          isComplete: now >= windowEndAt,
         };
-        })
-      );
+      });
 
       const latestWithData = bqiFollowupCycles.find(c => c.observedImprovementPct !== null);
       const hasEnoughData = bqiFollowupCycles.some(c => c.observedImprovementPct !== null);
@@ -3753,7 +3769,10 @@ export async function registerRoutes(
       return Promise.reject(new Error("Market overview refresh is in backoff"));
     }
 
-    marketOverviewRefresh = talentMarket.getMarketOverview()
+    marketOverviewRefresh = withDatabaseRetry(
+      () => talentMarket.getMarketOverview(),
+      { attempts: 2, baseDelayMs: 150, label: "market overview read" },
+    )
       .then((data) => {
         marketOverviewCache = { data, ts: Date.now() };
         marketOverviewRetryAt = 0;

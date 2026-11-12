@@ -3,7 +3,7 @@ import connectPg from "connect-pg-simple";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import type { Express, RequestHandler } from "express";
-import { db, pool as pgPool } from "./db";
+import { db, pool as pgPool, isTransientDatabaseError, withDatabaseRetry } from "./db";
 import { users, emailVerifications, type User } from "@shared/models/auth";
 import { builders, builderPosts, postLikes, postComments, builderProjects, builderNotifications, tokenSnapshots, winners, scouts } from "@shared/schema";
 import { storage } from "./storage";
@@ -468,7 +468,10 @@ export function registerAuthRoutes(app: Express) {
     }
 
     try {
-      const [user] = await db.select().from(users).where(eq(users.id, req.session.userId));
+      const [user] = await withDatabaseRetry(
+        () => db.select().from(users).where(eq(users.id, req.session.userId)),
+        { attempts: 2, baseDelayMs: 100, label: "authenticated user lookup" },
+      );
       if (!user) {
         req.session.destroy(() => {});
         return res.status(401).json({ message: "User not found" });
@@ -477,7 +480,10 @@ export function registerAuthRoutes(app: Express) {
       const safe = safeUser(user);
 
       if (user.builderId) {
-        const [builder] = await db.select().from(builders).where(eq(builders.id, user.builderId));
+        const [builder] = await withDatabaseRetry(
+          () => db.select().from(builders).where(eq(builders.id, user.builderId)),
+          { attempts: 2, baseDelayMs: 100, label: "authenticated builder lookup" },
+        );
         if (builder) {
           return res.json({
             ...safe,
@@ -506,6 +512,9 @@ export function registerAuthRoutes(app: Express) {
       res.json(safe);
     } catch (error) {
       console.error("Get user error:", error);
+      if (isTransientDatabaseError(error)) {
+        return res.status(503).set("Retry-After", "1").json({ message: "Account data is temporarily unavailable" });
+      }
       res.status(500).json({ message: "Failed to get user" });
     }
   });

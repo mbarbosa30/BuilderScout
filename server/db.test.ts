@@ -15,6 +15,11 @@ describe("database retry helpers", () => {
     expect(isDatabaseTransactionTimeout(wrapped)).toBe(true);
   });
 
+  it("retries PostgreSQL proxy authentication-handshake timeouts but not other protocol errors", () => {
+    expect(isTransientDatabaseError(Object.assign(new Error("Authentication timed out"), { code: "08P01" }))).toBe(true);
+    expect(isTransientDatabaseError(Object.assign(new Error("invalid protocol message"), { code: "08P01" }))).toBe(false);
+  });
+
   it("retries a transient operation and returns its later result", async () => {
     const operation = vi.fn()
       .mockRejectedValueOnce(new Error("Connection terminated due to connection timeout"))

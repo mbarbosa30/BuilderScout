@@ -806,9 +806,6 @@ export async function enrichMissingDomainScores(allBuilders: Builder[]): Promise
 }
 
 export async function captureAllBuilderSnapshots(filterIds?: number[]): Promise<{ total: number; captured: number; unchanged: number }> {
-  await runWithTracking("trajectory-model", async () => {
-    await runTrajectoryModelUpdate();
-  });
   const allBuilders = await getAllBuildersPaginated();
   const buildersToCapture = filterIds
     ? allBuilders.filter(b => filterIds.includes(b.id))
@@ -1166,5 +1163,12 @@ export function startBuilderSnapshotService(options: { deferInitialRun?: boolean
     intervalMs: SNAPSHOT_INTERVAL_MS,
     initialDelayMs: options.deferInitialRun ? SNAPSHOT_INTERVAL_MS : SNAPSHOT_INITIAL_DELAY_MS,
     logSource: "builder-snapshots",
+  });
+  scheduleDriver("trajectory-model-learning", async () => {
+    await runTrajectoryModelUpdate();
+  }, {
+    intervalMs: 24 * 60 * 60 * 1000,
+    initialDelayMs: 5 * 60 * 1000,
+    logSource: "trajectory-model",
   });
 }

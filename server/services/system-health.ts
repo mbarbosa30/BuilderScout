@@ -41,6 +41,24 @@ const events: RunEvent[] = [];
 const EVENT_RETENTION_MS = 24 * 60 * 60 * 1000;
 const MAX_EVENTS = 5000;
 
+function conciseError(error: unknown): string {
+  let current: unknown = error;
+  let fallback = error instanceof Error ? error.message : String(error);
+  const seen = new Set<unknown>();
+  while (current != null && !seen.has(current)) {
+    seen.add(current);
+    if (typeof current !== "object") break;
+    const value = current as { message?: unknown; code?: unknown; cause?: unknown };
+    const message = typeof value.message === "string" ? value.message : "";
+    const code = typeof value.code === "string" ? value.code : "";
+    if (message && !message.startsWith("Failed query:")) {
+      fallback = `${code ? `[${code}] ` : ""}${message}`;
+    }
+    current = value.cause;
+  }
+  return fallback.slice(0, 600);
+}
+
 function now(): number {
   return Date.now();
 }
@@ -206,7 +224,7 @@ export function scheduleDriver(
       const msg = err instanceof Error ? err.message : String(err);
       const level = d.failureStreak >= 5 ? "ERROR" : "warn";
       console.error(
-        `[${opts.logSource || name}] ${level} tick failed (streak=${d.failureStreak}): ${msg}`,
+        `[${opts.logSource || name}] ${level} tick failed (streak=${d.failureStreak}): ${conciseError(err) || msg}`,
       );
     }
 
@@ -245,10 +263,7 @@ export async function runWithTracking<T>(
     return result;
   } catch (err) {
     recordFailure(name, err);
-    console.error(
-      `[${name}] one-shot failed:`,
-      err instanceof Error ? err.message : err,
-    );
+    console.error(`[${name}] one-shot failed: ${conciseError(err)}`);
     return null;
   }
 }

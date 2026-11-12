@@ -214,7 +214,8 @@ function bootstrapImprovementInterval(
     values.push(index);
     byEntity.set(sample.entityId, values);
   });
-  const clusters = [...byEntity.values()];
+  const clusters: number[][] = [];
+  byEntity.forEach(cluster => clusters.push(cluster));
   if (samples.length < 20 || clusters.length < 10) return null;
   let state = (samples.length * 2654435761) >>> 0;
   const draws: number[] = [];
@@ -491,9 +492,9 @@ export async function runTrajectoryModelUpdate(force = false): Promise<Record<st
       if (latestCalibration) {
         const refreshCalibration = await storage.createCalibrationRun({
           populationSize: latestCalibration.populationSize,
-          bqiWeights: latestCalibration.bqiWeights,
-          radarWeights: latestCalibration.radarWeights,
-          correlationMatrix: latestCalibration.correlationMatrix,
+          bqiWeights: JSON.parse(JSON.stringify(latestCalibration.bqiWeights)),
+          radarWeights: JSON.parse(JSON.stringify(latestCalibration.radarWeights)),
+          correlationMatrix: JSON.parse(JSON.stringify(latestCalibration.correlationMatrix)),
           notes: `Trajectory potential model ${MODEL_VERSION} promoted from ${samples.length} time-held-out cross-source growth pairs. Existing BQI/Radar proxy weights retained.`,
         });
         nextState.pendingCalibrationId = refreshCalibration.id;

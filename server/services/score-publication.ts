@@ -118,7 +118,7 @@ async function stageRoster(connection: ReturnType<typeof drizzle<Record<string, 
             calibration.id,
             result.bqi,
             result.archetype,
-            radarResult.trajectoryPotentialScore == null ? null : {
+            radarResult?.trajectoryPotentialScore == null ? null : {
               score: radarResult.trajectoryPotentialScore,
               modelVersion: radarResult.trajectoryPotentialModelVersion ?? CURRENT_BQI_MODEL_VERSION,
             },

@@ -50,6 +50,8 @@ type DbRow = {
   model_version?: string | null;
   calibration_run_id?: number | string | null;
   bqi_score?: number | string | null;
+  potential_progress_score?: number | string | null;
+  potential_model_version?: string | null;
   target_at?: Date | string | null;
   outcome_id?: number | string | null;
   outcome_at?: Date | string | null;

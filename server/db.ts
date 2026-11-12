@@ -26,6 +26,10 @@ export function isTransientDatabaseError(error: unknown): boolean {
       const value = current as { message?: unknown; code?: unknown; cause?: unknown };
       const message = typeof value.message === "string" ? value.message : "";
       const code = typeof value.code === "string" ? value.code : "";
+      // Replit's PostgreSQL proxy can return protocol code 08P01 when the
+      // authentication handshake itself times out during a database restart.
+      // Retry only this known transient message, not arbitrary protocol errors.
+      if (code === "08P01" && /authentication timed out/i.test(message)) return true;
       if (transientMessage.test(`${message} ${code}`)) return true;
       current = value.cause;
     } else {
