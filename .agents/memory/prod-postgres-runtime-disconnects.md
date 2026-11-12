@@ -7,4 +7,4 @@ Treat PostgreSQL error `57P01` (“terminating connection due to administrator c
 
 **Why:** Production logs on 2026-11-12 showed both administrator-initiated connection termination and long-running requests that failed while waiting on PostgreSQL.
 
-**How to apply:** Check deployment-scoped runtime logs and endpoint latency after publishing. Keep retries bounded and limited to idempotent reads; report persistent database availability separately from app startup or bundle performance.
+**How to apply:** Check deployment-scoped runtime logs and endpoint latency after publishing. Endpoint metrics can lag by up to 30 minutes, so an empty post-build interval does not confirm recovery. Keep retries bounded and limited to idempotent reads; report persistent database availability separately from app startup or bundle performance.
