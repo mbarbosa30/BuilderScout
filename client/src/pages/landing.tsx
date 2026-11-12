@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -11,46 +11,9 @@ import { useSiweSignIn } from "@/hooks/use-siwe-sign-in";
 import { PublicNav, PublicFooter } from "@/components/public-nav";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, AlertCircle, Wallet, Flame, Lock, Gift, ArrowRight, Code2, Share2, Layers, ShieldCheck, Globe, Brain, Zap } from "lucide-react";
+import { Loader2, AlertCircle, Wallet, Flame, Lock, Gift, ArrowRight, Code2, Share2, Layers, ShieldCheck, Globe, Brain, Zap, Users, Activity, TrendingUp } from "lucide-react";
 import { useAccount, useDisconnect } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
-import { ARCHETYPE_COLORS } from "@/lib/utils";
-
-const RadarExampleChart = lazy(() => import("@/components/landing-radar-example"));
-
-function DeferredRadarExample() {
-  const [shouldLoad, setShouldLoad] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setShouldLoad(true);
-      return;
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setShouldLoad(true);
-        observer.disconnect();
-      }
-    }, { rootMargin: "240px" });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div ref={ref} className="h-48 w-full">
-      {shouldLoad ? (
-        <Suspense fallback={<div className="h-full w-full animate-pulse bg-foreground/[0.03]" />}>
-          <RadarExampleChart />
-        </Suspense>
-      ) : (
-        <div className="h-full w-full bg-foreground/[0.03]" />
-      )}
-    </div>
-  );
-}
 
 interface MarketOverview {
   totalScoutLocked: number;
@@ -58,6 +21,9 @@ interface MarketOverview {
   totalBuildersTracked: number;
   totalPositions: number;
   totalBurned: number;
+  totalBuilderFees: number;
+  volume24h: number;
+  isStale?: boolean;
   topGainers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
   topLosers: Array<{ builderId: number; displayName: string; normalizedScore: number; sharePrice: number }>;
 }
@@ -89,20 +55,18 @@ interface LeaderboardEntry {
   builderFeeEarned: number;
 }
 
-function MiniSparkline({ data, color = "#10b981" }: { data: number[]; color?: string }) {
+function MiniSparkline({ data, color = "#10b981", width = 48, height = 16 }: { data: number[]; color?: string; width?: number; height?: number }) {
   if (data.length < 2) return null;
   const min = Math.min(...data);
   const max = Math.max(...data);
   const range = max - min || 1;
-  const w = 48;
-  const h = 16;
   const points = data.map((v, i) => {
-    const x = (i / (data.length - 1)) * w;
-    const y = h - ((v - min) / range) * h;
+    const x = (i / (data.length - 1)) * width;
+    const y = height - ((v - min) / range) * height;
     return `${x},${y}`;
   }).join(" ");
   return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="inline-block">
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="inline-block" role="img" aria-label="7-day market price trend">
       <path d={smoothPath(points)} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
     </svg>
   );
@@ -113,6 +77,25 @@ function formatScoutAmount(val: number | null | undefined): string {
   if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M`;
   if (val >= 1_000) return `${(val / 1_000).toFixed(1)}K`;
   return val.toFixed(0);
+}
+
+function LiveMetric({ label, value, detail, icon, accent = "text-foreground" }: {
+  label: string;
+  value: string;
+  detail: string;
+  icon: React.ReactNode;
+  accent?: string;
+}) {
+  return (
+    <div className="min-w-0 border border-foreground/10 bg-background p-4 sm:p-5" data-testid={`metric-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">{label}</span>
+        <span className={accent}>{icon}</span>
+      </div>
+      <div className={`font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums ${accent}`}>{value}</div>
+      <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground/70">{detail}</p>
+    </div>
+  );
 }
 
 function scrollTo(id: string) {
@@ -320,7 +303,7 @@ export default function Landing() {
     queryFn: async () => {
       const res = await fetch("/api/market/overview");
       if (!res.ok) throw new Error("Failed");
-      return res.json();
+      return { ...await res.json(), isStale: res.headers.get("X-Data-Stale") === "true" };
     },
     staleTime: 60_000,
     refetchOnWindowFocus: false,
@@ -337,7 +320,17 @@ export default function Landing() {
     refetchOnWindowFocus: false,
   });
 
-  const { data: calibrationWeights } = useQuery<{ bqiWeights: Record<string, number>; runAt: string | null; isDefault: boolean; bqiIsDefault?: boolean }>({
+  const { data: calibrationWeights } = useQuery<{
+    bqiWeights: Record<string, number>;
+    radarWeights: Record<string, number>;
+    runAt: string | null;
+    populationSize: number | null;
+    isDefault: boolean;
+    bqiIsDefault: boolean;
+    radarIsDefault: boolean;
+    bqiMaxProxyCorrelation: number;
+    radarMaxProxyCorrelation: number;
+  }>({
     queryKey: ["/api/public/calibration-weights"],
     queryFn: async () => {
       const res = await fetch("/api/public/calibration-weights");
@@ -413,17 +406,17 @@ export default function Landing() {
       <main className="pt-14">
         {/* Hero Section */}
         <section className="relative" data-testid="section-hero">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-14 sm:py-20 md:py-28">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14 md:py-16">
             <div className="max-w-4xl">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-6 sm:mb-8" data-testid="text-badge">Intelligence for discovering builder potential</p>
               <h1 className="text-[clamp(1.75rem,6vw,4.25rem)] font-light tracking-[-0.04em] leading-[1.15] mb-6 sm:mb-8" data-testid="text-headline">
                 Discover talent<br />
                 <span className="font-medium italic text-foreground/65">before the world notices.</span>
               </h1>
-              <p className="text-sm sm:text-lg text-muted-foreground max-w-2xl mb-8 sm:mb-12 leading-relaxed" data-testid="text-subheadline">
+              <p className="text-sm sm:text-lg text-muted-foreground max-w-2xl mb-8 sm:mb-8 leading-relaxed" data-testid="text-subheadline">
                 Look beyond follower counts. Explore the work, progress, and public signals behind emerging builders—and understand why they deserve a closer look.
               </p>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-4 mb-10 sm:mb-14">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-4 mb-8 sm:mb-8">
                 <a href="/intelligence" className="px-5 py-3 border border-emerald-500/50 text-emerald-400 hover:bg-emerald-500/8 transition-colors font-mono text-sm uppercase tracking-[0.1em] text-center" data-testid="button-hero-cta">
                   Explore builders
                 </a>
@@ -441,6 +434,53 @@ export default function Landing() {
                 </p>
               </div>
             </div>
+          </div>
+        </section>
+
+        <section className="border-y border-foreground/10 bg-foreground/[0.015]" aria-label="Live BuilderScout metrics" data-testid="section-live-metrics">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-400">BuilderScout at a glance</p>
+              <span className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60">
+                <span className={`h-1.5 w-1.5 rounded-full ${marketOverview?.isStale ? "bg-amber-400" : marketOverview ? "bg-emerald-400" : "bg-muted-foreground/40"}`} />
+                {marketOverview?.isStale ? "Market data cached" : marketOverview ? "Live market data" : "Loading live metrics"}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+              <LiveMetric
+                label="Builder profiles"
+                value={marketOverview ? marketOverview.totalBuildersTracked.toLocaleString() : "—"}
+                detail="Public profiles in the discovery universe"
+                icon={<Users className="h-4 w-4" />}
+                accent="text-sky-400"
+              />
+              <LiveMetric
+                label="Scoring models"
+                value="2"
+                detail="BQI and Talent Radar; these rank evidence, not success probability"
+                icon={<Brain className="h-4 w-4" />}
+                accent="text-violet-400"
+              />
+              <LiveMetric
+                label="SCOUT locked"
+                value={marketOverview ? `${formatScoutAmount(marketOverview.totalScoutLocked)} SCOUT` : "—"}
+                detail="In BuilderScout’s current Base market"
+                icon={<Lock className="h-4 w-4" />}
+                accent="text-emerald-400"
+              />
+              <LiveMetric
+                label="SCOUT burned"
+                value={marketOverview ? `${formatScoutAmount(marketOverview.totalBurned)} SCOUT` : "—"}
+                detail="Cumulative burns from the current Base market"
+                icon={<Flame className="h-4 w-4" />}
+                accent="text-orange-400"
+              />
+            </div>
+            <p className="mt-3 text-[10px] text-muted-foreground/60" data-testid="text-live-calibration-status">
+              {calibrationWeights?.runAt
+                ? `Latest calibration ${new Date(calibrationWeights.runAt).toLocaleDateString()} · ${calibrationWeights.populationSize?.toLocaleString() ?? "—"} builders · BQI ${calibrationWeights.bqiIsDefault ? "default" : "proxy-calibrated"} / Radar ${calibrationWeights.radarIsDefault ? "default" : "proxy-calibrated"}`
+                : "Calibration status will appear when model data is available."}
+            </p>
           </div>
         </section>
 
@@ -582,6 +622,84 @@ export default function Landing() {
           </section>
         )}
 
+        {marketOverview && (
+          <section className="border-t border-foreground/5" data-testid="section-market-pulse">
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 py-9 sm:py-12">
+              <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-400 mb-1">Live market pulse</p>
+                  <h2 className="text-xl sm:text-2xl font-semibold tracking-tight">Real activity. Current totals.</h2>
+                </div>
+                <a href="/market" className="font-mono text-[10px] uppercase tracking-[0.1em] text-primary hover:underline">Open market analytics →</a>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
+                <LiveMetric
+                  label="Market positions"
+                  value={marketOverview.totalPositions.toLocaleString()}
+                  detail={`${marketOverview.totalBuilders.toLocaleString()} builders currently backed`}
+                  icon={<Activity className="h-4 w-4" />}
+                  accent="text-sky-400"
+                />
+                <LiveMetric
+                  label="SCOUT volume · 24h"
+                  value={`${formatScoutAmount(marketOverview.volume24h)} SCOUT`}
+                  detail="Locks and unlocks in the current market"
+                  icon={<TrendingUp className="h-4 w-4" />}
+                  accent="text-violet-400"
+                />
+                <LiveMetric
+                  label="Builder fees earned"
+                  value={`${formatScoutAmount(marketOverview.totalBuilderFees)} SCOUT`}
+                  detail="Cumulative fees paid to builders"
+                  icon={<Users className="h-4 w-4" />}
+                  accent="text-emerald-400"
+                />
+                <div className="border border-foreground/10 bg-background p-4 sm:p-5" data-testid="chart-market-leader-trend">
+                  <div className="flex items-center justify-between gap-3 mb-3">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Market leader · 7d</span>
+                    {topBuilders[0] && (
+                      <span className={`font-mono text-[10px] tabular-nums ${topBuilders[0].priceChange24h >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+                        {topBuilders[0].priceChange24h >= 0 ? "+" : ""}{topBuilders[0].priceChange24h.toFixed(1)}% / 24h
+                      </span>
+                    )}
+                  </div>
+                  {topBuilders[0] ? (
+                    <>
+                      <div className="flex items-end justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium">{topBuilders[0].builder.displayName}</p>
+                          <p className="font-mono text-[10px] text-muted-foreground/60">{topBuilders[0].stats.sharePrice.toFixed(4)} current share price</p>
+                        </div>
+                        <MiniSparkline
+                          data={topBuilders[0].sparkline7d}
+                          width={92}
+                          height={34}
+                          color={topBuilders[0].priceChange24h >= 0 ? "#10b981" : "#ef4444"}
+                        />
+                      </div>
+                      <p className="mt-3 text-[9px] text-muted-foreground/50">Share-price history for the current market leader; not token market price.</p>
+                    </>
+                  ) : (
+                    <p className="py-2 text-xs text-muted-foreground">Market history is still collecting.</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border border-foreground/10 bg-foreground/[0.015] px-4 py-3 font-mono text-[10px] uppercase tracking-[0.1em]" data-testid="diagram-market-flow">
+                <span className="text-emerald-400">Lock SCOUT</span>
+                <ArrowRight className="h-3 w-3 text-muted-foreground/50" />
+                <span className="text-foreground/80">1% builder fee</span>
+                <ArrowRight className="h-3 w-3 text-muted-foreground/50" />
+                <span className="text-foreground/80">Unlock position</span>
+                <ArrowRight className="h-3 w-3 text-muted-foreground/50" />
+                <span className="text-orange-400">1% SCOUT burn</span>
+                <span className="ml-auto normal-case tracking-normal text-muted-foreground/60">Current BuilderScout market mechanics only</span>
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Intelligence Engine */}
         <section className="border-t border-foreground/5" data-testid="section-intelligence">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16 md:py-20">
@@ -594,14 +712,11 @@ export default function Landing() {
             </p>
 
             {/* Live stats strip */}
-            <div className="flex flex-wrap gap-x-6 gap-y-1.5 font-mono text-[11px] border border-foreground/5 bg-foreground/[0.02] px-4 py-3 mb-10" data-testid="bar-intelligence-stats">
-              <span className="text-muted-foreground/70">Public builder profiles</span>
-              <span className="text-foreground/15 hidden sm:inline self-center">·</span>
-              <span className="text-muted-foreground/70">Evidence and trajectory indicators</span>
-              <span className="text-foreground/15 hidden sm:inline self-center">·</span>
-              <span className="text-muted-foreground/70">Updated as sources refresh</span>
-              <span className="text-foreground/15 hidden sm:inline self-center">·</span>
-              <span className="text-muted-foreground/70">Talent Protocol is optional</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border border-foreground/5 bg-foreground/[0.02] px-4 py-3 mb-10 font-mono" data-testid="bar-intelligence-stats">
+              <div><span className="block text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">BQI dimensions</span><span className="text-sm text-foreground">5 evidence families</span></div>
+              <div><span className="block text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Talent Radar</span><span className="text-sm text-foreground">4 trajectory signals</span></div>
+              <div><span className="block text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Calibration cohort</span><span className="text-sm text-foreground">{calibrationWeights?.populationSize?.toLocaleString() ?? "—"} builders</span></div>
+              <div><span className="block text-[9px] uppercase tracking-[0.12em] text-muted-foreground/60">Connected sources</span><span className="text-sm text-foreground">Talent Protocol optional</span></div>
             </div>
 
             <p className="text-[10px] font-mono text-muted-foreground/60 mb-4">
@@ -678,50 +793,72 @@ export default function Landing() {
               );
             })()}
 
-            {/* Radar chart + Archetypes side by side */}
+            {/* Live model calibration and builder population charts */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
-              {/* Sample radar */}
-              <div className="border border-foreground/5 bg-foreground/[0.02] p-5 flex flex-col" data-testid="card-radar-example">
+              <div className="border border-foreground/5 bg-foreground/[0.02] p-5 flex flex-col" data-testid="chart-model-calibration">
                 <div className="flex items-center gap-2 mb-1">
-                  <Brain className="h-3.5 w-3.5 text-muted-foreground/50" />
-                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60">Example profile</p>
+                  <Brain className="h-3.5 w-3.5 text-violet-400" />
+                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60">Live model diagnostics</p>
                 </div>
-                <p className="font-mono text-xs font-medium mb-1 text-foreground/80">Illustrative profile — Onchain Native</p>
-                <p className="font-mono text-[9px] text-muted-foreground/50 mb-4">Example only; not a live builder record</p>
-                <DeferredRadarExample />
-                <p className="text-[10px] text-muted-foreground/40 font-mono mt-2 text-center">Illustrative shape only; per-dimension values are not stored for every profile</p>
+                <p className="font-mono text-xs font-medium mb-1 text-foreground/80">BQI + Talent Radar</p>
+                <p className="font-mono text-[9px] text-muted-foreground/50 mb-5">
+                  {calibrationWeights?.runAt
+                    ? `Last calibrated ${new Date(calibrationWeights.runAt).toLocaleDateString()} · ${calibrationWeights.populationSize?.toLocaleString() ?? "—"} builders`
+                    : "Waiting for calibration data"}
+                </p>
+                <div className="space-y-4">
+                  {[
+                    { label: "BQI max proxy correlation", value: calibrationWeights?.bqiMaxProxyCorrelation ?? 0, isDefault: calibrationWeights?.bqiIsDefault, color: "#3b82f6" },
+                    { label: "Radar max proxy correlation", value: calibrationWeights?.radarMaxProxyCorrelation ?? 0, isDefault: calibrationWeights?.radarIsDefault, color: "#8b5cf6" },
+                  ].map((metric) => (
+                    <div key={metric.label} data-testid={`metric-${metric.label.toLowerCase().replace(/\s+/g, "-")}`}>
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span className="font-mono text-[10px] text-muted-foreground">{metric.label}</span>
+                        <span className="font-mono text-[10px] tabular-nums text-foreground/80">
+                          {metric.isDefault ? "default weights" : metric.value.toFixed(3)}
+                        </span>
+                      </div>
+                      <div className="h-2 bg-foreground/10 overflow-hidden rounded-sm">
+                        <div
+                          className="h-full transition-all"
+                          style={{ width: `${metric.isDefault ? 0 : Math.max(0, Math.min(100, metric.value * 100))}%`, backgroundColor: metric.color }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[9px] text-muted-foreground/50 mt-auto pt-5">
+                  Proxy correlation measures fit to internal activity proxies—not future outcomes or success probability.
+                </p>
               </div>
 
-              {/* Archetype pills */}
-              <div className="flex flex-col justify-center" data-testid="section-archetypes">
-                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground mb-1">Builder Archetypes</p>
-                <p className="text-xs text-muted-foreground/60 mb-4">Every builder is classified based on their signal profile.</p>
-                <div className="space-y-2">
-                  {[
-                    { name: "Onchain Native", desc: "Contracts deployed and supported-chain activity" },
-                    { name: "Social Builder", desc: "High engagement rate, growing Twitter velocity, Farcaster presence" },
-                    { name: "Emerging", desc: "Early-stage — signals accumulating, high upside potential" },
-                    { name: "Code-First", desc: "Deep technical output, active GitHub, crypto repo commits" },
-                    { name: "Full Stack", desc: "Balanced across all dimensions — code, onchain, and social" },
-                    { name: "Open Source Maintainer", desc: "Sustained open source output, high repo stars and forks" },
-                  ].map(a => {
-                    const liveCount = archetypeData?.archetypeDistribution?.find(d => d.name === a.name)?.count;
-                    return (
-                      <div key={a.name} className="flex items-start gap-3" data-testid={`pill-archetype-${a.name.toLowerCase().replace(/\s+/g, "-")}`}>
-                        <span className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5" style={{ backgroundColor: ARCHETYPE_COLORS[a.name] ?? "#94a3b8" }} />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-baseline gap-2">
-                            <span className="font-mono text-[11px] font-semibold text-foreground/90">{a.name}</span>
-                            {liveCount != null && (
-                              <span className="font-mono text-[10px] text-muted-foreground/50">{liveCount} builders</span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-muted-foreground/70 leading-snug">{a.desc}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
+              <div className="border border-foreground/5 bg-foreground/[0.02] p-5" data-testid="chart-archetype-distribution">
+                <div className="flex items-center justify-between gap-3 mb-1">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground/60">Live builder archetype mix</p>
+                  <span className="font-mono text-[9px] text-muted-foreground/50">
+                    {archetypeData?.archetypeDistribution.reduce((sum, item) => sum + item.count, 0).toLocaleString() ?? "—"} profiles
+                  </span>
                 </div>
+                <p className="text-[10px] text-muted-foreground/50 mb-5">Share of profiles by current observed signal pattern.</p>
+                <div className="space-y-3">
+                  {(archetypeData?.archetypeDistribution ?? []).slice(0, 7).map((item) => (
+                    <div key={item.name} data-testid={`bar-archetype-${item.name.toLowerCase().replace(/\s+/g, "-")}`}>
+                      <div className="flex items-center justify-between gap-3 mb-1">
+                        <span className="font-mono text-[10px] text-foreground/80">{item.name}</span>
+                        <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+                          {item.count.toLocaleString()} · {item.percent.toFixed(1)}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 bg-foreground/10 overflow-hidden rounded-sm">
+                        <div className="h-full rounded-sm transition-all" style={{ width: `${Math.max(0, Math.min(100, item.percent))}%`, backgroundColor: item.color }} />
+                      </div>
+                    </div>
+                  ))}
+                  {!archetypeData?.archetypeDistribution.length && (
+                    <p className="py-8 text-center text-xs text-muted-foreground">Population breakdown is loading.</p>
+                  )}
+                </div>
+                <p className="text-[9px] text-muted-foreground/50 mt-5">Archetypes summarize available evidence; missing signals are not treated as low performance.</p>
               </div>
             </div>
 

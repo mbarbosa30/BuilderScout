@@ -9,7 +9,7 @@ import {
   RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Legend,
   LineChart, Line, ReferenceLine,
 } from "recharts";
-import { Brain, TrendingUp, Zap, Target, Users, Star, Activity, Layers, ChevronRight, Github, Twitter } from "lucide-react";
+import { Brain, TrendingUp, Zap, Target, Users, Star, Activity, Layers, ChevronRight, Github, Twitter, Lock, Flame } from "lucide-react";
 
 const ARCHETYPE_COLORS: Record<string, string> = {
   "Code-First": "#3b82f6",
@@ -205,6 +205,18 @@ interface CalibrationWeights {
   radarMaxProxyCorrelation: number;
 }
 
+interface MarketOverview {
+  totalScoutLocked: number;
+  totalBurned: number;
+}
+
+function formatScoutAmount(value: number | undefined): string {
+  if (value == null) return "—";
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
+  return value.toLocaleString(undefined, { maximumFractionDigits: 0 });
+}
+
 const DIM_META: Record<string, { label: string; color: string }> = {
   code:         { label: "Code",         color: "#3b82f6" },
   ecosystem:    { label: "Ecosystem",    color: "#14b8a6" },
@@ -242,6 +254,11 @@ export default function IntelligencePage() {
   const { data: modelData } = useQuery<ModelData>({
     queryKey: ["/api/public/intelligence-models"],
     staleTime: 15 * 60 * 1000,
+  });
+
+  const { data: marketOverview } = useQuery<MarketOverview>({
+    queryKey: ["/api/market/overview"],
+    staleTime: 60 * 1000,
   });
 
   // Build live BQI weight segments sorted by weight desc from calibration API
@@ -346,10 +363,13 @@ export default function IntelligencePage() {
             <p className="text-muted-foreground text-sm max-w-xl mb-8">
               Explore dated public signals, weighted BQI scores, and relative Talent Radar rankings. SCOUT market activity is a separate, network-specific feature; none of these scores is a success forecast.
             </p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
               <StatCard label="Builders Tracked" value={intelligence?.totalBuilders?.toLocaleString() ?? "—"} icon={<Users className="h-4 w-4" />} />
+              <StatCard label="Live scoring models" value="2" sub="BQI + Talent Radar; not outcome forecasts" icon={<Brain className="h-4 w-4" />} />
               <StatCard label="Avg stored BQI" value={intelligence?.avgBqi ?? "—"} sub={intelligence ? `${intelligence.scoredBuilderCount.toLocaleString()} stored scores` : undefined} icon={<Activity className="h-4 w-4" />} />
               <StatCard label="Rising Stars" value={scatterData?.highPotentialCount ?? radarData?.risingStars?.length ?? "—"} sub="high Radar band" icon={<Star className="h-4 w-4" />} />
+              <StatCard label="SCOUT locked · Base market" value={marketOverview ? `${formatScoutAmount(marketOverview.totalScoutLocked)} SCOUT` : "—"} sub="Current BuilderScout market activity" icon={<Lock className="h-4 w-4" />} />
+              <StatCard label="SCOUT burned · Base market" value={marketOverview ? `${formatScoutAmount(marketOverview.totalBurned)} SCOUT` : "—"} sub="Cumulative market unlock burns" icon={<Flame className="h-4 w-4" />} />
               <StatCard label="Historical launch records" value={intelligence?.totalWinners ?? "—"} sub="dataset labels, not model outcomes" icon={<Zap className="h-4 w-4" />} />
             </div>
           </div>
