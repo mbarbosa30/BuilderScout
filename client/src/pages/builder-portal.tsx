@@ -1003,6 +1003,7 @@ export default function BuilderPortal() {
     },
     enabled: !!profileId,
     staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 
   const { data: radarData, isLoading: radarLoading } = useQuery<TalentRadarData>({
@@ -1015,6 +1016,7 @@ export default function BuilderPortal() {
     },
     enabled: !!profileId,
     staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 
   const { data: snapshots, isLoading: snapshotsLoading } = useQuery<BuilderSnapshot[]>({
@@ -1027,6 +1029,7 @@ export default function BuilderPortal() {
     },
     enabled: !!profileId,
     staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 
   const latestSnapshot = snapshots?.length ? snapshots[snapshots.length - 1] : null;
@@ -1041,6 +1044,7 @@ export default function BuilderPortal() {
     },
     enabled: !!profileId,
     staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
   const currentBqi = statusData
     ? Object.values(statusData.bqiDimensionCoverage).some(value => value > 0)

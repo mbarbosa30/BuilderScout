@@ -156,6 +156,32 @@ interface CoverageSignal { key: string; label: string; count: number; pct: numbe
 interface ModelData {
   calibrationHistory: CalibrationRun[];
   calibrationLastUpdatedAt: string | null;
+  scorePublication?: {
+    total: number;
+    bqiScored: number;
+    radarScored: number;
+    covered: number;
+    pending: number;
+    failed: number;
+    latestCalibrationId: number | null;
+    appliedCalibrationId: number | null;
+    calibrationRunAt: string | null;
+    status: string;
+  };
+  trajectoryModel?: {
+    status: string;
+    activeModelVersion: string | null;
+    trainedAt: string | null;
+    trainingPairs: number | null;
+    trainingEntities: number | null;
+    target: string | null;
+    lastEvaluatedAt: string | null;
+    matchedPairs: number;
+    trainPairs: number;
+    testPairs: number;
+    testEntities: number;
+    promotionBlockers: string[];
+  };
   dataCoverage: { total: number; signals: CoverageSignal[]; lastUpdatedAt: string };
   divergence: { id: number; name: string; twitterHandle: string | null; bis: number; radarScore: number; conviction: number; archetype: string }[];
   bqiFollowup: {
@@ -236,31 +262,37 @@ export default function IntelligencePage() {
   const { data: intelligence } = useQuery<AnalyticsData>({
     queryKey: ["/api/public/analytics-intelligence"],
     staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 
   const { data: calibration } = useQuery<CalibrationWeights>({
     queryKey: ["/api/public/calibration-weights"],
-    staleTime: 60 * 60 * 1000,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 
   const { data: radarData } = useQuery<{ risingStars: RadarStar[] }>({
     queryKey: ["/api/talent-radar"],
     staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 
   const { data: scatterData } = useQuery<{ scatter: ScatterPoint[]; highPotentialCount: number }>({
     queryKey: ["/api/public/intelligence-scatter"],
-    staleTime: 10 * 60 * 1000,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 
   const { data: modelData } = useQuery<ModelData>({
     queryKey: ["/api/public/intelligence-models"],
-    staleTime: 15 * 60 * 1000,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 
   const { data: marketOverview } = useQuery<MarketOverview>({
     queryKey: ["/api/market/overview"],
     staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
   });
 
   // Build live BQI weight segments sorted by weight desc from calibration API
@@ -750,9 +782,71 @@ export default function IntelligencePage() {
             />
             {modelData?.generatedAt && (
               <p className="text-[9px] font-mono text-muted-foreground mb-4 -mt-2">
-                Data as of {new Date(modelData.generatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                Data checked {new Date(modelData.generatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} · charts refresh every 5 minutes while this page is open
               </p>
             )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4" data-testid="model-operation-status">
+              <div className={`${CHART_BG} p-4`}>
+                <p className={`${MONO} text-muted-foreground mb-2`}>Roster Score Publication</p>
+                <p className="text-lg font-semibold" data-testid="score-publication-coverage">
+                  {modelData?.scorePublication
+                    ? `${modelData.scorePublication.covered.toLocaleString()} / ${modelData.scorePublication.total.toLocaleString()}`
+                    : "Loading status"}
+                </p>
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  {modelData?.scorePublication?.status === "published"
+                    ? "BQI and Radar use the latest published calibration."
+                    : modelData?.scorePublication
+                      ? `${modelData.scorePublication.pending.toLocaleString()} pending · ${modelData.scorePublication.failed.toLocaleString()} failed`
+                      : "Checking current score coverage."}
+                </p>
+              </div>
+
+              <div className={`${CHART_BG} p-4`}>
+                <p className={`${MONO} text-muted-foreground mb-2`}>Proxy-Weight Calibration</p>
+                <p className="text-sm font-semibold" data-testid="calibration-freshness">
+                  {modelData?.calibrationLastUpdatedAt
+                    ? new Date(modelData.calibrationLastUpdatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+                    : "No calibration run"}
+                </p>
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  Global evidence-weight adjustment; rate-limited to one run per 72 hours. This is not future-outcome training.
+                </p>
+              </div>
+
+              <div className={`${CHART_BG} p-4`}>
+                <p className={`${MONO} text-muted-foreground mb-2`}>30-Day Growth Model</p>
+                <p className="text-sm font-semibold" data-testid="trajectory-model-status">
+                  {modelData?.trajectoryModel?.status === "active"
+                    ? "Promoted model active"
+                    : modelData?.trajectoryModel?.status === "candidate_evaluated"
+                      ? "Research candidate only"
+                      : "No evaluation recorded"}
+                </p>
+                {modelData?.trajectoryModel ? (
+                  <>
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      {modelData.trajectoryModel.activeModelVersion
+                        ? `${modelData.trajectoryModel.trainingPairs?.toLocaleString() ?? "—"} mature pairs · ${modelData.trajectoryModel.trainingEntities?.toLocaleString() ?? "—"} builders`
+                        : `${modelData.trajectoryModel.trainPairs.toLocaleString()} train / ${modelData.trajectoryModel.testPairs.toLocaleString()} held-out pairs · ${modelData.trajectoryModel.testEntities.toLocaleString()} test builders`}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      {modelData.trajectoryModel.promotionBlockers.length
+                        ? modelData.trajectoryModel.promotionBlockers.slice(0, 2).join("; ")
+                        : modelData.trajectoryModel.status === "active"
+                          ? `Trained ${modelData.trajectoryModel.trainedAt ? new Date(modelData.trajectoryModel.trainedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "date unavailable"}`
+                          : `Last evaluation ${modelData.trajectoryModel.lastEvaluatedAt ? new Date(modelData.trajectoryModel.lastEvaluatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "not recorded"}`}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-[10px] text-muted-foreground mt-1">Checking the pooled training candidate and promotion gates.</p>
+                )}
+                <p className="text-[9px] text-muted-foreground mt-2">
+                  One pooled model, not a separate trained model per builder. Forecasts appear only after promotion.
+                </p>
+              </div>
+            </div>
 
             {/* Descriptive follow-up + calibration history */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">

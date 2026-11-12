@@ -441,6 +441,7 @@ export async function runTrajectoryModelUpdate(force = false): Promise<Record<st
     const previousRun = state.lastEvaluatedAt ? new Date(state.lastEvaluatedAt).getTime() : 0;
     if (!force && state.pendingCalibrationId == null && previousRun > 0
       && Date.now() - previousRun < 24 * 60 * 60 * 1000) {
+      log(`Trajectory model evaluation skipped: daily cooldown; last evaluation ${state.lastEvaluatedAt}`, "trajectory-model");
       return { status: "cooldown", lastEvaluatedAt: state.lastEvaluatedAt };
     }
 
@@ -456,6 +457,12 @@ export async function runTrajectoryModelUpdate(force = false): Promise<Record<st
     const { report, candidate } = evaluateTrajectoryCandidate(samples);
     const candidateReport = report.candidate as Record<string, unknown>;
     const passed = (candidateReport.promotionGate as { passed?: boolean } | undefined)?.passed === true;
+    const dataset = report.dataset as Record<string, unknown>;
+    const blockers = (candidateReport.promotionGate as { blockers?: string[] } | undefined)?.blockers ?? [];
+    log(
+      `Trajectory model evaluation: matched=${Number(dataset.matchedPairs) || 0}, train=${Number(dataset.trainPairs) || 0}, test=${Number(dataset.testPairs) || 0}, testBuilders=${Number(dataset.testEntities) || 0}, promotionGate=${passed ? "passed" : "blocked"}, activeModel=${state.activeModel?.modelVersion ?? "none"}, blockers=${blockers.join("; ") || "none"}`,
+      "trajectory-model",
+    );
     const hasChangedCandidate = candidate != null && passed
       && !sameModelParameters(artifactFit(state.activeModel), candidate);
     const now = new Date().toISOString();

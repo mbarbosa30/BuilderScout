@@ -13,7 +13,7 @@ import {
   hasCredential,
   type PopulationArrays,
 } from "./scoring";
-import { computeTalentRadar } from "./talentRadar";
+import { computeTalentRadar, computeTalentRadarBatch } from "./talentRadar";
 
 function makeBuilder(overrides: Partial<Builder> = {}): Builder {
   return {
@@ -819,5 +819,18 @@ describe("computeTalentRadar", () => {
     const low = makeBuilder({ id: 2, credentials: { githubTotalContributions: 1 } });
     const result = computeTalentRadar(builder, [], [builder, low]);
     expect(result.radarScore).toBeGreaterThan(0);
+  });
+
+  it("batch percentiles match per-builder scoring across the full roster", () => {
+    const builders = [
+      makeBuilder({ id: 1, credentials: { githubTotalContributions: 120, githubStars: 20 } }),
+      makeBuilder({ id: 2, credentials: { githubTotalContributions: 40, githubStars: 5 } }),
+      makeBuilder({ id: 3, credentials: { githubTotalContributions: 0, githubStars: 0 } }),
+    ];
+    const batch = computeTalentRadarBatch(builders, [], { universe: builders });
+    const individual = builders.map(builder => computeTalentRadar(builder, [], builders));
+
+    expect(batch.map(result => result.radarScore)).toEqual(individual.map(result => result.radarScore));
+    expect(batch.map(result => result.components)).toEqual(individual.map(result => result.components));
   });
 });

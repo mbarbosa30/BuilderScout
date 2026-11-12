@@ -58,6 +58,7 @@ import { handleCorpusMcpMessage } from "./services/corpus-mcp";
 import * as uniswapSwap from "./services/uniswap-swap";
 import * as crypto from "crypto";
 import { githubSignalsAllowed } from "@shared/account-policy";
+import { CURRENT_BQI_MODEL_VERSION } from "@shared/model-version";
 
 async function isSystemPaused(): Promise<boolean> {
   const allConfig = await storage.getConfig();
@@ -3257,7 +3258,7 @@ export async function registerRoutes(
 
   let intelligenceModelsCache: { data: Record<string, unknown>; ts: number } | null = null;
   let intelligenceModelsRefresh: Promise<void> | null = null;
-  const MODELS_CACHE_TTL = 15 * 60 * 1000;
+  const MODELS_CACHE_TTL = 5 * 60 * 1000;
 
   app.get("/api/public/intelligence-models", async (_req, res) => {
     if (intelligenceModelsCache && Date.now() - intelligenceModelsCache.ts < MODELS_CACHE_TTL) {
@@ -3277,7 +3278,7 @@ export async function registerRoutes(
       const thresholdConfig = await storage.getConfigByKey("talentRadarThreshold");
       const highPotentialThreshold = thresholdConfig ? parseInt(thresholdConfig.value) || 65 : 65;
 
-      const [calibrationHistory, coverageRow, divergenceRows, allWinners, snapshotStats] = await Promise.all([
+      const [calibrationHistory, coverageRow, divergenceRows, allWinners, snapshotStats, publicationRow, trajectoryState] = await Promise.all([
         withDatabaseRetry(() => storage.getCalibrationHistory(10), { label: "intelligence calibration history" }),
         withDatabaseRetry(() => db.execute(sql`
           SELECT
@@ -3303,6 +3304,44 @@ export async function registerRoutes(
         `), { label: "intelligence score divergence" }),
         withDatabaseRetry(() => storage.getWinners(), { label: "intelligence winners" }),
         withDatabaseRetry(() => storage.getBuilderSnapshotStats(), { label: "intelligence snapshot coverage" }),
+        withDatabaseRetry(() => db.execute(sql`
+          WITH latest AS (
+            SELECT id FROM model_calibration ORDER BY id DESC LIMIT 1
+          )
+          SELECT
+            COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE b.bqi_score IS NOT NULL)::int AS bqi_scored,
+            COUNT(*) FILTER (WHERE b.computed_radar_score IS NOT NULL)::int AS radar_scored,
+            COUNT(*) FILTER (
+              WHERE b.score_calibration_id = (SELECT id FROM latest)
+                AND b.bqi_score IS NOT NULL
+                AND b.computed_radar_score IS NOT NULL
+                AND EXISTS (
+                  SELECT 1 FROM score_publication_entries e
+                  WHERE e.builder_id = b.id
+                    AND e.calibration_id = b.score_calibration_id
+                    AND e.completed_at IS NOT NULL
+                    AND e.snapshot->>'modelVersion' = ${CURRENT_BQI_MODEL_VERSION}
+                    AND e.bqi_score = b.bqi_score
+                    AND e.radar_score = b.computed_radar_score
+                )
+            )::int AS covered,
+            COUNT(*) FILTER (
+              WHERE b.score_calibration_id IS DISTINCT FROM (SELECT id FROM latest)
+                OR b.bqi_score IS NULL
+                OR b.computed_radar_score IS NULL
+            )::int AS pending,
+            (SELECT COALESCE(MAX(calibration_id), 0)::int
+             FROM score_publication_runs WHERE completed_at IS NOT NULL) AS applied_calibration_id,
+            (SELECT COUNT(*)::int FROM score_publication_entries e
+             WHERE e.calibration_id = (SELECT id FROM latest)
+               AND e.completed_at IS NULL AND e.last_error IS NOT NULL) AS failed
+          FROM builders b
+        `), { label: "intelligence score publication status" }),
+        withDatabaseRetry(async () => {
+          const { getTrajectoryModelState } = await import("./services/trajectory-potential");
+          return getTrajectoryModelState();
+        }, { label: "intelligence trajectory model status" }),
       ]);
 
       const coverageArr: any[] = Array.isArray(coverageRow) ? coverageRow : ((coverageRow as any).rows ?? []);
@@ -3316,6 +3355,48 @@ export async function registerRoutes(
       const hasRadarScore = Number(row?.has_radar_score) || 0;
       const hasOnchainContracts = Number(row?.has_onchain_contracts) || 0;
       const hasRadarSnapshots = Number(snapshotStats.buildersTracked) || 0;
+      const publicationRows: any[] = Array.isArray(publicationRow)
+        ? publicationRow
+        : ((publicationRow as any).rows ?? []);
+      const publication = publicationRows[0] ?? {};
+      const publicationTotal = Number(publication.total) || 0;
+      const publicationCovered = Number(publication.covered) || 0;
+      const trajectory = trajectoryState as {
+        activeModel?: { modelVersion?: string; trainedAt?: string; trainingPairs?: number; trainingEntities?: number; target?: string } | null;
+        lastEvaluatedAt?: string | null;
+        lastSampleCount?: number;
+        latestEvaluation?: Record<string, any> | null;
+      };
+      const trajectoryReport = trajectory.latestEvaluation ?? {};
+      const trajectoryDataset = trajectoryReport.dataset ?? {};
+      const trajectoryCandidate = trajectoryReport.candidate ?? {};
+      const trajectoryGate = trajectoryCandidate.promotionGate ?? {};
+      const trajectoryModelStatus = {
+        status: trajectory.activeModel ? "active" : trajectory.lastEvaluatedAt ? "candidate_evaluated" : "not_evaluated",
+        activeModelVersion: trajectory.activeModel?.modelVersion ?? null,
+        trainedAt: trajectory.activeModel?.trainedAt ?? null,
+        trainingPairs: trajectory.activeModel?.trainingPairs ?? null,
+        trainingEntities: trajectory.activeModel?.trainingEntities ?? null,
+        target: trajectory.activeModel?.target ?? trajectoryReport.target ?? null,
+        lastEvaluatedAt: trajectory.lastEvaluatedAt ?? null,
+        matchedPairs: Number(trajectoryDataset.matchedPairs ?? trajectory.lastSampleCount) || 0,
+        trainPairs: Number(trajectoryDataset.trainPairs) || 0,
+        testPairs: Number(trajectoryDataset.testPairs) || 0,
+        testEntities: Number(trajectoryDataset.testEntities) || 0,
+        promotionBlockers: Array.isArray(trajectoryGate.blockers) ? trajectoryGate.blockers : [],
+      };
+      const scorePublication = {
+        total: publicationTotal,
+        bqiScored: Number(publication.bqi_scored) || 0,
+        radarScored: Number(publication.radar_scored) || 0,
+        covered: publicationCovered,
+        pending: Math.max(0, publicationTotal - publicationCovered),
+        failed: Number(publication.failed) || 0,
+        latestCalibrationId: calibrationHistory[0]?.id ?? null,
+        appliedCalibrationId: Number(publication.applied_calibration_id) || null,
+        calibrationRunAt: calibrationHistory[0]?.runAt?.toISOString?.() ?? null,
+        status: publicationTotal > 0 && publicationCovered === publicationTotal ? "published" : "partial_or_pending",
+      };
 
       const dataCoverage = {
         total,
@@ -3451,6 +3532,8 @@ export async function registerRoutes(
         dataCoverage,
         divergence,
         bqiFollowup,
+        scorePublication,
+        trajectoryModel: trajectoryModelStatus,
         generatedAt: new Date().toISOString(),
       };
 

@@ -98,6 +98,8 @@ export interface RadarWeights {
   consistencyScore: number;
 }
 
+type MetricDistributions = Record<string, number[]>;
+
 export const DEFAULT_RADAR_WEIGHTS: RadarWeights = {
   currentStrength: 30,
   trajectoryMomentum: 30,
@@ -216,7 +218,7 @@ export function computeTalentRadar(
   builder: Builder,
   snapshots: BuilderSnapshot[],
   allBuilders: Builder[],
-  config?: { highPotentialThreshold?: number; radarWeights?: RadarWeights }
+  config?: { highPotentialThreshold?: number; radarWeights?: RadarWeights; metricDistributions?: MetricDistributions }
 ): TalentRadarAssessment {
   const threshold = config?.highPotentialThreshold ?? HIGH_POTENTIAL_THRESHOLD;
   const rw = config?.radarWeights ?? DEFAULT_RADAR_WEIGHTS;
@@ -226,17 +228,13 @@ export function computeTalentRadar(
   ));
   const snapshotCount = snapshots.length;
 
-  const allValues: Record<string, number[]> = {};
-  for (const key of METRIC_KEYS) {
-    allValues[key] = allBuilders.map(b =>
-      getCredNum(b.credentials as Record<string, unknown> | null, key)
-    );
-  }
-
   let currentStrength = 0;
   for (const key of METRIC_KEYS) {
     const val = getCredNum(creds, key);
-    const pctile = percentileRank(allValues[key], val);
+    const values = config?.metricDistributions?.[key];
+    const pctile = values
+      ? percentileRankSorted(values, val)
+      : percentileRank(allBuilders.map(b => getCredNum(b.credentials as Record<string, unknown> | null, key)), val);
     currentStrength += pctile * (METRIC_WEIGHTS[key] || 0);
   }
   const humanBonus = builder.humanCheckmark ? 0.1 : 0;
@@ -414,8 +412,33 @@ export function computeTalentRadarBatch(
   }
 
   const universe = config?.universe ?? builders;
+  const metricDistributions: MetricDistributions = {};
+  for (const key of METRIC_KEYS) {
+    metricDistributions[key] = universe
+      .map(builder => getCredNum(builder.credentials as Record<string, unknown> | null, key))
+      .sort((a, b) => a - b);
+  }
   return builders.map(builder => {
     const builderSnapshots = snapshotsByBuilder.get(builder.id) || [];
-    return computeTalentRadar(builder, builderSnapshots, universe, config);
+    return computeTalentRadar(builder, builderSnapshots, universe, { ...config, metricDistributions });
   });
+}
+
+function percentileRankSorted(sortedValues: number[], value: number): number {
+  if (sortedValues.length === 0 || value <= 0) return 0;
+  let low = 0;
+  let high = sortedValues.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (sortedValues[mid] < value) low = mid + 1;
+    else high = mid;
+  }
+  const below = low;
+  high = sortedValues.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (sortedValues[mid] <= value) low = mid + 1;
+    else high = mid;
+  }
+  return (below + 0.5 * (low - below)) / sortedValues.length;
 }

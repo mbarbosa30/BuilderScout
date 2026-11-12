@@ -306,6 +306,7 @@ export default function Landing() {
       return { ...await res.json(), isStale: res.headers.get("X-Data-Stale") === "true" };
     },
     staleTime: 60_000,
+    refetchInterval: 60_000,
     refetchOnWindowFocus: false,
   });
 
@@ -317,6 +318,7 @@ export default function Landing() {
       return res.json();
     },
     staleTime: 10 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
 
@@ -337,7 +339,8 @@ export default function Landing() {
       if (!res.ok) throw new Error("Failed");
       return res.json();
     },
-    staleTime: 60 * 60 * 1000,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
 
@@ -349,6 +352,7 @@ export default function Landing() {
       return res.json();
     },
     staleTime: 60_000,
+    refetchInterval: 60_000,
     refetchOnWindowFocus: false,
   });
 

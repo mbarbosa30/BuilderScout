@@ -50,6 +50,7 @@ export function publicationSnapshot(
 }
 
 async function stageRoster(connection: ReturnType<typeof drizzle<Record<string, never>, PoolClient>>, calibration: ModelCalibration, refreshCompleted = false) {
+  const stagingStartedAt = Date.now();
   const oldModelEntries = await connection.execute(sql`
     SELECT EXISTS (
       SELECT 1 FROM score_publication_entries
@@ -82,8 +83,13 @@ async function stageRoster(connection: ReturnType<typeof drizzle<Record<string, 
     .from(scorePublicationEntries).where(eq(scorePublicationEntries.calibrationId, calibration.id));
   const known = new Set(existing.map(row => row.builderId));
   const targets = refreshCompleted ? roster : roster.filter(builder => !known.has(builder.id));
-  if (!targets.length) return;
+  if (!targets.length) {
+    log(`Calibration ${calibration.id}: score roster already staged (${existing.length} entries)`, "score-publication");
+    return;
+  }
+  log(`Calibration ${calibration.id}: staging scores for ${targets.length}/${roster.length} builders`, "score-publication");
   const activeWeights = resolveActiveCalibrationWeights(calibration);
+  const computeStartedAt = Date.now();
   const [bqi, snapshots] = await Promise.all([
     computeBqiBatch(targets, buildPopulationArrays(roster), roster, activeWeights.bqiWeights),
     storage.getAllBuilderSnapshots(),
@@ -91,6 +97,10 @@ async function stageRoster(connection: ReturnType<typeof drizzle<Record<string, 
   const radar = await computeRadarBatchCalibrated(targets, snapshots, {
     universe: roster, radarWeights: activeWeights.radarWeights,
   });
+  log(
+    `Calibration ${calibration.id}: computed ${targets.length} BQI/Radar outputs in ${Date.now() - computeStartedAt}ms from ${snapshots.length} snapshots`,
+    "score-publication",
+  );
   const radarMap = new Map(radar.map(item => [item.builderId, item]));
   // Freeze both outputs and source inputs together. A retry never reloads
   // "latest" weights or changes the percentile universe for an existing entry.
@@ -127,6 +137,10 @@ async function stageRoster(connection: ReturnType<typeof drizzle<Record<string, 
       })).onConflictDoNothing();
     }
   });
+  log(
+    `Calibration ${calibration.id}: staged ${targets.length} builder scores in ${Date.now() - stagingStartedAt}ms`,
+    "score-publication",
+  );
 }
 
 /**
@@ -162,7 +176,9 @@ export async function resumeScorePublication(targetCalibrationId?: number, refre
         const entries = await connection.select().from(scorePublicationEntries)
           .where(and(eq(scorePublicationEntries.calibrationId, calibration.id), isNull(scorePublicationEntries.completedAt)))
           .orderBy(asc(scorePublicationEntries.builderId));
+        log(`Calibration ${calibration.id}: publishing ${entries.length} pending builder scores`, "score-publication");
         let failed = 0;
+        let calibrationUpdated = 0;
         const publishOne = async (entry: typeof entries[number]) => {
           await connection.transaction(async tx => {
             const [builder] = await tx.update(builders).set({
@@ -180,6 +196,7 @@ export async function resumeScorePublication(targetCalibrationId?: number, refre
             }).where(and(eq(scorePublicationEntries.calibrationId, calibration.id), eq(scorePublicationEntries.builderId, entry.builderId)));
           });
           updated++;
+          calibrationUpdated++;
         };
         const batchSize = 100;
         for (let offset = 0; offset < entries.length; offset += batchSize) {
@@ -234,6 +251,10 @@ export async function resumeScorePublication(targetCalibrationId?: number, refre
               batchUpdated = completedIds.length;
             });
             updated += batchUpdated;
+            calibrationUpdated += batchUpdated;
+            if (batchUpdated > 0 && (calibrationUpdated % 1000 < batchUpdated || offset + batch.length === entries.length)) {
+              log(`Calibration ${calibration.id}: published ${calibrationUpdated} builder scores so far`, "score-publication");
+            }
           } catch (batchError) {
             // Isolate a bad row and keep the publication recoverable; ordinary batches
             // commit score, snapshot, and corpus evidence together in one transaction.
@@ -264,6 +285,7 @@ export async function resumeScorePublication(targetCalibrationId?: number, refre
         await connection.insert(scorePublicationRuns).values({ calibrationId: calibration.id }).onConflictDoNothing();
         await connection.update(scorePublicationRuns).set({ completedAt: new Date(), lastError: null })
           .where(and(eq(scorePublicationRuns.calibrationId, calibration.id), isNull(scorePublicationRuns.completedAt)));
+        log(`Calibration ${calibration.id}: full-roster score publication complete`, "score-publication");
       } catch (error) {
         await connection.insert(scorePublicationRuns).values({
           calibrationId: calibration.id, lastError: String(error).slice(0, 2000),
