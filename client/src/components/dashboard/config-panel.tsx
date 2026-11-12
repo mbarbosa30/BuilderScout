@@ -1292,6 +1292,8 @@ function RewardsSection() {
 
 function SystemHealthSection() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [isRunningCalibration, setIsRunningCalibration] = useState(false);
   type Driver = {
     name: string;
     status: "idle" | "healthy" | "degraded" | "unhealthy" | "disabled";
@@ -1317,6 +1319,7 @@ function SystemHealthSection() {
   type Publication = {
     latestCalibrationId: number | null; appliedCalibrationId: number | null;
     status: string; total: number; covered: number; pending: number; failed: number;
+    oldestScoredAt: string | null; scoreAgeHours: number | null; staleScoreCount: number;
     lastError: string | null; startedAt: string | null; completedAt: string | null;
     failures: { builderId: number; error: string; attempts: number }[];
     calibrationAgeHours: number | null; activeCalibrationId: number | null;
@@ -1427,6 +1430,7 @@ function SystemHealthSection() {
                   <div className="font-medium">Score publication: {data.publication.status === "published" ? "Published" : "Pending / partial"}</div>
                   <div>Latest calibration: {data.publication.latestCalibrationId ?? "None"} · Fully applied calibration: {data.publication.appliedCalibrationId ?? "Not verified"}</div>
                   <div>Calibration freshness: {data.publication.calibrationAgeHours == null ? "No calibration" : `${Math.floor(data.publication.calibrationAgeHours)}h old${data.publication.calibrationAgeHours >= 72 ? " — stale" : ""}`} · Active publication: {data.publication.activeCalibrationId ?? "None"}</div>
+                  <div>Score freshness: {data.publication.scoreAgeHours == null ? "No scored builders" : `${Math.floor(data.publication.scoreAgeHours)}h oldest · ${data.publication.staleScoreCount} older than 24h`}</div>
                   <div>Latest-version roster coverage: {data.publication.covered}/{data.publication.total} · Pending: {data.publication.pending} · Failed: {data.publication.failed}</div>
                   <div>Publication started: {data.publication.startedAt ? new Date(data.publication.startedAt).toLocaleString() : "Not started"} · Completed: {data.publication.completedAt ? new Date(data.publication.completedAt).toLocaleString() : "Not complete"}</div>
                   {data.publication.lastError && <div className="text-amber-500">{data.publication.lastError}</div>}
@@ -1474,7 +1478,9 @@ function SystemHealthSection() {
                   variant="outline"
                   className="font-mono text-[11px] h-7"
                   data-testid="button-run-calibration"
+                  disabled={isRunningCalibration}
                   onClick={async () => {
+                    setIsRunningCalibration(true);
                     try {
                       const res = await fetch("/api/admin/calibration/run", {
                         method: "POST",
@@ -1484,13 +1490,36 @@ function SystemHealthSection() {
                       });
                       const data = await res.json();
                       if (!res.ok) throw new Error(data.error || "Failed");
-                      toast({ title: "Calibration complete", description: `Population: ${data.populationSize} builders` });
+                      await Promise.all([
+                        queryClient.invalidateQueries({ queryKey: ["/api/admin/system-health"] }),
+                        queryClient.invalidateQueries({ queryKey: ["/api/admin/calibration/history"] }),
+                        queryClient.invalidateQueries({ queryKey: ["/api/public/calibration-weights"] }),
+                        queryClient.invalidateQueries({ queryKey: ["/api/public/intelligence-models"] }),
+                        queryClient.invalidateQueries({ queryKey: ["/api/public/analytics-intelligence"] }),
+                        queryClient.invalidateQueries({ queryKey: ["/api/talent-radar"] }),
+                        queryClient.invalidateQueries({ queryKey: ["/api/market/overview"] }),
+                        queryClient.invalidateQueries({ queryKey: ["/api/market/leaderboard"] }),
+                      ]);
+                      if (data.marketRefresh?.success === false) {
+                        toast({
+                          title: "Scores published; market refresh pending",
+                          description: data.marketRefresh.error || "The scheduled retry will refresh market rankings.",
+                          variant: "destructive",
+                        });
+                      } else {
+                        toast({
+                          title: "Models and rankings refreshed",
+                          description: `Scores published for ${data.publication?.covered ?? 0}/${data.publication?.total ?? 0} builders; market rankings refreshed.`,
+                        });
+                      }
                     } catch (err) {
                       toast({ title: "Calibration failed", description: String(err), variant: "destructive" });
+                    } finally {
+                      setIsRunningCalibration(false);
                     }
                   }}
                 >
-                  Run Now (force)
+                  {isRunningCalibration ? "Recalculating…" : "Refresh scores & rankings"}
                 </Button>
               </div>
             </div>

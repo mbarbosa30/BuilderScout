@@ -40,6 +40,8 @@ export interface CalibrationRecord {
   radarCalibrationActive?: boolean;
   bqiMaxProxyCorrelation?: number;
   radarMaxProxyCorrelation?: number;
+  marketScoresUpdated?: number;
+  marketRefreshError?: string;
 }
 
 export const DEFAULT_BQI_WEIGHTS: BqiCalibrationWeights = {
@@ -244,7 +246,20 @@ export async function runModelCalibration(force = false): Promise<CalibrationRec
   // Recovery ticks resume the frozen in-progress outputs instead of restaging.
   const publication = await resumeScorePublication(calibration.calibrationId ?? undefined, true);
   if (publication.busy) throw new Error(`Calibration ${calibration.calibrationId} saved; score publication is running on another instance`);
-  return calibration;
+
+  // Market conviction rankings consume the published BQI/Radar scores. Refresh
+  // them only after the score publication is complete, and keep a market-only
+  // failure visible without misreporting the completed calibration as failed.
+  try {
+    const { refreshAllNormalizedScores } = await import("./talent-market");
+    const marketScoresUpdated = await refreshAllNormalizedScores({ rerunIfBusy: true });
+    log(`Market rankings refreshed after calibration: ${marketScoresUpdated} active builders`, "model-calibration");
+    return { ...calibration, marketScoresUpdated };
+  } catch (error) {
+    const marketRefreshError = error instanceof Error ? error.message : String(error);
+    log(`Market ranking refresh pending after calibration: ${marketRefreshError}`, "model-calibration");
+    return { ...calibration, marketRefreshError };
+  }
 }
 
 async function calibrateWeights(force = false): Promise<CalibrationRecord> {

@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { insertScoutSchema, insertWinnerSchema, insertMessageSchema, insertHistoryLogSchema, builders as buildersTable, builderEmailLog as builderEmailLogTable, marketTransactions, scoutTransactions, scorePublicationEntries } from "@shared/schema";
 import { users } from "@shared/models/auth";
 import { z } from "zod";
-import { db, isTransientDatabaseError } from "./db";
+import { db, isDatabaseTransactionTimeout, isTransientDatabaseError } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
 import OpenAI from "openai";
 import { isAuthenticated, isAdmin, isBuilder } from "./auth";
@@ -538,7 +538,18 @@ export async function registerRoutes(
       const result = await runModelCalibration(force);
       invalidateCalibrationCache();
       const { getScorePublicationStatus } = await import("./services/score-publication");
-      res.json({ success: true, calibrationId: result.calibrationId, publication: await getScorePublicationStatus(), populationSize: result.populationSize, runAt: result.runAt, bqiWeights: result.bqiWeights, radarWeights: result.radarWeights });
+      res.json({
+        success: true,
+        calibrationId: result.calibrationId,
+        publication: await getScorePublicationStatus(),
+        marketRefresh: result.marketRefreshError
+          ? { success: false, error: result.marketRefreshError }
+          : { success: true, activeBuilders: result.marketScoresUpdated ?? 0 },
+        populationSize: result.populationSize,
+        runAt: result.runAt,
+        bqiWeights: result.bqiWeights,
+        radarWeights: result.radarWeights,
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       res.status(500).json({ error: msg });
@@ -3927,10 +3938,13 @@ export async function registerRoutes(
         console.error("[lock-route] response closed before transaction outcome could be returned", err);
         return;
       }
-      const outcomeUnknown = isTransientDatabaseError(err);
-      return res.status(outcomeUnknown ? 503 : 400).json({
+      const transactionTimedOut = isDatabaseTransactionTimeout(err);
+      const outcomeUnknown = isTransientDatabaseError(err) && !transactionTimedOut;
+      return res.status(outcomeUnknown || transactionTimedOut ? 503 : 400).json({
         error: err instanceof Error ? err.message : "Failed to lock SCOUT",
-        ...(outcomeUnknown ? { outcome: "unknown", retryable: false } : {}),
+        ...(transactionTimedOut
+          ? { outcome: "rolled_back", retryable: true }
+          : outcomeUnknown ? { outcome: "unknown", retryable: false } : {}),
       });
     }
   });
@@ -3952,10 +3966,13 @@ export async function registerRoutes(
         console.error("[unlock-route] response closed before transaction outcome could be returned", err);
         return;
       }
-      const outcomeUnknown = isTransientDatabaseError(err);
-      return res.status(outcomeUnknown ? 503 : 400).json({
+      const transactionTimedOut = isDatabaseTransactionTimeout(err);
+      const outcomeUnknown = isTransientDatabaseError(err) && !transactionTimedOut;
+      return res.status(outcomeUnknown || transactionTimedOut ? 503 : 400).json({
         error: err instanceof Error ? err.message : "Failed to unlock SCOUT",
-        ...(outcomeUnknown ? { outcome: "unknown", retryable: false } : {}),
+        ...(transactionTimedOut
+          ? { outcome: "rolled_back", retryable: true }
+          : outcomeUnknown ? { outcome: "unknown", retryable: false } : {}),
       });
     }
   });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -14,8 +14,43 @@ import { useToast } from "@/hooks/use-toast";
 import { Loader2, AlertCircle, Wallet, Flame, Lock, Gift, ArrowRight, Code2, Share2, Layers, ShieldCheck, Globe, Brain, Zap } from "lucide-react";
 import { useAccount, useDisconnect } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
-import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from "recharts";
 import { ARCHETYPE_COLORS } from "@/lib/utils";
+
+const RadarExampleChart = lazy(() => import("@/components/landing-radar-example"));
+
+function DeferredRadarExample() {
+  const [shouldLoad, setShouldLoad] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setShouldLoad(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setShouldLoad(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "240px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={ref} className="h-48 w-full">
+      {shouldLoad ? (
+        <Suspense fallback={<div className="h-full w-full animate-pulse bg-foreground/[0.03]" />}>
+          <RadarExampleChart />
+        </Suspense>
+      ) : (
+        <div className="h-full w-full bg-foreground/[0.03]" />
+      )}
+    </div>
+  );
+}
 
 interface MarketOverview {
   totalScoutLocked: number;
@@ -653,22 +688,7 @@ export default function Landing() {
                 </div>
                 <p className="font-mono text-xs font-medium mb-1 text-foreground/80">Illustrative profile — Onchain Native</p>
                 <p className="font-mono text-[9px] text-muted-foreground/50 mb-4">Example only; not a live builder record</p>
-                <div className="h-48 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <RadarChart data={[
-                      { dim: "Code", val: 78 },
-                      { dim: "Social", val: 52 },
-                      { dim: "Onchain", val: 88 },
-                      { dim: "Verify", val: 65 },
-                      { dim: "Ecosystem", val: 71 },
-                    ]} margin={{ top: 5, right: 20, bottom: 5, left: 20 }}>
-                      <PolarGrid stroke="var(--color-foreground)" opacity={0.07} />
-                      <PolarAngleAxis dataKey="dim" tick={{ fontSize: 10, fill: "var(--color-muted-foreground)", fontFamily: "monospace" }} />
-                      <PolarRadiusAxis tick={false} axisLine={false} domain={[0, 100]} />
-                      <Radar dataKey="val" stroke="#8b5cf6" fill="#8b5cf6" fillOpacity={0.18} strokeWidth={1.5} />
-                    </RadarChart>
-                  </ResponsiveContainer>
-                </div>
+                <DeferredRadarExample />
                 <p className="text-[10px] text-muted-foreground/40 font-mono mt-2 text-center">Illustrative shape only; per-dimension values are not stored for every profile</p>
               </div>
 

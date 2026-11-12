@@ -3,6 +3,7 @@ import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { eq, and, sql } from "drizzle-orm";
 import * as schema from "@shared/schema";
+import { users } from "@shared/models/auth";
 import {
   scoutBalances,
   builders,
@@ -27,6 +28,7 @@ async function cleanup() {
   await db.delete(marketScoreHistory).where(sql`${marketScoreHistory.builderId} IN (SELECT id FROM builders WHERE talent_id = ${testTalentId})`);
   await db.delete(builderMarketStats).where(sql`${builderMarketStats.builderId} IN (SELECT id FROM builders WHERE talent_id = ${testTalentId})`);
   await db.delete(scoutBalances).where(sql`${scoutBalances.userId} LIKE ${TEST_PREFIX + "%"}`);
+  await db.delete(users).where(sql`${users.id} LIKE ${TEST_PREFIX + "%"}`);
   await db.delete(builders).where(eq(builders.talentId, testTalentId));
 }
 
@@ -44,6 +46,12 @@ async function createTestBuilder(): Promise<number> {
 }
 
 async function seedBalance(userId: string, amount: number) {
+  await db.insert(users).values({
+    id: userId,
+    email: `${userId}@example.test`,
+    role: "user",
+    emailVerified: true,
+  }).onConflictDoNothing();
   await db.insert(scoutBalances).values({
     userId,
     balance: amount,
@@ -54,6 +62,12 @@ async function seedBalance(userId: string, amount: number) {
 }
 
 async function seedClaimedBalance(userId: string, amount: number) {
+  await db.insert(users).values({
+    id: userId,
+    email: `${userId}@example.test`,
+    role: "user",
+    emailVerified: true,
+  }).onConflictDoNothing();
   await db.insert(scoutBalances).values({
     userId,
     balance: amount,

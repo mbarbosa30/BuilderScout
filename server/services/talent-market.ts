@@ -12,7 +12,7 @@ import { eq, desc, asc, and, gte, lt, sql, count as drizzleCount } from "drizzle
 import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "@shared/schema";
 import { buildPopulationArrays } from "./scoring";
-import { computeBqiCalibrated, computeRadarBatchCalibrated } from "./calibrated-scoring";
+import { computeBqiBatch, computeRadarBatchCalibrated } from "./calibrated-scoring";
 import {
   SCOUT_TOKEN_ADDRESS,
   POOL_WALLET_ADDRESS,
@@ -25,6 +25,13 @@ const INITIAL_CLAIM_AMOUNT = 1000;
 const BUILDER_BUY_FEE_RATE = 0.01;
 const UNLOCK_BURN_FEE_RATE = 0.01;
 const MIN_SCORE_RATIO = 0.01;
+
+async function setMarketTransactionTimeouts(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+): Promise<void> {
+  await tx.execute(sql`SET LOCAL lock_timeout = '8s'`);
+  await tx.execute(sql`SET LOCAL statement_timeout = '15s'`);
+}
 
 export function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
@@ -94,32 +101,6 @@ async function redistributePool(
   }
 }
 
-async function checkPoolInvariant(
-  txDb: Parameters<Parameters<typeof db.transaction>[0]>[0] | typeof db,
-  context: string,
-): Promise<void> {
-  const allStats = await txDb.select().from(builderMarketStats);
-  const globalPool = allStats.reduce((s, stat) => s + stat.totalScoutLocked, 0);
-  const allPositions = await txDb.select().from(marketPositions);
-  const statsByBuilder = new Map(allStats.map((stat) => [stat.builderId, stat]));
-
-  let totalPositionValue = 0;
-  for (const pos of allPositions) {
-    const stats = statsByBuilder.get(pos.builderId);
-    if (!stats || stats.totalShares <= 0) continue;
-    const posValue = pos.shares * stats.sharePrice;
-    totalPositionValue += posValue;
-  }
-
-  const diff = Math.abs(globalPool - totalPositionValue);
-  const tolerance = Math.max(1, globalPool * 0.001);
-  if (diff > tolerance) {
-    console.warn(
-      `[pool-invariant] ${context}: MISMATCH globalPool=${globalPool.toFixed(2)} positionValues=${totalPositionValue.toFixed(2)} diff=${diff.toFixed(4)}`
-    );
-  }
-}
-
 export async function getOrCreateBalance(userId: string): Promise<ScoutBalance> {
   const [existing] = await db.select().from(scoutBalances).where(eq(scoutBalances.userId, userId));
   if (existing) return existing;
@@ -180,7 +161,8 @@ export async function adminSeedBuilderPool(builderId: number, amount: number, ad
   if (!builder) throw new Error("Builder not found");
   if (!builder.builderCode) throw new Error("Builder does not have a builder code");
 
-  return await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
+    await setMarketTransactionTimeouts(tx);
     let [stats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId)).for("update");
     if (!stats) {
       const [created] = await tx.insert(builderMarketStats).values({
@@ -227,12 +209,12 @@ export async function adminSeedBuilderPool(builderId: number, amount: number, ad
       pricePerShare: scoreRatio,
     }).returning();
 
-    await recalculateNormalizedScores(tx);
-
     const [updatedStats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId));
 
     return { stats: updatedStats, transaction, sharesMinted };
   });
+  scheduleMarketScoreRefresh("admin seed");
+  return result;
 }
 
 const CONVICTION_WEIGHT = 0.55;
@@ -263,8 +245,6 @@ async function computeBuilderIntelligenceScores(
 
   if (marketBuilderRows.length === 0) return bisMap;
 
-  const pop = buildPopulationArrays(allBuilderRows);
-
   const allSnapshots = await txDb
     .select()
     .from(builderSnapshots)
@@ -274,22 +254,43 @@ async function computeBuilderIntelligenceScores(
         sql`, `
       )})`
     )
-    .orderBy(asc(builderSnapshots.snapshotAt));
+    .orderBy(asc(builderSnapshots.snapshotAt), asc(builderSnapshots.id));
 
-  const radarResults = await computeRadarBatchCalibrated(
-    marketBuilderRows,
-    allSnapshots,
-  );
-  const radarMap = new Map<number, number>();
-  for (const r of radarResults) {
-    radarMap.set(r.builderId, r.radarScore);
+  // Market actions use the published intelligence scores. Recomputing BQI and
+  // Radar for thousands of builders inside every lock/unlock transaction made
+  // market writes slow and could use a different in-flight calibration than
+  // the scores shown elsewhere in the app.
+  const missingBqi = marketBuilderRows.filter(builder => builder.bqiScore == null);
+  const missingRadar = marketBuilderRows.filter(builder => builder.computedRadarScore == null);
+  const fallbackBqi = new Map<number, number>();
+  const fallbackRadar = new Map<number, number>();
+  if (missingBqi.length > 0 || missingRadar.length > 0) {
+    const pop = buildPopulationArrays(allBuilderRows);
+    if (missingBqi.length > 0) {
+      const computed = await computeBqiBatch(missingBqi, pop, allBuilderRows);
+      computed.forEach((result, id) => fallbackBqi.set(id, result.bqi));
+    }
+    if (missingRadar.length > 0) {
+      const computed = await computeRadarBatchCalibrated(missingRadar, allSnapshots, {
+        universe: allBuilderRows,
+      });
+      for (const result of computed) fallbackRadar.set(result.builderId, result.radarScore);
+    }
   }
 
-  const snapshotsByBuilder = new Map<number, BuilderSnapshot[]>();
+  const snapshotsByBuilder = new Map<number, {
+    first: BuilderSnapshot;
+    last: BuilderSnapshot;
+    count: number;
+  }>();
   for (const snap of allSnapshots) {
-    const existing = snapshotsByBuilder.get(snap.builderId) ?? [];
-    existing.push(snap);
-    snapshotsByBuilder.set(snap.builderId, existing);
+    const existing = snapshotsByBuilder.get(snap.builderId);
+    if (!existing) {
+      snapshotsByBuilder.set(snap.builderId, { first: snap, last: snap, count: 1 });
+    } else {
+      existing.last = snap;
+      existing.count++;
+    }
   }
 
   for (const builder of marketBuilderRows) {
@@ -301,32 +302,18 @@ async function computeBuilderIntelligenceScores(
       ? Math.max(0, (100 - Math.log10(rank) * 25)) / 100
       : (builder.score ?? 0) / 100;
 
-    const bqiResult = await computeBqiCalibrated(builder, pop, allBuilderRows);
-    const bqiScore = bqiResult.bqi / 100;
-
-    const radarScore = (radarMap.get(builder.id) ?? 0) / 100;
-
-    const snaps = snapshotsByBuilder.get(builder.id) ?? [];
+    const bqiScore = (builder.bqiScore ?? fallbackBqi.get(builder.id) ?? 0) / 100;
+    const radarScore = (builder.computedRadarScore ?? fallbackRadar.get(builder.id) ?? 0) / 100;
+    const snapshots = snapshotsByBuilder.get(builder.id);
 
     let snapshotBqiScore = bqiScore;
-    if (snaps.length > 0) {
-      const sorted = [...snaps].sort(
-        (a, b) => new Date(a.snapshotAt).getTime() - new Date(b.snapshotAt).getTime()
-      );
-      const latestBqi = sorted[sorted.length - 1].bqiScore;
-      if (latestBqi != null) {
-        snapshotBqiScore = latestBqi / 100;
-      }
+    if (snapshots?.last.bqiScore != null) {
+      snapshotBqiScore = snapshots.last.bqiScore / 100;
     }
 
     let growthFactor = 0.5;
-    if (snaps.length >= 2) {
-      const sorted = [...snaps].sort(
-        (a, b) => new Date(a.snapshotAt).getTime() - new Date(b.snapshotAt).getTime()
-      );
-      const first = sorted[0];
-      const last = sorted[sorted.length - 1];
-
+    if (snapshots && snapshots.count >= 2) {
+      const { first, last } = snapshots;
       let improvements = 0;
       let totalChecks = 0;
       const checkGrowth = (firstVal: number | null, lastVal: number | null) => {
@@ -452,7 +439,8 @@ export async function lockScout(userId: string, builderId: number, amount: numbe
   const builderFee = round4(amount * BUILDER_BUY_FEE_RATE);
   const amountToPool = round4(amount * (1 - BUILDER_BUY_FEE_RATE));
 
-  return await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
+    await setMarketTransactionTimeouts(tx);
     const [bal] = await tx.select().from(scoutBalances).where(eq(scoutBalances.userId, userId)).for("update");
     if (!bal) throw new Error("No balance record. Claim initial balance first.");
     if (bal.balance < amount) {
@@ -562,13 +550,12 @@ export async function lockScout(userId: string, builderId: number, amount: numbe
       builderFee,
     }).returning();
 
-    await recalculateNormalizedScores(tx);
-    await checkPoolInvariant(tx, "lockScout");
-
     const [updatedStats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId));
 
     return { position, stats: updatedStats, transaction, builderFee, prevTotalScoutLocked };
   });
+  scheduleMarketScoreRefresh("lock");
+  return result;
 }
 
 export async function unlockScout(userId: string, builderId: number, sharesToSell: number): Promise<{
@@ -581,7 +568,8 @@ export async function unlockScout(userId: string, builderId: number, sharesToSel
 }> {
   if (sharesToSell <= 0) throw new Error("Shares must be positive");
 
-  return await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
+    await setMarketTransactionTimeouts(tx);
     const [pos] = await tx.select().from(marketPositions)
       .where(and(eq(marketPositions.userId, userId), eq(marketPositions.builderId, builderId)))
       .for("update");
@@ -648,13 +636,12 @@ export async function unlockScout(userId: string, builderId: number, sharesToSel
       burnAmount,
     }).returning();
 
-    await recalculateNormalizedScores(tx);
-    await checkPoolInvariant(tx, "unlockScout");
-
     const [updatedStats] = await tx.select().from(builderMarketStats).where(eq(builderMarketStats.builderId, builderId));
 
     return { position, stats: updatedStats, transaction, scoutReturned: grossReturned, burnAmount, netReturned };
   });
+  scheduleMarketScoreRefresh("unlock");
+  return result;
 }
 
 export async function getUserPositions(userId: string): Promise<Array<{
@@ -1150,23 +1137,82 @@ export async function recordScoreSnapshot(): Promise<void> {
 const MARKET_SNAPSHOT_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
 export function startMarketSnapshotService(): void {
-  console.log("[market-snapshots] Starting market score snapshot service (4h interval)");
+  console.log("[market-snapshots] Starting market score refresh and snapshot service (4h interval)");
   scheduleDriver("market-snapshots", async () => {
+    const refreshed = await refreshAllNormalizedScores();
+    console.log(`[market-snapshots] Refreshed market rankings for ${refreshed} active builders`);
     await recordScoreSnapshot();
     console.log("[market-snapshots] Snapshot recorded");
   }, {
     intervalMs: MARKET_SNAPSHOT_INTERVAL_MS,
-    initialDelayMs: 10_000,
+    initialDelayMs: 60_000,
     logSource: "market-snapshots",
   });
 }
 
-export async function refreshAllNormalizedScores(): Promise<number> {
-  return await db.transaction(async (tx) => {
-    await recalculateNormalizedScores(tx);
-    const updated = await tx.select().from(builderMarketStats);
-    return updated.filter(s => s.totalScoutLocked > 0).length;
-  });
+let normalizedScoreRefresh: Promise<number> | null = null;
+let normalizedScoreRefreshRequestedAgain = false;
+
+export async function refreshAllNormalizedScores(
+  options: { rerunIfBusy?: boolean } = {},
+): Promise<number> {
+  if (normalizedScoreRefresh) {
+    // If new scores publish while a market refresh is already in flight, run
+    // once more afterward so this caller cannot accidentally observe old ranks.
+    if (options.rerunIfBusy) normalizedScoreRefreshRequestedAgain = true;
+    return normalizedScoreRefresh;
+  }
+  const refresh = (async () => {
+    let activeBuilders = 0;
+    do {
+      normalizedScoreRefreshRequestedAgain = false;
+      activeBuilders = await withDatabaseRetry(async () => db.transaction(async (tx) => {
+        await recalculateNormalizedScores(tx);
+        const updated = await tx.select().from(builderMarketStats);
+        return updated.filter(s => s.totalScoutLocked > 0).length;
+      }), { attempts: 5, baseDelayMs: 300, label: "market ranking refresh" });
+    } while (normalizedScoreRefreshRequestedAgain);
+    return activeBuilders;
+  })();
+  normalizedScoreRefresh = refresh;
+  try {
+    return await refresh;
+  } finally {
+    if (normalizedScoreRefresh === refresh) {
+      normalizedScoreRefresh = null;
+      normalizedScoreRefreshRequestedAgain = false;
+    }
+  }
+}
+
+let marketScoreRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+let scheduledMarketRefreshReasons = new Set<string>();
+
+function scheduleMarketScoreRefresh(reason: string): void {
+  scheduledMarketRefreshReasons.add(reason);
+  if (marketScoreRefreshTimer) clearTimeout(marketScoreRefreshTimer);
+  marketScoreRefreshTimer = setTimeout(() => {
+    marketScoreRefreshTimer = null;
+    const reasons = Array.from(scheduledMarketRefreshReasons).join(", ");
+    scheduledMarketRefreshReasons = new Set<string>();
+    void refreshAllNormalizedScores()
+      .then(activeBuilders => {
+        console.log(`[market] rankings refreshed after ${reasons} for ${activeBuilders} active builders`);
+      })
+      .catch(error => {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(`[market] ranking refresh after ${reasons} failed after retries: ${message}`);
+        const retry = setTimeout(() => {
+          void refreshAllNormalizedScores().then(activeBuilders => {
+            console.log(`[market] delayed retry refreshed rankings for ${activeBuilders} active builders`);
+          }).catch(retryError => {
+            console.error(`[market] delayed ranking retry failed: ${retryError instanceof Error ? retryError.message : String(retryError)}`);
+          });
+        }, 60_000);
+        retry.unref?.();
+      });
+  }, 5_000);
+  marketScoreRefreshTimer.unref?.();
 }
 
 function jitter(base: number, factor: number): number {
@@ -1327,7 +1373,6 @@ export async function adminReseedAll(totalSystemScout = 500_000): Promise<{
     await client.query("COMMIT");
 
     await refreshAllNormalizedScores();
-    await checkPoolInvariant(db, "adminReseedAll");
 
     return {
       buildersSeeded: statsEntries.length,

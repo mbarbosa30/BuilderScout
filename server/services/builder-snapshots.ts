@@ -1,5 +1,5 @@
 import { storage } from "../storage";
-import { db, pool } from "../db";
+import { db, pool, withDatabaseRetry } from "../db";
 import { sql } from "drizzle-orm";
 import { log } from "../logger";
 import { createHash } from "crypto";
@@ -23,6 +23,7 @@ const SNAPSHOT_HEARTBEAT_MS = SNAPSHOT_HEARTBEAT_DAYS * 24 * 60 * 60 * 1000;
 const SNAPSHOT_INITIAL_DELAY_MS = Math.min(SNAPSHOT_INTERVAL_MS, 10 * 60 * 1000);
 const PRODUCTION_CATCHUP_LOCK_ID = 1_425_711_903;
 const CALIBRATION_STALE_MS = 3 * 24 * 60 * 60 * 1000;
+const SCORE_PUBLICATION_STALE_MS = 24 * 60 * 60 * 1000;
 const PAGE_SIZE = 500;
 
 const TRACTION_BATCH_SIZE = parseInt(process.env.TRACTION_BATCH_SIZE || "50") || 50;
@@ -835,8 +836,10 @@ export async function runProductionDataPipelineCatchup(): Promise<{
   calibrationAgeHours?: number;
   coveredBuilders?: number;
   totalBuilders?: number;
+  staleScoreBuilders?: number;
   capture?: { total: number; captured: number; unchanged: number };
   bootstrap?: { scores: number; traction: number; farcaster: number; onchain: number; calibrated: boolean };
+  scoreRefresh?: { calibrationId: number | null; refreshedAt: string; marketScoresUpdated?: number; marketRefreshError?: string };
 }> {
   if (process.env.NODE_ENV !== "production") {
     return { skipped: true, reason: "not_production" };
@@ -855,23 +858,35 @@ export async function runProductionDataPipelineCatchup(): Promise<{
       return { skipped: true, reason: "already_running" };
     }
 
-    const [snapshotStats, latestCalibration, coverageResult] = await Promise.all([
-      storage.getBuilderSnapshotStats(),
-      storage.getLatestCalibration(),
-      db.execute(sql`
+    const [snapshotStats, latestCalibration, coverageResult, scoreFreshnessResult] = await Promise.all([
+      withDatabaseRetry(() => storage.getBuilderSnapshotStats(), { label: "snapshot freshness check" }),
+      withDatabaseRetry(() => storage.getLatestCalibration(), { label: "calibration freshness check" }),
+      withDatabaseRetry(() => db.execute(sql`
         SELECT
           (SELECT COUNT(*)::integer FROM builders) AS total_builders,
           COUNT(DISTINCT builder_id) FILTER (
             WHERE snapshot_at >= NOW() - (${SNAPSHOT_HEARTBEAT_DAYS} * INTERVAL '1 day')
           )::integer AS covered_builders
         FROM builder_snapshots
-      `),
+      `), { label: "roster snapshot coverage check" }),
+      withDatabaseRetry(() => db.execute(sql`
+        SELECT COUNT(*) FILTER (
+          WHERE b.scored_at IS NULL
+            OR b.scored_at < NOW() - (${SCORE_PUBLICATION_STALE_MS} * INTERVAL '1 millisecond')
+            OR b.score_calibration_id IS DISTINCT FROM (SELECT MAX(id) FROM model_calibration)
+        )::integer AS stale_score_builders
+        FROM builders b
+      `), { label: "score freshness check" }),
     ]);
     const coverage = (coverageResult as unknown as {
       rows?: Array<{ total_builders?: number | string; covered_builders?: number | string }>;
     }).rows?.[0];
     const totalBuilders = Number(coverage?.total_builders ?? 0);
     const coveredBuilders = Number(coverage?.covered_builders ?? 0);
+    const scoreFreshness = (scoreFreshnessResult as unknown as {
+      rows?: Array<{ stale_score_builders?: number | string }>;
+    }).rows?.[0];
+    const staleScoreBuilders = Number(scoreFreshness?.stale_score_builders ?? totalBuilders);
     const now = Date.now();
     const latestSnapshotAt = snapshotStats.latestSnapshot
       ? new Date(snapshotStats.latestSnapshot).getTime()
@@ -887,10 +902,11 @@ export async function runProductionDataPipelineCatchup(): Promise<{
       || coveredBuilders < totalBuilders
       || snapshotAgeMs >= SNAPSHOT_HEARTBEAT_MS;
     const calibrationStale = calibrationAgeMs >= CALIBRATION_STALE_MS;
+    const scoresStale = staleScoreBuilders > 0;
 
-    if (!snapshotsStale && !calibrationStale) {
+    if (!snapshotsStale && !calibrationStale && !scoresStale) {
       log(
-        `Production data catch-up skipped: ${coveredBuilders}/${totalBuilders} builders covered in ${SNAPSHOT_HEARTBEAT_DAYS}d, snapshots ${snapshotAgeHours}h old, calibration ${calibrationAgeHours}h old`,
+        `Production data catch-up skipped: ${coveredBuilders}/${totalBuilders} builders covered in ${SNAPSHOT_HEARTBEAT_DAYS}d, snapshots ${snapshotAgeHours}h old, calibration ${calibrationAgeHours}h old, scores current`,
         "builder-snapshots",
       );
       return {
@@ -900,6 +916,7 @@ export async function runProductionDataPipelineCatchup(): Promise<{
         calibrationAgeHours,
         coveredBuilders,
         totalBuilders,
+        staleScoreBuilders,
       };
     }
 
@@ -912,8 +929,26 @@ export async function runProductionDataPipelineCatchup(): Promise<{
       capture = await captureAllBuilderSnapshots();
     }
 
-    log("Production data catch-up: force-training BQI and Radar on the refreshed snapshot ledger", "builder-snapshots");
-    const bootstrap = await runBootstrapCycle();
+    let bootstrap: { scores: number; traction: number; farcaster: number; onchain: number; calibrated: boolean } | undefined;
+    let scoreRefresh: {
+      calibrationId: number | null;
+      refreshedAt: string;
+      marketScoresUpdated?: number;
+      marketRefreshError?: string;
+    } | undefined;
+    if (!snapshotsStale && calibrationStale) {
+      log("Production data catch-up: calibration is stale; recalibrating and publishing BQI/Radar", "builder-snapshots");
+      bootstrap = await runBootstrapCycle();
+    } else if (!snapshotsStale && scoresStale) {
+      log(`Production data catch-up: refreshing scores for ${staleScoreBuilders} stale or unscored builders using current calibration`, "builder-snapshots");
+      const refreshed = await runModelCalibration(false);
+      scoreRefresh = {
+        calibrationId: refreshed.calibrationId,
+        refreshedAt: new Date().toISOString(),
+        marketScoresUpdated: refreshed.marketScoresUpdated,
+        marketRefreshError: refreshed.marketRefreshError,
+      };
+    }
     log("Production data catch-up: complete", "builder-snapshots");
 
     return {
@@ -922,8 +957,10 @@ export async function runProductionDataPipelineCatchup(): Promise<{
       calibrationAgeHours,
       coveredBuilders,
       totalBuilders,
+      staleScoreBuilders,
       capture,
       bootstrap,
+      scoreRefresh,
     };
   } finally {
     if (lockAcquired) {

@@ -11,7 +11,7 @@ import {
   seedComputedScoresIfNeeded,
   startBuilderSnapshotService,
 } from "./services/builder-snapshots";
-import { refreshAllNormalizedScores, startMarketSnapshotService, startDepositVerifier } from "./services/talent-market";
+import { startMarketSnapshotService, startDepositVerifier } from "./services/talent-market";
 import { startRevenuePolling } from "./services/inference-tracker";
 import { startFeeDistributionScheduler } from "./services/fee-distribution";
 import { startScoutRewardsScheduler } from "./services/scout-rewards";
@@ -233,11 +233,6 @@ if (process.env.NODE_ENV === "production") {
       });
       startWithdrawalWorker();
       startDepositVerifier();
-      refreshAllNormalizedScores().then(count => {
-        log(`Market scores recalculated for ${count} builders (blended conviction + reputation)`, "market");
-      }).catch(err => {
-        log(`Failed to recalculate market scores: ${err instanceof Error ? err.message : String(err)}`, "market");
-      });
 
       if (process.env.NODE_ENV === "production") {
         setTimeout(() => {

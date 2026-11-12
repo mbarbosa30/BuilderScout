@@ -1,10 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import { isTransientDatabaseError, withDatabaseRetry } from "./db";
+import { isDatabaseTransactionTimeout, isTransientDatabaseError, withDatabaseRetry } from "./db";
 
 describe("database retry helpers", () => {
   it("recognizes terminated connection errors", () => {
     expect(isTransientDatabaseError(new Error("Connection terminated unexpectedly"))).toBe(true);
     expect(isTransientDatabaseError(new Error("invalid input syntax"))).toBe(false);
+  });
+
+  it("recognizes database errors wrapped by Drizzle", () => {
+    const postgresError = Object.assign(new Error("canceling statement due to statement timeout"), { code: "57014" });
+    const wrapped = Object.assign(new Error("Failed query: rollback"), { cause: postgresError });
+
+    expect(isTransientDatabaseError(wrapped)).toBe(true);
+    expect(isDatabaseTransactionTimeout(wrapped)).toBe(true);
   });
 
   it("retries a transient operation and returns its later result", async () => {

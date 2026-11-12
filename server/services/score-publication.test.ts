@@ -39,6 +39,7 @@ async function calibration(code = 23, radar = 44) {
     populationSize: 2, bqiWeights: { code, social: 25, onchain: 30, verification: 5, ecosystem: 10 },
     radarWeights: { currentStrength: radar, trajectoryMomentum: 30, earlySignalScore: 25, consistencyScore: 15 },
     correlationMatrix: [],
+    notes: "BQI correlations — code:0.200 | Radar correlations — currentStrength:0.200",
   });
 }
 

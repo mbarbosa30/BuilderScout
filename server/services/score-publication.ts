@@ -200,6 +200,8 @@ export async function getScorePublicationStatus() {
         AND EXISTS (SELECT 1 FROM score_publication_entries e WHERE e.builder_id = b.id
           AND e.calibration_id = b.score_calibration_id AND e.completed_at IS NOT NULL
           AND e.bqi_score = b.bqi_score AND e.radar_score = b.computed_radar_score))::int AS covered,
+      count(*) FILTER (WHERE b.scored_at IS NULL OR b.scored_at < NOW() - INTERVAL '24 hours')::int AS stale_score_count,
+      min(b.scored_at) AS oldest_score_at,
       (SELECT count(*)::int FROM score_publication_entries e WHERE e.calibration_id = (SELECT max(id) FROM model_calibration)
         AND e.completed_at IS NULL AND e.last_error IS NOT NULL) AS failed
     FROM builders b
@@ -219,14 +221,19 @@ export async function getScorePublicationStatus() {
   const total = Number(row.roster_total), covered = Number(row.covered);
   const latestId = row.latest_calibration_id == null ? null : Number(row.latest_calibration_id);
   const appliedId = row.applied_calibration_id == null ? null : Number(row.applied_calibration_id);
+  const oldestScoredAt = row.oldest_score_at == null ? null : new Date(String(row.oldest_score_at));
   return {
     latestCalibrationId: latestId, appliedCalibrationId: appliedId,
     calibrationAgeHours: row.latest_calibration_at ? (Date.now() - new Date(String(row.latest_calibration_at)).getTime()) / 3_600_000 : null,
+    oldestScoredAt: oldestScoredAt && Number.isFinite(oldestScoredAt.getTime()) ? oldestScoredAt.toISOString() : null,
+    scoreAgeHours: oldestScoredAt && Number.isFinite(oldestScoredAt.getTime())
+      ? (Date.now() - oldestScoredAt.getTime()) / 3_600_000 : null,
+    staleScoreCount: Number(row.stale_score_count) || 0,
     status: latestId == null ? "no_calibration" : latestId === appliedId && total === covered ? "published" : "pending_or_partial",
     total, covered, pending: total - covered, failed: Number(row.failed),
     lastError: activeRun?.lastError ?? run?.lastError ?? null, startedAt: run?.startedAt ?? null, completedAt: run?.completedAt ?? null,
     activeCalibrationId: activeRun?.calibrationId ?? null,
-    failures, pendingBuilders, retryPolicy: "Automatically resumes every 60 seconds in production; no retraining required.",
+    failures, pendingBuilders, retryPolicy: "Pending publications resume every 60 seconds; scores older than 24h refresh during startup catch-up and daily snapshots.",
     proxyCalibration: "Cross-sectional activity proxy calibration, not future-outcome training.",
     prospectiveValidation: "Not established by calibration or score coverage; see prospective outcome evaluation.",
   };

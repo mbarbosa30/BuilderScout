@@ -17,8 +17,43 @@ export const db = drizzle(pool, { schema });
 
 /** Whether a failed query is likely to succeed after the pool establishes a fresh connection. */
 export function isTransientDatabaseError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  return /connection (terminated|timeout|refused|reset)|terminating connection|connection.*closed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|57P01|57P02|0800[136]/i.test(message);
+  const transientMessage = /connection (terminated|timeout|refused|reset)|terminating connection|connection.*closed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|statement timeout|lock timeout|57P01|57P02|57014|55P03|0800[136]/i;
+  let current: unknown = error;
+  const seen = new Set<unknown>();
+  while (current != null && !seen.has(current)) {
+    seen.add(current);
+    if (typeof current === "object") {
+      const value = current as { message?: unknown; code?: unknown; cause?: unknown };
+      const message = typeof value.message === "string" ? value.message : "";
+      const code = typeof value.code === "string" ? value.code : "";
+      if (transientMessage.test(`${message} ${code}`)) return true;
+      current = value.cause;
+    } else {
+      return transientMessage.test(String(current));
+    }
+  }
+  return false;
+}
+
+/** A Postgres statement/lock timeout aborts the transaction before it commits. */
+export function isDatabaseTransactionTimeout(error: unknown): boolean {
+  let current: unknown = error;
+  const seen = new Set<unknown>();
+  while (current != null && !seen.has(current)) {
+    seen.add(current);
+    if (typeof current === "object") {
+      const value = current as { message?: unknown; code?: unknown; cause?: unknown };
+      const message = typeof value.message === "string" ? value.message : "";
+      const code = typeof value.code === "string" ? value.code : "";
+      if (code === "57014" || code === "55P03" || /statement timeout|lock timeout|canceling statement due to statement timeout/i.test(message)) {
+        return true;
+      }
+      current = value.cause;
+    } else {
+      return /statement timeout|lock timeout/i.test(String(current));
+    }
+  }
+  return false;
 }
 
 /**
