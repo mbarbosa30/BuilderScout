@@ -9,6 +9,8 @@ export interface TalentRadarAssessment {
   radarScore: number;
   trajectoryPotentialScore?: number | null;
   trajectoryPotentialModelVersion?: string | null;
+  trajectoryPotentialStatus?: "available" | "no_active_model" | "insufficient_signal_coverage";
+  trajectoryPotentialSourceFamilyCoverage?: number;
   highPotential: boolean;
   topFactors: string[];
   components: {

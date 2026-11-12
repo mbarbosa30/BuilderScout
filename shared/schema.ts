@@ -350,7 +350,33 @@ export const insertBuilderSnapshotSchema = createInsertSchema(builderSnapshots).
 export type InsertBuilderSnapshot = z.infer<typeof insertBuilderSnapshotSchema>;
 export type BuilderSnapshot = typeof builderSnapshots.$inferSelect;
 export type ScorePublicationSnapshot = InsertBuilderSnapshot & {
-  trajectoryForecast?: { score: number; modelVersion: string } | null;
+  scoreOutputVersion?: number;
+  scoreAsOf?: string;
+  bqiDimensions?: { code: number; social: number; onchain: number; verification: number; ecosystem: number } | null;
+  bqiDimensionCoverage?: { code: number; social: number; onchain: number; verification: number; ecosystem: number } | null;
+  radar?: {
+    score: number;
+    highPotential: boolean;
+    modelVersion: string;
+    components: {
+      currentStrength: number;
+      trajectoryMomentum: number;
+      earlySignalScore: number;
+      consistencyScore: number;
+      trajectoryPotential?: number;
+    } | null;
+    topFactors: string[];
+    daysSinceFirstSeen: number | null;
+    snapshotCount: number | null;
+  } | null;
+  trajectoryForecast?: {
+    score: number;
+    modelVersion: string;
+    horizon: "P30D";
+    asOf: string;
+    sourceFamilyCoverage: number;
+  } | null;
+  trajectoryForecastStatus?: "available" | "no_active_model" | "insufficient_signal_coverage";
 };
 
 export type CorpusObservationValues = Record<string, number | string | null>;

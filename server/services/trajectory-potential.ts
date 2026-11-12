@@ -8,6 +8,7 @@ export const TRAJECTORY_MODEL_ID = "builderscout.trajectory_potential";
 const MODEL_CONFIG_KEY = "builderscout.trajectory_potential.active";
 const MODEL_VERSION = "builderscout-trajectory-potential-v1";
 const PREDICTION_HORIZON_DAYS = 30;
+export const TRAJECTORY_FORECAST_HORIZON = "P30D" as const;
 const MODEL_UPDATE_LOCK_ID = 1_425_711_906;
 const MIN_TRAIN_PAIRS = 500;
 const MIN_TEST_PAIRS = 200;
@@ -55,6 +56,8 @@ export type TrajectoryModelState = {
 export type TrajectoryForecast = {
   score: number;
   modelVersion: string;
+  horizon: typeof TRAJECTORY_FORECAST_HORIZON;
+  sourceFamilyCoverage: number;
 } | null;
 
 export type TrajectoryTrainingSample = {
@@ -136,6 +139,10 @@ export function trajectoryFeatureVector(features: TrajectoryFeatureValues): (num
     const value = features[key];
     return value == null ? null : Math.log1p(value);
   }), coverage];
+}
+
+export function trajectorySourceFamilyCoverage(values: Record<string, unknown>): number {
+  return familyValues(extractTrajectoryFeatures(values)).filter((family) => family.length > 0).length;
 }
 
 function solveLinearSystem(matrix: number[][], vector: number[]): number[] | null {
@@ -414,6 +421,12 @@ export function predictTrajectoryForBuilder(
   sourceValues: Record<string, unknown>,
 ): TrajectoryForecast {
   if (!model) return null;
+  const features = extractTrajectoryFeatures(sourceValues);
+  const sourceFamilyCoverage = familyValues(features).filter((family) => family.length > 0).length;
+  // The training outcome itself requires at least two independent source
+  // families. Do not publish a confident-looking forecast below that evidence
+  // floor; missing sources must not be silently imputed into a profile claim.
+  if (sourceFamilyCoverage < 2) return null;
   const fitModel: Fit = {
     featureNames: model.featureNames,
     means: model.means,
@@ -421,8 +434,10 @@ export function predictTrajectoryForBuilder(
     weights: model.weights,
   };
   return {
-    score: predictTrajectoryScore(fitModel, extractTrajectoryFeatures(sourceValues)),
+    score: predictTrajectoryScore(fitModel, features),
     modelVersion: model.modelVersion,
+    horizon: TRAJECTORY_FORECAST_HORIZON,
+    sourceFamilyCoverage,
   };
 }
 

@@ -6,13 +6,28 @@ import {
   builders, builderSnapshots, modelCalibration, scorePublicationRuns, scorePublicationEntries,
   type Builder, type InsertBuilderSnapshot, type ModelCalibration, type ScorePublicationSnapshot,
 } from "@shared/schema";
-import { CURRENT_BQI_MODEL_VERSION } from "@shared/model-version";
+import {
+  CURRENT_BQI_MODEL_VERSION,
+  CURRENT_SCORE_PUBLICATION_OUTPUT_VERSION,
+} from "@shared/model-version";
 import { db, pool } from "../db";
 import { mirrorBuilderSnapshotsToCorpus, storage, type CorpusTrajectoryForecast } from "../storage";
 import { log } from "../logger";
 import { buildPopulationArrays } from "./scoring";
-import { computeBqiBatch, computeRadarBatchCalibrated } from "./calibrated-scoring";
+import {
+  computeBqiBatch,
+  computeRadarBatchCalibrated,
+  type TalentRadarAssessment,
+} from "./calibrated-scoring";
 import { resolveActiveCalibrationWeights } from "./model-calibration";
+import { TRAJECTORY_FORECAST_HORIZON, type TrajectoryForecast } from "./trajectory-potential";
+
+type PublicationDetails = {
+  bqiDimensions: NonNullable<ReturnType<typeof computeBqiBatch> extends Promise<Map<number, infer R>> ? R : never>["dimensions"];
+  bqiDimensionCoverage: NonNullable<ReturnType<typeof computeBqiBatch> extends Promise<Map<number, infer R>> ? R : never>["dimensionCoverage"];
+  radar: TalentRadarAssessment;
+  scoreAsOf: string;
+};
 
 // All publication writes use the SAME connection that owns this lock. Losing
 // that connection stops the writer, rather than leaving an unfenced old worker.
@@ -23,7 +38,8 @@ export function publicationSnapshot(
   calibrationId: number,
   bqi: number,
   archetype: string,
-  trajectoryForecast?: CorpusTrajectoryForecast | null,
+  trajectoryForecast?: TrajectoryForecast,
+  details?: PublicationDetails,
 ): ScorePublicationSnapshot {
   const creds = builder.credentials ?? {};
   const num = (key: string) => {
@@ -45,7 +61,28 @@ export function publicationSnapshot(
       score: builder.score, rankPosition: builder.rankPosition, humanCheckmark: builder.humanCheckmark,
       credentials: builder.credentials, traction: builder.traction,
     })).digest("hex").slice(0, 16),
-    trajectoryForecast: trajectoryForecast ?? null,
+    ...(details ? {
+      scoreOutputVersion: CURRENT_SCORE_PUBLICATION_OUTPUT_VERSION,
+      scoreAsOf: details.scoreAsOf,
+      bqiDimensions: details.bqiDimensions,
+      bqiDimensionCoverage: details.bqiDimensionCoverage,
+      radar: {
+        score: details.radar.radarScore,
+        highPotential: details.radar.highPotential,
+        modelVersion: CURRENT_BQI_MODEL_VERSION,
+        components: details.radar.components,
+        topFactors: details.radar.topFactors,
+        daysSinceFirstSeen: details.radar.daysSinceFirstSeen,
+        snapshotCount: details.radar.snapshotCount,
+      },
+      trajectoryForecastStatus: details.radar.trajectoryPotentialStatus ?? (
+        trajectoryForecast ? "available" : "no_active_model"
+      ),
+    } : {}),
+    trajectoryForecast: trajectoryForecast ? {
+      ...trajectoryForecast,
+      asOf: details?.scoreAsOf ?? new Date().toISOString(),
+    } : null,
   };
 }
 
@@ -55,7 +92,8 @@ async function stageRoster(connection: ReturnType<typeof drizzle<Record<string, 
     SELECT EXISTS (
       SELECT 1 FROM score_publication_entries
       WHERE calibration_id = ${calibration.id}
-        AND snapshot->>'modelVersion' IS DISTINCT FROM ${CURRENT_BQI_MODEL_VERSION}
+        AND (snapshot->>'modelVersion' IS DISTINCT FROM ${CURRENT_BQI_MODEL_VERSION}
+          OR snapshot->>'scoreOutputVersion' IS DISTINCT FROM ${String(CURRENT_SCORE_PUBLICATION_OUTPUT_VERSION)})
     ) AS outdated
   `);
   if (oldModelEntries.rows[0]?.outdated === true) {
@@ -102,6 +140,7 @@ async function stageRoster(connection: ReturnType<typeof drizzle<Record<string, 
     "score-publication",
   );
   const radarMap = new Map(radar.map(item => [item.builderId, item]));
+  const scoreAsOf = new Date().toISOString();
   // Freeze both outputs and source inputs together. A retry never reloads
   // "latest" weights or changes the percentile universe for an existing entry.
   await connection.transaction(async tx => {
@@ -128,9 +167,19 @@ async function stageRoster(connection: ReturnType<typeof drizzle<Record<string, 
             calibration.id,
             result.bqi,
             result.archetype,
-            radarResult?.trajectoryPotentialScore == null ? null : {
-              score: radarResult.trajectoryPotentialScore,
-              modelVersion: radarResult.trajectoryPotentialModelVersion ?? CURRENT_BQI_MODEL_VERSION,
+            radarResult?.trajectoryPotentialScore != null && radarResult.trajectoryPotentialModelVersion
+              ? {
+                score: radarResult.trajectoryPotentialScore,
+                modelVersion: radarResult.trajectoryPotentialModelVersion,
+                horizon: TRAJECTORY_FORECAST_HORIZON,
+                sourceFamilyCoverage: radarResult.trajectoryPotentialSourceFamilyCoverage ?? 0,
+              }
+              : null,
+            {
+              bqiDimensions: result.dimensions,
+              bqiDimensionCoverage: result.dimensionCoverage,
+              radar: radarResult!,
+              scoreAsOf,
             },
           ),
         };
@@ -318,6 +367,7 @@ export async function getScorePublicationStatus() {
         AND EXISTS (SELECT 1 FROM score_publication_entries e WHERE e.builder_id = b.id
           AND e.calibration_id = b.score_calibration_id AND e.completed_at IS NOT NULL
           AND e.snapshot->>'modelVersion' = ${CURRENT_BQI_MODEL_VERSION}
+          AND e.snapshot->>'scoreOutputVersion' = ${String(CURRENT_SCORE_PUBLICATION_OUTPUT_VERSION)}
           AND e.bqi_score = b.bqi_score AND e.radar_score = b.computed_radar_score))::int AS covered,
       count(*) FILTER (WHERE b.scored_at IS NULL OR b.scored_at < NOW() - INTERVAL '72 hours')::int AS stale_score_count,
       min(b.scored_at) AS oldest_score_at,
@@ -334,6 +384,7 @@ export async function getScorePublicationStatus() {
       WHERE e.builder_id = builders.id AND e.calibration_id = (SELECT max(id) FROM model_calibration)
         AND e.calibration_id = builders.score_calibration_id AND e.completed_at IS NOT NULL
         AND e.snapshot->>'modelVersion' = ${CURRENT_BQI_MODEL_VERSION}
+        AND e.snapshot->>'scoreOutputVersion' = ${String(CURRENT_SCORE_PUBLICATION_OUTPUT_VERSION)}
         AND e.bqi_score = builders.bqi_score AND e.radar_score = builders.computed_radar_score)`)
     .orderBy(asc(builders.id)).limit(20);
   const [activeRun] = await db.select().from(scorePublicationRuns).where(isNull(scorePublicationRuns.completedAt))
