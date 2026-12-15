@@ -16,7 +16,7 @@ Production today still runs on Replit with `DATABASE_URL` pointing at Replit Pos
 | `POSM_ADDRESS` | Onchain config |
 | `WETH_BASE_ADDRESS` | Onchain config |
 | `FEE_WALLET` | Onchain config |
-| `PORT` | Defaults to `5000` (Fly/`Dockerfile` already set this) |
+| `PORT` | Fly image uses `8080` (matches `fly.toml` `internal_port`) |
 | `NODE_ENV` | `production` |
 
 ## Strongly recommended (features break or disable without them)

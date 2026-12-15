@@ -20,7 +20,6 @@ import { startScoutAssetWithdrawalWorker } from "./services/scout-asset-withdraw
 import { validateOnchainConfigOrThrow } from "./config/onchain";
 import { installProcessGuards, markDisabled } from "./services/system-health";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { sql } from "drizzle-orm";
 import { db } from "./db";
 import path from "path";
 import { backfillCorpusFromSnapshots } from "./services/corpus-api";
@@ -33,13 +32,9 @@ const app = express();
 app.use(compression({ threshold: 1024 }));
 const httpServer = createServer(app);
 
-app.get("/healthz", async (_req, res) => {
-  try {
-    await db.execute(sql`SELECT 1`);
-    res.status(200).json({ status: "ok" });
-  } catch {
-    res.status(503).json({ status: "unavailable" });
-  }
+// Process liveness for Fly/Docker — must not depend on Postgres.
+app.get("/healthz", (_req, res) => {
+  res.status(200).json({ status: "ok" });
 });
 
 const CORS_ORIGINS = (process.env.CORS_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);

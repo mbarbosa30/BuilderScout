@@ -1,11 +1,11 @@
-# Fly.io scaffold for always-on Express (preferred off-Replit host).
-# Does not change production DNS. Deploy only after Postgres + secrets are ready:
-#   fly apps create builderscout
-#   fly secrets set DATABASE_URL=... SESSION_SECRET=...  # see docs/deploy-env.md
+# Fly.io always-on Express host for BuilderScout.
+# Does not change production DNS. After secrets + Postgres are ready:
+#   fly apps create builderscout   # if needed
+#   fly secrets set ...            # see docs/deploy-env.md
 #   fly deploy
 #
-# Keep auto_stop_machines off / min_machines_running >= 1 so withdrawal,
-# deposit, fee, and snapshot schedulers stay alive.
+# Keep min_machines_running >= 1 and auto_stop off so withdrawal, deposit,
+# fee, and snapshot schedulers stay alive.
 
 app = "builderscout"
 primary_region = "iad"
@@ -14,9 +14,9 @@ primary_region = "iad"
   dockerfile = "Dockerfile"
 
 [http_service]
-  internal_port = 5000
+  internal_port = 8080
   force_https = true
-  auto_stop_machines = "off"
+  auto_stop_machines = false
   auto_start_machines = true
   min_machines_running = 1
   processes = ["app"]
