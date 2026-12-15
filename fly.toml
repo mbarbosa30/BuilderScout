@@ -1,0 +1,33 @@
+# Fly.io always-on Express host for BuilderScout.
+# Does not change production DNS. After secrets + Postgres are ready:
+#   fly apps create builderscout   # if needed
+#   fly secrets set ...            # see docs/deploy-env.md
+#   fly deploy
+#
+# Keep min_machines_running >= 1 and auto_stop off so withdrawal, deposit,
+# fee, and snapshot schedulers stay alive.
+
+app = "builderscout"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "60s"
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "1gb"
