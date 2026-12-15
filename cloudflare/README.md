@@ -4,6 +4,9 @@ This project can be built as a Node.js container and fronted by a Cloudflare
 Worker. The current Replit deployment is unchanged; `wrangler.jsonc` is a
 separate deployment target.
 
+**Preferred always-on cutover host:** Fly.io (`fly.toml` + `Dockerfile`). See
+`docs/deploy-env.md` for the environment variable checklist and `.env.example`.
+
 ## D1 migration warning
 
 The current `Dockerfile` and `wrangler.jsonc` are only a PostgreSQL-based
