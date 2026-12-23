@@ -1,15 +1,10 @@
-import OpenAI from "openai";
+import { xai } from "./xai";
 import * as twitter from "./twitter";
 import * as talent from "./talent";
 import * as github from "./github";
 import { storage } from "../storage";
 import { log } from "../logger";
 import { trackInference } from "./inference-tracker";
-
-const xai = new OpenAI({
-  apiKey: process.env.XAI_API_KEY,
-  baseURL: "https://api.x.ai/v1",
-});
 
 let scoutInterval: NodeJS.Timeout | null = null;
 let lastScanTime: Date | null = null;

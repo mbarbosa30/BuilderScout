@@ -7,6 +7,7 @@ import { z } from "zod";
 import { db, isDatabaseTransactionTimeout, isTransientDatabaseError, withDatabaseRetry } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
 import OpenAI from "openai";
+import { xai } from "./services/xai";
 import { isAuthenticated, isAdmin, isBuilder } from "./auth";
 import rateLimit from "express-rate-limit";
 import * as twitter from "./services/twitter";
@@ -4937,11 +4938,6 @@ export async function registerRoutes(
 
   return httpServer;
 }
-
-const xai = new OpenAI({
-  apiKey: process.env.XAI_API_KEY,
-  baseURL: "https://api.x.ai/v1",
-});
 
 async function buildSystemPrompt(): Promise<string> {
   const allConfig = await storage.getConfig();

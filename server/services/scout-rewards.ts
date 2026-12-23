@@ -3,6 +3,7 @@ import { scoutDailyRewards, scoutDailyRewardEntries, builders, type ScoutDailyRe
 import { eq, and, isNotNull, gt, desc } from "drizzle-orm";
 import { log } from "../logger";
 import { sendScoutTokens } from "./talent-market";
+import { trackJob } from "../lifecycle";
 import { recordSuccess, recordFailure, markDisabled, scheduleDriver } from "./system-health";
 
 const REWARDS_DRIVER = "scout-rewards";
@@ -414,7 +415,7 @@ export function startScoutRewardsScheduler(): void {
     if (inFlight) return;
 
     log(`scout-rewards: triggering scheduled run for ${date}`, "rewards");
-    runScoutRewards({ manual: false }).catch(err => {
+    trackJob(() => runScoutRewards({ manual: false })).catch(err => {
       log(`scout-rewards: scheduled run error — ${err instanceof Error ? err.message : String(err)}`, "rewards");
     });
   };

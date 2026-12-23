@@ -1,147 +1,140 @@
 import { DurableObject } from "cloudflare:workers";
+import { containerEnv, isLive, missingRequired } from "./env.mjs";
 
 const PORT = 5000;
-const READY_PATH = "/healthz";
-const READY_ATTEMPTS = 60;
-const READY_DELAY_MS = 500;
-const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000;
+const PREVIEW_IDLE_MS = 10 * 60 * 1000;
+const LIVE_IDLE_MS = 60 * 60 * 1000;
+const READY_TIMEOUT_MS = 60 * 1000;
+// The app waits up to two minutes for a running payout before it exits.
+const STOP_TIMEOUT_MS = 130 * 1000;
 
-// Only values needed by the application are forwarded into its container.
-// Configure sensitive values as Cloudflare Worker secrets, not in this file.
-const CONTAINER_ENV_KEYS = [
-  "DATABASE_URL",
-  "SESSION_SECRET",
-  "CORPUS_CURSOR_SECRET",
-  "APP_URL",
-  "PUBLIC_SITE_ORIGIN",
-  "CORS_ORIGINS",
-  "SCOUT_TOKEN_ADDRESS",
-  "SCOUT_POOL_WALLET",
-  "SCOUT_BASE_V2_POOL_WALLET",
-  "SCOUT_CELO_POOL_WALLET",
-  "SCOUT_SOLANA_POOL_WALLET",
-  "SCOUT_BASE_RPC_URL",
-  "SCOUT_CELO_RPC_URL",
-  "SCOUT_SOLANA_RPC_URL",
-  "POSM_ADDRESS",
-  "WETH_BASE_ADDRESS",
-  "FEE_WALLET",
-  "FEE_RECIPIENT_A",
-  "FEE_RECIPIENT_B",
-  "POOL_WALLET_PRIVATE_KEY",
-  "SCOUT_SOLANA_POOL_PRIVATE_KEY",
-  "ALCHEMY_API_KEY",
-  "XAI_API_KEY",
-  "X_BEARER_TOKEN",
-  "X_API_KEY",
-  "X_API_SECRET",
-  "X_ACCESS_TOKEN",
-  "X_ACCESS_SECRET",
-  "TALENT_API_KEY",
-  "GITHUB_TOKEN",
-  "RESEND_API_KEY",
-  "UNISWAP_API_KEY",
-  "BANKR_API_KEY",
-  "BANKR_PARTNER_KEY",
-  "BANKR_DEPLOY_WALLET",
-  "BANKR_FEE_WALLET",
-  "BANKR_FEE_SPLIT",
-  "ADMIN_WALLETS",
-  "ADMIN_SEED_EMAIL",
-  "ADMIN_SEED_PASSWORD",
-  "BUILDER_SNAPSHOT_INTERVAL_HOURS",
-  "TRACTION_BATCH_SIZE",
-  "SCORE_REFRESH_BATCH_SIZE",
-  "FARCASTER_BATCH_SIZE",
-  "ONCHAIN_BATCH_SIZE",
-  "DOMAIN_ENRICH_BATCH",
-  "DEPOSIT_MIN_CONFIRMATIONS",
-  "WITHDRAWAL_WORKER_INTERVAL_MS",
-  "SCOUT_REWARDS_AUTO",
-  "SCOUT_REWARDS_DAILY_CAP",
-  "SCOUT_REWARDS_DUST_THRESHOLD",
-  "SCOUT_REWARDS_HOUR_UTC",
-  "FEE_DIST_HOUR_UTC",
-  "FEE_DIST_DUST_SCOUT",
-  "FEE_DIST_DUST_WETH",
-  "NOTIF_DIGEST_HOUR_UTC",
-  "NOTIF_FEE_THRESHOLD",
-  "NOTIF_LOCK_THRESHOLD",
-  "NOTIF_SCORE_DELTA",
-  "CORPUS_TRAINING_LICENSE",
-  "TALENT_DEBUG_SYNC",
-];
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function makeContainerEnvironment(env) {
-  const forwarded = {
-    NODE_ENV: "production",
-    PORT: String(PORT),
-    // Migrations must be applied as a separately controlled step, never at
-    // container startup or on every Worker deployment.
-    RUN_MIGRATIONS: "false",
-  };
+async function fingerprint(value) {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
-  for (const key of CONTAINER_ENV_KEYS) {
-    const value = env[key];
-    if (typeof value === "string" && value.length > 0) {
-      forwarded[key] = value;
-    }
+/** Exactly one of these exists, so exactly one copy of the app (and its payout workers) runs. */
+export class BuilderScoutContainer extends DurableObject {
+  starting = null;
+  ready = false;
+
+  async ensureReady() {
+    if (this.ready && this.ctx.container.running) return;
+    this.ready = false;
+    this.starting ??= this.boot().finally(() => { this.starting = null; });
+    await this.starting;
   }
 
+  async boot() {
+    const { container, storage } = this.ctx;
+    const env = containerEnv(this.env);
+    const wanted = await fingerprint(env);
+
+    // A container keeps the settings it started with. After a deploy or a
+    // secret change this object restarts, notices, and replaces it.
+    if (container.running && (await storage.get("env")) !== wanted) await this.stop();
+
+    if (!container.running) {
+      await storage.put("env", wanted);
+      container.start({ env, enableInternet: true });
+    }
+    this.watch();
+    await container.setInactivityTimeout(isLive(this.env) ? LIVE_IDLE_MS : PREVIEW_IDLE_MS);
+
+    const deadline = Date.now() + READY_TIMEOUT_MS;
+    let last = "no response";
+    while (Date.now() < deadline) {
+      try {
+        const res = await container.getTcpPort(PORT).fetch("http://container/healthz", { signal: AbortSignal.timeout(5000) });
+        await res.body?.cancel();
+        if (res.ok) { this.ready = true; return; }
+        last = `health check returned ${res.status}`;
+      } catch (error) {
+        last = error instanceof Error ? error.message : String(error);
+      }
+      await sleep(500);
+    }
+    throw new Error(`App did not become ready: ${last}`);
+  }
+
+  async stop() {
+    const { container } = this.ctx;
+    const exited = container.monitor().catch(() => {});
+    container.signal(15);
+    await Promise.race([exited, sleep(STOP_TIMEOUT_MS)]);
+    if (container.running) await container.destroy();
+  }
+
+  watch() {
+    this.ctx.waitUntil(
+      this.ctx.container.monitor()
+        .then(() => console.log("App stopped"))
+        .catch((error) => console.error("App crashed:", error))
+        .finally(() => { this.ready = false; }),
+    );
+  }
+
+  /** Called by the cron trigger so in-process schedulers keep running. */
+  async keepAlive() {
+    await this.ensureReady();
+  }
+
+  async fetch(request) {
+    await this.ensureReady();
+    return this.ctx.container.getTcpPort(PORT).fetch(request);
+  }
+}
+
+const app = (env) => env.BUILDER_SCOUT.get(env.BUILDER_SCOUT.idFromName("builderscout"), { locationHint: "weur" });
+
+/** The app sees plain HTTP, so tell it the real scheme, host and visitor address. */
+export function toAppRequest(request) {
+  const url = new URL(request.url);
+  url.protocol = "http:";
+  const forwarded = new Request(url, request);
+  forwarded.headers.set("X-Forwarded-Proto", "https");
+  forwarded.headers.set("X-Forwarded-Host", url.host);
+  forwarded.headers.set("X-Forwarded-For", request.headers.get("CF-Connecting-IP") ?? "0.0.0.0");
   return forwarded;
 }
 
-function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-export class BuilderScoutContainer extends DurableObject {
-  async fetch(request) {
-    const container = this.ctx.container;
-    if (!container) {
-      return new Response("Container binding is unavailable", { status: 503 });
-    }
-
-    if (!container.running) {
-      container.start({
-        image: container.images.base,
-        instance: "standard-1",
-        enableInternet: true,
-        env: makeContainerEnvironment(this.env),
-      });
-    }
-
-    await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
-    const port = container.getTcpPort(PORT);
-
-    let ready = false;
-    for (let attempt = 0; attempt < READY_ATTEMPTS; attempt += 1) {
-      try {
-        const response = await port.fetch(`http://container${READY_PATH}`);
-        if (response.ok) {
-          ready = true;
-          break;
-        }
-      } catch {
-        // The container may still be starting. Do not expose startup details.
-      }
-      await delay(READY_DELAY_MS);
-    }
-
-    if (!ready) {
-      return new Response("Application is not ready", { status: 503 });
-    }
-
-    const target = new URL(request.url);
-    target.protocol = "http:";
-    target.host = "container";
-    return port.fetch(new Request(target, request));
-  }
-}
+const unavailable = (message) =>
+  new Response(message, { status: 503, headers: { "Retry-After": "30", "Cache-Control": "no-store" } });
 
 export default {
-  async fetch(request, env) {
-    const id = env.BUILDER_SCOUT.idFromName("builderscout-api");
-    return env.BUILDER_SCOUT.get(id).fetch(request);
+  async fetch(request, env, ctx) {
+    const missing = missingRequired(env);
+    if (missing.length > 0) return unavailable(`Not configured yet. Missing secrets: ${missing.join(", ")}`);
+
+    // Built files have content hashes in their names, so the edge can keep them.
+    const cacheable = request.method === "GET" && new URL(request.url).pathname.startsWith("/assets/");
+    if (cacheable) {
+      const hit = await caches.default.match(request);
+      if (hit) return hit;
+    }
+
+    let response;
+    try {
+      response = await app(env).fetch(toAppRequest(request));
+    } catch (error) {
+      console.error("Request failed:", error);
+      return unavailable("BuilderScout is starting. Try again in a few seconds.");
+    }
+
+    const immutable = response.headers.get("Cache-Control")?.includes("immutable");
+    if (cacheable && response.status === 200 && immutable) ctx.waitUntil(caches.default.put(request, response.clone()));
+    if (isLive(env)) return response;
+
+    const preview = new Response(response.body, response);
+    preview.headers.set("X-Robots-Tag", "noindex");
+    return preview;
+  },
+
+  async scheduled(_event, env, ctx) {
+    // A preview has no background work, so let it sleep.
+    if (isLive(env) && missingRequired(env).length === 0) ctx.waitUntil(app(env).keepAlive());
   },
 };

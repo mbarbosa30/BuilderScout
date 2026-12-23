@@ -1,0 +1,51 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+// @ts-expect-error plain JS module shared with the Worker
+import { containerEnv, FORWARDED, LIVE_ONLY } from "../cloudflare/env.mjs";
+// @ts-expect-error plain JS command-line tool
+import { checkWallets, collectSecrets, differences, pgEnv } from "../scripts/move-to-cloudflare.mjs";
+
+const full = Object.fromEntries((FORWARDED as string[]).map(name => [name, "x"]));
+const config = readFileSync("wrangler.jsonc", "utf8");
+
+describe("Cloudflare environment", () => {
+  it.each([undefined, "", "preview", "LIVE", "true"])("withholds wallet keys and jobs when APP_MODE is %s", mode => {
+    const env = containerEnv({ ...full, APP_MODE: mode });
+    expect(env.BACKGROUND_JOBS).toBe("off");
+    for (const key of LIVE_ONLY) expect(env).not.toHaveProperty(key);
+    expect(env.DATABASE_URL).toBe("x");
+  });
+
+  it("passes everything only in live mode", () => {
+    const env = containerEnv({ ...full, APP_MODE: "live" });
+    expect(env.BACKGROUND_JOBS).toBe("on");
+    for (const key of FORWARDED) expect(env[key]).toBe("x");
+  });
+
+  it("never sends a secret that clashes with a public setting", () => {
+    const secrets = collectSecrets(full, "postgresql://neon");
+    expect(secrets.DATABASE_URL).toBe("postgresql://neon");
+    const vars = [...config.slice(config.indexOf('"vars"')).matchAll(/^\s+"([A-Z_0-9]+)":/gm)].map(m => m[1]);
+    expect(vars.length).toBeGreaterThan(10);
+    for (const name of vars) expect(secrets).not.toHaveProperty(name);
+    for (const name of LIVE_ONLY) expect(vars).not.toContain(name);
+  });
+});
+
+describe("transfer tool", () => {
+  it("decodes credentials and defaults to TLS", () => {
+    expect(pgEnv("postgresql://u:p%40ss@db.example.com/app")).toMatchObject({ PGPASSWORD: "p@ss", PGPORT: "5432", PGSSLMODE: "require" });
+    expect(() => pgEnv("https://example.com")).toThrow();
+  });
+
+  it("reports changed and missing tables", () => {
+    expect(differences({ a: "1", b: "2" }, { a: "1", c: "3" })).toHaveLength(2);
+    expect(differences({ a: "1" }, { a: "1" })).toEqual([]);
+  });
+
+  it("detects a key that belongs to another wallet", async () => {
+    const key = `0x${"11".repeat(32)}`;
+    expect(await checkWallets({ POOL_WALLET_PRIVATE_KEY: key })).toEqual([["Base/Celo wallet", false]]);
+    expect(await checkWallets({ POOL_WALLET_PRIVATE_KEY: key, SCOUT_POOL_WALLET: "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A" })).toEqual([["Base/Celo wallet", true]]);
+  });
+});
