@@ -3,7 +3,7 @@ name: Cloudflare runtime
 description: How BuilderScout runs on Cloudflare, and the rules that keep payouts safe during the move.
 ---
 
-Target: one Cloudflare Container behind the `builderscout` Worker, with Neon PostgreSQL. D1 was rejected: the ledger code needs row locks, advisory locks and interactive transactions.
+Target: one Cloudflare Container behind the `builderscout` Worker, with PostgreSQL (PlanetScale, billed through Cloudflare). D1 was rejected: the ledger code needs row locks, advisory locks and interactive transactions.
 
 **Why:** withdrawal, reward and fee workers run in the Express process and share one wallet nonce counter. Two running copies can pay twice.
 

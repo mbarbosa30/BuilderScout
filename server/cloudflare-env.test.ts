@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error plain JS module shared with the Worker
 import { containerEnv, FORWARDED, LIVE_ONLY } from "../cloudflare/env.mjs";
 // @ts-expect-error plain JS command-line tool
-import { checkWallets, collectSecrets, differences, pgEnv } from "../scripts/move-to-cloudflare.mjs";
+import { appDatabaseUrl, checkWallets, collectSecrets, differences, pgEnv } from "../scripts/move-to-cloudflare.mjs";
 
 const full = Object.fromEntries((FORWARDED as string[]).map(name => [name, "x"]));
 const config = readFileSync("wrangler.jsonc", "utf8");
@@ -36,6 +36,12 @@ describe("transfer tool", () => {
   it("decodes credentials and defaults to TLS", () => {
     expect(pgEnv("postgresql://u:p%40ss@db.example.com/app")).toMatchObject({ PGPASSWORD: "p@ss", PGPORT: "5432", PGSSLMODE: "require" });
     expect(() => pgEnv("https://example.com")).toThrow();
+  });
+
+  it("handles addresses that verify against system certificates", () => {
+    const url = "postgresql://u:p@db.example.com:5432/app?sslmode=verify-full&sslrootcert=system&sslnegotiation=direct";
+    expect(pgEnv(url)).toMatchObject({ PGSSLMODE: "verify-full", PGSSLROOTCERT: "system" });
+    expect(appDatabaseUrl(url)).toBe("postgresql://u:p@db.example.com:5432/app?sslmode=verify-full");
   });
 
   it("reports changed and missing tables", () => {

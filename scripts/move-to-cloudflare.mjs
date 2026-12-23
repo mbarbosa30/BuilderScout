@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
  * Moves BuilderScout's secrets and data off Replit. Run it in the Replit Shell,
- * from the project folder. Values go straight to Cloudflare or Neon and are
+ * from the project folder. Values go straight to Cloudflare or the new database and are
  * never printed or left on disk.
  *
  *   node scripts/move-to-cloudflare.mjs secrets          copy secrets to the Worker
- *   node scripts/move-to-cloudflare.mjs data             rehearsal: copy production data to Neon
+ *   node scripts/move-to-cloudflare.mjs data             rehearsal: copy production data to the new database
  *   node scripts/move-to-cloudflare.mjs data --final     cutover copy: requires Replit to be stopped
  *
  * It only ever reads from the Replit database.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -66,14 +66,33 @@ export function pgEnv(connectionString) {
   try { url = new URL(connectionString); } catch { return stop("That is not a valid postgresql:// address."); }
   if (!/^postgres(ql)?:$/.test(url.protocol)) return stop("The address must start with postgresql://");
   const local = ["localhost", "127.0.0.1"].includes(url.hostname);
+  if (url.pathname.length < 2) return stop("The address has no database name after the port.");
+  const sslmode = url.searchParams.get("sslmode") || (local ? "disable" : "require");
   return {
     PGHOST: url.hostname,
     PGPORT: url.port || "5432",
     PGUSER: decodeURIComponent(url.username),
     PGPASSWORD: decodeURIComponent(url.password),
     PGDATABASE: decodeURIComponent(url.pathname.slice(1)),
-    PGSSLMODE: url.searchParams.get("sslmode") || (local ? "disable" : "require"),
+    PGSSLMODE: sslmode,
+    // Check certificates against the machine's own list unless told otherwise.
+    ...(sslmode.startsWith("verify") ? { PGSSLROOTCERT: url.searchParams.get("sslrootcert") || "system" } : {}),
   };
+}
+
+function requireDirect(connectionString) {
+  const { PGHOST, PGPORT } = pgEnv(connectionString);
+  if (PGHOST.includes("-pooler.") || PGPORT === "6432") {
+    stop("That is a pooled address. Use the direct one: port 5432 on PlanetScale, or \"Connection pooling\" off on Neon.");
+  }
+}
+
+/** The app's driver reads sslrootcert as a file name, so "system" would stop it from starting. */
+export function appDatabaseUrl(connectionString) {
+  const url = new URL(connectionString);
+  if (url.searchParams.get("sslrootcert") === "system") url.searchParams.delete("sslrootcert");
+  url.searchParams.delete("sslnegotiation");
+  return url.toString();
 }
 
 function run(command, args, { env, input } = {}) {
@@ -122,7 +141,7 @@ export async function snapshot(client) {
 export function differences(source, target) {
   return [...new Set([...Object.keys(source), ...Object.keys(target)])]
     .filter((key) => source[key] !== target[key])
-    .map((key) => `${key}: Replit ${source[key] ?? "missing"} / Neon ${target[key] ?? "missing"}`);
+    .map((key) => `${key}: Replit ${source[key] ?? "missing"} / new ${target[key] ?? "missing"}`);
 }
 
 async function newestIds(client) {
@@ -157,13 +176,13 @@ async function requireStopped(source, flags) {
 async function moveData(flags) {
   const final = flags.has("--final");
   const sourceUrl = await ask("Replit PRODUCTION database address", "SOURCE_DATABASE_URL");
-  const targetUrl = await ask("Neon database address (direct, not pooled)", "TARGET_DATABASE_URL");
+  const targetUrl = await ask("NEW database address (direct, not pooled)", "TARGET_DATABASE_URL");
   const sourceEnv = pgEnv(sourceUrl);
   const targetEnv = pgEnv(targetUrl);
   if (sourceEnv.PGHOST === targetEnv.PGHOST && sourceEnv.PGPORT === targetEnv.PGPORT && sourceEnv.PGDATABASE === targetEnv.PGDATABASE) {
     stop("Both addresses point at the same database.");
   }
-  if (targetEnv.PGHOST.includes("-pooler.")) stop("Use Neon's direct address: turn off \"Connection pooling\" in the Connect dialog.");
+  requireDirect(targetUrl);
   if (process.env.DATABASE_URL) {
     const dev = pgEnv(process.env.DATABASE_URL);
     if (dev.PGHOST === sourceEnv.PGHOST && dev.PGDATABASE === sourceEnv.PGDATABASE && dev.PGUSER === sourceEnv.PGUSER && !flags.has("--allow-dev-source")) {
@@ -189,9 +208,9 @@ async function moveData(flags) {
       const [from, to] = [await newestIds(source), await newestIds(target)];
       const ahead = LEDGERS.filter((table) => (to[table] ?? 0) > (from[table] ?? 0));
       if (ahead.length > 0 && !flags.has("--discard-target")) {
-        stop(`Neon has newer records than Replit in ${ahead.join(", ")}. Stopping so they are not erased. If they are only preview tests, add --discard-target.`);
+        stop(`The new database has newer records than Replit in ${ahead.join(", ")}. Stopping so they are not erased. If they are only preview tests, add --discard-target.`);
       }
-      console.log("Neon already has a copy. It will be replaced.");
+      console.log("The new database already has a copy. It will be replaced.");
     }
 
     // Dump and comparison read one frozen moment, even while the app is running.
@@ -200,10 +219,15 @@ async function moveData(flags) {
     await run("pg_dump", ["--format=custom", "--no-owner", "--no-acl", "--schema=public", "--schema=drizzle", `--snapshot=${frozen}`, `--file=${dump}`], { env: sourceEnv });
     console.log(`    ${(statSync(dump).size / 1048576).toFixed(1)} MB compressed`);
 
-    console.log("2/3 Loading into Neon (all or nothing)...");
+    console.log("2/3 Loading into the new database (all or nothing)...");
     await target.end();
     target = null;
-    await run("pg_restore", ["--clean", "--if-exists", "--no-owner", "--no-acl", "--single-transaction", "--exit-on-error", `--dbname=${targetEnv.PGDATABASE}`, dump], { env: targetEnv });
+    // Hosted databases own the "public" schema themselves, so leave it in place.
+    const list = path.join(workdir, "contents.list");
+    const contents = spawnSync("pg_restore", ["--list", dump], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (contents.status !== 0) stop("Could not read the copy that was just made.");
+    writeFileSync(list, contents.stdout.split("\n").filter((line) => !/ (SCHEMA|COMMENT) - (SCHEMA )?public /.test(line)).join("\n"));
+    await run("pg_restore", ["--clean", "--if-exists", "--no-owner", "--no-acl", "--single-transaction", "--exit-on-error", `--use-list=${list}`, `--dbname=${targetEnv.PGDATABASE}`, dump], { env: targetEnv });
 
     console.log("3/3 Comparing every table...");
     target = await connect(targetUrl, false);
@@ -257,9 +281,9 @@ export function collectSecrets(env, databaseUrl) {
 }
 
 async function moveSecrets() {
-  const databaseUrl = await ask("Neon database address (direct, not pooled)", "TARGET_DATABASE_URL");
-  if (pgEnv(databaseUrl).PGHOST.includes("-pooler.")) stop("Use Neon's direct address: turn off \"Connection pooling\" in the Connect dialog.");
-  const secrets = collectSecrets(process.env, databaseUrl);
+  const databaseUrl = await ask("NEW database address (direct, not pooled)", "TARGET_DATABASE_URL");
+  requireDirect(databaseUrl);
+  const secrets = collectSecrets(process.env, appDatabaseUrl(databaseUrl));
 
   const missing = REQUIRED.filter((name) => !secrets[name]);
   if (missing.length > 0) stop(`These are not set in this shell and the app cannot start without them: ${missing.join(", ")}`);
