@@ -27,6 +27,7 @@ import { backfillCorpusFromSnapshots } from "./services/corpus-api";
 import { startSourceRefreshService } from "./services/source-refresh";
 import { startScorePublicationRecovery } from "./services/score-publication";
 import { log } from "./logger";
+import { backgroundJobsEnabled, drainJobs } from "./lifecycle";
 export { log } from "./logger";
 
 const app = express();
@@ -207,6 +208,16 @@ if (process.env.NODE_ENV === "production") {
   // Other ports are firewalled. Default to 5000 if not specified.
   // this serves both the API and the client.
   // It is the only port that is not firewalled.
+  // Let an in-flight payout record its result before the host stops us.
+  const shutdown = async (signal: string) => {
+    log(`${signal} received, finishing running jobs`, "boot");
+    httpServer.close();
+    const clean = await drainJobs(2 * 60 * 1000);
+    log(clean ? "Shutdown complete" : "Shutdown timed out with jobs still running", "boot");
+    process.exit(clean ? 0 : 1);
+  };
+  process.once("SIGTERM", () => void shutdown("SIGTERM"));
+
   const port = parseInt(process.env.PORT || "5000", 10);
   httpServer.listen(
     {
@@ -216,6 +227,10 @@ if (process.env.NODE_ENV === "production") {
     },
     () => {
       log(`serving on port ${port}`);
+      if (!backgroundJobsEnabled()) {
+        log("BACKGROUND_JOBS=off: schedulers, payouts and backfills are not running", "boot");
+        return;
+      }
       startScorePublicationRecovery();
       startSnapshotService();
       startBuilderSnapshotService({ deferInitialRun: process.env.NODE_ENV === "production" });

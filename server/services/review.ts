@@ -1,14 +1,9 @@
-import OpenAI from "openai";
+import { xai } from "./xai";
 import * as twitter from "./twitter";
 import * as github from "./github";
 import { storage } from "../storage";
 import { trackInference } from "./inference-tracker";
 import type { Builder, BuilderReview } from "@shared/schema";
-
-const xai = new OpenAI({
-  apiKey: process.env.XAI_API_KEY,
-  baseURL: "https://api.x.ai/v1",
-});
 
 interface ReviewScores {
   overallScore: number;

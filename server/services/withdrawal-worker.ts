@@ -2,6 +2,7 @@ import { db, withDatabaseRetry } from "../db";
 import { scoutBalances, scoutTransactions, type ScoutTransaction } from "@shared/schema";
 import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { log } from "../logger";
+import { isShuttingDown, trackJob } from "../lifecycle";
 import {
   POOL_WALLET_ADDRESS,
   SCOUT_TOKEN_ADDRESS,
@@ -221,6 +222,11 @@ export async function reconcileStaleProcessingWithdrawals(): Promise<void> {
 }
 
 async function processOnce(): Promise<void> {
+  if (isShuttingDown()) return;
+  await trackJob(processPending);
+}
+
+async function processPending(): Promise<void> {
   if (running) return;
   running = true;
   try {
@@ -229,7 +235,7 @@ async function processOnce(): Promise<void> {
     await reconcileStaleProcessingWithdrawals();
 
     let processed = 0;
-    while (processed < 5) {
+    while (processed < 5 && !isShuttingDown()) {
       const claimed = await claimNextPendingWithdrawal();
       if (!claimed) break;
 

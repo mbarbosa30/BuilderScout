@@ -22,6 +22,7 @@ import { base, celo } from "viem/chains";
 import { scoutAssetTransactions } from "@shared/schema";
 import { db, withDatabaseRetry } from "../db";
 import { log } from "../logger";
+import { isShuttingDown, trackJob } from "../lifecycle";
 import {
   claimScoutAssetWithdrawal,
   completeScoutAssetWithdrawal,
@@ -257,6 +258,11 @@ async function reconcileProcessing(): Promise<void> {
 }
 
 async function processOnce(): Promise<void> {
+  if (isShuttingDown()) return;
+  await trackJob(processPending);
+}
+
+async function processPending(): Promise<void> {
   if (running) return;
   running = true;
   try {
@@ -264,7 +270,7 @@ async function processOnce(): Promise<void> {
     let processed = 0;
     const candidates = await getPendingScoutAssetWithdrawals(MAX_PER_TICK);
     for (const candidate of candidates) {
-      if (processed >= MAX_PER_TICK) break;
+      if (processed >= MAX_PER_TICK || isShuttingDown()) break;
       const claimed = await claimScoutAssetWithdrawal(candidate.id);
       if (!claimed) continue;
       try {

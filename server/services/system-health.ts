@@ -9,6 +9,8 @@
  * rejection can never crash the Node process.
  */
 
+import { isShuttingDown, trackJob } from "../lifecycle";
+
 export type DriverStatus =
   | "idle"
   | "healthy"
@@ -211,11 +213,11 @@ export function scheduleDriver(
     // A driver may be disabled after startup when an optional provider is not
     // provisioned. Stop its schedule cleanly rather than continuing to emit
     // the same known failure on every interval.
-    if (ensureDriver(name).disabledReason) return;
+    if (ensureDriver(name).disabledReason || isShuttingDown()) return;
     const start = Date.now();
     let ok = false;
     try {
-      await fn();
+      await trackJob(fn);
       ok = true;
       recordSuccess(name, Date.now() - start);
     } catch (err) {

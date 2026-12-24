@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { xai } from "./xai";
 import crypto from "crypto";
 import { storage } from "../storage";
 import { trackInference } from "./inference-tracker";
@@ -9,11 +9,6 @@ import {
   getCredNumZero, CREDENTIAL_KEYS_FULL,
 } from "./scoring";
 import { computeBqiCalibrated } from "./calibrated-scoring";
-
-const xai = new OpenAI({
-  apiKey: process.env.XAI_API_KEY,
-  baseURL: "https://api.x.ai/v1",
-});
 
 interface RadarInput {
   builder: Builder;

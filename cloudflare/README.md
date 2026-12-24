@@ -1,68 +1,68 @@
-# Cloudflare deployment work-in-progress
+# BuilderScout on Cloudflare
 
-This project can be built as a Node.js container and fronted by a Cloudflare
-Worker. The current Replit deployment is unchanged; `wrangler.jsonc` is a
-separate deployment target.
+| Part | Where |
+| --- | --- |
+| Entry point, TLS, asset cache | Worker `builderscout` (`cloudflare/worker.mjs`) |
+| App: Express, React build, schedulers | One Cloudflare Container (`Dockerfile`) |
+| Database | PlanetScale PostgreSQL, created and billed in the Cloudflare dashboard |
+| Secrets | Cloudflare Worker secrets |
 
-## D1 migration warning
+**Why not D1.** The payout and balance code depends on PostgreSQL row locks,
+advisory locks and multi-step transactions, which D1 does not have. With
+PostgreSQL that code and the data move unchanged. Any PostgreSQL 16+ host works; Neon is
+the alternative.
 
-The current `Dockerfile` and `wrangler.jsonc` are only a PostgreSQL-based
-container scaffold. They are **not** compatible with the selected Cloudflare D1
-target and must not be treated as a D1 deployment.
+**Why one container.** Withdrawals, deposits, rewards and scoring run inside the
+app process. Two copies could pay twice, so a single Durable Object owns the only
+container, and it stops the old copy before starting a new one.
 
-The current app uses PostgreSQL-specific schema and SQL. A Node.js container
-cannot access a D1 Worker binding directly. D1 also does not accept explicit
-`BEGIN`/`COMMIT` transactions; atomic writes must use D1 batches or be redesigned
-around supported Worker-side operations. The D1 runtime, schema, transaction
-boundaries, and migrations still need implementation and validation.
+## Preview and live
 
-## Current blockers before production cutover
+`APP_MODE` in `wrangler.jsonc` decides what the app may do:
 
-- The app's current `DATABASE_URL` is Replit-managed PostgreSQL. Production data
-  has not been exported or imported. The existing empty D1 database was not
-  reused; a dedicated D1 database must be provisioned after confirming its
-  ownership and intended use.
-- Production secrets must be added to Cloudflare Worker secrets. Do not put
-  values in this repository, in Wrangler configuration, or in chat.
-- The app currently starts periodic data, notification, reward, deposit, and
-  withdrawal jobs inside the Express process. Cloudflare's Durable Object
-  Containers are not a reliable always-on scheduler. Those jobs need a durable
-  scheduled execution path before claiming full production parity.
-- Production auth sessions are stored in PostgreSQL. Preserve the session
-  table and `SESSION_SECRET` during the database move so existing sessions
-  remain valid where possible.
-- The separate `builderscout-mini/` app has its own deployment and API origin;
-  it must be repointed and independently hosted if the full product must not
-  depend on Replit.
-- A Cloudflare Container deployment requires the account to have Containers
-  enabled. Verify eligibility and deployment limits before cutover.
+| | `preview` (default) | `live` |
+| --- | --- | --- |
+| Pages, API, sign-in | yes | yes |
+| Schedulers and payouts | off | on |
+| Wallet, Bankr and X posting keys | withheld | available |
+| Search engines | `noindex` | normal |
+| When idle | sleeps after 10 minutes | kept awake by cron |
 
-## Existing PostgreSQL container scaffold
+Do not send real deposits to a preview: the tokens would reach the real treasury,
+but the credit would be erased by the final copy.
 
-The Dockerfile rewrites Replit's private npm proxy URLs only in its temporary
-build context. It does not modify `package-lock.json`.
+## Moving from Replit
 
-```sh
-docker build -t builderscout-cloudflare .
-```
+1. **Database.** Cloudflare > Storage & databases > Hyperdrive > Create PlanetScale database.
+   Choose Postgres, a European region and PS-10 single node. Copy the direct address
+   (port 5432, not 6432). The app connects directly; Hyperdrive itself is for Workers.
+2. **Worker.** Cloudflare > Workers & Pages > Create > import this repository. Name
+   `builderscout`, no build command, deploy command `npx wrangler deploy`.
+   It answers "Not configured yet" until step 4.
+3. **Rehearse the data.** In the Replit Shell:
+   `node scripts/move-to-cloudflare.mjs data`
+   It asks for the production address (Replit > Database > Production > Settings)
+   and the new one. It reads one frozen moment, loads it all or nothing, then
+   compares the content of every table. Replit is only read.
+4. **Copy the secrets.** `node scripts/move-to-cloudflare.mjs secrets`
+   It checks that both wallet keys open the configured wallets before sending.
+5. **Try the preview** on the `workers.dev` address.
 
-The current container requires a valid PostgreSQL `DATABASE_URL` and the
-production secrets listed in `cloudflare/worker.mjs`. Do not start it against
-production until its database target and wallet signing keys are verified.
+### Cutover
 
-## D1 migration and cutover gates
+1. Shut down the Replit deployment.
+2. `node scripts/move-to-cloudflare.mjs data --final`. It refuses while the old site
+   answers or its database is in use, and if the new database holds newer ledger records.
+3. In `wrangler.jsonc` set `APP_MODE` to `live`, uncomment `routes`, and push.
+4. Check `/healthz`, then System > Settings in the dashboard for scheduler health.
 
-1. Implement a D1-compatible runtime, schema, transaction strategy, and local
-   migrations. Keep the Replit PostgreSQL path unchanged during development.
-2. Provision a dedicated D1 database only after its ownership and intent are
-   confirmed; do not reuse or overwrite the existing empty database by default.
-3. Export a verified PostgreSQL source backup, import a conversion into the
-   isolated D1 target, and reconcile table counts, auth/session behavior, and
-   critical SCOUT accounting invariants.
-4. Add required secrets through Cloudflare's secure settings and move periodic
-   work to a durable scheduler; never commit secrets or run duplicate financial
-   workers.
-5. Test the complete app and MiniApp against an isolated Cloudflare deployment.
-   Do not send real transfers during verification.
-6. Change DNS or production traffic only after validation and separate user
-   approval. Keep Replit's app and database intact for rollback.
+**Going back:** before step 3, restart the Replit deployment. After step 3 the new database has
+newer balances, so copy them back before restarting Replit. Never run both live.
+
+## Notes
+
+- Never run `drizzle-kit push` on the copied database. Production deliberately has no
+  foreign key on `scout_balances.user_id`; `shared/schema.ts` still declares one.
+- Jobs query the database every 20 seconds, so a host that bills by active time is always on.
+- `builderscout-mini/` is separate. It calls the API at `NEXT_PUBLIC_API_URL`, so it
+  needs no change if that is `https://builderscout.ai`.
