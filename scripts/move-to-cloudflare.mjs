@@ -310,7 +310,7 @@ async function moveData(flags) {
     writeFileSync(list, contents.stdout.split("\n").filter((line) => !/ (SCHEMA|COMMENT) - (SCHEMA )?public /.test(line)).join("\n"));
     await run("pg_restore", ["--clean", "--if-exists", "--no-owner", "--no-acl", "--single-transaction", "--exit-on-error", `--use-list=${list}`, `--dbname=${targetEnv.PGDATABASE}`, dump], { env: targetEnv });
 
-    console.log("3/3 Comparing every table...");
+    console.log("3/3 Comparing every table (slow on a small database)...");
     target = await connect(targetUrl, false);
     await target.query("ANALYZE");
     const after = await snapshot(target);
@@ -368,7 +368,7 @@ async function moveSecrets() {
   const secrets = collectSecrets(process.env, appDatabaseUrl(databaseUrl));
 
   for (const name of REQUIRED) {
-    if (!secrets[name]) secrets[name] = await ask(`${name} is not set in this shell. Paste its value`, name);
+    if (!secrets[name]) secrets[name] = process.env[name] = await ask(`${name} is not set in this shell. Paste its value`, name);
   }
   const absent = LIVE_ONLY.filter((name) => !secrets[name]);
   if (absent.length > 0) console.log(`Not set on Replit, so not copied: ${absent.join(", ")}`);
@@ -388,43 +388,56 @@ async function moveSecrets() {
   }
 }
 
-/** Ask for everything first, check the keys, then do the slow part unattended. */
-async function moveAll(flags) {
-  const keep = async (label, name) => { process.env[name] = await ask(label, name); };
-  const NEEDED = {
-    source: ["Replit production database", "SOURCE_DATABASE_URL"],
-    target: ["new PlanetScale database", "TARGET_DATABASE_URL"],
-    token: ["Cloudflare token", "CLOUDFLARE_API_TOKEN"],
-  };
+const NEEDED = {
+  source: ["Replit production database", "SOURCE_DATABASE_URL"],
+  target: ["new PlanetScale database", "TARGET_DATABASE_URL"],
+  token: ["Cloudflare token", "CLOUDFLARE_API_TOKEN"],
+};
+
+/** Ask only for what is not saved yet, in any order, testing each value as it arrives. */
+async function collect(kinds) {
   const have = {};
   for (const [kind, [, name]] of Object.entries(NEEDED)) if (process.env[name]) have[kind] = process.env[name];
-  if (Object.keys(have).length < 3) console.log("\nPaste these in any order, pressing Enter after each. Nothing shows as you paste.");
-  while (Object.keys(have).length < 3) {
-    const left = Object.entries(NEEDED).filter(([kind]) => !have[kind]).map(([, [label]]) => label);
+  const left = () => kinds.filter((kind) => !have[kind]).map((kind) => NEEDED[kind][0]);
+  if (left().length > 0) console.log("\nPaste in any order, pressing Enter after each. Nothing shows as you paste.");
+  while (left().length > 0) {
     let text;
-    try { text = await ask(`\nStill needed: ${left.join(", ")}\nPaste one`, "__PASTE__"); }
+    try { text = await ask(`\nStill needed: ${left().join(", ")}\nPaste one`, "__PASTE__"); }
     catch (error) { if (/Nothing entered/.test(error.message)) continue; throw error; }
     const found = recognise(text, have);
     if (found.problem) { console.log(`  Not used. ${found.problem}`); continue; }
-    if (found.kind === "token") {
-      try { await cloudflare(found.value, "GET", "secrets"); }
-      catch (error) { console.log(`  Not used. ${error.message}`); continue; }
-    } else {
-      try { await (await connect(found.value, true)).end(); }
-      catch (error) { console.log(`  That is the ${NEEDED[found.kind][0]}, but it did not connect: ${error.message}`); continue; }
-    }
-    have[found.kind] = found.value;
-    console.log(`  Got it: ${NEEDED[found.kind][0]}${found.kind === "token" ? "" : ", connected"}.`);
+    const [label, name] = NEEDED[found.kind];
+    try {
+      if (found.kind === "token") await cloudflare(found.value, "GET", "secrets");
+      else await (await connect(found.value, true)).end();
+    } catch (error) { console.log(`  That looks like the ${label}, but it did not work: ${error.message}`); continue; }
+    have[found.kind] = process.env[name] = found.value;
+    save();
+    console.log(`  Got it: ${label}, working.`);
   }
-  for (const [kind, [, name]] of Object.entries(NEEDED)) process.env[name] = have[kind];
-  save();
-  for (const name of REQUIRED) {
-    if (name !== "DATABASE_URL" && !process.env[name]) await keep(`${name} is not set in this shell. Paste its value`, name);
-  }
-  requireDirect(process.env.TARGET_DATABASE_URL);
-  save();
-  await moveData(flags);
+}
+
+/** The load is a single transaction, so if the tables are there, all of the data is. */
+async function alreadyLoaded() {
+  const client = await connect(process.env.TARGET_DATABASE_URL, true);
+  try {
+    const present = new Set((await tables(client)).map(({ s, t }) => `${s}.${t}`));
+    if (!LEDGERS.every((table) => present.has(`public.${table}`)) || !present.has("public.builders")) return null;
+    return (await client.query("SELECT (SELECT count(*) FROM builders)::int AS builders, (SELECT count(*) FROM users)::int AS users")).rows[0];
+  } finally { await client.end().catch(() => {}); }
+}
+
+/** Keys first, because they take seconds. Then the data, unless it is already there. */
+async function moveAll(flags) {
+  await collect(["target", "token"]);
   await moveSecrets();
+  save();
+  const loaded = await alreadyLoaded();
+  if (loaded) console.log(`\nThe data is already in the new database: ${loaded.builders} builders, ${loaded.users} users.`);
+  else {
+    await collect(["source"]);
+    await moveData(flags);
+  }
   console.log("\nALL DONE. Nothing else to do here.");
 }
 
@@ -435,7 +448,7 @@ async function main() {
   const known = new Set(["--final", "--ignore-connections", "--discard-target", "--allow-dev-source"]);
   const unknown = rest.find((flag) => !known.has(flag));
   if (unknown) stop(`Unknown option: ${unknown}`);
-  if (command === "secrets") return moveSecrets();
+  if (command === "secrets") { await collect(["target", "token"]); return moveSecrets(); }
   if (command === "data") return moveData(flags);
   if (command === "all") return moveAll(flags);
   stop("Usage: node scripts/move-to-cloudflare.mjs all | secrets | data [--final]");
