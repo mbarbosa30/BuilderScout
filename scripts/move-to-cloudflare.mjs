@@ -4,6 +4,7 @@
  * from the project folder. Values go straight to Cloudflare or the new database and are
  * never printed or left on disk.
  *
+ *   node scripts/move-to-cloudflare.mjs all              data rehearsal, then secrets
  *   node scripts/move-to-cloudflare.mjs secrets          copy secrets to the Worker
  *   node scripts/move-to-cloudflare.mjs data             rehearsal: copy production data to the new database
  *   node scripts/move-to-cloudflare.mjs data --final     cutover copy: requires Replit to be stopped
@@ -18,6 +19,7 @@ import { pathToFileURL } from "node:url";
 import { FORWARDED, LIVE_ONLY, REQUIRED } from "../cloudflare/env.mjs";
 
 const WORKER = "builderscout";
+const TOKEN_LABEL = "Cloudflare API token (\"Edit Cloudflare Workers\" template)";
 const LIVE_URL = process.env.OLD_SITE_URL || "https://builderscout.ai";
 // Ledgers whose newest row shows which copy of the data is ahead.
 const LEDGERS = ["scout_transactions", "scout_asset_transactions", "market_transactions"];
@@ -285,17 +287,33 @@ async function moveSecrets() {
   requireDirect(databaseUrl);
   const secrets = collectSecrets(process.env, appDatabaseUrl(databaseUrl));
 
-  const missing = REQUIRED.filter((name) => !secrets[name]);
-  if (missing.length > 0) stop(`These are not set in this shell and the app cannot start without them: ${missing.join(", ")}`);
+  for (const name of REQUIRED) {
+    if (!secrets[name]) secrets[name] = await ask(`${name} is not set in this shell. Paste its value`, name);
+  }
   const wallets = await checkWallets(process.env);
   for (const [name, ok] of wallets) console.log(`${name} key ${ok ? "matches" : "DOES NOT match"} its public address`);
   if (wallets.some(([, ok]) => !ok)) stop("Nothing was sent.");
 
   const absent = LIVE_ONLY.filter((name) => !secrets[name]);
   if (absent.length > 0) console.log(`Not set on Replit, so not copied: ${absent.join(", ")}`);
-  const token = await ask("Cloudflare API token (\"Edit Cloudflare Workers\" template)", "CLOUDFLARE_API_TOKEN");
+  const token = await ask(TOKEN_LABEL, "CLOUDFLARE_API_TOKEN");
   console.log(`Sending ${Object.keys(secrets).length} secrets: ${Object.keys(secrets).join(", ")}`);
   await run("npx", ["wrangler", "secret", "bulk", "--name", WORKER], { env: { CLOUDFLARE_API_TOKEN: token }, input: JSON.stringify(secrets) });
+}
+
+/** Ask for everything first, check the keys, then do the slow part unattended. */
+async function moveAll(flags) {
+  const keep = async (label, name) => { process.env[name] = await ask(label, name); };
+  await keep("Replit PRODUCTION database address", "SOURCE_DATABASE_URL");
+  await keep("NEW database address (direct, not pooled)", "TARGET_DATABASE_URL");
+  await keep(TOKEN_LABEL, "CLOUDFLARE_API_TOKEN");
+  for (const name of REQUIRED) {
+    if (name !== "DATABASE_URL" && !process.env[name]) await keep(`${name} is not set in this shell. Paste its value`, name);
+  }
+  requireDirect(process.env.TARGET_DATABASE_URL);
+  if ((await checkWallets(process.env)).some(([, ok]) => !ok)) stop("A wallet key does not match its public address. Nothing was sent.");
+  await moveData(flags);
+  await moveSecrets();
 }
 
 async function main() {
@@ -306,7 +324,8 @@ async function main() {
   if (unknown) stop(`Unknown option: ${unknown}`);
   if (command === "secrets") return moveSecrets();
   if (command === "data") return moveData(flags);
-  stop("Usage: node scripts/move-to-cloudflare.mjs secrets | data [--final]");
+  if (command === "all") return moveAll(flags);
+  stop("Usage: node scripts/move-to-cloudflare.mjs all | secrets | data [--final]");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
