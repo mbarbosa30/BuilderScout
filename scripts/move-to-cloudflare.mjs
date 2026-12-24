@@ -19,6 +19,7 @@ import { pathToFileURL } from "node:url";
 import { FORWARDED, LIVE_ONLY, REQUIRED } from "../cloudflare/env.mjs";
 
 const WORKER = "builderscout";
+const ACCOUNT = "149bd31e0ff4064d067195ce68585b56";
 const TOKEN_LABEL = "Cloudflare API token (\"Edit Cloudflare Workers\" template)";
 const LIVE_URL = process.env.OLD_SITE_URL || "https://builderscout.ai";
 // Ledgers whose newest row shows which copy of the data is ahead.
@@ -338,7 +339,7 @@ async function moveSecrets() {
   if (absent.length > 0) console.log(`Not set on Replit, so not copied: ${absent.join(", ")}`);
   const token = await ask(TOKEN_LABEL, "CLOUDFLARE_API_TOKEN");
   console.log(`Sending ${Object.keys(secrets).length} secrets: ${Object.keys(secrets).join(", ")}`);
-  await run("npx", ["wrangler", "secret", "bulk", "--name", WORKER], { env: { CLOUDFLARE_API_TOKEN: token }, input: JSON.stringify(secrets) });
+  await run("npx", ["wrangler", "secret", "bulk", "--name", WORKER], { env: { CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, input: JSON.stringify(secrets) });
 }
 
 /** Ask for everything first, check the keys, then do the slow part unattended. */
