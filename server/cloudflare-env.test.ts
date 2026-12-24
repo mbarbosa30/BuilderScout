@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error plain JS module shared with the Worker
 import { containerEnv, FORWARDED, LIVE_ONLY } from "../cloudflare/env.mjs";
 // @ts-expect-error plain JS command-line tool
-import { appDatabaseUrl, checkWallets, collectSecrets, differences, pgEnv } from "../scripts/move-to-cloudflare.mjs";
+import { appDatabaseUrl, checkWallets, collectSecrets, differences, pgEnv, recognise } from "../scripts/move-to-cloudflare.mjs";
 
 const full = Object.fromEntries((FORWARDED as string[]).map(name => [name, "x"]));
 const config = readFileSync("wrangler.jsonc", "utf8");
@@ -42,6 +42,27 @@ describe("transfer tool", () => {
     const url = "postgresql://u:p@db.example.com:5432/app?sslmode=verify-full&sslrootcert=system&sslnegotiation=direct";
     expect(pgEnv(url)).toMatchObject({ PGSSLMODE: "verify-full", PGSSLROOTCERT: "system" });
     expect(appDatabaseUrl(url)).toBe("postgresql://u:p@db.example.com:5432/app?sslmode=verify-full");
+  });
+
+  it.each([
+    ["psql 'postgresql://u:p@x.neon.tech/db?sslmode=require'", "source"],
+    ["DATABASE_URL=\"postgresql://u:p@x-pooler.eu.neon.tech/db\"", "source"],
+    ["postgresql://u.b:p@a.horizon.psdb.cloud:6432/postgres?sslmode=verify-full&sslrootcert=system", "target"],
+    ["psql 'host=a.horizon.psdb.cloud port=5432 user=u.b password=p dbname=postgres sslmode=verify-full'", "target"],
+    ["DATABASE_HOST=a.horizon.psdb.cloud\tDATABASE_USERNAME=u.b\tDATABASE_PASSWORD=p", "target"],
+    ["Bearer " + "a1_-".repeat(10), "token"],
+  ])("recognises %s", (text, kind) => {
+    const found = recognise(text);
+    expect(found).toMatchObject({ kind });
+    if (kind !== "token") expect(found.value).not.toMatch(/6432|-pooler/);
+  });
+
+  it.each([
+    ["postgresql://u:****@a.horizon.psdb.cloud:5432/postgres", /password is hidden/],
+    ["postgresql://u:p@helium/heliumdb", /DEVELOPMENT/],
+    ["hello", /recognise/],
+  ])("explains what is wrong with %s", (text, problem) => {
+    expect(recognise(text).problem).toMatch(problem);
   });
 
   it("reports changed and missing tables", () => {

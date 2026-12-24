@@ -82,6 +82,46 @@ export function pgEnv(connectionString) {
   };
 }
 
+/** Find a database address in whatever was copied: a psql command, a .env line, or host=... settings. */
+export function tidyAddress(text) {
+  const url = /postgres(?:ql)?:\/\/[^\s'"`]+/.exec(text)?.[0];
+  if (url) return url;
+  const get = (...names) => {
+    for (const name of names) {
+      const found = new RegExp(`(?:^|[\\s'"_])${name}\\s*[=:]\\s*['"]?([^\\s'",;]+)`, "i").exec(text);
+      if (found) return found[1];
+    }
+  };
+  const [host, user, password] = [get("host"), get("user", "username"), get("password")];
+  if (!host || !user || !password) return null;
+  const database = get("dbname", "database") || "postgres";
+  return `postgresql://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}:${get("port") || 5432}/${database}?sslmode=${get("sslmode") || "require"}`;
+}
+
+/** Say what a pasted value is, or what is wrong with it. */
+export function recognise(text, have = {}) {
+  const address = tidyAddress(text);
+  if (!address) {
+    if (/postgres|host\s*=|@/i.test(text)) return { problem: "That address looks incomplete. Copy the whole line that starts with postgresql://" };
+    const token = text.replace(/^(bearer|CLOUDFLARE_API_TOKEN\s*=)\s*/i, "").replace(/['"]/g, "").trim();
+    if (/^[\w-]{35,}$/.test(token)) return { kind: "token", value: token };
+    return { problem: "I don't recognise that. It should be a postgresql:// address or a Cloudflare token." };
+  }
+  let settings;
+  try { settings = pgEnv(address); } catch (error) { return { problem: error.message }; }
+  if (/\*{3}|•|<.*>|\{.*\}/.test(decodeURIComponent(address)) || !settings.PGPASSWORD) {
+    return { problem: "The password is hidden in that copy. Click the eye or copy button so the real password is included." };
+  }
+  const host = settings.PGHOST;
+  if (host === "helium") return { problem: "That is Replit's DEVELOPMENT database. Choose Production Database, then Settings." };
+  const kind = host.endsWith(".psdb.cloud") ? "target" : host.endsWith(".neon.tech") ? "source" : have.source ? "target" : "source";
+  // Use the direct connection even if the pooled one was copied.
+  const url = new URL(address);
+  if (url.port === "6432") url.port = "5432";
+  url.hostname = url.hostname.replace("-pooler.", ".");
+  return { kind, value: url.toString() };
+}
+
 function requireDirect(connectionString) {
   const { PGHOST, PGPORT } = pgEnv(connectionString);
   if (PGHOST.includes("-pooler.") || PGPORT === "6432") {
@@ -304,9 +344,29 @@ async function moveSecrets() {
 /** Ask for everything first, check the keys, then do the slow part unattended. */
 async function moveAll(flags) {
   const keep = async (label, name) => { process.env[name] = await ask(label, name); };
-  await keep("Replit PRODUCTION database address", "SOURCE_DATABASE_URL");
-  await keep("NEW database address (direct, not pooled)", "TARGET_DATABASE_URL");
-  await keep(TOKEN_LABEL, "CLOUDFLARE_API_TOKEN");
+  const NEEDED = {
+    source: ["Replit production database", "SOURCE_DATABASE_URL"],
+    target: ["new PlanetScale database", "TARGET_DATABASE_URL"],
+    token: ["Cloudflare token", "CLOUDFLARE_API_TOKEN"],
+  };
+  const have = {};
+  for (const [kind, [, name]] of Object.entries(NEEDED)) if (process.env[name]) have[kind] = process.env[name];
+  console.log("\nPaste these in any order, pressing Enter after each. Nothing shows as you paste.");
+  while (Object.keys(have).length < 3) {
+    const left = Object.entries(NEEDED).filter(([kind]) => !have[kind]).map(([, [label]]) => label);
+    let text;
+    try { text = await ask(`\nStill needed: ${left.join(", ")}\nPaste one`, "__PASTE__"); }
+    catch (error) { if (/Nothing entered/.test(error.message)) continue; throw error; }
+    const found = recognise(text, have);
+    if (found.problem) { console.log(`  Not used. ${found.problem}`); continue; }
+    if (found.kind !== "token") {
+      try { await (await connect(found.value, true)).end(); }
+      catch (error) { console.log(`  That is the ${NEEDED[found.kind][0]}, but it did not connect: ${error.message}`); continue; }
+    }
+    have[found.kind] = found.value;
+    console.log(`  Got it: ${NEEDED[found.kind][0]}${found.kind === "token" ? "" : ", connected"}.`);
+  }
+  for (const [kind, [, name]] of Object.entries(NEEDED)) process.env[name] = have[kind];
   for (const name of REQUIRED) {
     if (name !== "DATABASE_URL" && !process.env[name]) await keep(`${name} is not set in this shell. Paste its value`, name);
   }
