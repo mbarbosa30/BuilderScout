@@ -72,7 +72,7 @@ describe("transfer tool", () => {
 
   it("detects a key that belongs to another wallet", async () => {
     const key = `0x${"11".repeat(32)}`;
-    expect(await checkWallets({ POOL_WALLET_PRIVATE_KEY: key })).toEqual([["Base/Celo wallet", false]]);
-    expect(await checkWallets({ POOL_WALLET_PRIVATE_KEY: key, SCOUT_POOL_WALLET: "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A" })).toEqual([["Base/Celo wallet", true]]);
+    expect((await checkWallets({ POOL_WALLET_PRIVATE_KEY: key }))[0].slice(0, 2)).toEqual(["Base/Celo", false]);
+    expect((await checkWallets({ POOL_WALLET_PRIVATE_KEY: key, SCOUT_POOL_WALLET: "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A" }))[0].slice(0, 2)).toEqual(["Base/Celo", true]);
   });
 });

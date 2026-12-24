@@ -2,7 +2,7 @@
 /**
  * Moves BuilderScout's secrets and data off Replit. Run it in the Replit Shell,
  * from the project folder. Values go straight to Cloudflare or the new database and are
- * never printed or left on disk.
+ * never printed. The pasted ones are kept in your home folder until the final copy.
  *
  *   node scripts/move-to-cloudflare.mjs all              data rehearsal, then secrets
  *   node scripts/move-to-cloudflare.mjs secrets          copy secrets to the Worker
@@ -12,14 +12,42 @@
  * It only ever reads from the Replit database.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
+import { rootCertificates } from "node:tls";
 import { pathToFileURL } from "node:url";
 import { FORWARDED, LIVE_ONLY, REQUIRED } from "../cloudflare/env.mjs";
 
 const WORKER = "builderscout";
 const ACCOUNT = "149bd31e0ff4064d067195ce68585b56";
+const API = process.env.CLOUDFLARE_API_BASE || "https://api.cloudflare.com/client/v4";
+// What was pasted, readable only by this user, so nothing is asked twice. Deleted after the final copy.
+const SAVED = path.join(homedir(), ".builderscout-move.json");
+const SAVED_NAMES = ["SOURCE_DATABASE_URL", "TARGET_DATABASE_URL", "CLOUDFLARE_API_TOKEN", "ALCHEMY_API_KEY"];
+
+function loadSaved() {
+  if (!existsSync(SAVED)) return;
+  const saved = JSON.parse(readFileSync(SAVED, "utf8"));
+  for (const name of SAVED_NAMES) process.env[name] ||= saved[name] ?? "";
+}
+
+function save() {
+  const values = Object.fromEntries(SAVED_NAMES.filter((name) => process.env[name]).map((name) => [name, process.env[name]]));
+  writeFileSync(SAVED, JSON.stringify(values), { mode: 0o600 });
+}
+
+async function cloudflare(token, method, resource, body) {
+  const response = await fetch(`${API}/accounts/${ACCOUNT}/workers/scripts/${WORKER}/${resource}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": body ? "application/merge-patch+json" : "application/json" },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(30000),
+  });
+  const reply = await response.json().catch(() => null);
+  if (!response.ok || !reply?.success) stop(`Cloudflare said: ${reply?.errors?.map((e) => e.message).join("; ") || `HTTP ${response.status}`}`);
+  return reply.result;
+}
 const TOKEN_LABEL = "Cloudflare API token (\"Edit Cloudflare Workers\" template)";
 const LIVE_URL = process.env.OLD_SITE_URL || "https://builderscout.ai";
 // Ledgers whose newest row shows which copy of the data is ahead.
@@ -152,9 +180,13 @@ async function connect(connectionString, readOnly) {
   const env = pgEnv(connectionString);
   const client = new pg.Client({
     host: env.PGHOST, port: Number(env.PGPORT), user: env.PGUSER, password: env.PGPASSWORD, database: env.PGDATABASE,
+    keepAlive: true,
     ssl: env.PGSSLMODE === "disable" ? false : { rejectUnauthorized: env.PGSSLMODE.startsWith("verify") },
   });
+  // A dropped connection should fail the query using it, not crash the script.
+  client.on("error", () => {});
   await client.connect();
+  await client.query("SET idle_in_transaction_session_timeout=0; SET statement_timeout=0");
   if (readOnly) await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
   // Same text form for every value on both servers, so contents can be compared.
   await client.query("SET timezone='UTC'; SET extra_float_digits=1; SET datestyle='ISO'; SET intervalstyle='postgres'; SET bytea_output='hex'");
@@ -234,6 +266,10 @@ async function moveData(flags) {
   }
 
   const workdir = mkdtempSync(path.join(tmpdir(), "builderscout-"));
+  // Replit's pg tools may not find the system certificates, so use the ones Node ships with.
+  const certificates = path.join(workdir, "roots.pem");
+  writeFileSync(certificates, rootCertificates.join("\n"));
+  for (const env of [sourceEnv, targetEnv]) if (env.PGSSLROOTCERT === "system") env.PGSSLROOTCERT = certificates;
   const dump = path.join(workdir, "data.dump");
   let source, target;
   try {
@@ -262,6 +298,8 @@ async function moveData(flags) {
     await run("pg_dump", ["--format=custom", "--no-owner", "--no-acl", "--schema=public", "--schema=drizzle", `--snapshot=${frozen}`, `--file=${dump}`], { env: sourceEnv });
     console.log(`    ${(statSync(dump).size / 1048576).toFixed(1)} MB compressed`);
 
+    const before = await snapshot(source);
+
     console.log("2/3 Loading into the new database (all or nothing)...");
     await target.end();
     target = null;
@@ -275,12 +313,13 @@ async function moveData(flags) {
     console.log("3/3 Comparing every table...");
     target = await connect(targetUrl, false);
     await target.query("ANALYZE");
-    const [before, after] = [await snapshot(source), await snapshot(target)];
+    const after = await snapshot(target);
     const wrong = differences(before, after);
     if (wrong.length > 0) stop(`The copies differ:\n  ${wrong.join("\n  ")}`);
     for (const [name, value] of Object.entries(before)) {
       if (!name.startsWith("counter ")) console.log(`    ok ${name}: ${value.split(",")[0]}`);
     }
+    if (final) rmSync(SAVED, { force: true });
     console.log(final ? "\nFinal copy matches. Safe to switch APP_MODE to live." : "\nRehearsal copy matches. Replit was not changed.");
   } finally {
     await source?.end().catch(() => {});
@@ -298,7 +337,7 @@ export async function checkWallets(env) {
     let address = null;
     try { address = privateKeyToAccount(raw.startsWith("0x") ? raw : `0x${raw}`).address; } catch { /* reported below */ }
     const expected = env.SCOUT_POOL_WALLET || "0x3fE8269BB22Ea3901DFE4db18b241a87807F95D2";
-    report.push(["Base/Celo wallet", address?.toLowerCase() === expected.toLowerCase()]);
+    report.push(["Base/Celo", address?.toLowerCase() === expected.toLowerCase(), address, expected]);
   }
   if (env.SCOUT_SOLANA_POOL_PRIVATE_KEY) {
     const { default: bs58 } = await import("bs58");
@@ -310,7 +349,7 @@ export async function checkWallets(env) {
       address = bs58.encode(nacl.sign.keyPair.fromSeed(bytes.slice(0, 32)).publicKey);
     } catch { /* reported below */ }
     const expected = env.SCOUT_SOLANA_POOL_WALLET || "6em8UagFB2evDYwrmDufX6tkBeG6Y6nHRjZia2t9avvm";
-    report.push(["Solana wallet", address === expected]);
+    report.push(["Solana", address === expected, address, expected]);
   }
   return report;
 }
@@ -331,15 +370,22 @@ async function moveSecrets() {
   for (const name of REQUIRED) {
     if (!secrets[name]) secrets[name] = await ask(`${name} is not set in this shell. Paste its value`, name);
   }
-  const wallets = await checkWallets(process.env);
-  for (const [name, ok] of wallets) console.log(`${name} key ${ok ? "matches" : "DOES NOT match"} its public address`);
-  if (wallets.some(([, ok]) => !ok)) stop("Nothing was sent.");
-
   const absent = LIVE_ONLY.filter((name) => !secrets[name]);
   if (absent.length > 0) console.log(`Not set on Replit, so not copied: ${absent.join(", ")}`);
   const token = await ask(TOKEN_LABEL, "CLOUDFLARE_API_TOKEN");
-  console.log(`Sending ${Object.keys(secrets).length} secrets: ${Object.keys(secrets).join(", ")}`);
-  await run("npx", ["wrangler", "secret", "bulk", "--name", WORKER], { env: { CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: ACCOUNT }, input: JSON.stringify(secrets) });
+  const names = Object.keys(secrets);
+  console.log(`\nSending ${names.length} keys to Cloudflare: ${names.join(", ")}`);
+  await cloudflare(token, "PATCH", "secrets-bulk", {
+    secrets: Object.fromEntries(names.map((name) => [name, { name, text: secrets[name], type: "secret_text" }])),
+  });
+  const stored = new Set((await cloudflare(token, "GET", "secrets")).map((secret) => secret.name));
+  const lost = names.filter((name) => !stored.has(name));
+  if (lost.length > 0) stop(`Cloudflare did not keep: ${lost.join(", ")}`);
+  console.log("Cloudflare has all of them.");
+  for (const [network, ok, address, expected] of await checkWallets(process.env)) {
+    if (ok) console.log(`${network} wallet key: matches ${expected}`);
+    else console.log(`NOTE ${network} wallet key: ${address ? `opens ${address}` : "is not in a readable format"}, but the app pays from ${expected}. Payouts are off, so nothing is affected yet.`);
+  }
 }
 
 /** Ask for everything first, check the keys, then do the slow part unattended. */
@@ -352,7 +398,7 @@ async function moveAll(flags) {
   };
   const have = {};
   for (const [kind, [, name]] of Object.entries(NEEDED)) if (process.env[name]) have[kind] = process.env[name];
-  console.log("\nPaste these in any order, pressing Enter after each. Nothing shows as you paste.");
+  if (Object.keys(have).length < 3) console.log("\nPaste these in any order, pressing Enter after each. Nothing shows as you paste.");
   while (Object.keys(have).length < 3) {
     const left = Object.entries(NEEDED).filter(([kind]) => !have[kind]).map(([, [label]]) => label);
     let text;
@@ -360,7 +406,10 @@ async function moveAll(flags) {
     catch (error) { if (/Nothing entered/.test(error.message)) continue; throw error; }
     const found = recognise(text, have);
     if (found.problem) { console.log(`  Not used. ${found.problem}`); continue; }
-    if (found.kind !== "token") {
+    if (found.kind === "token") {
+      try { await cloudflare(found.value, "GET", "secrets"); }
+      catch (error) { console.log(`  Not used. ${error.message}`); continue; }
+    } else {
       try { await (await connect(found.value, true)).end(); }
       catch (error) { console.log(`  That is the ${NEEDED[found.kind][0]}, but it did not connect: ${error.message}`); continue; }
     }
@@ -368,17 +417,20 @@ async function moveAll(flags) {
     console.log(`  Got it: ${NEEDED[found.kind][0]}${found.kind === "token" ? "" : ", connected"}.`);
   }
   for (const [kind, [, name]] of Object.entries(NEEDED)) process.env[name] = have[kind];
+  save();
   for (const name of REQUIRED) {
     if (name !== "DATABASE_URL" && !process.env[name]) await keep(`${name} is not set in this shell. Paste its value`, name);
   }
   requireDirect(process.env.TARGET_DATABASE_URL);
-  if ((await checkWallets(process.env)).some(([, ok]) => !ok)) stop("A wallet key does not match its public address. Nothing was sent.");
+  save();
   await moveData(flags);
   await moveSecrets();
+  console.log("\nALL DONE. Nothing else to do here.");
 }
 
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
+  loadSaved();
   const flags = new Set(rest);
   const known = new Set(["--final", "--ignore-connections", "--discard-target", "--allow-dev-source"]);
   const unknown = rest.find((flag) => !known.has(flag));

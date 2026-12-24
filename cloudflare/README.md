@@ -45,7 +45,7 @@ but the credit would be erased by the final copy.
    and the new one. It reads one frozen moment, loads it all or nothing, then
    compares the content of every table. Replit is only read.
 4. **Copy the secrets.** `node scripts/move-to-cloudflare.mjs secrets`
-   It checks that both wallet keys open the configured wallets before sending.
+   It reports whether both wallet keys open the configured wallets. Resolve any mismatch before going live.
 5. **Try the preview** on the `workers.dev` address.
 
 ### Cutover
